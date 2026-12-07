@@ -1,0 +1,232 @@
+# 08 — Telas
+
+Mobile first (360 a 430 px de largura). Navegação principal por barra inferior. Textos em pt-BR.
+
+## 1. Mapa de navegação
+
+```mermaid
+flowchart TD
+  L[S-01 Login] --> M
+  CV[S-02 Aceitar convite] --> M
+  RS[S-03 Recuperar senha] --> L
+  subgraph Barra["Barra inferior"]
+    M[S-04 Mês]
+    LS[S-06 Lançamentos]
+    N((S-05 Novo lançamento))
+    F[S-10 Faturas]
+    MA[S-14 Mais]
+  end
+  M --> LS
+  LS --> D[S-07 Detalhe do lançamento]
+  F --> IF[S-11 Importar fatura]
+  IF --> CF[S-12 Conferência]
+  CF --> IT[S-13 Item da fatura]
+  MA --> FX[S-08 Fixos]
+  MA --> PC[S-09 Parcelas]
+  MA --> AR[S-15 A receber]
+  AR --> AR2[S-16 Responsável e acerto]
+  MA --> RV[S-17 Reserva]
+  MA --> AN[S-18 Anual]
+  MA --> CD[S-19 Cadastros]
+  MA --> CG[S-20 Configurações]
+  CG --> IM[S-21 Importar planilha]
+  MA --> AD[S-22 Admin]
+  AD --> AU[S-23 Usuários]
+  AD --> AC[S-24 Convites]
+  AD --> AA[S-25 Auditoria]
+```
+
+A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-25 ficam dentro de "Mais".
+
+## 2. Catálogo de telas
+
+| ID | Tela | Objetivo | Requisitos | Histórias |
+|---|---|---|---|---|
+| S-01 | Login | Entrar com e-mail e senha | RF-AUT-01 a 04 | HU-01 |
+| S-02 | Aceitar convite | Criar conta pelo link | RF-USR-02 | HU-04 |
+| S-03 | Recuperar senha | Pedir e concluir a redefinição | RF-AUT-05 | HU-02 |
+| S-04 | Mês | Resumo, indicadores, barras 50/30/20 (opcional), atalhos | RF-MES-01 a 06, RF-ORC | HU-16, HU-17 |
+| S-05 | Novo lançamento | Folha de entrada rápida | RF-LAN-01 a 08 | HU-09, HU-10 |
+| S-06 | Lançamentos | Lista com filtros e total | RF-LAN-09, 14 | HU-12 |
+| S-07 | Detalhe do lançamento | Editar, duplicar, excluir | RF-LAN-03 | HU-11 |
+| S-08 | Fixos | Cadastrar e gerar fixos | RF-REC | HU-13, HU-14 |
+| S-09 | Parcelas | Parcelamentos e parcelas a vencer | RF-PAR | HU-15 |
+| S-10 | Faturas | Lista por cartão e mês, com status | RF-FAT-01, 11 | HU-18, HU-22 |
+| S-11 | Importar fatura | Escolher meio, mês e PDF | RF-FAT-01 a 05 | HU-18 |
+| S-12 | Conferência | Resumo e abas por status | RF-FAT-06 a 14 | HU-19, HU-21, HU-22 |
+| S-13 | Item da fatura | Ações sobre um item | RF-FAT-08 | HU-20 |
+| S-14 | Mais | Menu secundário | — | — |
+| S-15 | A receber | Saldos por responsável | RF-ARE-01 | HU-23 |
+| S-16 | Responsável e acerto | Extrato e registro de acerto | RF-ARE-02, 03 | HU-23 |
+| S-17 | Reserva | Saldo, meta e evolução | RF-RES | HU-24 |
+| S-18 | Anual | Relatório por mês | RF-REL | HU-26 |
+| S-19 | Cadastros | Meios, responsáveis, categorias | RF-CAD | HU-06 a 08 |
+| S-20 | Configurações | Orçamento, segurança, dados, preferências | RF-CFG, RF-AUT-06 | HU-17, HU-27 |
+| S-21 | Importar planilha | Mapear e importar | RF-IMP | HU-25 |
+| S-22 | Admin | Atalhos de administração | RF-USR | — |
+| S-23 | Usuários | Bloquear, desbloquear, excluir | RF-USR-04 a 09 | HU-05 |
+| S-24 | Convites | Criar, revogar, reemitir | RF-USR-01, 03 | HU-03 |
+| S-25 | Auditoria | Eventos administrativos | RF-USR-08 | HU-05 |
+
+## 3. Wireframes das telas principais
+
+### S-04 — Mês
+
+```text
+┌──────────────────────────────────┐
+│ ‹   Dezembro 2026   ›        ⚙   │
+├──────────────────────────────────┤
+│ Saldo do mês                     │
+│ R$ 1.128,96                      │
+│ Receitas 6.802,50 · Despesas 3.1…│
+│ ┌──────────────┬───────────────┐ │
+│ │ Gasto/dia    │ Projeção      │ │
+│ │ R$ 94,40     │ R$ 3.480,00   │ │
+│ └──────────────┴───────────────┘ │
+│ ⚠ Fixos ainda não gerados        │
+│ [ Gerar fixos ]                  │
+├──────────────────────────────────┤
+│ Por cartão                       │
+│ C6 crédito            R$ 949,06  │
+│ PicPay crédito        R$ 621,40  │
+│ Conta própria         R$ 410,00  │
+├──────────────────────────────────┤
+│ Por responsável                  │
+│ Eu                  R$ 2.837,17  │
+│ Ana                 R$   200,00  │
+│ Mãe                 R$    82,90  │
+├──────────────────────────────────┤
+│ 50/30/20  (só com o modo ligado) │
+│ Necessidades  ████████░░  82%    │
+│ Desejos       ██████████ 104% ⚠  │
+│ Poupança      ████░░░░░░  41%    │
+├──────────────────────────────────┤
+│ Mês  Lanç.   ( + )   Faturas Mais│
+└──────────────────────────────────┘
+```
+
+Estados: carregando (esqueleto dos cartões), vazio ("Nenhum lançamento neste mês" com botão "Novo lançamento"), erro (mensagem com "Tentar de novo").
+
+### S-05 — Novo lançamento (folha inferior)
+
+```text
+┌──────────────────────────────────┐
+│ Novo lançamento              ✕   │
+│ [Despesa][Receita][Estorno][Res.]│
+│                                  │
+│          R$ 0,00                 │
+│                                  │
+│ Estabelecimento                  │
+│ [ Comper_____________________ ]  │
+│ Meio     [ C6 crédito        ▾ ] │
+│ Quem     [ Eu                ▾ ] │
+│ Data     [ Hoje, 07/12       ▾ ] │
+│ Categoria[ Mercado           ▾ ] │
+│ Fatura de 01/2027  (editar)      │
+│ ▸ Mais opções (obs., reserva,    │
+│   parcelar)                      │
+│ [ Salvar ]        [ Salvar e novo]│
+├──────────────────────────────────┤
+│ 1 2 3 / 4 5 6 / 7 8 9 / , 0 ⌫    │
+└──────────────────────────────────┘
+```
+
+Regras: foco inicial no valor; "Salvar" desabilitado até haver valor e estabelecimento; chips de sugestão aparecem sob o estabelecimento.
+
+### S-06 — Lançamentos
+
+```text
+┌──────────────────────────────────┐
+│ Lançamentos        🔍  ☰ filtros │
+│ [C6 ✕] [Eu ✕] [Sem categoria ✕]  │
+│ Total do filtro      R$ 1.240,50 │
+├──────────────────────────────────┤
+│ 06/12  Chaleira elétrica         │
+│        C6 · Eu · Desejos  54,99 ✓│
+│ 06/12  Pizza com Ana             │
+│        C6 · Eu            89,78  │
+│ 25/06  gta6 02/04                │
+│        C6 · Eu           112,47 ✓│
+└──────────────────────────────────┘
+```
+
+Indicadores: ✓ conferido; ⏳ "a confirmar"; 🔒 em fatura fechada. Deslizar revela editar e excluir.
+
+### S-12 — Conferência da fatura
+
+```text
+┌──────────────────────────────────┐
+│ ‹ Fatura C6 · 12/2026            │
+│ Total da fatura     R$ 2.803,73  │
+│ Total lançado       R$ 2.754,12  │
+│ Diferença           R$    49,61  │
+│ [Conf. 41][Prov. 3][Div. 2]      │
+│ [Só fatura 4][Dup. 1][Ignor. 6]  │
+│ Não apareceu na fatura (2)       │
+├──────────────────────────────────┤
+│ ⚠ Divergente                     │
+│ 09/12 Drogaria         R$ 12,50  │
+│ App: Drogaria          R$ 7,50   │
+│ [ Ajustar lançamento ] [Ignorar] │
+├──────────────────────────────────┤
+│ ● Só na fatura                   │
+│ 11/12 Food to save     R$ 20,51  │
+│ [ Criar lançamento ]  [Ignorar]  │
+├──────────────────────────────────┤
+│ [ Fechar fatura ] (desabilitado) │
+└──────────────────────────────────┘
+```
+
+Regras: o botão "Fechar fatura" só habilita sem pendências; os chips filtram a lista; cada ação atualiza o resumo do topo sem recarregar a tela.
+
+### S-16 — Responsável e acerto
+
+```text
+┌──────────────────────────────────┐
+│ ‹ Mãe                            │
+│ Ela deve a você      R$ 82,90    │
+│ [ Registrar acerto ] [ Copiar ]  │
+├──────────────────────────────────┤
+│ 10/12  Presente pai   350,00     │
+│ 10/12  Pix recebido  −267,10  ✓  │
+└──────────────────────────────────┘
+```
+
+### S-23 — Usuários (Admin)
+
+```text
+┌──────────────────────────────────┐
+│ ‹ Usuários                  [+]  │
+│ Pedro  · ADMIN · Ativo           │
+│ Último acesso: hoje 08:12        │
+│ Ana    · USER  · Ativo        ⋮  │
+│ Léo    · USER  · Bloqueado    ⋮  │
+│ ⋮ → Bloquear / Desbloquear /     │
+│     Link de redefinição / Excluir│
+│ Aviso: dados financeiros não     │
+│ ficam visíveis ao administrador. │
+└──────────────────────────────────┘
+```
+
+## 4. Padrões de interface
+
+- Barra inferior fixa com 5 posições; o "+" central é o gatilho do lançamento rápido.
+- Valores em BRL com separador de milhar. Receitas em tom neutro positivo, despesas em tom neutro, alertas em âmbar e vermelho. A cor nunca é o único indicador (ícone e texto acompanham).
+- Alvos de toque ≥ 44 px. Ações destrutivas pedem confirmação na própria tela.
+- Estados padrão em toda lista: carregando (esqueleto), vazio (mensagem e ação), erro (mensagem e "Tentar de novo").
+- Tema claro e escuro conforme o sistema.
+- Foco visível, rótulos em todos os campos, mensagens de erro ligadas ao campo (`aria-describedby`).
+- O modo 50/30/20 desligado remove da interface: barras (S-04), campo de grupo (S-19), seção "Orçamento" em S-20 só mostra o interruptor.
+
+## 5. Mensagens-chave
+
+| Situação | Texto |
+|---|---|
+| Login inválido | E-mail ou senha inválidos. |
+| Conta suspensa | Acesso suspenso. Fale com o administrador. |
+| Bloqueio temporário | Muitas tentativas. Tente de novo em {mm:ss}. |
+| Fatura repetida | Este PDF já foi importado em {data}. |
+| Soma diferente | A soma dos itens difere do total da fatura em {valor}. |
+| Possível duplicidade | Já existe um lançamento igual em {data}. Salvar mesmo assim? |
+| Fatura fechada | Fatura fechada. Reabra para editar este lançamento. |
+| Último administrador | O sistema precisa de ao menos um administrador ativo. |

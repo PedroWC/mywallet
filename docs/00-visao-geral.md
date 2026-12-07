@@ -1,0 +1,129 @@
+# 00 — Visão geral
+
+## 1. Contexto
+
+O controle financeiro mensal vive na planilha `extrato_cartao.xlsx`, no Google Drive. Ela tem uma aba por mês (jan/2025 a dez/2026), com lançamentos de cartão, fixos, parcelas, receitas e totais no rodapé.
+
+Problemas observados:
+
+- Fixos e parcelas são recopiados a cada mês ("capacete 02/04", "parcela moto 15").
+- A coluna "Proprietário" mistura quem gastou (Mãe, Pai, Ana) com o meio de pagamento (C6, PicPay, Mercado Pago, "S").
+- As categorias mudaram com o tempo (livres, depois 50/30/20). Muitos itens ficam sem categoria ou com "?".
+- A conferência com a fatura do cartão é manual (marca "pg" linha a linha).
+- Reembolsos, estornos, cashback e "tirado da reserva" ficam em texto livre.
+- Fórmulas de rodapé quebradas (`#REF!`, `#NAME?`) e datas gravadas como texto.
+- Uso ruim no celular: abas largas e edição de célula.
+
+## 2. Objetivo
+
+Substituir a planilha por um app web mobile (PWA) com login, dados isolados por usuário e perfil administrador que controla quem entra.
+
+Metas mensuráveis:
+
+- Registrar um gasto em até 10 segundos e 4 toques.
+- Conferir uma fatura em até 5 minutos.
+- Zero recópia manual de fixos e parcelas.
+- Fatura fechada sem diferença entre o total do PDF e o total lançado.
+
+## 3. Escopo
+
+**Dentro**
+
+- Autenticação, convites e gestão de acesso.
+- Cadastro manual de entradas e saídas.
+- Meios de pagamento separados de responsáveis.
+- Fixos (recorrências) e compras parceladas.
+- Visão do mês, projeção e relatório anual.
+- Conferência da fatura em PDF (valores e datas).
+- Saldo a receber por responsável e acertos.
+- Reserva e metas.
+- Modo opcional 50/30/20.
+- Importação única do histórico da planilha.
+
+**Fora (por ora)**
+
+- Integração bancária (Open Finance).
+- Conferência de Pix e débito por extrato (previsto: OFX/CSV).
+- Investimentos, múltiplas moedas, app nativo.
+- Login para responsáveis.
+
+## 4. Perfis
+
+| Perfil | Descrição |
+|---|---|
+| Administrador (`ADMIN`) | Dono do sistema. Convida, bloqueia e exclui usuários. Também usa o app para as próprias finanças. Não vê dados financeiros de outros usuários. |
+| Usuário (`USER`) | Convidado pelo administrador. Vê e altera só os próprios dados. |
+| Responsável | Não é perfil de acesso. É um cadastro do usuário (Ana, Pai, Mãe) que indica de quem é o gasto. |
+
+## 5. Glossário
+
+| Termo | Definição |
+|---|---|
+| Lançamento | Registro de despesa, receita, estorno ou aporte à reserva. |
+| Competência | Mês ao qual o lançamento pertence. Para crédito, é o mês da fatura. |
+| Meio de pagamento | Como o valor saiu ou entrou: crédito C6, crédito PicPay, Pix, débito, dinheiro. |
+| Responsável | Pessoa dona do gasto. O **titular** é o próprio usuário. |
+| Titular | Responsável que representa o usuário. Existe por padrão e não é excluído. |
+| Recorrência (fixo) | Modelo que gera um lançamento por mês (água, internet, assinaturas, reserva). |
+| Parcelamento | Compra dividida em N parcelas, uma por competência. |
+| Fatura | Cobrança mensal de um cartão de crédito, recebida em PDF. |
+| Item de fatura | Linha extraída do PDF (data, descrição, valor, parcela). |
+| Conferência | Casamento entre itens da fatura e lançamentos do app. |
+| Reserva | Poupança mensal. Aportes aumentam o saldo e gastos "tirados da reserva" diminuem. |
+| Modo 50/30/20 | Visão opcional que agrupa categorias em Necessidades, Desejos e Poupança/Dívidas. |
+| Saldo a receber | Valor que um responsável não titular deve ao usuário. |
+| Acerto | Pagamento entre usuário e responsável que abate o saldo a receber. |
+
+## 6. Mapa planilha → app
+
+| Planilha | App |
+|---|---|
+| Aba mensal (ex.: "Novembro26") | Competência `2026-11` |
+| Linhas com "FIXO" | Recorrência que gera lançamentos |
+| "capacete 02/04", "gta6 03/04" | Parcelamento com parcelas numeradas |
+| Proprietário `C`, `C6`, `PicPay`, `Mercado Pago`, `S` | Meio de pagamento (mapeado na importação) |
+| Proprietário `M`, `P`, `Ana`, `Mãe`, `Pai` | Responsável |
+| Categoria "50% - Necessidades" etc. | Categoria com `grupo_orcamento` opcional |
+| `isPg` = "pg" | `lancamento.conferido` |
+| Valores negativos (salário, cashback, reembolso) | Tipo `RECEITA` ou `ESTORNO` com valor positivo |
+| Obs. "Tirado da reserva" | `pago_com_reserva` |
+| Rodapé "Cartão MEU / Mãe / Pai / Ana" | Totais por responsável e saldo a receber |
+| Rodapé "Total fatura" | Total por meio de pagamento e tela de fatura |
+| Rodapé "Gasto por dia" e "Projeção" | Indicadores da visão do mês |
+| Aba "Resumo" | Relatório anual |
+| Abas "PARAMETROS" e "BALANCO_ANUAL" | Metas mensais de reserva |
+| Estabelecimento "?" | Lançamento sem categoria, listado em "Pendentes de classificação" |
+
+## 7. Premissas
+
+- **P-01** Um usuário usa a própria conta. Não há compartilhamento de dados entre contas.
+- **P-02** Todos os cartões têm dia de fechamento e vencimento fixos.
+- **P-03** A fatura chega em PDF com texto selecionável. PDF escaneado cai no fallback opcional com LLM.
+- **P-04** Pix, débito e dinheiro não têm conferência automática no MVP.
+- **P-05** Despesas de responsáveis não titulares ficam fora do saldo do mês e do 50/30/20, e entram no saldo a receber.
+- **P-06** O envio de e-mail é opcional. Sem SMTP, o administrador copia o link do convite.
+- **P-07** O banco é Oracle (19c ou superior, incluindo Free/XE).
+- **P-08** Hospedagem em Docker, em servidor próprio ou VPS.
+
+## 8. Decisões tomadas
+
+- **D-01** Responsáveis são cadastros sem login.
+- **D-02** Meio de pagamento e responsável são campos independentes no lançamento.
+- **D-03** 50/30/20 é opcional por usuário. Com o modo desligado, nenhuma tela o menciona.
+- **D-04** O administrador não acessa dados financeiros de outros usuários.
+- **D-05** Cadastro público não existe. O acesso nasce de convite.
+- **D-06** O PDF da fatura é descartado após a extração. O app guarda só os itens.
+- **D-07** Documentação em `.md` na pasta `` do repositório.
+
+## 9. Questões em aberto
+
+| ID | Questão | Premissa até a resposta |
+|---|---|---|
+| Q-01 | Enviar uma fatura real de cada emissor (C6, PicPay, Mercado Pago). O PDF tem senha? | Parser genérico por regex, ajustado depois |
+| Q-02 | Compra feita no dia do fechamento entra na fatura que fecha ou na seguinte? | Entra na que fecha (dia ≤ fechamento) |
+| Q-03 | Gastos de terceiros ficam fora do saldo e do 50/30/20? | Sim, configurável |
+| Q-04 | E-mail para convite e recuperação de senha: SMTP próprio ou serviço (Resend, SES)? | SMTP por variável de ambiente |
+| Q-05 | Hospedagem e domínio do app. | Docker em servidor próprio |
+| Q-06 | Dívidas com terceiros ("divida mae") ganham módulo próprio? | Despesa fixa com categoria "Dívidas" |
+| Q-07 | Pode enviar o conteúdo da fatura à API da Anthropic no fallback? | Desligado por padrão |
+| Q-08 | Nome definitivo do app. | "Extrato" |

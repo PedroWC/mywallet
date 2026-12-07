@@ -1,0 +1,124 @@
+# 03 — Regras de negócio
+
+## Acesso e contas (RN-USR)
+
+- **RN-USR-01** Não existe cadastro público. A conta nasce de um convite.
+- **RN-USR-02** O convite tem e-mail, papel (`ADMIN` ou `USER`) e validade (padrão 7 dias, entre 1 e 30). O token tem 32 bytes aleatórios, uso único, e o banco guarda só o hash.
+- **RN-USR-03** A conta criada pelo convite usa o e-mail do convite. O convidado não altera o e-mail.
+- **RN-USR-04** Convite expirado, revogado ou usado não aceita novo uso. O administrador pode reemitir.
+- **RN-USR-05** Não há e-mail duplicado entre contas. Convite para e-mail já cadastrado é recusado.
+- **RN-USR-06** Usuário bloqueado perde acesso de imediato. As sessões dele são revogadas.
+- **RN-USR-07** O sistema mantém ao menos um administrador ativo. Bloquear, rebaixar ou excluir o último é recusado.
+- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso).
+- **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail.
+- **RN-USR-10** Cinco falhas de senha seguidas bloqueiam o login por 15 minutos. Login correto zera o contador.
+- **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão.
+
+## Isolamento (RN-ISO)
+
+- **RN-ISO-01** Toda tabela de dados financeiros tem `usuario_id`. Toda consulta e toda escrita filtram por ele.
+- **RN-ISO-02** Referências cruzadas (meio, responsável, categoria) devem pertencer ao mesmo usuário do lançamento. A camada de aplicação valida.
+- **RN-ISO-03** Recurso inexistente ou de outro usuário responde com 404 igual, sem distinção.
+
+## Cadastros (RN-CAD)
+
+- **RN-CAD-01** Todo usuário tem um responsável titular. Ele não é excluído nem inativado.
+- **RN-CAD-02** Meio de pagamento `CREDITO` exige dia de fechamento e dia de vencimento (1 a 31).
+- **RN-CAD-03** Nomes são únicos por usuário dentro do tipo de cadastro (sem diferença de maiúsculas).
+- **RN-CAD-04** Item com lançamentos vinculados só pode ser inativado. Item sem vínculo pode ser excluído.
+- **RN-CAD-05** Item inativo não aparece nos seletores de novos lançamentos, mas continua nos históricos e filtros.
+
+## Lançamentos (RN-LAN)
+
+- **RN-LAN-01** O valor é sempre positivo. O tipo define o efeito: `DESPESA` e `APORTE_RESERVA` saem; `RECEITA` e `ESTORNO` entram.
+- **RN-LAN-02** `ESTORNO` abate despesas: cashback, reembolso, devolução. Ele reduz o total de despesas do mês e do responsável.
+- **RN-LAN-03** **Competência.** Para meio de pagamento de crédito, se o dia da data do lançamento for menor ou igual ao dia de fechamento, a competência é o mês da data; caso contrário, é o mês seguinte. Para os demais meios, é o mês da data.
+- **RN-LAN-04** O usuário pode forçar outra competência. O lançamento fica marcado `competencia_manual` e a regra automática não o recalcula.
+- **RN-LAN-05** Alterar a data ou o meio de pagamento recalcula a competência, exceto se for manual.
+- **RN-LAN-06** Lançamento sem categoria é válido e aparece em "Pendentes de classificação".
+- **RN-LAN-07** Possível duplicidade: mesmo usuário, mesma data, mesmo valor e mesmo estabelecimento normalizado. O app alerta e o usuário decide.
+- **RN-LAN-08** Lançamento conferido exige confirmação extra para alterar valor, data ou meio, e exclusão.
+- **RN-LAN-09** Lançamento de fatura fechada não aceita alteração de valor, data, meio nem exclusão, até a reabertura da fatura.
+- **RN-LAN-10** A data não pode estar mais de 366 dias à frente de hoje. Parcelas futuras geradas pelo sistema ficam isentas.
+- **RN-LAN-11** O estabelecimento é normalizado para busca e sugestão: minúsculas, sem acento, sem pontuação, sem espaços duplicados.
+
+## Reserva (RN-RES)
+
+- **RN-RES-01** `APORTE_RESERVA` aumenta o saldo da reserva.
+- **RN-RES-02** Despesa com `pago_com_reserva = 1` diminui o saldo da reserva.
+- **RN-RES-03** Despesa paga com a reserva entra nos totais por categoria e por responsável, e sai do saldo do mês, pois não consome a renda do mês.
+- **RN-RES-04** Aporte é saída de caixa do mês, mas não entra como despesa nos totais de consumo nem no 50/30/20.
+- **RN-RES-05** Saldo da reserva = soma dos aportes − soma das despesas pagas com a reserva, até a data de consulta.
+
+## Fixos e parcelas (RN-REC, RN-PAR)
+
+- **RN-REC-01** A geração do mês cria um lançamento por recorrência ativa cuja vigência cobre a competência. A chave `(recorrencia_id, competencia)` é única, e a geração repetida não duplica.
+- **RN-REC-02** O dia do lançamento é `dia_mes`. Se o mês for mais curto, usa o último dia.
+- **RN-REC-03** Recorrência de valor variável gera o lançamento com o valor do mês anterior (ou o padrão) e `a_confirmar = 1`. Editar o valor limpa a marca.
+- **RN-REC-04** Pausar ou encerrar recorrência não altera lançamentos já gerados. Encerrar define `fim_competencia`.
+- **RN-PAR-01** Criar parcelamento gera as N parcelas de uma vez, com `parcela_numero` de 1 a N e competências consecutivas a partir da primeira.
+- **RN-PAR-02** O valor da parcela é informado. O total é parcela × N.
+- **RN-PAR-03** Cancelar parcelamento remove as parcelas futuras não conferidas. Parcelas já conferidas permanecem.
+- **RN-PAR-04** Editar valor, categoria ou responsável de um parcelamento atualiza só as parcelas futuras não conferidas.
+- **RN-PAR-05** A descrição exibida da parcela segue o padrão `estabelecimento n/N`.
+
+## A receber (RN-ARE)
+
+- **RN-ARE-01** Todo lançamento tem um responsável. Se o responsável não é o titular, o valor pertence a um terceiro.
+- **RN-ARE-02** Saldo a receber de um responsável = despesas dele − estornos dele − acertos `RECEBIDO` + acertos `PAGO`.
+- **RN-ARE-03** Saldo positivo significa que o responsável deve ao usuário. Negativo significa que o usuário deve ao responsável.
+- **RN-ARE-04** Despesas de responsáveis não titulares ficam fora do saldo do mês e do 50/30/20 quando `incluir_terceiros_no_saldo = 0` (padrão).
+- **RN-ARE-05** Acerto tem valor positivo, data e sentido (`RECEBIDO` ou `PAGO`). Acerto não é lançamento e não entra nos totais de consumo.
+
+## Visão do mês (RN-MES)
+
+- **RN-MES-01** Receitas do mês = soma de `RECEITA` da competência.
+- **RN-MES-02** Fixos = lançamentos com `recorrencia_id` ou parcela. Variáveis = demais despesas.
+- **RN-MES-03** Despesas do mês = soma de `DESPESA` (do titular, sem reserva, salvo configuração) − soma de `ESTORNO`.
+- **RN-MES-04** Saldo do mês = receitas − despesas do mês − aportes à reserva.
+- **RN-MES-05** Gasto por dia = despesas variáveis até hoje ÷ dias decorridos. Projeção = fixos do mês + gasto por dia × dias do mês. Para meses passados, usa o total real.
+- **RN-MES-06** Fatura prevista de um cartão = soma, na competência, de despesas − estornos no meio de pagamento, de todos os responsáveis.
+
+## Modo 50/30/20 (RN-ORC)
+
+- **RN-ORC-01** O modo é opcional. Desligado, as telas ocultam grupos, barras e menções ao 50/30/20.
+- **RN-ORC-02** Cada categoria tem `grupo_orcamento` opcional: `NECESSIDADES`, `DESEJOS` ou `POUPANCA_DIVIDAS`.
+- **RN-ORC-03** Limite do grupo = percentual do grupo × receitas do mês. Os percentuais somam 100.
+- **RN-ORC-04** Consumo do grupo = despesas das categorias do grupo − estornos delas. O aporte à reserva conta em `POUPANCA_DIVIDAS`.
+- **RN-ORC-05** Despesa sem categoria ou sem grupo conta em "Não classificado", fora dos três limites.
+- **RN-ORC-06** Cores de alerta: abaixo de 80% do limite, neutro; de 80% a 100%, atenção; acima de 100%, excedido.
+- **RN-ORC-07** Desligar o modo não apaga os grupos das categorias. Religar restaura a visão.
+
+## Fatura e conferência (RN-FAT)
+
+- **RN-FAT-01** Existe no máximo uma fatura por usuário, meio de pagamento e competência. Reenviar um PDF novo para a mesma competência, com a fatura aberta, substitui os itens.
+- **RN-FAT-02** O hash SHA-256 do PDF é único por usuário. PDF idêntico já importado é recusado com aviso.
+- **RN-FAT-03** **Validação da extração.** A soma dos itens (créditos negativos) deve igualar o total da fatura. Se não igualar, a fatura é aceita com alerta e a diferença aparece no resumo.
+- **RN-FAT-04** **Universo de comparação.** Os lançamentos candidatos pertencem ao mesmo meio de pagamento, ainda não vinculados a outro item, com competência igual à da fatura.
+- **RN-FAT-05** **Regra A, conferido.** Valor igual (ao centavo) e diferença de data de até `tolerancia_dias` (padrão 2).
+- **RN-FAT-06** **Regra B, provável.** Valor igual e diferença de data maior que `tolerancia_dias` e de até 10 dias. O app sugere o vínculo e o usuário confirma.
+- **RN-FAT-07** **Regra C, divergente.** Diferença de data até a tolerância, similaridade de descrição ≥ 0,7 e valor diferente. A tela mostra a diferença em reais.
+- **RN-FAT-08** **Parcelas.** Item com `n/N` casa com a parcela `n` do parcelamento de mesma descrição normalizada, sem considerar a data.
+- **RN-FAT-09** **Ordem e unicidade.** O casamento é um para um. A avaliação segue A, parcelas, B, C. Em empate de candidatos, vence a menor diferença de data e depois a maior similaridade.
+- **RN-FAT-10** **Duplicado.** Dois ou mais itens com mesma data, descrição e valor: o primeiro segue as regras e os demais ficam `DUPLICADO` até o usuário decidir.
+- **RN-FAT-11** **Só na fatura.** Item sem candidato fica `SO_NA_FATURA`. O usuário cria o lançamento com um toque (valores pré-preenchidos) ou ignora.
+- **RN-FAT-12** **Só no app.** Lançamento do cartão na competência sem item vinculado aparece na lista "Não apareceu na fatura". Isso pode indicar compra da fatura seguinte ou erro de digitação.
+- **RN-FAT-13** **Itens especiais.** Linhas de pagamento de fatura e saldo anterior viram `PAGAMENTO` e ficam `IGNORADO` de forma automática. Juros, multa, IOF e anuidade viram `ENCARGO` ou `ANUIDADE` e sugerem criar despesa. Valores negativos de compra viram `ESTORNO` e casam com lançamentos `ESTORNO`.
+- **RN-FAT-14** Confirmar um vínculo marca o lançamento como `conferido`.
+- **RN-FAT-15** O usuário pode corrigir o lançamento a partir do item (ajustar valor ou data para o da fatura). O vínculo passa a `CONFERIDO`.
+- **RN-FAT-16** Estados da fatura: `EM_CONFERENCIA` → `FECHADA`. Reabrir devolve a `EM_CONFERENCIA` e libera os lançamentos.
+- **RN-FAT-17** Fechar exige zero itens `PENDENTE`, `PROVAVEL`, `DIVERGENTE`, `SO_NA_FATURA` e `DUPLICADO` sem decisão. Se o total lançado difere do total da fatura, a nota de fechamento é obrigatória.
+- **RN-FAT-18** O app descarta o PDF depois da extração. Só `fatura` e `fatura_item` persistem.
+- **RN-FAT-19** O fallback com LLM só roda com `usar_llm = 1` e confirmação do usuário a cada envio. O resultado passa pela mesma validação de RN-FAT-03.
+
+## Importação da planilha (RN-IMP)
+
+- **RN-IMP-01** A importação lê cada aba mensal e ignora abas de resumo e parâmetros.
+- **RN-IMP-02** O mapeamento de Proprietário para meio e responsável é editado antes da gravação. Valores sem mapa ficam como pendências.
+- **RN-IMP-03** Valores negativos viram `RECEITA` (salário, bolsa, férias, restituição) ou `ESTORNO` (reembolso, cashback), conforme palavras-chave editáveis.
+- **RN-IMP-04** Linhas com valor "R$ -" ou vazias são ignoradas.
+- **RN-IMP-05** Texto de data em português ("quinta-feira,6 de março de 2026") é convertido. Data inválida vai ao relatório.
+- **RN-IMP-06** A chave de idempotência é o hash de (aba, data, estabelecimento, valor, ordem na aba). Reimportar não duplica.
+- **RN-IMP-07** Linhas "FIXO" viram lançamentos comuns (sem recorrência). O usuário cria as recorrências depois com ajuda de sugestão.
+- **RN-IMP-08** `pg` na coluna isPg vira `conferido = 1`.
+- **RN-IMP-09** Observação "Tirado da reserva" vira `pago_com_reserva = 1`.
