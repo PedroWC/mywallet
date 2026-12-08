@@ -24,6 +24,10 @@ export interface DadosLancamento {
   conferido: boolean;
   conferidoEm: Date | null;
   parcelamentoId: number | null;
+  recorrenciaId: number | null;
+  parcelaNumero: number | null;
+  importacaoId: number | null;
+  chaveImportacao: string | null;
 }
 
 export interface Lancamento extends DadosLancamento {
@@ -37,6 +41,7 @@ export type LancamentoVisao = Lancamento & {
   responsavelTitular: boolean;
   categoriaNome: string | null;
   categoriaGrupo: string | null;
+  parcelaTotal: number | null;
 };
 
 export interface EntradaLancamento {

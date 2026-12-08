@@ -58,3 +58,32 @@ describe('LancamentoFactory (RN-LAN-01/04/10, HU-09)', () => {
     expect(r.ok && r.valor.estabelecimentoNormalizado).toBe('comper');
   });
 });
+
+describe('LancamentoFactory zera vínculos', () => {
+  test('recorrência, parcela, importação e chave nulos', () => {
+    const r = LancamentoFactory.criar(
+      {
+        tipo: 'DESPESA',
+        valor: 100,
+        data: '2026-12-01',
+        estabelecimento: 'X',
+        observacao: null,
+        meioPagamentoId: 1,
+        responsavelId: 1,
+        categoriaId: null,
+        pagoComReserva: false,
+        competencia: null,
+      },
+      { hoje: '2026-12-07', meio: { tipo: 'PIX', diaFechamento: null } },
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect([
+        r.valor.recorrenciaId,
+        r.valor.parcelaNumero,
+        r.valor.importacaoId,
+        r.valor.chaveImportacao,
+      ]).toEqual([null, null, null, null]);
+    }
+  });
+});

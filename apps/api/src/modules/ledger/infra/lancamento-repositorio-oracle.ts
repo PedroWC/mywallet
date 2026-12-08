@@ -24,6 +24,10 @@ type Linha = {
   CONFERIDO: number;
   CONFERIDO_EM: Date | null;
   PARCELAMENTO_ID: number | null;
+  RECORRENCIA_ID: number | null;
+  PARCELA_NUMERO: number | null;
+  IMPORTACAO_ID: number | null;
+  CHAVE_IMPORTACAO: string | null;
   CRIADO_EM: Date;
 };
 
@@ -33,21 +37,24 @@ type LinhaVisao = Linha & {
   RESPONSAVEL_TITULAR: number;
   CATEGORIA_NOME: string | null;
   CATEGORIA_GRUPO: string | null;
+  PARCELA_TOTAL: number | null;
 };
 
 const COLUNAS = `l.id, l.tipo, TO_CHAR(l.data_lancamento, 'YYYY-MM-DD') AS data_lancamento,
   TO_CHAR(l.competencia, 'YYYY-MM-DD') AS competencia, l.competencia_manual, l.estabelecimento,
   l.estabelecimento_normalizado, l.observacao, l.valor, l.meio_pagamento_id, l.responsavel_id,
   l.categoria_id, l.pago_com_reserva, l.a_confirmar, l.conferido, l.conferido_em,
-  l.parcelamento_id, l.criado_em`;
+  l.parcelamento_id, l.recorrencia_id, l.parcela_numero, l.importacao_id, l.chave_importacao, l.criado_em`;
 
 const COLUNAS_VISAO = `${COLUNAS}, m.nome AS meio_nome, r.nome AS responsavel_nome,
-  r.titular AS responsavel_titular, c.nome AS categoria_nome, c.grupo_orcamento AS categoria_grupo`;
+  r.titular AS responsavel_titular, c.nome AS categoria_nome, c.grupo_orcamento AS categoria_grupo,
+  pc.total_parcelas AS parcela_total`;
 
 const JUNCOES = `FROM lancamento l
   JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = l.usuario_id
   JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = l.usuario_id
-  LEFT JOIN categoria c ON c.id = l.categoria_id AND c.usuario_id = l.usuario_id`;
+  LEFT JOIN categoria c ON c.id = l.categoria_id AND c.usuario_id = l.usuario_id
+  LEFT JOIN parcelamento pc ON pc.id = l.parcelamento_id AND pc.usuario_id = l.usuario_id`;
 
 const paraLancamento = (l: Linha): Lancamento => ({
   id: l.ID,
@@ -67,6 +74,10 @@ const paraLancamento = (l: Linha): Lancamento => ({
   conferido: l.CONFERIDO === 1,
   conferidoEm: l.CONFERIDO_EM,
   parcelamentoId: l.PARCELAMENTO_ID,
+  recorrenciaId: l.RECORRENCIA_ID,
+  parcelaNumero: l.PARCELA_NUMERO,
+  importacaoId: l.IMPORTACAO_ID,
+  chaveImportacao: l.CHAVE_IMPORTACAO,
   criadoEm: l.CRIADO_EM,
 });
 
@@ -77,6 +88,7 @@ const paraVisao = (l: LinhaVisao): LancamentoVisao => ({
   responsavelTitular: l.RESPONSAVEL_TITULAR === 1,
   categoriaNome: l.CATEGORIA_NOME,
   categoriaGrupo: l.CATEGORIA_GRUPO,
+  parcelaTotal: l.PARCELA_TOTAL,
 });
 
 /**
@@ -116,17 +128,21 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
       `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, competencia_manual,
          estabelecimento, estabelecimento_normalizado, observacao, valor, meio_pagamento_id,
          responsavel_id, categoria_id, pago_com_reserva, a_confirmar, conferido, conferido_em,
-         parcelamento_id, parcela_numero)
+         parcelamento_id, parcela_numero, recorrencia_id, importacao_id, chave_importacao)
        VALUES (:usuarioId, :tipo, TO_DATE(:data, 'YYYY-MM-DD'), TO_DATE(:comp, 'YYYY-MM-DD'), :compManual,
          :estab, :estabNorm, :obs, ${VALOR_EM_REAIS}, :meioId, :responsavelId, :categoriaId, :reserva,
-         :aConfirmar, :conferido, :conferidoEm, :parcelamentoId, :parcelaNumero)
+         :aConfirmar, :conferido, :conferidoEm, :parcelamentoId, :parcelaNumero,
+         :recorrenciaId, :importacaoId, :chaveImportacao)
        RETURNING id INTO :id`,
       {
         ...bindsDeDados(d),
         usuarioId: this.usuarioId,
         parcelamentoId: d.parcelamentoId,
-        // ck_lanc_parcela exige parcela_numero junto de parcelamento_id; o fluxo de parcelas é de fase futura.
-        parcelaNumero: d.parcelamentoId === null ? null : 1,
+        // ck_lanc_parcela exige parcela_numero junto de parcelamento_id.
+        parcelaNumero: d.parcelamentoId === null ? null : (d.parcelaNumero ?? 1),
+        recorrenciaId: d.recorrenciaId,
+        importacaoId: d.importacaoId,
+        chaveImportacao: d.chaveImportacao,
         id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
       },
     );
@@ -163,6 +179,30 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
        WHERE id = :id AND usuario_id = :usuarioId`,
       { ...bindsDeDados(d), id, usuarioId: this.usuarioId },
     );
+  }
+
+  // Stubs: a Task 4 implementa as portas de recorrência e parcelamento.
+  async inserirSeAusente(_d: DadosLancamento): Promise<number | null> {
+    throw new Error('Task 4: inserirSeAusente');
+  }
+
+  async atualizarCategoria(_id: number, _categoriaId: number): Promise<void> {
+    throw new Error('Task 4: atualizarCategoria');
+  }
+
+  async atualizarParcela(
+    _id: number,
+    _d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
+  ): Promise<void> {
+    throw new Error('Task 4: atualizarParcela');
+  }
+
+  async excluirVarios(_ids: number[]): Promise<void> {
+    throw new Error('Task 4: excluirVarios');
+  }
+
+  async daParcelamento(_parcelamentoId: number): Promise<LancamentoVisao[]> {
+    throw new Error('Task 4: daParcelamento');
   }
 
   async excluir(id: number): Promise<void> {

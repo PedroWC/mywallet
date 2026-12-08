@@ -48,3 +48,21 @@ export const idempotenciaConflito = () =>
 
 export const chaveIdempotenciaInvalida = () =>
   new ErroDeNegocio('VALIDACAO', 'IDEMPOTENCIA_CHAVE_INVALIDA', 'Idempotency-Key inválida.');
+
+export const recorrenciaComLancamentos = () =>
+  new ErroDeNegocio(
+    'CONFLITO',
+    'RECORRENCIA_COM_LANCAMENTOS',
+    'Este fixo já gerou lançamentos. Encerre em vez de excluir.',
+  );
+
+export const encerramentoInvalido = () =>
+  new ErroDeNegocio('VALIDACAO', 'ENCERRAMENTO_INVALIDO', 'O encerramento não pode ser antes do início.', {
+    erros: [{ campo: 'fimCompetencia', mensagem: 'O encerramento não pode ser antes do início.' }],
+  });
+
+export const competenciaMuitoFutura = () =>
+  new ErroDeNegocio('REGRA', 'COMPETENCIA_MUITO_FUTURA', 'Só é possível gerar fixos até 12 meses à frente.');
+
+export const parcelamentoCancelado = () =>
+  new ErroDeNegocio('CONFLITO', 'PARCELAMENTO_CANCELADO', 'Este parcelamento já foi cancelado.');

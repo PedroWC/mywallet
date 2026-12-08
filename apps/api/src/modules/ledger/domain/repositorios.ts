@@ -1,6 +1,8 @@
-import type { Centavos, DataCivil } from '../../../shared-kernel';
+import type { Centavos, Competencia, DataCivil, Result } from '../../../shared-kernel';
 import type { FiltroLancamentos } from './filtro';
 import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from './lancamento';
+import type { DadosParcelamento, Parcelamento, ParcelamentoVisao } from './parcelamento';
+import type { DadosRecorrencia, Recorrencia, RecorrenciaVisao } from './recorrencia';
 
 /** Ids `null` quando o item está inativo. */
 export interface SugestaoEstabelecimento {
@@ -32,6 +34,49 @@ export interface RepositorioLancamentos {
   ): Promise<{ itens: LancamentoVisao[]; total: number; saidas: Centavos; entradas: Centavos }>;
   sugerir(prefixoNormalizado: string, limite: number): Promise<SugestaoEstabelecimento[]>;
   ultimoMeioAtivoUsado(): Promise<number | null>;
+  /** `null` quando `ux_lanc_recorrencia_comp` já tem a recorrência na competência (ORA-00001). */
+  inserirSeAusente(d: DadosLancamento): Promise<number | null>;
+  atualizarCategoria(id: number, categoriaId: number): Promise<void>;
+  atualizarParcela(
+    id: number,
+    d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
+  ): Promise<void>;
+  excluirVarios(ids: number[]): Promise<void>;
+  /** Ordenadas por `parcela_numero`. */
+  daParcelamento(parcelamentoId: number): Promise<LancamentoVisao[]>;
+}
+
+export interface RepositorioRecorrencias {
+  /** Ativas, pausadas e encerradas; depois por descrição. */
+  listar(): Promise<RecorrenciaVisao[]>;
+  buscar(id: number): Promise<RecorrenciaVisao | null>;
+  buscarParaAtualizar(id: number): Promise<Recorrencia | null>;
+  criar(d: DadosRecorrencia): Promise<number>;
+  atualizar(id: number, d: DadosRecorrencia): Promise<void>;
+  definirAtiva(id: number, ativa: boolean): Promise<void>;
+  encerrar(id: number, fim: Competencia): Promise<void>;
+  /** ORA-02292 vira `recorrenciaComLancamentos`. */
+  excluir(id: number): Promise<Result<void>>;
+  aplicaveis(c: Competencia): Promise<Recorrencia[]>;
+  /** Ids de recorrências que já têm lançamento na competência. */
+  geradas(c: Competencia): Promise<Set<number>>;
+  /** Valor do lançamento mais recente de cada recorrência variável com competência anterior a `c`. */
+  valoresAnteriores(c: Competencia): Promise<Map<number, Centavos>>;
+}
+
+export interface RepositorioParcelamentos {
+  criar(d: DadosParcelamento): Promise<number>;
+  buscar(id: number, competenciaAtual: Competencia): Promise<ParcelamentoVisao | null>;
+  buscarParaAtualizar(id: number): Promise<Parcelamento | null>;
+  listar(competenciaAtual: Competencia): Promise<ParcelamentoVisao[]>;
+  atualizar(
+    id: number,
+    d: { valorParcela: Centavos; responsavelId: number; categoriaId: number | null },
+  ): Promise<void>;
+  marcarCancelado(id: number): Promise<void>;
+  aVencer(
+    competenciaAtual: Competencia,
+  ): Promise<{ competencia: Competencia; quantidade: number; total: Centavos }[]>;
 }
 
 export interface RepositorioIdempotencia {
@@ -45,4 +90,6 @@ export interface RepositorioIdempotencia {
 export interface RepositoriosLedger {
   lancamentos: RepositorioLancamentos;
   idempotencia: RepositorioIdempotencia;
+  recorrencias: RepositorioRecorrencias;
+  parcelamentos: RepositorioParcelamentos;
 }

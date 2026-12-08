@@ -159,6 +159,10 @@ describe('revisão final da Fase 2', () => {
         conferido: false,
         conferidoEm: null,
         parcelamentoId: null,
+        recorrenciaId: null,
+        parcelaNumero: null,
+        importacaoId: null,
+        chaveImportacao: null,
       };
       const id = await repo.inserir(dados);
       expect((await repo.buscar(id))?.valor).toBe(4590);

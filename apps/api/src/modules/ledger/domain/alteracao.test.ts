@@ -25,6 +25,10 @@ const atual: Lancamento = {
   conferido: false,
   conferidoEm: null,
   parcelamentoId: null,
+  recorrenciaId: 7,
+  parcelaNumero: null,
+  importacaoId: 3,
+  chaveImportacao: 'abc',
   criadoEm: new Date('2026-12-01T00:00:00Z'),
 };
 const entrada: EntradaLancamento = {
@@ -132,5 +136,26 @@ describe('mudaValorDataOuMeio (RN-LAN-08/09)', () => {
     expect(mudaValorDataOuMeio(atual, { ...entrada, valor: 1 })).toBe(true);
     expect(mudaValorDataOuMeio(atual, { ...entrada, data: '2026-12-13' })).toBe(true);
     expect(mudaValorDataOuMeio(atual, { ...entrada, meioPagamentoId: 2 })).toBe(true);
+  });
+});
+
+describe('aplicarAlteracao preserva vínculos', () => {
+  test('recorrência, parcela, importação e chave', () => {
+    const r = aplicarAlteracao(
+      { ...atual, parcelamentoId: 5, parcelaNumero: 2 },
+      { ...entrada, valor: 2000 },
+      {
+        hoje,
+        meio: credito,
+        confirmarConferido: false,
+      },
+    );
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.valor.dados.recorrenciaId).toBe(7);
+      expect(r.valor.dados.parcelaNumero).toBe(2);
+      expect(r.valor.dados.importacaoId).toBe(3);
+      expect(r.valor.dados.chaveImportacao).toBe('abc');
+    }
   });
 });

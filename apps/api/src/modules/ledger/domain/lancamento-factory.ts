@@ -64,6 +64,10 @@ export class LancamentoFactory {
       conferido: false,
       conferidoEm: null,
       parcelamentoId: null,
+      recorrenciaId: null,
+      parcelaNumero: null,
+      importacaoId: null,
+      chaveImportacao: null,
     });
   }
 }

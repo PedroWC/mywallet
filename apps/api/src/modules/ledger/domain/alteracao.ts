@@ -81,6 +81,10 @@ export function aplicarAlteracao(
       conferido: desfazConferencia ? false : atual.conferido,
       conferidoEm: desfazConferencia ? null : atual.conferidoEm,
       parcelamentoId: atual.parcelamentoId,
+      recorrenciaId: atual.recorrenciaId,
+      parcelaNumero: atual.parcelaNumero,
+      importacaoId: atual.importacaoId,
+      chaveImportacao: atual.chaveImportacao,
     },
     mudouChaveDuplicidade: valorMudou || dataMudou || normalizado !== atual.estabelecimentoNormalizado,
   });
