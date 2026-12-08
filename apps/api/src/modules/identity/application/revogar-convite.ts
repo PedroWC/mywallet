@@ -1,0 +1,39 @@
+import { ACOES_AUDITORIA } from '../../../application/auditoria';
+import { exigirAdmin } from '../../../application/autorizacao';
+import type { ContextoExecucao } from '../../../application/contexto';
+import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { statusDoConvite } from '../domain/convite';
+import { conviteNaoPendente } from '../domain/erros';
+import { CasoDeUsoIdentity } from './deps';
+import { type ConviteResumo, resumoDoConvite } from './emissao-convite';
+
+type Entrada = { conviteId: number };
+
+/** HU-03 #5. */
+export class RevogarConvite<Cx> extends CasoDeUsoIdentity<Entrada, ConviteResumo, Cx> {
+  protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
+    return exigirAdmin(ctx);
+  }
+
+  protected override async executar(
+    entrada: Entrada,
+    ctx: ContextoExecucao,
+    cx: Cx,
+  ): Promise<Result<ConviteResumo>> {
+    const repos = this.deps.repos(cx);
+    const agora = this.deps.relogio.agora();
+    const convite = await repos.convites.buscarPorId(entrada.conviteId);
+    if (!convite) return falha(naoEncontrado());
+    if (statusDoConvite(convite, agora) !== 'PENDENTE') return falha(conviteNaoPendente());
+
+    await repos.convites.revogar(convite.id, agora);
+    await this.auditar(cx, ctx, {
+      acao: ACOES_AUDITORIA.CONVITE_REVOGADO,
+      atorId: ctx.usuarioId,
+      entidade: 'convite',
+      entidadeId: convite.id,
+      detalhe: { email: convite.email },
+    });
+    return ok(resumoDoConvite({ ...convite, revogadoEm: agora }, agora));
+  }
+}

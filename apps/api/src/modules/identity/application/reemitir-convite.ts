@@ -1,0 +1,39 @@
+import { ACOES_AUDITORIA } from '../../../application/auditoria';
+import { exigirAdmin } from '../../../application/autorizacao';
+import type { ContextoExecucao } from '../../../application/contexto';
+import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { expiracaoDoConvite, statusDoConvite } from '../domain/convite';
+import { conviteJaAceito, emailJaCadastrado } from '../domain/erros';
+import { EmissorDeConvite } from './emissao-convite';
+
+type Entrada = { conviteId: number; validadeDias: number };
+
+/** HU-03 #6: novo token no mesmo registro; o anterior deixa de valer. */
+export class ReemitirConvite<Cx> extends EmissorDeConvite<Entrada, Cx> {
+  protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
+    return exigirAdmin(ctx);
+  }
+
+  protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx) {
+    const repos = this.deps.repos(cx);
+    const agora = this.deps.relogio.agora();
+    const atual = await repos.convites.buscarPorId(entrada.conviteId);
+    if (!atual) return falha(naoEncontrado());
+    if (statusDoConvite(atual, agora) === 'ACEITO') return falha(conviteJaAceito());
+    if (await repos.usuarios.existeEmail(atual.email)) return falha(emailJaCadastrado());
+
+    const token = this.deps.tokens.gerar();
+    const convite = await repos.convites.reemitir(atual.id, {
+      tokenHash: token.hash,
+      expiraEm: expiracaoDoConvite(agora, entrada.validadeDias),
+    });
+    await this.auditar(cx, ctx, {
+      acao: ACOES_AUDITORIA.CONVITE_REEMITIDO,
+      atorId: ctx.usuarioId,
+      entidade: 'convite',
+      entidadeId: convite.id,
+      detalhe: { email: convite.email, validadeDias: entrada.validadeDias },
+    });
+    return ok(this.agendarEnvio(convite, token.claro, agora));
+  }
+}
