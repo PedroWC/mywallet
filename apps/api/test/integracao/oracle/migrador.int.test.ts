@@ -4,12 +4,12 @@ import { aplicarMigracoes } from '../../../src/infra/oracle/migrador';
 import { obterOracleDeTeste } from '../../support/oracle';
 
 describe('migrador', () => {
-  test('aplica 001 uma única vez', async () => {
+  test('aplica 001..003 uma única vez', async () => {
     const { pool } = await obterOracleDeTeste();
     const cx = await pool.getConnection();
     try {
       const versoes = await cx.execute<{ VERSAO: number }>('SELECT versao FROM schema_version');
-      expect(versoes.rows?.map((r) => r.VERSAO)).toContain(1);
+      expect(versoes.rows?.map((r) => r.VERSAO)).toEqual(expect.arrayContaining([1, 2, 3]));
       const t = await cx.execute<{ N: number }>(
         "SELECT COUNT(*) AS n FROM user_tables WHERE table_name = 'LANCAMENTO'",
       );
