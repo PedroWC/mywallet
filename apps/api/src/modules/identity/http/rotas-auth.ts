@@ -148,7 +148,7 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
       { senhaAtual, novaSenha, refreshToken: lerCookieRefresh(c) },
       contextoDaRequisicao(c),
     );
-    return responderResultado(c, r, () => c.body(null, 204));
+    return responderResultado(c, r, (desfecho) => responderDesfecho(c, desfecho, () => c.body(null, 204)));
   });
 
   v1.get('/eu', d.autenticado, async (c) => {

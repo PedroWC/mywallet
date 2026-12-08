@@ -231,14 +231,13 @@ describe('HTTP de sessão', () => {
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
   });
 
-  test('refresh e logout dividem o limite público por IP (31ª → 429)', async () => {
+  test('I-1: refresh tem limite próprio (300/IP) e logout nenhum; não consomem a cota pública', async () => {
     const { pedir } = await montar();
-    for (let i = 0; i < 15; i++) {
-      expect((await pedir('POST', '/auth/refresh')).status).toBe(401);
-      expect((await pedir('POST', '/auth/logout')).status).toBe(204);
-    }
+    for (let i = 0; i < 300; i++) expect((await pedir('POST', '/auth/refresh')).status).toBe(401);
+    for (let i = 0; i < 40; i++) expect((await pedir('POST', '/auth/logout')).status).toBe(204);
     expect((await pedir('POST', '/auth/refresh')).status).toBe(429);
-    expect((await pedir('POST', '/auth/logout')).status).toBe(429);
+    expect((await pedir('POST', '/auth/logout')).status).toBe(204);
+    expect((await pedir('POST', '/auth/senha/esqueci', { corpo: {} })).status).toBe(400);
   });
 
   test('requisição sem X-Real-IP cai no balde sem-ip e avisa uma única vez, sem dados sensíveis', async () => {
@@ -309,6 +308,21 @@ describe('HTTP de sessão', () => {
       corpo: { senhaAtual: u.senha, novaSenha: 'nova-senha-forte-1' },
     });
     expect(ok.status).toBe(204);
+  });
+
+  test('RN-USR-10: 5 senhas atuais erradas em PUT /auth/senha → 423 com segundosRestantes', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const { pedir, entrar } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const { token } = await entrar(u);
+    const trocar = (senhaAtual: string) =>
+      pedir('PUT', '/auth/senha', { token, corpo: { senhaAtual, novaSenha: 'nova-senha-forte-1' } });
+    for (let i = 0; i < 5; i++) expect((await trocar('nao-e-a-senha')).status).toBe(400);
+    const res = await trocar(u.senha);
+    expect(res.status).toBe(423);
+    const corpo = await res.json();
+    expect(corpo.code).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+    expect(corpo.segundosRestantes).toBe(900);
   });
 });
 

@@ -296,4 +296,55 @@ describe('Troca de senha (HU-02 #4)', () => {
     expect(codigo(await renovacao(sU.refreshToken))).toBe('SESSAO_INVALIDA');
     sessaoDe(await renovacao(sOutro.refreshToken));
   });
+
+  test('RN-USR-10: falhas de senha atual contam como no login; 5 bloqueiam por 15 min (423)', async () => {
+    const { pool, relogio, login, trocar } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const tentar = (senhaAtual: string) =>
+      trocar.rodar({ senhaAtual, novaSenha: NOVA_SENHA, refreshToken: null }, ctxDe(u));
+    const falhas = async () =>
+      (
+        await consultar<{ F: number; B: Date | null }>(
+          pool,
+          'SELECT falhas_login AS f, bloqueado_ate AS b FROM usuario WHERE id = :id',
+          { id: u.id },
+        )
+      )[0];
+
+    expect(codigo(await tentar('errada-1'))).toBe('SENHA_ATUAL_INCORRETA');
+    // O contador é gravado mesmo na recusa (commit do desfecho RECUSADO).
+    expect((await falhas())?.F).toBe(1);
+    for (let i = 2; i <= 5; i++) expect(codigo(await tentar(`errada-${i}`))).toBe('SENHA_ATUAL_INCORRETA');
+    expect((await falhas())?.B).toEqual(new Date('2026-12-07T12:15:00Z'));
+
+    // Bloqueado: até a senha certa é recusada, com segundosRestantes; o login também.
+    const bloqueada = await tentar(u.senha);
+    if (!bloqueada.ok || bloqueada.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
+    expect(bloqueada.valor.erro.code).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+    expect(bloqueada.valor.erro.tipo).toBe('BLOQUEADO');
+    expect(bloqueada.valor.erro.detalhes?.segundosRestantes).toBe(900);
+    expect(codigo(await login(u.email, u.senha))).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+
+    const bloqueios = await consultar<{ N: number }>(
+      pool,
+      "SELECT COUNT(*) AS n FROM auditoria WHERE acao = 'AUTH_LOGIN_BLOQUEIO_TEMPORARIO' AND alvo_id = :id",
+      { id: u.id },
+    );
+    expect(bloqueios[0]?.N).toBe(1);
+
+    relogio.avancar(15 * 60_000);
+    const ok = await tentar(u.senha);
+    expect(ok).toEqual({ ok: true, valor: { tipo: 'SUCESSO', valor: undefined } });
+    expect((await falhas())?.F).toBe(0);
+  });
+
+  test('RN-USR-10: falhas no login e na troca somam no mesmo contador', async () => {
+    const { pool, login, trocar } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    for (let i = 0; i < 3; i++) await login(u.email, 'errada-no-login');
+    for (let i = 0; i < 2; i++) {
+      await trocar.rodar({ senhaAtual: 'errada', novaSenha: NOVA_SENHA, refreshToken: null }, ctxDe(u));
+    }
+    expect(codigo(await login(u.email, u.senha))).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+  });
 });
