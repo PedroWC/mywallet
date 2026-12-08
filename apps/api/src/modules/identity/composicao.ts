@@ -1,3 +1,4 @@
+import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
 import type { Ambiente } from '../../config/ambiente';
@@ -51,7 +52,16 @@ export type DepsModuloIdentity = {
 
 const QUINZE_MIN_MS = 15 * 60_000;
 
-export function criarModuloIdentity(d: DepsModuloIdentity): { montarRotas(v1: RotasV1): void } {
+export type ModuloIdentity = {
+  montarRotas(v1: RotasV1): void;
+  /**
+   * `autenticar` + limite de 100 req/min por usuário, com a mesma instância de limite das rotas de
+   * identity: os módulos financeiros usam este middleware e compartilham a cota (RNF-04).
+   */
+  autenticado: MiddlewareHandler;
+};
+
+export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
   const uow = new UnitOfWorkOracle(d.pool);
   const auditor = (cx: Conexao) => new AuditorOracle(cx);
   const jwt = new EmissorJwt(d.ambiente.JWT_SECRET, d.relogio);
@@ -93,6 +103,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): { montarRotas(v1: Ro
   const autenticado = every(autenticarReq, limiteUsuario);
 
   return {
+    autenticado,
     montarRotas(v1) {
       rotasAuth(v1, {
         entrar: new Entrar(uow, auditor, deps),

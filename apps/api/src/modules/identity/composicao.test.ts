@@ -6,6 +6,7 @@ import { MailSenderNulo } from '../../infra/mail/mail-nulo';
 import type { Pool } from '../../infra/oracle/pool';
 import { relogioFixo } from '../../shared-kernel';
 import { criarModuloIdentity } from './composicao';
+import { EmissorJwt } from './infra/jwt-jose';
 
 const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
 const ambiente = carregarAmbiente({
@@ -36,10 +37,25 @@ function montar() {
     mail: new MailSenderNulo(),
     logger,
   });
-  const app = criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: identity.montarRotas });
-  const pedir = (metodo: string, caminho: string, ip = '203.0.113.7') =>
-    app.request(`/api/v1${caminho}`, { method: metodo, headers: { 'X-Real-IP': ip } });
-  return { pedir };
+  const app = criarApp({
+    logger,
+    prontidao: async () => true,
+    relogio,
+    montarRotasV1: (v1) => {
+      identity.montarRotas(v1);
+      // Dois "módulos" de fora de identity usando o middleware exportado.
+      v1.get('/modulo-a/x', identity.autenticado, (c) => c.json({ a: c.get('contexto')?.usuarioId }));
+      v1.get('/modulo-b/y', identity.autenticado, (c) => c.json({ b: c.get('contexto')?.usuarioId }));
+    },
+  });
+  const pedir = (metodo: string, caminho: string, ip = '203.0.113.7', token?: string) =>
+    app.request(`/api/v1${caminho}`, {
+      method: metodo,
+      headers: { 'X-Real-IP': ip, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    });
+  const token = async (usuarioId: number) =>
+    (await new EmissorJwt(SEGREDO, relogio).emitir({ usuarioId, papel: 'USER' })).token;
+  return { pedir, token };
 }
 
 async function repetir(n: number, fn: () => Response | Promise<Response>): Promise<number[]> {
@@ -67,5 +83,30 @@ describe('composição de identity: limites por IP', () => {
     const res = await pedir('POST', '/auth/logout');
     expect(res.status).toBe(204);
     expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+});
+
+describe('composição de identity: middleware `autenticado` exportado', () => {
+  test('exige Bearer válido', async () => {
+    const { pedir } = montar();
+    const res = await pedir('GET', '/modulo-a/x');
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('NAO_AUTENTICADO');
+  });
+
+  test('RNF-04: rotas de módulos diferentes somam no mesmo limite de 100/min por usuário', async () => {
+    const { pedir, token } = montar();
+    const t = await token(7);
+    const a = await repetir(60, () => pedir('GET', '/modulo-a/x', undefined, t));
+    const b = await repetir(39, () => pedir('GET', '/modulo-b/y', undefined, t));
+    // A 100ª é uma rota de identity: o limite também é o mesmo das rotas do módulo.
+    const eu = await pedir('GET', '/eu', undefined, t);
+    expect([...a, ...b].every((s) => s === 200)).toBe(true);
+    expect(eu.status).not.toBe(429);
+    const estourou = await pedir('GET', '/modulo-b/y', undefined, t);
+    expect(estourou.status).toBe(429);
+    expect((await estourou.json()).code).toBe('MUITAS_REQUISICOES');
+    // Outro usuário tem a própria cota.
+    expect((await pedir('GET', '/modulo-a/x', undefined, await token(8))).status).toBe(200);
   });
 });
