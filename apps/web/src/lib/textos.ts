@@ -33,6 +33,7 @@ export const textos = {
     credenciaisInvalidas: 'E-mail ou senha inválidos.',
     contaSuspensa: 'Acesso suspenso. Fale com o administrador.',
     bloqueioTemporario: (mmss: string) => `Muitas tentativas. Tente de novo em ${mmss}.`,
+    muitasRequisicoes: 'Muitas tentativas. Tente de novo em instantes.',
     sessaoExpirada: 'Sua sessão expirou. Entre de novo.',
     pedirLink: 'Enviar link',
     linkEnviado: 'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.',

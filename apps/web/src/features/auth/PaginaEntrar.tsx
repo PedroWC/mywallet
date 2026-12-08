@@ -62,6 +62,8 @@ export function PaginaEntrar() {
         setLimite(t + Math.max(1, Math.ceil(e.dados?.segundosRestantes ?? 1)) * 1000);
       } else if (e instanceof ErroApi && e.status === 403 && e.code === 'CONTA_SUSPENSA') {
         setMensagem(textos.auth.contaSuspensa);
+      } else if (e instanceof ErroApi && e.status === 429) {
+        setMensagem(textos.auth.muitasRequisicoes);
       } else if (e instanceof ErroApi && e.status === 401) {
         setMensagem(textos.auth.credenciaisInvalidas);
       } else {

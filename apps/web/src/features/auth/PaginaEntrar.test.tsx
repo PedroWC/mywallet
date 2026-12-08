@@ -27,6 +27,19 @@ describe('PaginaEntrar', () => {
     expect(f.chamadas[0]?.headers.get('Authorization')).toBeNull();
   });
 
+  test('429 do limite por IP mostra mensagem própria', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/login': () =>
+        respostaProblema(429, 'MUITAS_REQUISICOES', 'Muitas requisições. Tente de novo em instantes.'),
+    });
+    renderizarComApp(undefined, { rota: '/entrar', fetch: f.fetch, sessaoInicial: null });
+    await screen.findByRole('heading', { name: 'Entrar' });
+    preencher();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Muitas tentativas. Tente de novo em instantes.',
+    );
+  });
+
   test('HU-01 #4: 403 CONTA_SUSPENSA', async () => {
     const f = criarFetchFalso({
       'POST /api/v1/auth/login': () => respostaProblema(403, 'CONTA_SUSPENSA', 'x'),
