@@ -177,6 +177,24 @@ describe('PaginaConfiguracoes', () => {
       expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
     });
 
+    test('tolerância vazia mostra a mensagem em pt-BR e não envia', async () => {
+      const f = criarFetchFalso(prefsFalsas);
+      renderizarComApp(undefined, {
+        rota: '/mais/configuracoes',
+        fetch: f.fetch,
+        sessaoInicial: sessaoDto('USER'),
+      });
+      await waitFor(() =>
+        expect((screen.getByLabelText('Tolerância de dias na conferência') as HTMLInputElement).value).toBe(
+          '3',
+        ),
+      );
+      fireEvent.change(screen.getByLabelText('Tolerância de dias na conferência'), { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      expect(await screen.findByText('Use um valor entre 0 e 10.')).toBeTruthy();
+      expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+    });
+
     test('seção Orçamento mostra só o interruptor Modo 50/30/20', async () => {
       const f = criarFetchFalso(prefsFalsas);
       renderizarComApp(undefined, {

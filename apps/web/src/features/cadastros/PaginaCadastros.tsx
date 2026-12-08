@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type KeyboardEvent, useState } from 'react';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from './api';
 import { FormCategoria } from './FormCategoria';
@@ -20,7 +20,7 @@ function Meios() {
         [
           textos.cadastros.tipos[m.tipo],
           m.tipo === 'CREDITO' && m.diaFechamento && m.diaVencimento
-            ? `fecha dia ${m.diaFechamento}, vence dia ${m.diaVencimento}`
+            ? textos.cadastros.fechaVence(m.diaFechamento, m.diaVencimento)
             : null,
         ]
           .filter(Boolean)
@@ -57,10 +57,24 @@ function Categorias() {
 
 export function PaginaCadastros() {
   const [aba, setAba] = useState<Aba>('meios');
+  function teclado(e: KeyboardEvent<HTMLDivElement>) {
+    const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (passo === 0) return;
+    e.preventDefault();
+    const proxima = ABAS[(ABAS.indexOf(aba) + passo + ABAS.length) % ABAS.length] as Aba;
+    setAba(proxima);
+    document.getElementById(`aba-${proxima}`)?.focus();
+  }
+
   return (
     <section className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">{textos.cadastros.titulo}</h1>
-      <div role="tablist" className="flex gap-1 overflow-x-auto">
+      <div
+        role="tablist"
+        aria-label={textos.cadastros.titulo}
+        className="flex gap-1 overflow-x-auto"
+        onKeyDown={teclado}
+      >
         {ABAS.map((a) => (
           <button
             key={a}
@@ -68,6 +82,7 @@ export function PaginaCadastros() {
             role="tab"
             id={`aba-${a}`}
             aria-selected={aba === a}
+            tabIndex={aba === a ? 0 : -1}
             aria-controls="painel-cadastros"
             className={`min-h-11 shrink-0 rounded-md px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
               aba === a ? 'font-semibold underline underline-offset-4' : ''

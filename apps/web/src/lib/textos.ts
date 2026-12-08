@@ -81,6 +81,7 @@ export const textos = {
     reativar: 'Reativar',
     confirmar: 'Confirmar',
     cancelar: 'Cancelar',
+    fechaVence: (fecha: number, vence: number) => `fecha dia ${fecha}, vence dia ${vence}`,
     confirmarExclusao: (nome: string) => `Excluir ${nome}?`,
     vazio: {
       meios: 'Nenhum meio de pagamento ainda.',
@@ -98,6 +99,18 @@ export const textos = {
     usarLlm: 'Usar IA para ler faturas difíceis',
     salvar: 'Salvar preferências',
     salvas: 'Preferências salvas.',
+    fusos: [
+      'America/Campo_Grande',
+      'America/Sao_Paulo',
+      'America/Cuiaba',
+      'America/Manaus',
+      'America/Porto_Velho',
+      'America/Rio_Branco',
+      'America/Belem',
+      'America/Fortaleza',
+      'America/Recife',
+      'America/Noronha',
+    ] as readonly string[],
   },
   estado: {
     carregando: 'Carregando…',

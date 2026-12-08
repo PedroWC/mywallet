@@ -10,18 +10,7 @@ import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { usePreferencias, useSalvarPreferencias } from './api';
 
-const FUSOS = [
-  'America/Campo_Grande',
-  'America/Sao_Paulo',
-  'America/Cuiaba',
-  'America/Manaus',
-  'America/Porto_Velho',
-  'America/Rio_Branco',
-  'America/Belem',
-  'America/Fortaleza',
-  'America/Recife',
-  'America/Noronha',
-];
+const FUSOS = textos.preferencias.fusos;
 
 const CAIXA = 'flex min-h-11 items-center gap-3';
 

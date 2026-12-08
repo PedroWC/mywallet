@@ -1,4 +1,11 @@
-import type { CategoriaDto, ListaDto, MeioPagamentoDto, ResponsavelDto } from '@extrato/shared';
+import type {
+  CategoriaDto,
+  CategoriaEntrada,
+  ListaDto,
+  MeioPagamentoDto,
+  MeioPagamentoEntrada,
+  ResponsavelDto,
+} from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../auth/ProvedorSessao';
 
@@ -47,8 +54,8 @@ function useSalvar<E, R>(recurso: Recurso) {
   );
 }
 
-export type MeioEntrada = Omit<MeioPagamentoDto, 'id' | 'ativo'>;
-export type CategoriaEntrada = Omit<CategoriaDto, 'id' | 'ativo'>;
+export type MeioEntrada = MeioPagamentoEntrada;
+export type { CategoriaEntrada };
 export type ResponsavelEntrada = { nome: string };
 
 export const useSalvarMeio = () => useSalvar<MeioEntrada, MeioPagamentoDto>('meios-pagamento');

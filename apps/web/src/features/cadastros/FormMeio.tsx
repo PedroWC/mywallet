@@ -1,4 +1,4 @@
-import { type MeioPagamentoDto, meioPagamentoEntradaSchema } from '@extrato/shared';
+import { type MeioPagamentoDto, type MeioPagamentoForm, meioPagamentoEntradaSchema } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,9 +23,10 @@ export function FormMeio({ item, aoConcluir }: PropsForm<MeioPagamentoDto>) {
     handleSubmit,
     setError,
     watch,
+    setValue,
     formState: { errors },
-  } = useForm<MeioEntrada>({
-    resolver: zodResolver(meioPagamentoEntradaSchema) as never,
+  } = useForm<MeioPagamentoForm, unknown, MeioEntrada>({
+    resolver: zodResolver(meioPagamentoEntradaSchema),
     defaultValues: {
       nome: item?.nome ?? '',
       tipo: item?.tipo ?? 'CREDITO',
@@ -59,7 +60,22 @@ export function FormMeio({ item, aoConcluir }: PropsForm<MeioPagamentoDto>) {
         <label htmlFor="meio-tipo" className="text-sm font-medium">
           {textos.cadastros.tipo}
         </label>
-        <select id="meio-tipo" className={CLASSE_SELECT} {...register('tipo')}>
+        <select
+          id="meio-tipo"
+          className={CLASSE_SELECT}
+          {...register('tipo', {
+            onChange: (e: { target: { value: string } }) => {
+              // Campos de crédito saem da tela: zera o valor para que não invalide o envio às escuras.
+              if (e.target.value !== 'CREDITO') {
+                setValue('diaFechamento', null);
+                setValue('diaVencimento', null);
+                setValue('emissor', null);
+              } else {
+                setValue('emissor', 'GENERICO');
+              }
+            },
+          })}
+        >
           {TIPOS.map((t) => (
             <option key={t} value={t}>
               {textos.cadastros.tipos[t]}

@@ -1,4 +1,4 @@
-import { type CategoriaDto, categoriaEntradaSchema } from '@extrato/shared';
+import { type CategoriaDto, type CategoriaForm, categoriaEntradaSchema } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,8 +23,8 @@ export function FormCategoria({ item, aoConcluir }: PropsForm<CategoriaDto>) {
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<CategoriaEntrada>({
-    resolver: zodResolver(categoriaEntradaSchema) as never,
+  } = useForm<CategoriaForm, unknown, CategoriaEntrada>({
+    resolver: zodResolver(categoriaEntradaSchema),
     defaultValues: { nome: item?.nome ?? '', grupoOrcamento: item?.grupoOrcamento ?? null },
   });
 

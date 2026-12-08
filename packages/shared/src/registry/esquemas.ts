@@ -49,7 +49,7 @@ export const listarCadastrosQuerySchema = z.object({
 
 export const preferenciasSchema = z.object({
   toleranciaDias: z
-    .number()
+    .number('Use um valor entre 0 e 10.')
     .int('Use um valor entre 0 e 10.')
     .min(0, 'Use um valor entre 0 e 10.')
     .max(10, 'Use um valor entre 0 e 10.'),
@@ -58,3 +58,9 @@ export const preferenciasSchema = z.object({
   incluirTerceirosNoSaldo: z.boolean(),
   usarLlm: z.boolean(),
 });
+
+// Entrada = o que o formulário edita (antes dos defaults); saída = o corpo validado enviado à API.
+export type MeioPagamentoForm = z.input<typeof meioPagamentoEntradaSchema>;
+export type MeioPagamentoEntrada = z.output<typeof meioPagamentoEntradaSchema>;
+export type CategoriaForm = z.input<typeof categoriaEntradaSchema>;
+export type CategoriaEntrada = z.output<typeof categoriaEntradaSchema>;

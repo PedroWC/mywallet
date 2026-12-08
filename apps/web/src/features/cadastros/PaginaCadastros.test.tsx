@@ -159,4 +159,79 @@ describe('PaginaCadastros', () => {
     expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
   });
+
+  test('trocar Crédito (dia inválido) para Pix e salvar envia dias e emissor null', async () => {
+    const f = abrir({
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+      'POST /api/v1/meios-pagamento': () => respostaJson(201, { ...C6, id: 9, nome: 'Conta', tipo: 'PIX' }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar' }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Conta' } });
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'CREDITO' } });
+    fireEvent.change(screen.getByLabelText('Dia de fechamento'), { target: { value: '40' } });
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'PIX' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(posts(f)).toHaveLength(1));
+    expect(JSON.parse(await (posts(f)[0] as Request).text())).toEqual({
+      nome: 'Conta',
+      tipo: 'PIX',
+      diaFechamento: null,
+      diaVencimento: null,
+      emissor: null,
+    });
+  });
+
+  test('falha de exclusão que não é CADASTRO_EM_USO mantém Confirmar e mostra erro genérico', async () => {
+    abrir({
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [C6] }),
+      'DELETE /api/v1/meios-pagamento/2': () => respostaJson(500, {}),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Algo deu errado.');
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Inativar' })).toBeNull();
+  });
+
+  test('editar categoria com modo desligado preserva o grupo', async () => {
+    let corpo: unknown = null;
+    abrir({
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+      'GET /api/v1/categorias': () =>
+        respostaJson(200, {
+          itens: [{ id: 5, nome: 'Mercado', grupoOrcamento: 'NECESSIDADES', ativo: true }],
+        }),
+      'PUT /api/v1/categorias/5': async (req) => {
+        corpo = await req.json();
+        return respostaJson(200, { id: 5, nome: 'Feira', grupoOrcamento: 'NECESSIDADES', ativo: true });
+      },
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Categorias' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Feira' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpo).not.toBeNull());
+    expect(corpo).toEqual({ nome: 'Feira', grupoOrcamento: 'NECESSIDADES' });
+  });
+
+  test('abas: tablist rotulado, roving tabindex e setas', async () => {
+    abrir({ 'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }) });
+    const lista = await screen.findByRole('tablist', { name: 'Cadastros' });
+    const abas = within(lista).getAllByRole('tab');
+    expect(abas.map((a) => a.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    fireEvent.keyDown(abas[0] as HTMLElement, { key: 'ArrowRight' });
+    expect(screen.getByRole('tab', { name: 'Responsáveis' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Responsáveis' }).getAttribute('tabindex')).toBe('0');
+    fireEvent.keyDown(abas[1] as HTMLElement, { key: 'ArrowLeft' });
+    expect(screen.getByRole('tab', { name: 'Meios de pagamento' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+
+  test('botões de linha mantêm o nome e apontam para o nome do item', async () => {
+    abrir({ 'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [C6] }) });
+    const excluir = await screen.findByRole('button', { name: 'Excluir' });
+    const ref = excluir.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(ref)?.textContent).toBe('C6 crédito');
+  });
 });

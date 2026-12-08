@@ -39,7 +39,9 @@ export function ListaCadastro<T extends ItemBase>({
   Formulario,
 }: Props<T>) {
   const [edicao, setEdicao] = useState<Edicao>(null);
-  const [excluindo, setExcluindo] = useState<{ id: number; erro: ErroApi | null } | null>(null);
+  const [excluindo, setExcluindo] = useState<{ id: number; mensagem: string | null; emUso: boolean } | null>(
+    null,
+  );
   const [mensagem, setMensagem] = useState<string | null>(null);
   const excluir = useExcluir(recurso);
   const alterarAtivo = useAlterarAtivo(recurso);
@@ -52,7 +54,11 @@ export function ListaCadastro<T extends ItemBase>({
       await excluir.mutateAsync(id);
       setExcluindo(null);
     } catch (e) {
-      setExcluindo({ id, erro: e instanceof ErroApi ? e : null });
+      setExcluindo({
+        id,
+        mensagem: mensagemDoErro(e),
+        emUso: e instanceof ErroApi && e.code === 'CADASTRO_EM_USO',
+      });
     }
   }
 
@@ -76,12 +82,15 @@ export function ListaCadastro<T extends ItemBase>({
     if (edicao?.id === item.id) {
       return <Formulario item={item} aoConcluir={() => setEdicao(null)} />;
     }
+    const idNome = `${recurso}-${item.id}-nome`;
     const detalhe = resumo?.(item);
     const emConfirmacao = excluindo?.id === item.id ? excluindo : null;
     return (
       <>
         <div className="flex min-h-11 flex-wrap items-center gap-2">
-          <span className="font-medium">{item.nome}</span>
+          <span id={idNome} className="font-medium">
+            {item.nome}
+          </span>
           {item.titular && (
             <span className="rounded border border-slate-500 px-2 text-sm">{textos.cadastros.titular}</span>
           )}
@@ -93,10 +102,10 @@ export function ListaCadastro<T extends ItemBase>({
         {emConfirmacao ? (
           <div className="flex flex-col gap-2 pb-2">
             <p>{textos.cadastros.confirmarExclusao(item.nome)}</p>
-            {emConfirmacao.erro && (
+            {emConfirmacao.mensagem && (
               <div className="flex flex-col items-start gap-2">
-                <Aviso tom="erro">{mensagemDoErro(emConfirmacao.erro)}</Aviso>
-                {emConfirmacao.erro.code === 'CADASTRO_EM_USO' && item.ativo && (
+                <Aviso tom="erro">{emConfirmacao.mensagem}</Aviso>
+                {emConfirmacao.emUso && item.ativo && (
                   <button
                     type="button"
                     className={BOTAO_PRIMARIO}
@@ -109,7 +118,7 @@ export function ListaCadastro<T extends ItemBase>({
               </div>
             )}
             <div className="flex gap-2">
-              {!emConfirmacao.erro && (
+              {!emConfirmacao.emUso && (
                 <button
                   type="button"
                   className={BOTAO_PRIMARIO}
@@ -128,7 +137,12 @@ export function ListaCadastro<T extends ItemBase>({
           !item.titular && (
             <div className="flex flex-wrap gap-2 pb-2">
               {item.ativo && (
-                <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setEdicao({ id: item.id })}>
+                <button
+                  type="button"
+                  className={BOTAO_SECUNDARIO}
+                  aria-describedby={idNome}
+                  onClick={() => setEdicao({ id: item.id })}
+                >
                   {textos.cadastros.editar}
                 </button>
               )}
@@ -136,6 +150,7 @@ export function ListaCadastro<T extends ItemBase>({
                 <button
                   type="button"
                   className={BOTAO_SECUNDARIO}
+                  aria-describedby={idNome}
                   onClick={() => void mudarAtivo(item.id, false)}
                 >
                   {textos.cadastros.inativar}
@@ -144,6 +159,7 @@ export function ListaCadastro<T extends ItemBase>({
                 <button
                   type="button"
                   className={BOTAO_SECUNDARIO}
+                  aria-describedby={idNome}
                   onClick={() => void mudarAtivo(item.id, true)}
                 >
                   {textos.cadastros.reativar}
@@ -152,7 +168,8 @@ export function ListaCadastro<T extends ItemBase>({
               <button
                 type="button"
                 className={BOTAO_SECUNDARIO}
-                onClick={() => setExcluindo({ id: item.id, erro: null })}
+                aria-describedby={idNome}
+                onClick={() => setExcluindo({ id: item.id, mensagem: null, emUso: false })}
               >
                 {textos.cadastros.excluir}
               </button>
