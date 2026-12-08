@@ -59,4 +59,4 @@ export function paraDecimalOracle(c: Centavos): string {
   return `${c < 0 ? '-' : ''}${reais}.${cent}`;
 }
 
-export { parseValorBRL } from '@extrato/shared';
+export { parseValorBRL, VALOR_MAXIMO_CENTAVOS } from '@extrato/shared';

@@ -1,0 +1,12 @@
+import { Competencia, competenciaDaData, type DataCivil } from '../../../shared-kernel';
+import type { MeioParaCompetencia } from './lancamento';
+
+// biome-ignore lint/complexity/noStaticOnlyClass: contrato de docs/06 §6 (Factory)
+export class CompetenciaCalculator {
+  /** RN-LAN-03. */
+  static calcular(data: DataCivil, meio: MeioParaCompetencia): Competencia {
+    const r = Competencia.parse(competenciaDaData(data, meio));
+    if (!r.ok) throw new RangeError(`Competência calculada inválida para ${data}`);
+    return r.valor;
+  }
+}

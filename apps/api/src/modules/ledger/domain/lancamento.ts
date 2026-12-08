@@ -1,0 +1,59 @@
+import type { Centavos, Competencia, DataCivil } from '../../../shared-kernel';
+
+export type TipoLancamento = 'DESPESA' | 'RECEITA' | 'ESTORNO' | 'APORTE_RESERVA';
+
+/** RN-LAN-01: receita e estorno entram; despesa e aporte à reserva saem. */
+export function efeito(t: TipoLancamento): 'SAIDA' | 'ENTRADA' {
+  return t === 'RECEITA' || t === 'ESTORNO' ? 'ENTRADA' : 'SAIDA';
+}
+
+export interface DadosLancamento {
+  tipo: TipoLancamento;
+  data: DataCivil;
+  competencia: Competencia;
+  competenciaManual: boolean;
+  estabelecimento: string;
+  estabelecimentoNormalizado: string;
+  observacao: string | null;
+  valor: Centavos;
+  meioPagamentoId: number;
+  responsavelId: number;
+  categoriaId: number | null;
+  pagoComReserva: boolean;
+  aConfirmar: boolean;
+  conferido: boolean;
+  conferidoEm: Date | null;
+  parcelamentoId: number | null;
+}
+
+export interface Lancamento extends DadosLancamento {
+  id: number;
+  criadoEm: Date;
+}
+
+export type LancamentoVisao = Lancamento & {
+  meioNome: string;
+  responsavelNome: string;
+  responsavelTitular: boolean;
+  categoriaNome: string | null;
+  categoriaGrupo: string | null;
+};
+
+export interface EntradaLancamento {
+  tipo: TipoLancamento;
+  valor: Centavos;
+  data: DataCivil;
+  estabelecimento: string;
+  observacao: string | null;
+  meioPagamentoId: number;
+  responsavelId: number;
+  categoriaId: number | null;
+  pagoComReserva: boolean;
+  /** `AAAA-MM` informada pelo usuário; `null` = automática. */
+  competencia: string | null;
+}
+
+export interface MeioParaCompetencia {
+  tipo: string;
+  diaFechamento: number | null;
+}
