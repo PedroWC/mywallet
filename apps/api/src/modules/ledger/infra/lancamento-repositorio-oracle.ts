@@ -1,6 +1,6 @@
 import oracledb from 'oracledb';
 import type { Conexao } from '../../../infra/oracle/conexao';
-import { ehViolacaoUnica } from '../../../infra/oracle/erros-oracle';
+import { ehViolacaoDoIndice } from '../../../infra/oracle/erros-oracle';
 import { type Centavos, Competencia, type DataCivil, deDecimalOracle } from '../../../shared-kernel';
 import type { FiltroLancamentos } from '../domain/filtro';
 import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from '../domain/lancamento';
@@ -139,8 +139,8 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
         ...bindsDeDados(d),
         usuarioId: this.usuarioId,
         parcelamentoId: d.parcelamentoId,
-        // ck_lanc_parcela exige parcela_numero junto de parcelamento_id.
-        parcelaNumero: d.parcelamentoId === null ? null : (d.parcelaNumero ?? 1),
+        // O domínio garante o par parcelamento/número; ck_lanc_parcela recusa o resto.
+        parcelaNumero: d.parcelaNumero,
         recorrenciaId: d.recorrenciaId,
         importacaoId: d.importacaoId,
         chaveImportacao: d.chaveImportacao,
@@ -184,10 +184,11 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
 
   async inserirSeAusente(d: DadosLancamento): Promise<number | null> {
     // O Oracle desfaz só a instrução que violou ux_lanc_recorrencia_comp; a transação segue.
+    // Outras violações (ux_lanc_parcela, ux_lanc_chave_importacao) são erro de verdade e sobem.
     try {
       return await this.inserir(d);
     } catch (e) {
-      if (ehViolacaoUnica(e)) return null;
+      if (ehViolacaoDoIndice(e, 'UX_LANC_RECORRENCIA_COMP')) return null;
       throw e;
     }
   }
@@ -219,16 +220,19 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
   }
 
   async excluirVarios(ids: number[]): Promise<void> {
-    if (ids.length === 0) return;
-    const binds: Record<string, number> = { usuarioId: this.usuarioId };
-    const nomes = ids.map((id, i) => {
-      binds[`id${i}`] = id;
-      return `:id${i}`;
-    });
-    await this.cx.execute(
-      `DELETE FROM lancamento WHERE usuario_id = :usuarioId AND id IN (${nomes.join(', ')})`,
-      binds,
-    );
+    // IN (...) aceita no máximo 1000 itens no Oracle: apaga em blocos.
+    for (let i = 0; i < ids.length; i += 1000) {
+      const bloco = ids.slice(i, i + 1000);
+      const binds: Record<string, number> = { usuarioId: this.usuarioId };
+      const nomes = bloco.map((id, j) => {
+        binds[`id${j}`] = id;
+        return `:id${j}`;
+      });
+      await this.cx.execute(
+        `DELETE FROM lancamento WHERE usuario_id = :usuarioId AND id IN (${nomes.join(', ')})`,
+        binds,
+      );
+    }
   }
 
   async daParcelamento(parcelamentoId: number): Promise<LancamentoVisao[]> {

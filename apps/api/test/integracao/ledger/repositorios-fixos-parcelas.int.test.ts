@@ -154,6 +154,14 @@ describe('recorrências (RF-REC, RN-REC)', () => {
     expect(typeof v.outra).toBe('number');
   });
 
+  test('inserirSeAusente não absorve violação de ux_lanc_parcela (relança)', async () => {
+    const { u, c } = await cenario();
+    const pid = await uow(u.id, (r) => r.parcelamentos.criar(parcelamento(c)));
+    const dup = lanc(c, { parcelamentoId: pid, parcelaNumero: 2, meioPagamentoId: c.creditoId });
+    await uow(u.id, (r) => r.lancamentos.inserir(dup));
+    await expect(uow(u.id, (r) => r.lancamentos.inserirSeAusente(dup))).rejects.toThrow(/UX_LANC_PARCELA/i);
+  });
+
   test('aplicaveis ignora pausada, encerrada antes e iniciada depois; ordenado por id', async () => {
     const { u, c } = await cenario();
     const ativa = await uow(u.id, (r) => r.recorrencias.criar(recorrencia(c)));
@@ -177,7 +185,7 @@ describe('recorrências (RF-REC, RN-REC)', () => {
     expect(todas.find((x) => x.id === ativa)?.meioNome).toBe('Conta própria');
   });
 
-  test('geradas e valoresAnteriores (valor editado do mês anterior; mês mais antigo quando falta)', async () => {
+  test('geradas lista as recorrências do mês; valoresAnteriores usa o valor editado de 2026-12 e, sem ele, o mês mais antigo existente', async () => {
     const { u, c } = await cenario();
     const r1 = await uow(u.id, (r) => r.recorrencias.criar(recorrencia(c, { valorVariavel: true })));
     const r2 = await uow(u.id, (r) =>
