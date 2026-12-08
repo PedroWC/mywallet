@@ -35,6 +35,7 @@ services:
       APP_URL: ${APP_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TZ: ${TZ:-America/Campo_Grande}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

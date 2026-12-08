@@ -1,13 +1,29 @@
 import { z } from 'zod';
 
-const esquema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  DATABASE_URL: z.string().min(1),
-  APP_URL: z.string().min(1).default('http://localhost:5173'),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
-  TZ: z.string().min(1).default('America/Campo_Grande'),
-});
+const textoOpcional = z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional());
+
+const esquema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    DATABASE_URL: z.string().min(1),
+    APP_URL: z.string().min(1).default('http://localhost:5173'),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    TZ: z.string().min(1).default('America/Campo_Grande'),
+    JWT_SECRET: z.string().min(32),
+    SMTP_HOST: textoOpcional,
+    SMTP_PORT: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.coerce.number().int().min(1).max(65535).default(587),
+    ),
+    SMTP_USER: textoOpcional,
+    SMTP_PASS: textoOpcional,
+    SMTP_FROM: textoOpcional,
+  })
+  .refine((e) => e.SMTP_HOST === undefined || e.SMTP_FROM !== undefined, {
+    path: ['SMTP_FROM'],
+    message: 'SMTP_FROM é obrigatória quando SMTP_HOST está definido',
+  });
 
 export type Ambiente = z.infer<typeof esquema>;
 

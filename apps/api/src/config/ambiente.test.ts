@@ -3,7 +3,7 @@ import { carregarAmbiente } from './ambiente';
 
 describe('carregarAmbiente', () => {
   test('aplica padrões', () => {
-    const a = carregarAmbiente({ DATABASE_URL: 'oracle://u:p@h:1521/S' });
+    const a = carregarAmbiente({ DATABASE_URL: 'oracle://u:p@h:1521/S', JWT_SECRET: 'x'.repeat(32) });
     expect(a.PORT).toBe(3000);
     expect(a.LOG_LEVEL).toBe('info');
     expect(a.TZ).toBe('America/Campo_Grande');
@@ -18,11 +18,42 @@ describe('carregarAmbiente', () => {
   test('não imprime valores inválidos', () => {
     let mensagem = '';
     try {
-      carregarAmbiente({ DATABASE_URL: 'oracle://u:segredo@h/S', PORT: 'x' });
+      carregarAmbiente({ DATABASE_URL: 'oracle://u:segredo@h/S', JWT_SECRET: 'x'.repeat(32), PORT: 'x' });
     } catch (e) {
       mensagem = (e as Error).message;
     }
     expect(mensagem).toContain('PORT');
     expect(mensagem).not.toContain('segredo');
+  });
+});
+
+describe('carregarAmbiente: JWT e SMTP', () => {
+  const base = { DATABASE_URL: 'oracle://u:p@h:1521/S', JWT_SECRET: 'x'.repeat(32) };
+
+  test('JWT_SECRET com 31 caracteres lança sem vazar o valor', () => {
+    let mensagem = '';
+    try {
+      carregarAmbiente({ ...base, JWT_SECRET: 'x'.repeat(31) });
+    } catch (e) {
+      mensagem = (e as Error).message;
+    }
+    expect(mensagem).toContain('JWT_SECRET');
+    expect(mensagem).not.toContain('xxxx');
+  });
+
+  test('JWT_SECRET com 32 caracteres passa e SMTP_PORT padrão é 587', () => {
+    const a = carregarAmbiente(base);
+    expect(a.JWT_SECRET).toBe('x'.repeat(32));
+    expect(a.SMTP_PORT).toBe(587);
+  });
+
+  test('string vazia vira undefined', () => {
+    const a = carregarAmbiente({ ...base, SMTP_HOST: '', SMTP_USER: '' });
+    expect(a.SMTP_HOST).toBeUndefined();
+    expect(a.SMTP_USER).toBeUndefined();
+  });
+
+  test('SMTP_HOST sem SMTP_FROM lança citando SMTP_FROM', () => {
+    expect(() => carregarAmbiente({ ...base, SMTP_HOST: 'smtp.x' })).toThrow(/SMTP_FROM/);
   });
 });
