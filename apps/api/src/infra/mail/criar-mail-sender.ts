@@ -13,6 +13,8 @@ export function opcoesSmtp(amb: Ambiente): SMTPTransport.Options {
     port: amb.SMTP_PORT,
     secure,
     connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
     ...(amb.SMTP_USER
       ? { auth: { user: amb.SMTP_USER, pass: amb.SMTP_PASS ?? '' }, ...(secure ? {} : { requireTLS: true }) }
       : {}),

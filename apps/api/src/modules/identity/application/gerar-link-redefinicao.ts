@@ -4,7 +4,7 @@ import type { ContextoExecucao } from '../../../application/contexto';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { VALIDADE_REDEFINICAO_MS } from '../domain/convite';
 import { contaSuspensa } from '../domain/erros';
-import { CasoDeUsoIdentity } from './deps';
+import { CasoDeUsoIdentity, desfechoComTeto, TETO_ENVIO_EMAIL_MS } from './deps';
 import { emailRedefinicao } from './mensagens-email';
 
 type Entrada = { usuarioId: number };
@@ -72,6 +72,8 @@ export class GerarLinkRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, 
     const r = await super.rodar(entrada, ctx);
     if (!r.ok) return r;
     const envio = this.envios.get(r.valor);
-    return ok(envio ? { ...r.valor, emailEnviado: await envio } : r.valor);
+    if (!envio) return ok(r.valor);
+    const teto = this.deps.tetoEnvioEmailMs ?? TETO_ENVIO_EMAIL_MS;
+    return ok({ ...r.valor, emailEnviado: await desfechoComTeto(envio, teto) });
   }
 }

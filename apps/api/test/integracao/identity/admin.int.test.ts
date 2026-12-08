@@ -12,7 +12,14 @@ import { ListarUsuarios } from '../../../src/modules/identity/application/listar
 import { RedefinirSenha } from '../../../src/modules/identity/application/redefinir-senha';
 import { RenovarSessao } from '../../../src/modules/identity/application/renovar-sessao';
 import type { Result } from '../../../src/shared-kernel';
-import { casoDeUso, ctxAnonimo, ctxDe, MailFalso, montarDepsDeTeste } from '../../support/identity';
+import {
+  casoDeUso,
+  ctxAnonimo,
+  ctxDe,
+  MailFalso,
+  MailTravado,
+  montarDepsDeTeste,
+} from '../../support/identity';
 import { obterOracleDeTeste } from '../../support/oracle';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
@@ -225,6 +232,19 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     expect(codigo(await m.auditoria.rodar({ pagina: 0, tamanho: 10 }, m.ctxAdmin))).toBe(
       'PAGINACAO_INVALIDA',
     );
+  });
+
+  test('I-2: SMTP que não responde estoura o teto; o link volta com emailEnviado false', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool);
+    const deps = montarDepsDeTeste(m.pool, m.relogio, { mail: new MailTravado(), tetoEnvioEmailMs: 50 });
+    const inicio = performance.now();
+    const r = valor(
+      await casoDeUso(GerarLinkRedefinicao, m.pool, deps).rodar({ usuarioId: u.id }, m.ctxAdmin),
+    );
+    expect(r.emailEnviado).toBe(false);
+    expect(r.link.startsWith('http://app.teste/redefinir-senha/')).toBe(true);
+    expect(performance.now() - inicio).toBeLessThan(10_000);
   });
 
   test('RF-USR-05: link do admin vale 1 h, é aceito pela redefinição e o e-mail sai após o commit', async () => {

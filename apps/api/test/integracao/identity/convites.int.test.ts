@@ -12,7 +12,14 @@ import { RevogarConvite } from '../../../src/modules/identity/application/revoga
 import type { MailSender } from '../../../src/modules/identity/domain/portas';
 import { TokensOpacos } from '../../../src/modules/identity/infra/tokens-opacos';
 import type { Result } from '../../../src/shared-kernel';
-import { casoDeUso, ctxAnonimo, ctxDe, MailFalso, montarDepsDeTeste } from '../../support/identity';
+import {
+  casoDeUso,
+  ctxAnonimo,
+  ctxDe,
+  MailFalso,
+  MailTravado,
+  montarDepsDeTeste,
+} from '../../support/identity';
 import { obterOracleDeTeste } from '../../support/oracle';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
@@ -52,11 +59,14 @@ const codigo = (r: Result<unknown>) => (r.ok ? null : r.erro.code);
 const tokenDoLink = (link: string) => link.split('/').at(-1) ?? '';
 const emailUnico = () => `c-${crypto.randomUUID().slice(0, 8)}@exemplo.com`;
 
-async function montar(opcoes: { mail?: MailSender } = {}) {
+async function montar(opcoes: { mail?: MailSender; tetoEnvioEmailMs?: number } = {}) {
   const { pool } = await obterOracleDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
   const mail = new MailFalso();
-  const deps = montarDepsDeTeste(pool, relogio, { mail: opcoes.mail ?? mail });
+  const deps = montarDepsDeTeste(pool, relogio, {
+    mail: opcoes.mail ?? mail,
+    ...(opcoes.tetoEnvioEmailMs === undefined ? {} : { tetoEnvioEmailMs: opcoes.tetoEnvioEmailMs }),
+  });
   const admin = await criarUsuarioDeTeste(pool, { papel: 'ADMIN' });
   const ctxAdmin = ctxDe(admin);
   const criar = casoDeUso(CriarConvite, pool, deps);
@@ -136,6 +146,20 @@ describe('Convites (HU-03)', () => {
     expect(b.emailEnviado).toBe(false);
     expect(b.link).toContain('/convite/');
     expect(await comFalha.status(b.convite.id)).toBe('PENDENTE');
+  });
+
+  test('I-2: SMTP que não responde estoura o teto e responde emailEnviado false', async () => {
+    const t = await montar({ mail: new MailTravado(), tetoEnvioEmailMs: 50 });
+    const inicio = performance.now();
+    const criado = valor(await t.criar(emailUnico()));
+    expect(criado.emailEnviado).toBe(false);
+    expect(criado.link).toContain('/convite/');
+    expect(await t.status(criado.convite.id)).toBe('PENDENTE');
+    const reemitido = valor(
+      await t.reemitir.rodar({ conviteId: criado.convite.id, validadeDias: 7 }, t.ctxAdmin),
+    );
+    expect(reemitido.emailEnviado).toBe(false);
+    expect(performance.now() - inicio).toBeLessThan(10_000);
   });
 
   test('HU-03 #4: e-mail com conta ou com convite pendente é recusado', async () => {

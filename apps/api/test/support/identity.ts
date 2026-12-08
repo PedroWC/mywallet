@@ -25,13 +25,23 @@ export class MailFalso implements MailSender {
   }
 }
 
+/** SMTP que aceita a conexão e nunca responde. */
+export class MailTravado implements MailSender {
+  disponivel = true;
+
+  enviar(): Promise<void> {
+    return new Promise<void>(() => {});
+  }
+}
+
 export function montarDepsDeTeste(
   _pool: Pool,
   relogio: Relogio,
-  opcoes: { mail?: MailSender; log?: DepsIdentity<Conexao>['log'] } = {},
+  opcoes: { mail?: MailSender; log?: DepsIdentity<Conexao>['log']; tetoEnvioEmailMs?: number } = {},
 ): DepsIdentity<Conexao> {
   return {
     ...(opcoes.log ? { log: opcoes.log } : {}),
+    ...(opcoes.tetoEnvioEmailMs === undefined ? {} : { tetoEnvioEmailMs: opcoes.tetoEnvioEmailMs }),
     repos: criarRepositoriosOracle,
     relogio,
     hasher: new HasherArgon2(),

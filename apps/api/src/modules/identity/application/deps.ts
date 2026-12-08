@@ -16,6 +16,27 @@ export interface DepsIdentity<Cx> {
   appUrl: string;
   /** Avisos operacionais (a composição passa o pino). Nunca recebe link, token ou e-mail. */
   log?: { aviso(mensagem: string, extra?: Record<string, unknown>): void };
+  /** Quanto a resposta espera o desfecho do e-mail (padrão `TETO_ENVIO_EMAIL_MS`). */
+  tetoEnvioEmailMs?: number;
+}
+
+/** Teto de espera pelo desfecho do envio quando a resposta informa `emailEnviado`. */
+export const TETO_ENVIO_EMAIL_MS = 15_000;
+
+/**
+ * Desfecho do envio ou `false` se estourar o teto. O envio segue em segundo plano; uma falha
+ * posterior só vai ao log (via `aposCommit`).
+ */
+export async function desfechoComTeto(envio: Promise<boolean>, tetoMs: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const estouro = new Promise<boolean>((r) => {
+    timer = setTimeout(() => r(false), tetoMs);
+  });
+  try {
+    return await Promise.race([envio, estouro]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Rótulo do aviso registrado se um efeito pós-commit falhar; `extra` sem dados sensíveis. */

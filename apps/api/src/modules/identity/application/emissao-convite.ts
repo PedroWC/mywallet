@@ -2,7 +2,7 @@ import type { ContextoExecucao } from '../../../application/contexto';
 import { ok, type Result } from '../../../shared-kernel';
 import { type Convite, type StatusConvite, statusDoConvite } from '../domain/convite';
 import type { Papel } from '../domain/usuario';
-import { CasoDeUsoIdentity } from './deps';
+import { CasoDeUsoIdentity, desfechoComTeto, TETO_ENVIO_EMAIL_MS } from './deps';
 import { emailConvite } from './mensagens-email';
 
 export interface ConviteResumo {
@@ -33,7 +33,8 @@ export function resumoDoConvite(c: Convite, agora: Date): ConviteResumo {
 
 /**
  * Base de `CriarConvite` e `ReemitirConvite`. O e-mail sai depois do commit (`aposCommit`);
- * `rodar` aguarda o desfecho do envio só para informar `emailEnviado` ao admin (UC-02 E2).
+ * `rodar` aguarda o desfecho do envio (até `TETO_ENVIO_EMAIL_MS`) só para informar
+ * `emailEnviado` ao admin (UC-02 E2).
  * Falha de envio nunca desfaz o convite.
  */
 export abstract class EmissorDeConvite<Entrada, Cx> extends CasoDeUsoIdentity<Entrada, ConviteEmitido, Cx> {
@@ -73,6 +74,8 @@ export abstract class EmissorDeConvite<Entrada, Cx> extends CasoDeUsoIdentity<En
     const r = await super.rodar(entrada, ctx);
     if (!r.ok) return r;
     const envio = this.envios.get(r.valor);
-    return ok(envio ? { ...r.valor, emailEnviado: await envio } : r.valor);
+    if (!envio) return ok(r.valor);
+    const teto = this.deps.tetoEnvioEmailMs ?? TETO_ENVIO_EMAIL_MS;
+    return ok({ ...r.valor, emailEnviado: await desfechoComTeto(envio, teto) });
   }
 }

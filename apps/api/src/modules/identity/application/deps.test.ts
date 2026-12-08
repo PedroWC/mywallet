@@ -3,7 +3,7 @@ import type { Auditor } from '../../../application/auditoria';
 import { permitirAnonimo } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
 import { ErroDeNegocio, falha, ok, type Result } from '../../../shared-kernel';
-import { CasoDeUsoIdentity, type DepsIdentity } from './deps';
+import { CasoDeUsoIdentity, type DepsIdentity, desfechoComTeto, TETO_ENVIO_EMAIL_MS } from './deps';
 
 type Cx = { id: string };
 const ctx: ContextoExecucao = { usuarioId: null, papel: null, requestId: 'r' };
@@ -113,5 +113,22 @@ describe('CasoDeUsoIdentity: efeitos pós-commit', () => {
     expect(b.ok).toBe(true);
     await aguardar();
     expect(chamados).toEqual(['ok']);
+  });
+});
+
+describe('desfechoComTeto (I-2: SMTP que não responde)', () => {
+  test('o teto padrão é de 15 s', () => {
+    expect(TETO_ENVIO_EMAIL_MS).toBe(15_000);
+  });
+
+  test('envio que termina antes do teto devolve o desfecho', async () => {
+    expect(await desfechoComTeto(Promise.resolve(true), 50)).toBe(true);
+    expect(await desfechoComTeto(Promise.resolve(false), 50)).toBe(false);
+  });
+
+  test('envio que nunca resolve vira false ao estourar o teto', async () => {
+    const inicio = performance.now();
+    expect(await desfechoComTeto(new Promise<boolean>(() => {}), 20)).toBe(false);
+    expect(performance.now() - inicio).toBeLessThan(1_000);
   });
 });

@@ -35,6 +35,13 @@ describe('e-mail', () => {
     expect(s).toBeInstanceOf(MailSenderSmtp);
   });
 
+  test('I-2: timeouts de conexão, saudação e socket', () => {
+    const o = opcoesSmtp({ ...amb, SMTP_HOST: 'smtp.x', SMTP_FROM: 'a@x' });
+    expect(o.connectionTimeout).toBe(10_000);
+    expect(o.greetingTimeout).toBe(10_000);
+    expect(o.socketTimeout).toBe(15_000);
+  });
+
   test('porta 587 com usuário exige STARTTLS; 465 usa TLS direto; sem usuário não exige', () => {
     const base = { ...amb, SMTP_HOST: 'smtp.x', SMTP_FROM: 'a@x' };
     const comUsuario = opcoesSmtp({ ...base, SMTP_PORT: 587, SMTP_USER: 'u', SMTP_PASS: 'p' });
