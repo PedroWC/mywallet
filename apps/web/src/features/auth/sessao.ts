@@ -4,14 +4,22 @@ import type { Fetcher } from '../../lib/fetcher';
 export type EstadoSessao =
   | { status: 'carregando' }
   | { status: 'anonimo' }
+  /** Bootstrap sem resposta conclusiva do refresh (rede, 429, 5xx): recuperável com nova tentativa. */
+  | { status: 'erro' }
   | { status: 'autenticado'; usuario: UsuarioSessaoDto; accessToken: string };
+
+/**
+ * `invalida`: o servidor recusou (401) e a sessão foi limpa. `indeterminada`: sem resposta
+ * conclusiva (rede, 429, 5xx); a sessão em memória é mantida.
+ */
+export type ResultadoRenovacao = 'renovada' | 'invalida' | 'indeterminada';
 
 export interface Sessao {
   obter(): EstadoSessao;
   assinar(fn: () => void): () => void;
   definir(s: SessaoDto): void;
   limpar(): void;
-  renovar(): Promise<boolean>;
+  renovar(): Promise<ResultadoRenovacao>;
   sair(): Promise<void>;
 }
 
@@ -19,11 +27,17 @@ export interface Sessao {
 export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () => void): Sessao {
   let estado: EstadoSessao = { status: 'carregando' };
   const ouvintes = new Set<() => void>();
-  let emVoo: Promise<boolean> | null = null;
+  let emVoo: Promise<ResultadoRenovacao> | null = null;
 
   function mudar(novo: EstadoSessao) {
     estado = novo;
     for (const fn of [...ouvintes]) fn();
+  }
+
+  /** Sem veredito do servidor: só o bootstrap sai de `carregando` (para o erro recuperável). */
+  function indeterminada(): ResultadoRenovacao {
+    if (estado.status === 'carregando') mudar({ status: 'erro' });
+    return 'indeterminada';
   }
 
   const sessao: Sessao = {
@@ -50,15 +64,15 @@ export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () =>
             method: 'POST',
             credentials: 'same-origin',
           });
-          if (!r.ok) {
+          if (r.status === 401) {
             sessao.limpar();
-            return false;
+            return 'invalida';
           }
+          if (!r.ok) return indeterminada();
           sessao.definir((await r.json()) as SessaoDto);
-          return true;
+          return 'renovada';
         } catch {
-          sessao.limpar();
-          return false;
+          return indeterminada();
         } finally {
           emVoo = null;
         }

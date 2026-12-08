@@ -111,8 +111,8 @@ describe('cliente api', () => {
       n++;
       throw new Error('sync');
     }) as never);
-    expect(await sessao.renovar()).toBe(false);
-    expect(await sessao.renovar()).toBe(false);
+    expect(await sessao.renovar()).toBe('indeterminada');
+    expect(await sessao.renovar()).toBe('indeterminada');
     expect(n).toBe(2);
   });
 
@@ -123,6 +123,16 @@ describe('cliente api', () => {
     sessao.limpar();
     await sessao.sair();
     expect(limpezas).toBe(2);
+  });
+
+  test('refresh indeterminado (503) não derruba a sessão e vira erro genérico', async () => {
+    const { api, sessao } = montar({
+      'GET /api/v1/eu': () => respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+      'POST /api/v1/auth/refresh': () => respostaProblema(503, 'ERRO_INTERNO', 'x'),
+    });
+    const erro = (await api.requisitar('/eu').catch((e) => e)) as ErroApi;
+    expect(erro).toMatchObject({ status: 0, code: 'ERRO_DE_REDE' });
+    expect(sessao.obter().status).toBe('autenticado');
   });
 
   test('problem+json vira ErroApi', async () => {

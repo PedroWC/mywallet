@@ -9,6 +9,8 @@ export const textos = {
   },
   sessao: {
     expirada: 'Sua sessão expirou. Entre de novo.',
+    naoVerificada: 'Não foi possível verificar sua sessão.',
+    tentarDeNovo: 'Tentar de novo',
   },
   paginas: {
     entrar: 'Entrar',

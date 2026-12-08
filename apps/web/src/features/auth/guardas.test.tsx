@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import {
   criarFetchFalso,
   renderizarComApp,
@@ -81,5 +81,29 @@ describe('bootstrap do ProvedorSessao', () => {
     renderizarComApp(undefined, { rota: '/mes', fetch: f.fetch });
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
     expect(f.chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
+  test('erro de rede no bootstrap mostra erro recuperável; "Tentar de novo" com sucesso entra', async () => {
+    let falhar = true;
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/refresh': () =>
+        falhar ? Promise.reject(new TypeError('offline')) : respostaJson(200, sessaoDto('USER', 't2')),
+    });
+    renderizarComApp(undefined, { rota: '/mes', fetch: f.fetch });
+    expect(await screen.findByText('Não foi possível verificar sua sessão.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Entrar' })).toBeNull();
+    falhar = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('heading', { name: 'Mês' })).toBeTruthy();
+    expect(f.chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(2);
+  });
+
+  test('429 no bootstrap também não manda ao login', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/refresh': () => respostaProblema(429, 'MUITAS_REQUISICOES', 'x'),
+    });
+    renderizarComApp(undefined, { rota: '/mes', fetch: f.fetch });
+    expect(await screen.findByText('Não foi possível verificar sua sessão.')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Entrar' })).toBeNull();
   });
 });

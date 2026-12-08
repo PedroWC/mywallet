@@ -28,7 +28,7 @@ export class ErroApi extends Error {
 
 interface SessaoDoCliente {
   obter(): { status: string; accessToken?: string };
-  renovar(): Promise<boolean>;
+  renovar(): Promise<'renovada' | 'invalida' | 'indeterminada'>;
 }
 
 export interface OpcoesRequisicao {
@@ -107,8 +107,10 @@ export function criarClienteApi(
       if (r.status === 401 && tentaRefresh) {
         // Se outra requisição já renovou enquanto esta estava em voo, só repete.
         const atual = tokenAtual();
-        const renovado = atual !== null && atual !== tokenEnviado ? true : await sessao.renovar();
-        if (!renovado) throw new ErroApi(401, CODIGOS.SESSAO_INVALIDA, textos.sessao.expirada);
+        const renovacao = atual !== null && atual !== tokenEnviado ? 'renovada' : await sessao.renovar();
+        if (renovacao === 'invalida') throw new ErroApi(401, CODIGOS.SESSAO_INVALIDA, textos.sessao.expirada);
+        // Rede, 429 ou 5xx no refresh: a sessão segue; a requisição falha como erro genérico.
+        if (renovacao === 'indeterminada') throw erroDeRede();
         r = await enviar(caminho, opcoes, tokenAtual());
       }
       return interpretar<T>(r);
