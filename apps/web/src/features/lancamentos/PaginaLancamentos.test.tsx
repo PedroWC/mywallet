@@ -197,4 +197,33 @@ describe('PaginaLancamentos (S-06)', () => {
     expect(await screen.findByText('Comper')).toBeTruthy();
     await ocioso();
   });
+
+  test('ao trocar o mês, o total e os itens antigos somem enquanto carrega', async () => {
+    let liberar: () => void = () => {};
+    const f = abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': async (req) => {
+        if (new URL(req.url).searchParams.get('competencia') === '2026-11') {
+          await new Promise<void>((r) => {
+            liberar = r;
+          });
+          return respostaJson(
+            200,
+            pagina([lancamento({ id: 50, estabelecimento: 'Novembro' })], {
+              totais: { saidas: 100, entradas: 0, liquido: 100 },
+            }),
+          );
+        }
+        return LISTA();
+      },
+    });
+    expect(await screen.findByText('R$ 1.240,50')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await waitFor(() => expect(listagens(f).some((p) => p.get('competencia') === '2026-11')).toBe(true));
+    expect(screen.queryByText('R$ 1.240,50')).toBeNull();
+    expect(screen.queryByText('Comper')).toBeNull();
+    liberar();
+    expect(await screen.findByText('Novembro')).toBeTruthy();
+    expect(screen.getByText('R$ 1,00')).toBeTruthy();
+    await ocioso();
+  });
 });

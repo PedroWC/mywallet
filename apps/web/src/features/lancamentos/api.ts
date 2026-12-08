@@ -155,6 +155,5 @@ export function useLancamentos(filtro: FiltroLancamentos, habilitado = true) {
     getNextPageParam: (ultima) =>
       ultima.pagina * ultima.tamanho < ultima.total ? ultima.pagina + 1 : undefined,
     enabled: habilitado,
-    placeholderData: keepPreviousData,
   });
 }
