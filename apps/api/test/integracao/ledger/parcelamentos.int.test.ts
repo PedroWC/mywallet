@@ -1,0 +1,283 @@
+import { describe, expect, test } from 'bun:test';
+import type {
+  LancamentoDto,
+  ParcelamentoDetalheDto,
+  ParcelamentoDto,
+  ParcelasAVencerDto,
+  PreviaParcelamentoDto,
+} from '@extrato/shared';
+import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { CriarParcelamento } from '../../../src/modules/ledger/application/criar-parcelamento';
+import type { DepsLedger } from '../../../src/modules/ledger/application/deps';
+import { FaturaFechadaSempreAberta } from '../../../src/modules/ledger/domain/portas';
+import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
+import { sha256Hex } from '../../../src/modules/ledger/infra/sha256';
+import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { inserirLancamentoDireto } from '../../support/lancamentos';
+import { montarLedger } from '../../support/ledger-http';
+import { consultar } from '../../support/oracle';
+
+const corpo = async <T>(res: Response) => (await res.json()) as T;
+type Ledger = Awaited<ReturnType<typeof montarLedger>>;
+
+/** Relógio em 2026-08-15 (competência atual 2026-08). */
+async function montar() {
+  const l = await montarLedger();
+  l.relogio.definir('2026-08-15T15:00:00Z');
+  return l;
+}
+
+const entrada = (l: Ledger, extra: Record<string, unknown> = {}) => ({
+  estabelecimento: 'Geladeira',
+  valorParcela: 11247,
+  totalParcelas: 4,
+  dataCompra: '2026-06-25',
+  meioPagamentoId: l.credito,
+  responsavelId: l.titular,
+  ...extra,
+});
+
+const criar = async (l: Ledger, extra: Record<string, unknown> = {}) =>
+  corpo<ParcelamentoDetalheDto>(await l.pedir('POST', '/parcelamentos', entrada(l, extra)));
+
+const contarParcelas = (l: Ledger) =>
+  l.contar('SELECT COUNT(*) AS n FROM lancamento WHERE usuario_id = :u AND parcelamento_id IS NOT NULL', {
+    u: l.u.id,
+  });
+
+describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
+  test('HU-15 #1: prévia (11247 x 4) não grava; POST cria 4 parcelas numeradas', async () => {
+    const l = await montar();
+    const res = await l.pedir('POST', '/parcelamentos/previa', entrada(l));
+    expect(res.status).toBe(200);
+    const previa = await corpo<PreviaParcelamentoDto>(res);
+    expect(previa.valorTotal).toBe(44988);
+    expect(previa.primeiraCompetencia).toBe('2026-07');
+    expect(previa.parcelas.map((p) => p.competencia)).toEqual(['2026-07', '2026-08', '2026-09', '2026-10']);
+    expect(await contarParcelas(l)).toBe(0);
+    expect(
+      await l.contar('SELECT COUNT(*) AS n FROM parcelamento WHERE usuario_id = :u', { u: l.u.id }),
+    ).toBe(0);
+
+    const post = await l.pedir('POST', '/parcelamentos', entrada(l));
+    expect(post.status).toBe(201);
+    const d = await corpo<ParcelamentoDetalheDto>(post);
+    expect(d.valorTotal).toBe(44988);
+    expect(d.parcelas.map((p) => p.parcela)).toEqual(
+      [1, 2, 3, 4].map((numero) => ({
+        parcelamentoId: d.id,
+        numero,
+        total: 4,
+      })),
+    );
+    expect(d.cancelado).toBe(false);
+  });
+
+  test('HU-15 #2: a parcela 4/4 aparece em 2026-10', async () => {
+    const l = await montar();
+    const d = await criar(l);
+    const { itens } = await corpo<{ itens: LancamentoDto[] }>(
+      await l.pedir('GET', '/lancamentos?competencia=2026-10'),
+    );
+    expect(itens.map((i) => i.parcela)).toEqual([{ parcelamentoId: d.id, numero: 4, total: 4 }]);
+  });
+
+  test('HU-15 #3 / Review Focus 5: cancelar remove só a futura não conferida; 2º cancelamento é 409', async () => {
+    const l = await montar();
+    const d = await criar(l);
+    await consultar(
+      l.pool,
+      'UPDATE lancamento SET conferido = 1 WHERE parcelamento_id = :id AND parcela_numero = 3',
+      {
+        id: d.id,
+      },
+    );
+    const res = await l.pedir('POST', `/parcelamentos/${d.id}/cancelar`);
+    expect(res.status).toBe(200);
+    const c = await corpo<ParcelamentoDetalheDto>(res);
+    expect(c.cancelado).toBe(true);
+    expect(c.parcelas.map((p) => p.competencia)).toEqual(['2026-07', '2026-08', '2026-09']);
+    const de = await l.pedir('POST', `/parcelamentos/${d.id}/cancelar`);
+    expect(de.status).toBe(409);
+    expect((await corpo<{ code: string }>(de)).code).toBe('PARCELAMENTO_CANCELADO');
+    const lista = await corpo<{ itens: ParcelamentoDto[] }>(await l.pedir('GET', '/parcelamentos'));
+    expect(lista.itens.map((i) => [i.id, i.cancelado])).toEqual([[d.id, true]]);
+  });
+
+  test('HU-15 #4: PUT altera só a parcela futura não conferida e a linha do parcelamento', async () => {
+    const l = await montar();
+    const d = await criar(l);
+    await consultar(
+      l.pool,
+      'UPDATE lancamento SET conferido = 1 WHERE parcelamento_id = :id AND parcela_numero = 3',
+      {
+        id: d.id,
+      },
+    );
+    const res = await l.pedir('PUT', `/parcelamentos/${d.id}`, {
+      valorParcela: 12000,
+      responsavelId: l.titular,
+      categoriaId: l.mercado,
+    });
+    expect(res.status).toBe(200);
+    const u = await corpo<ParcelamentoDetalheDto>(res);
+    expect(u.valorParcela).toBe(12000);
+    expect(u.parcelas.map((p) => p.valor)).toEqual([11247, 11247, 11247, 12000]);
+    expect(u.parcelas.map((p) => p.categoria?.id ?? null)).toEqual([null, null, null, l.mercado]);
+    expect(u.parcelasRestantes).toBe(3);
+    expect(u.valorRestante).toBe(11247 * 2 + 12000);
+
+    await l.pedir('POST', `/parcelamentos/${d.id}/cancelar`);
+    const dep = await l.pedir('PUT', `/parcelamentos/${d.id}`, {
+      valorParcela: 1,
+      responsavelId: l.titular,
+      categoriaId: null,
+    });
+    expect(dep.status).toBe(409);
+    expect((await corpo<{ code: string }>(dep)).code).toBe('PARCELAMENTO_CANCELADO');
+  });
+
+  test('fatura fechada: PUT e cancelar não tocam parcela em fatura fechada (RN-LAN-09)', async () => {
+    const l = await montarLedger({
+      faturaFechada: (cx, usuarioId) => ({
+        emFaturaFechada: async (id: number) => {
+          const r = await cx.execute<{ N: number }>(
+            `SELECT COUNT(*) AS n FROM lancamento WHERE id = :id AND usuario_id = :u AND parcela_numero = 3`,
+            { id, u: usuarioId },
+          );
+          return (r.rows?.[0]?.N ?? 0) > 0;
+        },
+      }),
+    });
+    l.relogio.definir('2026-08-15T15:00:00Z');
+    const d = await criar(l);
+    await l.pedir('PUT', `/parcelamentos/${d.id}`, {
+      valorParcela: 12000,
+      responsavelId: l.titular,
+      categoriaId: null,
+    });
+    const c = await corpo<ParcelamentoDetalheDto>(await l.pedir('POST', `/parcelamentos/${d.id}/cancelar`));
+    expect(c.parcelas.map((p) => [p.parcela?.numero, p.valor])).toEqual([
+      [1, 11247],
+      [2, 11247],
+      [3, 11247],
+    ]);
+  });
+
+  test('RF-PAR-04: a-vencer agrega por competência (atual inclusive) e vem antes de /:id', async () => {
+    const l = await montar();
+    await criar(l);
+    await criar(l, { estabelecimento: 'TV', valorParcela: 5000, totalParcelas: 3, dataCompra: '2026-08-01' });
+    const res = await l.pedir('GET', '/parcelamentos/a-vencer');
+    expect(res.status).toBe(200);
+    const itens = ['2026-08', '2026-09', '2026-10'].map((competencia) => ({
+      competencia,
+      quantidade: 2,
+      total: 11247 + 5000,
+    }));
+    expect((await corpo<ParcelasAVencerDto>(res)).itens).toEqual(itens);
+  });
+
+  test('GET /parcelamentos e /:id: lista, detalhe e total', async () => {
+    const l = await montar();
+    const d = await criar(l);
+    const lista = await corpo<{ itens: ParcelamentoDto[] }>(await l.pedir('GET', '/parcelamentos'));
+    expect(lista.itens).toHaveLength(1);
+    expect(lista.itens[0]).toMatchObject({
+      id: d.id,
+      valorTotal: 44988,
+      parcelasRestantes: 3,
+      cancelado: false,
+    });
+    const det = await corpo<ParcelamentoDetalheDto>(await l.pedir('GET', `/parcelamentos/${d.id}`));
+    expect(det.parcelas).toHaveLength(4);
+    expect((await l.pedir('GET', '/parcelamentos/abc')).status).toBe(404);
+  });
+
+  test('UC-08 E1: 121 parcelas é 400 com a mensagem do schema', async () => {
+    const l = await montar();
+    const res = await l.pedir('POST', '/parcelamentos', entrada(l, { totalParcelas: 121 }));
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(await res.json())).toContain('Use de 2 a 120 parcelas.');
+  });
+
+  test('RN-CAD-05 / RN-ISO-02: meio inativo é 422 e categoria de outro usuário é 404', async () => {
+    const l = await montar();
+    const b = await l.novoUsuario('Bruno Parcelas');
+    const alheia = await l.pedir('POST', '/parcelamentos', entrada(l, { categoriaId: b.mercado }));
+    expect(alheia.status).toBe(404);
+    await l.pedir('POST', `/meios-pagamento/${l.credito}/inativar`);
+    expect((await l.pedir('POST', '/parcelamentos', entrada(l))).status).toBe(422);
+    expect((await l.pedir('POST', '/parcelamentos/previa', entrada(l))).status).toBe(422);
+  });
+
+  test('RNF-20: falha na 3ª parcela desfaz parcelamento e parcelas', async () => {
+    const l = await montar();
+    const uow = new UnitOfWorkOracle(l.pool);
+    const deps: DepsLedger<Parameters<typeof criarRepositoriosLedger>[0]> = {
+      repos: (cx, usuarioId) => {
+        const repos = criarRepositoriosLedger(cx, usuarioId);
+        let chamadas = 0;
+        const original = repos.lancamentos.inserir.bind(repos.lancamentos);
+        repos.lancamentos.inserir = async (d) => {
+          if (++chamadas === 3) throw new Error('falha simulada');
+          return original(d);
+        };
+        return repos;
+      },
+      cadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
+      faturaFechada: () => new FaturaFechadaSempreAberta(),
+      relogio: l.relogio,
+      sha256: sha256Hex,
+    };
+    await expect(
+      new CriarParcelamento(uow, deps).rodar(
+        {
+          estabelecimento: 'Geladeira',
+          valorParcela: 11247,
+          totalParcelas: 4,
+          dataCompra: '2026-06-25',
+          meioPagamentoId: l.credito,
+          responsavelId: l.titular,
+          categoriaId: null,
+          primeiraCompetencia: null,
+        },
+        { usuarioId: l.u.id, papel: 'USER', requestId: 'teste' },
+      ),
+    ).rejects.toThrow('falha simulada');
+    expect(await contarParcelas(l)).toBe(0);
+    expect(
+      await l.contar('SELECT COUNT(*) AS n FROM parcelamento WHERE usuario_id = :u', { u: l.u.id }),
+    ).toBe(0);
+  });
+});
+
+describe('PUT /lancamentos/:id/categoria (RF-LAN-14)', () => {
+  test('conferido segue conferido; categoria inativa é 422; categoria de outro usuário é 404 igual ao inexistente', async () => {
+    const l = await montar();
+    const id = await inserirLancamentoDireto(l.pool, l.u.id, {
+      meioId: l.contaPropria,
+      responsavelId: l.titular,
+      conferido: true,
+    });
+    const ok = await l.pedir('PUT', `/lancamentos/${id}/categoria`, { categoriaId: l.mercado });
+    expect(ok.status).toBe(200);
+    const dto = await corpo<LancamentoDto>(ok);
+    expect(dto.categoria?.id).toBe(l.mercado);
+    expect(dto.conferido).toBe(true);
+
+    await l.pedir('POST', `/categorias/${l.restaurantes}/inativar`);
+    const inativa = await l.pedir('PUT', `/lancamentos/${id}/categoria`, { categoriaId: l.restaurantes });
+    expect(inativa.status).toBe(422);
+    expect((await corpo<{ code: string }>(inativa)).code).toBe('CADASTRO_INATIVO');
+
+    const b = await l.novoUsuario('Bruno Categoria');
+    const alheia = await l.pedir('PUT', `/lancamentos/${id}/categoria`, { categoriaId: b.mercado });
+    const nada = await l.pedir('PUT', `/lancamentos/${id}/categoria`, { categoriaId: 999_999_999 });
+    expect(alheia.status).toBe(404);
+    const { request_id: _a, ...ca } = await corpo<Record<string, unknown>>(alheia);
+    const { request_id: _b, ...cn } = await corpo<Record<string, unknown>>(nada);
+    expect(ca).toEqual(cn);
+  });
+});

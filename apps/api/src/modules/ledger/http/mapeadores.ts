@@ -2,14 +2,22 @@ import type {
   GrupoOrcamento,
   LancamentoDto,
   PadroesLancamentoDto,
+  ParcelamentoDetalheDto,
+  ParcelamentoDto,
+  ParcelasAVencerDto,
   PreviaGeracaoDto,
+  PreviaParcelamentoDto,
   RecorrenciaDto,
   SugestaoEstabelecimentoDto,
 } from '@extrato/shared';
 import { ErroDeNegocio } from '../../../shared-kernel';
 import type { PadroesLancamento } from '../application/consultar-padroes';
+import type { DetalheParcelamento } from '../application/consultar-parcelamento';
+import type { ParcelasPorCompetencia } from '../application/parcelas-a-vencer';
 import type { SaidaPrevia } from '../application/previa-geracao-fixos';
+import type { PlanoParcelamento } from '../application/previa-parcelamento';
 import type { LancamentoVisao } from '../domain/lancamento';
+import type { ParcelamentoVisao } from '../domain/parcelamento';
 import { type RecorrenciaVisao, situacao } from '../domain/recorrencia';
 import type { SugestaoEstabelecimento } from '../domain/repositorios';
 
@@ -96,4 +104,52 @@ export const paraRecorrenciaDto = (r: RecorrenciaVisao): RecorrenciaDto => ({
 export const paraPreviaDto = (p: SaidaPrevia): PreviaGeracaoDto => ({
   competencia: p.competencia,
   itens: p.itens.map((i) => ({ ...i })),
+});
+
+export const paraParcelamentoDto = (p: ParcelamentoVisao): ParcelamentoDto => ({
+  id: p.id,
+  estabelecimento: p.estabelecimento,
+  valorParcela: p.valorParcela,
+  totalParcelas: p.totalParcelas,
+  valorTotal: p.valorParcela * p.totalParcelas,
+  dataCompra: p.dataCompra,
+  primeiraCompetencia: p.primeiraCompetencia.toString(),
+  meioPagamento: { id: p.meioPagamentoId, nome: p.meioNome },
+  responsavel: { id: p.responsavelId, nome: p.responsavelNome },
+  categoria:
+    p.categoriaId === null
+      ? null
+      : {
+          id: p.categoriaId,
+          nome: p.categoriaNome ?? '',
+          grupoOrcamento: p.categoriaGrupo as GrupoOrcamento | null,
+        },
+  cancelado: p.canceladoEm !== null,
+  parcelasRestantes: p.parcelasRestantes,
+  valorRestante: p.valorRestante,
+});
+
+export const paraParcelamentoDetalheDto = (d: DetalheParcelamento): ParcelamentoDetalheDto => ({
+  ...paraParcelamentoDto(d.parcelamento),
+  parcelas: d.parcelas.map((l) => paraLancamentoDto(l)),
+});
+
+export const paraPreviaParcelamentoDto = (p: PlanoParcelamento): PreviaParcelamentoDto => ({
+  primeiraCompetencia: p.parcelamento.primeiraCompetencia.toString(),
+  valorTotal: p.parcelamento.valorParcela * p.parcelamento.totalParcelas,
+  parcelas: p.parcelas.map((l) => ({
+    numero: l.parcelaNumero as number,
+    total: p.parcelamento.totalParcelas,
+    competencia: l.competencia.toString(),
+    data: l.data,
+    valor: l.valor,
+  })),
+});
+
+export const paraAVencerDto = (itens: ParcelasPorCompetencia): ParcelasAVencerDto => ({
+  itens: itens.map((i) => ({
+    competencia: i.competencia.toString(),
+    quantidade: i.quantidade,
+    total: i.total,
+  })),
 });

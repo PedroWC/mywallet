@@ -7,10 +7,15 @@ import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import { AlterarSituacaoRecorrencia } from './application/alterar-situacao-recorrencia';
 import { AtualizarLancamento } from './application/atualizar-lancamento';
+import { AtualizarParcelamento } from './application/atualizar-parcelamento';
 import { AtualizarRecorrencia } from './application/atualizar-recorrencia';
+import { CancelarParcelamento } from './application/cancelar-parcelamento';
+import { ClassificarLancamento } from './application/classificar-lancamento';
 import { ConsultarLancamento } from './application/consultar-lancamento';
 import { ConsultarPadroes } from './application/consultar-padroes';
+import { ConsultarParcelamento } from './application/consultar-parcelamento';
 import { CriarLancamento } from './application/criar-lancamento';
+import { CriarParcelamento } from './application/criar-parcelamento';
 import { CriarRecorrencia } from './application/criar-recorrencia';
 import type { DepsLedger } from './application/deps';
 import { EncerrarRecorrencia } from './application/encerrar-recorrencia';
@@ -18,11 +23,15 @@ import { ExcluirLancamento } from './application/excluir-lancamento';
 import { ExcluirRecorrencia } from './application/excluir-recorrencia';
 import { GerarFixos } from './application/gerar-fixos';
 import { ListarLancamentos } from './application/listar-lancamentos';
+import { ListarParcelamentos } from './application/listar-parcelamentos';
 import { ListarRecorrencias } from './application/listar-recorrencias';
+import { ParcelasAVencer } from './application/parcelas-a-vencer';
 import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
+import { PreviaParcelamento } from './application/previa-parcelamento';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
 import { type FaturaFechadaGateway, FaturaFechadaSempreAberta } from './domain/portas';
 import { rotasLedger } from './http/rotas';
+import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
 import { criarRepositoriosLedger } from './infra/repositorios-oracle';
 import { sha256Hex } from './infra/sha256';
@@ -56,6 +65,7 @@ export function criarModuloLedger(d: {
         listar: new ListarLancamentos(uow, deps),
         sugerir: new SugerirEstabelecimentos(uow, deps),
         padroes: new ConsultarPadroes(uow, deps),
+        classificar: new ClassificarLancamento(uow, deps),
       });
       rotasRecorrencias(v1, {
         autenticado,
@@ -67,6 +77,16 @@ export function criarModuloLedger(d: {
         excluir: new ExcluirRecorrencia(uow, deps),
         previa: new PreviaGeracaoFixos(uow, deps),
         gerar: new GerarFixos(uow, deps),
+      });
+      rotasParcelamentos(v1, {
+        autenticado,
+        previa: new PreviaParcelamento(uow, deps),
+        criar: new CriarParcelamento(uow, deps),
+        listar: new ListarParcelamentos(uow, deps),
+        aVencer: new ParcelasAVencer(uow, deps),
+        consultar: new ConsultarParcelamento(uow, deps),
+        atualizar: new AtualizarParcelamento(uow, deps),
+        cancelar: new CancelarParcelamento(uow, deps),
       });
     },
   };

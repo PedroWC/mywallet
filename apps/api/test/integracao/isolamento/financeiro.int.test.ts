@@ -174,6 +174,49 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     expect((await listar(app, a, '/lancamentos?competencia=2026-12')).itens).toEqual([]);
   });
 
+  test('parcelamentos: listas e a-vencer de B e ADMIN C vazias; B não usa categoria de A', async () => {
+    const { app, a, b, adminC } = await montar();
+    const recurso = RECURSOS_FINANCEIROS.find(
+      (r) => r.nome === 'parcelamento',
+    ) as (typeof RECURSOS_FINANCEIROS)[number];
+    const idA = await recurso.criar(app, a.token);
+    expect(ids((await listar(app, a, '/parcelamentos')).itens)).toContain(idA);
+    const aVencerA = await json<{ itens: unknown[] }>(
+      await pedirComo(app, a.token, { metodo: 'GET', caminho: '/parcelamentos/a-vencer' }),
+    );
+    expect(aVencerA.itens.length).toBeGreaterThan(0);
+    for (const u of [b, adminC]) {
+      expect((await listar(app, u, '/parcelamentos')).itens).toEqual([]);
+      expect((await listar(app, u, '/parcelamentos/a-vencer')).itens).toEqual([]);
+    }
+    const corpoCom = (u: UsuarioComToken, categoriaId: number) => ({
+      estabelecimento: 'X',
+      valorParcela: 100,
+      totalParcelas: 2,
+      dataCompra: '2026-12-01',
+      meioPagamentoId: u.meio,
+      responsavelId: u.titular,
+      categoriaId,
+    });
+    for (const u of [b, adminC]) {
+      for (const caminho of ['/parcelamentos', '/parcelamentos/previa']) {
+        const alheio = await pedirComo(app, u.token, {
+          metodo: 'POST',
+          caminho,
+          corpo: corpoCom(u, a.categoria),
+        });
+        const nada = await pedirComo(app, u.token, {
+          metodo: 'POST',
+          caminho,
+          corpo: corpoCom(u, 999_999_999),
+        });
+        expect(alheio.status, caminho).toBe(404);
+        expect(await corpoDoProblema(alheio), caminho).toEqual(await corpoDoProblema(nada));
+      }
+      expect((await listar(app, u, '/parcelamentos')).itens).toEqual([]);
+    }
+  });
+
   test('Idempotency-Key igual em A e B gera dois lançamentos, sem 409', async () => {
     const { app, a, b } = await montar();
     const chave = { 'Idempotency-Key': `chave-${crypto.randomUUID()}` };

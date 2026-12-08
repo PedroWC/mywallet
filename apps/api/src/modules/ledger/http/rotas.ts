@@ -1,4 +1,5 @@
 import {
+  classificarLancamentoSchema,
   excluirLancamentoQuerySchema,
   filtroLancamentosSchema,
   lancamentoAtualizacaoSchema,
@@ -33,6 +34,7 @@ export type DepsRotasLedger = {
   listar: Caso<EntradaListarLancamentos, SaidaListarLancamentos>;
   sugerir: Caso<{ prefixo: string }, SugestaoEstabelecimento[]>;
   padroes: Caso<Record<string, never>, PadroesLancamento>;
+  classificar: Caso<{ id: number; categoriaId: number }, LancamentoDetalhado>;
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
@@ -112,6 +114,20 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     async (c) => {
       const r = await d.atualizar.rodar(
         { id: c.req.valid('param').id, dados: c.req.valid('json') },
+        contextoDaRequisicao(c),
+      );
+      return responder(c, r, (l) => c.json(paraLancamentoDto(l)));
+    },
+  );
+
+  v1.put(
+    '/lancamentos/:id/categoria',
+    autenticado,
+    idValido,
+    zValidator('json', classificarLancamentoSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.classificar.rodar(
+        { id: c.req.valid('param').id, categoriaId: c.req.valid('json').categoriaId },
         contextoDaRequisicao(c),
       );
       return responder(c, r, (l) => c.json(paraLancamentoDto(l)));

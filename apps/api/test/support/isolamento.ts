@@ -156,7 +156,37 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
           categoriaId: ctx.categoria,
         },
       },
+      { metodo: 'PUT', caminho: `/lancamentos/${id}/categoria`, corpo: { categoriaId: ctx.categoria } },
       { metodo: 'DELETE', caminho: `/lancamentos/${id}` },
+    ],
+  },
+  {
+    nome: 'parcelamento',
+    async criar(app, token) {
+      const meio = await primeiroId(app, token, '/meios-pagamento');
+      const responsavel = await primeiroId(app, token, '/responsaveis');
+      return criarVia(app, token, {
+        metodo: 'POST',
+        caminho: '/parcelamentos',
+        corpo: {
+          estabelecimento: `Parcelado ${sufixo()}`,
+          valorParcela: 10000,
+          totalParcelas: 3,
+          dataCompra: '2026-12-01',
+          meioPagamentoId: meio,
+          responsavelId: responsavel,
+        },
+      });
+    },
+    ler: (id) => ({ metodo: 'GET', caminho: `/parcelamentos/${id}` }),
+    rotas: (id, ctx) => [
+      { metodo: 'GET', caminho: `/parcelamentos/${id}` },
+      {
+        metodo: 'PUT',
+        caminho: `/parcelamentos/${id}`,
+        corpo: { valorParcela: 1, responsavelId: ctx.titular, categoriaId: ctx.categoria },
+      },
+      { metodo: 'POST', caminho: `/parcelamentos/${id}/cancelar` },
     ],
   },
   {

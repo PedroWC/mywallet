@@ -1,0 +1,98 @@
+import { parcelamentoAtualizacaoSchema, parcelamentoEntradaSchema } from '@extrato/shared';
+import { zValidator } from '@hono/zod-validator';
+import type { MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import type { ContextoExecucao } from '../../../application/contexto';
+import type { RotasV1 } from '../../../infra/http/app';
+import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { naoEncontrado, type Result } from '../../../shared-kernel';
+import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
+import type { EntradaAtualizarParcelamento } from '../application/atualizar-parcelamento';
+import type { DetalheParcelamento } from '../application/consultar-parcelamento';
+import type { ParcelasPorCompetencia } from '../application/parcelas-a-vencer';
+import type { PlanoParcelamento } from '../application/previa-parcelamento';
+import type { ParcelamentoVisao } from '../domain/parcelamento';
+import {
+  paraAVencerDto,
+  paraParcelamentoDetalheDto,
+  paraParcelamentoDto,
+  paraPreviaParcelamentoDto,
+} from './mapeadores';
+
+type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>> };
+type Entrada = z.output<typeof parcelamentoEntradaSchema>;
+
+export type DepsRotasParcelamentos = {
+  autenticado: MiddlewareHandler;
+  previa: Caso<Entrada, PlanoParcelamento>;
+  criar: Caso<Entrada, DetalheParcelamento>;
+  listar: Caso<Record<string, never>, ParcelamentoVisao[]>;
+  aVencer: Caso<Record<string, never>, ParcelasPorCompetencia>;
+  consultar: Caso<{ id: number }, DetalheParcelamento>;
+  atualizar: Caso<EntradaAtualizarParcelamento, DetalheParcelamento>;
+  cancelar: Caso<{ id: number }, DetalheParcelamento>;
+};
+
+/** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
+const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+  r.success ? undefined : responderProblema(c, naoEncontrado()),
+);
+
+/** HU-15, UC-08. `/a-vencer` e `/previa` vêm antes de `/:id`. */
+export function rotasParcelamentos(v1: RotasV1, d: DepsRotasParcelamentos): void {
+  const { autenticado } = d;
+
+  v1.get('/parcelamentos', autenticado, async (c) => {
+    const r = await d.listar.rodar({}, contextoDaRequisicao(c));
+    return responderResultado(c, r, (itens) => c.json({ itens: itens.map(paraParcelamentoDto) }));
+  });
+
+  v1.get('/parcelamentos/a-vencer', autenticado, async (c) => {
+    const r = await d.aVencer.rodar({}, contextoDaRequisicao(c));
+    return responderResultado(c, r, (itens) => c.json(paraAVencerDto(itens)));
+  });
+
+  v1.post(
+    '/parcelamentos/previa',
+    autenticado,
+    zValidator('json', parcelamentoEntradaSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.previa.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+      return responderResultado(c, r, (p) => c.json(paraPreviaParcelamentoDto(p)));
+    },
+  );
+
+  v1.post(
+    '/parcelamentos',
+    autenticado,
+    zValidator('json', parcelamentoEntradaSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.criar.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+      return responderResultado(c, r, (v) => c.json(paraParcelamentoDetalheDto(v), 201));
+    },
+  );
+
+  v1.get('/parcelamentos/:id', autenticado, idValido, async (c) => {
+    const r = await d.consultar.rodar({ id: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (v) => c.json(paraParcelamentoDetalheDto(v)));
+  });
+
+  v1.put(
+    '/parcelamentos/:id',
+    autenticado,
+    idValido,
+    zValidator('json', parcelamentoAtualizacaoSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.atualizar.rodar(
+        { id: c.req.valid('param').id, dados: c.req.valid('json') },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, (v) => c.json(paraParcelamentoDetalheDto(v)));
+    },
+  );
+
+  v1.post('/parcelamentos/:id/cancelar', autenticado, idValido, async (c) => {
+    const r = await d.cancelar.rodar({ id: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (v) => c.json(paraParcelamentoDetalheDto(v)));
+  });
+}
