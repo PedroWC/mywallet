@@ -105,3 +105,5 @@ export const excluirLancamentoQuerySchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 });
+
+export const competenciaAlvoSchema = z.object({ competencia: competenciaSchema });

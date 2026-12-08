@@ -1,4 +1,4 @@
-import { type PreferenciasDto, preferenciasSchema } from '@extrato/shared';
+import { type PreferenciasDto, type PreferenciasEntrada, preferenciasSchema } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -23,10 +23,10 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
     handleSubmit,
     setError,
     formState: { errors },
-  } = useForm<PreferenciasDto>({ resolver: zodResolver(preferenciasSchema), defaultValues: atuais });
+  } = useForm<PreferenciasEntrada>({ resolver: zodResolver(preferenciasSchema), defaultValues: atuais });
   const fusos = FUSOS.includes(atuais.fuso) ? FUSOS : [...FUSOS, atuais.fuso];
 
-  async function enviar(dados: PreferenciasDto) {
+  async function enviar(dados: PreferenciasEntrada) {
     setSalvas(false);
     setMensagem(null);
     try {

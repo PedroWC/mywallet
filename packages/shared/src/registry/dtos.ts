@@ -32,4 +32,7 @@ export interface PreferenciasDto {
   modoOrcamento: boolean;
   incluirTerceirosNoSaldo: boolean;
   usarLlm: boolean;
+  pctNecessidades: number;
+  pctDesejos: number;
+  pctPoupanca: number;
 }

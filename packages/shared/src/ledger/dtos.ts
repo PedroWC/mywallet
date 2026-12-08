@@ -20,6 +20,8 @@ export interface LancamentoDto {
   aConfirmar: boolean;
   conferido: boolean;
   emFaturaFechada: boolean;
+  recorrenciaId: number | null;
+  parcela: { parcelamentoId: number; numero: number; total: number } | null;
   criadoEm: string;
 }
 
