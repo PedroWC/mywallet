@@ -1,0 +1,165 @@
+/**
+ * `bun run test:e2e`: Playwright ponta a ponta contra a API real (`apps/api/src/main.ts`) e o Vite.
+ *
+ * 1. Sobe UM Oracle de teste (ou usa `ORACLE_TEST_URL`) e aplica as migrações.
+ * 2. Cria um ADMIN descartável (com onboarding) e repassa e-mail/senha aos specs por variáveis.
+ * 3. API em :3100 com NODE_ENV=test e LIMITE_LOGIN_TESTE=1000; Vite em :5174 com proxy para ela.
+ * 4. Roda o Playwright e sai com o código dele.
+ * 5. Em `finally` (inclusive Ctrl+C) mata os processos, fecha o pool e para o contêiner.
+ *
+ * API, Vite e Playwright são executados pelos binários (um processo cada, sem `bun run` no meio),
+ * para que o sinal de término chegue a quem segura a porta e nada fique órfão.
+ */
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { executarCriarAdmin } from '../apps/api/src/modules/identity/cli/criar-admin';
+import { relogioDoSistema } from '../apps/api/src/shared-kernel';
+import { IMAGEM_ORACLE, obterOracleDeTeste, pararOracleDeTeste } from '../apps/api/test/support/oracle';
+
+const RAIZ = join(import.meta.dir, '..');
+const PORTA_API = 3100;
+const PORTA_WEB = 5174;
+const URL_API = `http://localhost:${PORTA_API}`;
+const URL_WEB = `http://localhost:${PORTA_WEB}`;
+
+type Processo = ReturnType<typeof Bun.spawn>;
+
+function oraclesLigados(): string {
+  const r = Bun.spawnSync([
+    'docker',
+    'ps',
+    '--filter',
+    `ancestor=${IMAGEM_ORACLE}`,
+    '--format',
+    '{{.Names}}',
+  ]);
+  return r.stdout.toString().trim().split('\n').filter(Boolean).join(', ') || 'nenhum';
+}
+
+/** Espera `url` responder 200; falha se o processo morrer antes ou o prazo acabar. */
+async function esperarPronto(nome: string, url: string, processo: Processo, prazoMs: number): Promise<void> {
+  const limite = Date.now() + prazoMs;
+  let morreu = false;
+  void processo.exited.then(() => {
+    morreu = true;
+  });
+  while (Date.now() < limite) {
+    if (morreu) throw new Error(`${nome} terminou antes de ficar pronto (código ${processo.exitCode}).`);
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(2_000) });
+      if (r.status === 200) return;
+    } catch {
+      // ainda subindo
+    }
+    await Bun.sleep(500);
+  }
+  throw new Error(`${nome} não respondeu 200 em ${url} dentro de ${prazoMs / 1000} s.`);
+}
+
+async function encerrar(processo: Processo | undefined): Promise<void> {
+  if (!processo || processo.exitCode !== null || processo.signalCode !== null) return;
+  processo.kill('SIGTERM');
+  const saiu = await Promise.race([processo.exited.then(() => true), Bun.sleep(10_000).then(() => false)]);
+  if (!saiu) {
+    processo.kill('SIGKILL');
+    await processo.exited;
+  }
+}
+
+export async function main(): Promise<number> {
+  const processos: Processo[] = [];
+  let playwright: Processo | undefined;
+  let interrompido = false;
+  const aoSinal = (sinal: NodeJS.Signals) => {
+    interrompido = true;
+    playwright?.kill(sinal);
+  };
+  process.on('SIGINT', aoSinal);
+  process.on('SIGTERM', aoSinal);
+
+  try {
+    let oracle: Awaited<ReturnType<typeof obterOracleDeTeste>>;
+    try {
+      oracle = await obterOracleDeTeste();
+    } catch (e) {
+      console.error(
+        [
+          'O Oracle de teste não ficou pronto.',
+          `Oracles ligados agora: ${oraclesLigados()}.`,
+          'Cada Oracle Free usa cerca de 2 GiB; sem memória no Docker o contêiner morre (OOM) antes de',
+          '"DATABASE IS READY" ("Log stream ended"). Libere memória ou aponte ORACLE_TEST_URL para um Oracle ligado.',
+          'Não rode test:int e test:e2e ao mesmo tempo.',
+        ].join('\n'),
+      );
+      throw e;
+    }
+    if (interrompido) return 130;
+
+    const email = `e2e-${crypto.randomUUID().slice(0, 8)}@teste.dev`;
+    const senha = `E2e-${randomBytes(18).toString('base64url')}`;
+    const saidaAdmin: string[] = [];
+    const criado = await executarCriarAdmin(['--email', email, '--nome', 'Pessoa E2E', '--forcar'], {
+      env: { ADMIN_SENHA: senha },
+      lerStdin: async () => '',
+      pool: oracle.pool,
+      relogio: relogioDoSistema('America/Campo_Grande'),
+      saida: (linha) => saidaAdmin.push(linha),
+    });
+    if (criado !== 0) throw new Error(`Falha ao criar o admin de e2e: ${saidaAdmin.join(' ')}`);
+
+    // --no-env-file: só as variáveis abaixo valem (nada de SMTP ou banco vindos de um .env local).
+    const api = Bun.spawn([process.execPath, '--no-env-file', 'apps/api/src/main.ts'], {
+      cwd: RAIZ,
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        DATABASE_URL: oracle.url,
+        JWT_SECRET: randomBytes(36).toString('base64url'), // 48 caracteres
+        NODE_ENV: 'test',
+        LIMITE_LOGIN_TESTE: '1000',
+        PORT: String(PORTA_API),
+        APP_URL: URL_WEB,
+        LOG_LEVEL: 'warn',
+      },
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
+    processos.push(api);
+    await esperarPronto('API', `${URL_API}/ready`, api, 120_000);
+    if (interrompido) return 130;
+
+    const web = Bun.spawn(
+      [join(RAIZ, 'apps/web/node_modules/.bin/vite'), '--port', String(PORTA_WEB), '--strictPort'],
+      {
+        cwd: join(RAIZ, 'apps/web'),
+        env: { ...process.env, VITE_API_ALVO: URL_API },
+        stdio: ['ignore', 'ignore', 'inherit'],
+      },
+    );
+    processos.push(web);
+    await esperarPronto('Vite', URL_WEB, web, 60_000);
+    if (interrompido) return 130;
+
+    playwright = Bun.spawn(
+      [join(RAIZ, 'node_modules/.bin/playwright'), 'test', '-c', 'apps/web/playwright.config.ts'],
+      {
+        cwd: RAIZ,
+        env: { ...process.env, E2E_BASE_URL: URL_WEB, E2E_EMAIL: email, E2E_SENHA: senha },
+        stdio: ['inherit', 'inherit', 'inherit'],
+      },
+    );
+    return await playwright.exited;
+  } catch (e) {
+    console.error('test:e2e falhou:', e instanceof Error ? e.message : e);
+    return 1;
+  } finally {
+    await encerrar(playwright);
+    for (const p of processos.reverse()) await encerrar(p);
+    await pararOracleDeTeste();
+    process.off('SIGINT', aoSinal);
+    process.off('SIGTERM', aoSinal);
+  }
+}
+
+if (import.meta.main) {
+  process.exit(await main());
+}

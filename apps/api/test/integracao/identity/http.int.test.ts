@@ -23,7 +23,7 @@ let ultimoIp = 0;
 
 type Opcoes = { corpo?: unknown; token?: string; cookie?: string | null; ip?: string };
 
-async function montar(opcoes: { mail?: MailSender } = {}) {
+async function montar(opcoes: { mail?: MailSender; ambiente?: typeof ambiente } = {}) {
   const { pool } = await obterOracleDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
   const linhas: string[] = [];
@@ -31,7 +31,7 @@ async function montar(opcoes: { mail?: MailSender } = {}) {
   const mail = opcoes.mail ?? new MailFalso();
   const identity = criarModuloIdentity({
     pool,
-    ambiente,
+    ambiente: opcoes.ambiente ?? ambiente,
     relogio,
     mail,
     onboarding: new OnboardingOracle(),
@@ -159,6 +159,23 @@ describe('HTTP de sessão', () => {
       ip: '192.0.2.250',
     });
     expect(outroIp.status).toBe(401);
+  });
+
+  test('RNF-04: LIMITE_LOGIN_TESTE é ignorada fora de NODE_ENV=test (11º login → 429)', async () => {
+    const { pedir, linhas } = await montar({
+      ambiente: { ...ambiente, NODE_ENV: 'production', LIMITE_LOGIN_TESTE: 1000 },
+    });
+    const corpo = { email: 'x@teste.dev', senha: 'qualquer-coisa' };
+    for (let i = 0; i < 10; i++) expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
+    expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(429);
+    expect(linhas.some((l) => l.includes('LIMITE_LOGIN_TESTE ignorada fora de NODE_ENV=test'))).toBe(true);
+  });
+
+  test('RNF-04: com NODE_ENV=test, LIMITE_LOGIN_TESTE amplia o limite (11º login não é 429)', async () => {
+    const { pedir } = await montar({ ambiente: { ...ambiente, NODE_ENV: 'test', LIMITE_LOGIN_TESTE: 1000 } });
+    const corpo = { email: 'x@teste.dev', senha: 'qualquer-coisa' };
+    for (let i = 0; i < 10; i++) expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
+    expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
   });
 
   test('RNF-04: 101ª requisição autenticada do mesmo usuário em 1 min → 429', async () => {

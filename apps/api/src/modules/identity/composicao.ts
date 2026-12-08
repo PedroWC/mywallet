@@ -53,6 +53,14 @@ export type DepsModuloIdentity = {
 };
 
 const QUINZE_MIN_MS = 15 * 60_000;
+const LIMITE_LOGIN_PADRAO = 10;
+
+/** RNF-04: 10 logins por IP em 15 min. `LIMITE_LOGIN_TESTE` só é honrada com NODE_ENV=test (e2e). */
+export function limiteDeLoginEfetivo(a: Pick<Ambiente, 'NODE_ENV' | 'LIMITE_LOGIN_TESTE'>): number {
+  return a.NODE_ENV === 'test' && a.LIMITE_LOGIN_TESTE !== undefined
+    ? a.LIMITE_LOGIN_TESTE
+    : LIMITE_LOGIN_PADRAO;
+}
 
 export type ModuloIdentity = {
   montarRotas(v1: RotasV1): void;
@@ -90,7 +98,14 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     return `${prefixo}:${ip ?? 'sem-ip'}`;
   };
 
-  const limiteLogin = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 10, chave: chaveDoIp('login') });
+  if (d.ambiente.LIMITE_LOGIN_TESTE !== undefined && d.ambiente.NODE_ENV !== 'test') {
+    d.logger.warn('LIMITE_LOGIN_TESTE ignorada fora de NODE_ENV=test');
+  }
+  const limiteLogin = limitarTaxa({
+    janelaMs: QUINZE_MIN_MS,
+    maximo: limiteDeLoginEfetivo(d.ambiente),
+    chave: chaveDoIp('login'),
+  });
   const limitePublico = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 30, chave: chaveDoIp('pub') });
   // Instância própria: renovação acontece a cada carga de aba e não pode consumir a cota pública.
   const limiteRefresh = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 300, chave: chaveDoIp('refresh') });

@@ -5,7 +5,7 @@ import { criarLogger } from '../../infra/logger';
 import { MailSenderNulo } from '../../infra/mail/mail-nulo';
 import type { Pool } from '../../infra/oracle/pool';
 import { relogioFixo } from '../../shared-kernel';
-import { criarModuloIdentity } from './composicao';
+import { criarModuloIdentity, limiteDeLoginEfetivo } from './composicao';
 import { EmissorJwt } from './infra/jwt-jose';
 
 const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -109,5 +109,23 @@ describe('composição de identity: middleware `autenticado` exportado', () => {
     expect((await estourou.json()).code).toBe('MUITAS_REQUISICOES');
     // Outro usuário tem a própria cota.
     expect((await pedir('GET', '/modulo-a/x', undefined, await token(8))).status).toBe(200);
+  });
+});
+
+describe('limiteDeLoginEfetivo (RNF-04: knob só em NODE_ENV=test)', () => {
+  test('production ignora LIMITE_LOGIN_TESTE: 10', () => {
+    expect(limiteDeLoginEfetivo({ NODE_ENV: 'production', LIMITE_LOGIN_TESTE: 1000 })).toBe(10);
+  });
+
+  test('development ignora LIMITE_LOGIN_TESTE: 10', () => {
+    expect(limiteDeLoginEfetivo({ NODE_ENV: 'development', LIMITE_LOGIN_TESTE: 1000 })).toBe(10);
+  });
+
+  test('test com LIMITE_LOGIN_TESTE usa o valor', () => {
+    expect(limiteDeLoginEfetivo({ NODE_ENV: 'test', LIMITE_LOGIN_TESTE: 1000 })).toBe(1000);
+  });
+
+  test('test sem LIMITE_LOGIN_TESTE: 10', () => {
+    expect(limiteDeLoginEfetivo({ NODE_ENV: 'test', LIMITE_LOGIN_TESTE: undefined })).toBe(10);
   });
 });

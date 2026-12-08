@@ -19,6 +19,11 @@ const esquema = z
     SMTP_USER: textoOpcional,
     SMTP_PASS: textoOpcional,
     SMTP_FROM: textoOpcional,
+    /** Só vale com NODE_ENV=test (e2e): amplia o limite de login por IP. Ver `limiteDeLoginEfetivo`. */
+    LIMITE_LOGIN_TESTE: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.coerce.number().int().min(1).optional(),
+    ),
   })
   .refine((e) => e.SMTP_HOST === undefined || e.SMTP_FROM !== undefined, {
     path: ['SMTP_FROM'],

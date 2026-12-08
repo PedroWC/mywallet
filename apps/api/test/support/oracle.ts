@@ -35,9 +35,17 @@ export async function iniciarContainerOracle(): Promise<{ url: string; parar(): 
   };
 }
 
+/** Contêiner subido por este processo (undefined quando veio de ORACLE_TEST_URL). */
+let containerProprio: { parar(): Promise<void> } | undefined;
+
 async function iniciar(): Promise<OracleDeTeste> {
   // Sem ORACLE_TEST_URL (ex.: `bun test` direto num arquivo) o processo sobe o próprio contêiner.
-  const url = process.env.ORACLE_TEST_URL ?? (await iniciarContainerOracle()).url;
+  let url = process.env.ORACLE_TEST_URL;
+  if (!url) {
+    const container = await iniciarContainerOracle();
+    containerProprio = container;
+    url = container.url;
+  }
   const pool = await criarPool(url, { min: 1, max: 4 });
   await aplicarMigracoes(pool, DIRETORIO_MIGRACOES);
   return { url, pool };
@@ -46,6 +54,22 @@ async function iniciar(): Promise<OracleDeTeste> {
 export function obterOracleDeTeste(): Promise<OracleDeTeste> {
   instancia ??= iniciar();
   return instancia;
+}
+
+/**
+ * Fecha o pool e para o contêiner que este processo subiu (não toca num Oracle de ORACLE_TEST_URL).
+ * Tolerante a falhas: usado em `finally` (ex.: `scripts/e2e.ts`).
+ */
+export async function pararOracleDeTeste(): Promise<void> {
+  const atual = instancia;
+  instancia = undefined;
+  if (atual) {
+    const oracle = await atual.catch(() => undefined);
+    await oracle?.pool.close(0).catch(() => {});
+  }
+  const container = containerProprio;
+  containerProprio = undefined;
+  await container?.parar().catch(() => {});
 }
 
 /** Consulta avulsa para asserções (autocommit; colunas em MAIÚSCULAS). */

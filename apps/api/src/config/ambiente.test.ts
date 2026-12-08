@@ -57,3 +57,20 @@ describe('carregarAmbiente: JWT e SMTP', () => {
     expect(() => carregarAmbiente({ ...base, SMTP_HOST: 'smtp.x' })).toThrow(/SMTP_FROM/);
   });
 });
+
+describe('carregarAmbiente: LIMITE_LOGIN_TESTE', () => {
+  const base = { DATABASE_URL: 'oracle://u:p@h:1521/S', JWT_SECRET: 'x'.repeat(32) };
+
+  test('ausente ou vazia vira undefined', () => {
+    expect(carregarAmbiente(base).LIMITE_LOGIN_TESTE).toBeUndefined();
+    expect(carregarAmbiente({ ...base, LIMITE_LOGIN_TESTE: '' }).LIMITE_LOGIN_TESTE).toBeUndefined();
+  });
+
+  test('número inteiro positivo é convertido', () => {
+    expect(carregarAmbiente({ ...base, LIMITE_LOGIN_TESTE: '1000' }).LIMITE_LOGIN_TESTE).toBe(1000);
+  });
+
+  test("'0' lança citando LIMITE_LOGIN_TESTE", () => {
+    expect(() => carregarAmbiente({ ...base, LIMITE_LOGIN_TESTE: '0' })).toThrow(/LIMITE_LOGIN_TESTE/);
+  });
+});

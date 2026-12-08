@@ -31,7 +31,11 @@ export default defineConfig({
   server: {
     proxy: {
       // Sem nginx em dev, a API precisa de um IP de cliente para o limite de login.
-      '/api': { target: 'http://localhost:3000', headers: { 'X-Real-IP': '127.0.0.1' } },
+      // VITE_API_ALVO: o e2e (scripts/e2e.ts) aponta o proxy para a API dele.
+      '/api': {
+        target: process.env.VITE_API_ALVO ?? 'http://localhost:3000',
+        headers: { 'X-Real-IP': '127.0.0.1' },
+      },
     },
   },
 });

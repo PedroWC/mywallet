@@ -6,5 +6,5 @@
     "types": ["bun", "vite/client", "vite-plugin-pwa/client"],
     "noEmit": true
   },
-  "include": ["src", "test", "scripts", "vite.config.ts"]
+  "include": ["src", "test", "scripts", "e2e", "vite.config.ts", "playwright.config.ts"]
 }

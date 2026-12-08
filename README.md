@@ -45,11 +45,16 @@ bun run lint
 bun run typecheck
 bun run test        # unitários
 bun run test:int    # integração; usa testcontainers e precisa de Docker
+bun run test:e2e    # ponta a ponta (Playwright, Chromium 390x844, axe); precisa de Docker
 ```
 
 `bun run test:int` sobe um único Oracle Free por execução (cerca de 2 GiB de memória no Docker) e o remove no fim. Para reaproveitar um Oracle já ligado, defina `ORACLE_TEST_URL` (ex.: `oracle://extrato:extrato@localhost:1521/FREEPDB1`); a suíte pode rodar várias vezes seguidas no mesmo banco, mas duas execuções simultâneas contra o mesmo banco não são suportadas (testes que mexem em dados globais, como admins e auditoria, interferem entre si). Argumentos extras vão para o `bun test` (`bun run test:int -- apps/api/test/integracao/ledger`).
 
-A CI (`.github/workflows/ci.yml`) roda tudo isso, mais build do web, `verificar-bundle`, gitleaks e Lighthouse CI (performance e acessibilidade >= 0,9).
+`bun run test:e2e` sobe um Oracle de teste (ou usa `ORACLE_TEST_URL`), cria um admin descartável, sobe a API real (`apps/api/src/main.ts`) em `:3100` com `NODE_ENV=test` e o Vite em `:5174`, roda os specs de `apps/web/e2e` e encerra tudo no fim (inclusive com Ctrl+C). Antes da primeira execução, instale o navegador: `bunx playwright install chromium`. Não rode `test:int` e `test:e2e` ao mesmo tempo (dois Oracles não cabem em ~4 GiB de Docker). Em falha, o trace fica em `apps/web/test-results` (`bunx playwright show-trace <arquivo>`).
+
+`LIMITE_LOGIN_TESTE` (inteiro ≥ 1) amplia o limite de 10 logins por IP em 15 min apenas quando `NODE_ENV=test`; em qualquer outro ambiente é ignorada e a API registra um aviso.
+
+A CI (`.github/workflows/ci.yml`) roda tudo isso (o e2e num job próprio, que guarda `apps/web/test-results` em falha), mais build do web, `verificar-bundle`, gitleaks e Lighthouse CI (performance e acessibilidade >= 0,9).
 
 ## Subida do zero em um servidor (RNF-27)
 
