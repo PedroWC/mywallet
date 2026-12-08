@@ -1,0 +1,47 @@
+import type { GrupoOrcamento, TipoMeio } from '../domain';
+import type { RepositoriosRegistry } from '../domain/repositorios';
+
+/** Porta de aplicação consumida pelo `ledger` para validar referências (RN-CAD-03, RN-ISO-01). */
+export interface ConsultaCadastros {
+  meio(id: number): Promise<{
+    id: number;
+    nome: string;
+    tipo: TipoMeio;
+    diaFechamento: number | null;
+    ativo: boolean;
+  } | null>;
+  responsavel(id: number): Promise<{ id: number; nome: string; titular: boolean; ativo: boolean } | null>;
+  categoria(
+    id: number,
+  ): Promise<{ id: number; nome: string; grupoOrcamento: GrupoOrcamento | null; ativo: boolean } | null>;
+  titular(): Promise<{ id: number; nome: string } | null>;
+  primeiroMeioAtivo(): Promise<number | null>;
+  fuso(): Promise<string>;
+}
+
+export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCadastros {
+  return {
+    async meio(id) {
+      const m = await repos.meios.buscar(id);
+      return m && { id: m.id, nome: m.nome, tipo: m.tipo, diaFechamento: m.diaFechamento, ativo: m.ativo };
+    },
+    async responsavel(id) {
+      const r = await repos.responsaveis.buscar(id);
+      return r && { id: r.id, nome: r.nome, titular: r.titular, ativo: r.ativo };
+    },
+    async categoria(id) {
+      const c = await repos.categorias.buscar(id);
+      return c && { id: c.id, nome: c.nome, grupoOrcamento: c.grupoOrcamento, ativo: c.ativo };
+    },
+    async titular() {
+      const t = await repos.responsaveis.titular();
+      return t && { id: t.id, nome: t.nome };
+    },
+    async primeiroMeioAtivo() {
+      return (await repos.meios.listar({ incluirInativos: false }))[0]?.id ?? null;
+    },
+    async fuso() {
+      return (await repos.parametros.obter()).fuso;
+    },
+  };
+}

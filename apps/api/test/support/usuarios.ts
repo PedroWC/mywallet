@@ -1,15 +1,16 @@
 import type { MailSender } from '../../src/application/mail';
+import { criarModulos } from '../../src/composicao';
 import { carregarAmbiente } from '../../src/config/ambiente';
 import { type AppHono, criarApp } from '../../src/infra/http/app';
 import { criarLogger } from '../../src/infra/logger';
+import type { Conexao } from '../../src/infra/oracle/conexao';
 import type { Pool } from '../../src/infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
-import { criarModuloIdentity } from '../../src/modules/identity/composicao';
 import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usuario';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
 import { UsuarioRepositorioOracle } from '../../src/modules/identity/infra/usuario-repositorio-oracle';
-import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
+import type { FaturaFechadaGateway } from '../../src/modules/ledger/domain/portas';
 import { ok, type Relogio, relogioDoSistema } from '../../src/shared-kernel';
 import { MailFalso, SEGREDO_JWT_TESTE } from './identity';
 import { obterOracleDeTeste } from './oracle';
@@ -73,20 +74,24 @@ const ambienteDeTeste = carregarAmbiente({
 
 /** App Hono completo (módulo identity real) sobre o Oracle de teste. */
 export async function criarAppDeTeste(
-  opcoes: { relogio?: Relogio; mail?: MailSender } = {},
+  opcoes: {
+    relogio?: Relogio;
+    mail?: MailSender;
+    faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
+  } = {},
 ): Promise<AppHono> {
   const { pool } = await obterOracleDeTeste();
   const relogio = opcoes.relogio ?? relogioDoSistema();
   const logger = criarLogger('silent');
-  const identity = criarModuloIdentity({
+  const modulos = criarModulos({
     pool,
     ambiente: ambienteDeTeste,
     relogio,
     mail: opcoes.mail ?? new MailFalso(),
-    onboarding: new OnboardingOracle(),
     logger,
+    ...(opcoes.faturaFechada ? { faturaFechada: opcoes.faturaFechada } : {}),
   });
-  return criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: identity.montarRotas });
+  return criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: modulos.montarRotasV1 });
 }
 
 /**

@@ -15,7 +15,7 @@ describe('validarCategoria', () => {
 
 describe('onboarding padrão', () => {
   test('nomeDoTitular limita a 80 e apara', () => {
-    expect(nomeDoTitular(' ' + 'a'.repeat(100))).toHaveLength(80);
+    expect(nomeDoTitular(` ${'a'.repeat(100)}`)).toHaveLength(80);
   });
   test('12 categorias com nomes únicos sem caixa', () => {
     expect(CATEGORIAS_SUGERIDAS).toHaveLength(12);

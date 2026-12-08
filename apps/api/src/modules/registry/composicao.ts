@@ -1,0 +1,71 @@
+import type { MiddlewareHandler } from 'hono';
+import type { OnboardingFinanceiro } from '../../application/onboarding';
+import type { RotasV1 } from '../../infra/http/app';
+import type { Conexao } from '../../infra/oracle/conexao';
+import type { Pool } from '../../infra/oracle/pool';
+import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import { AlterarAtivoCategoria } from './application/alterar-ativo-categoria';
+import { AlterarAtivoMeio } from './application/alterar-ativo-meio';
+import { AlterarAtivoResponsavel } from './application/alterar-ativo-responsavel';
+import { AtualizarCategoria } from './application/atualizar-categoria';
+import { AtualizarMeio } from './application/atualizar-meio';
+import { AtualizarPreferencias } from './application/atualizar-preferencias';
+import { AtualizarResponsavel } from './application/atualizar-responsavel';
+import { type ConsultaCadastros, criarConsultaCadastros } from './application/consulta-cadastros';
+import { ConsultarPreferencias } from './application/consultar-preferencias';
+import { CriarCategoria } from './application/criar-categoria';
+import { CriarMeio } from './application/criar-meio';
+import { CriarResponsavel } from './application/criar-responsavel';
+import type { DepsRegistry } from './application/deps';
+import { ExcluirCategoria } from './application/excluir-categoria';
+import { ExcluirMeio } from './application/excluir-meio';
+import { ExcluirResponsavel } from './application/excluir-responsavel';
+import { ListarCategorias } from './application/listar-categorias';
+import { ListarMeios } from './application/listar-meios';
+import { ListarResponsaveis } from './application/listar-responsaveis';
+import { rotasRegistry } from './http/rotas';
+import { OnboardingOracle } from './infra/onboarding-oracle';
+import { criarRepositoriosRegistry } from './infra/repositorios-oracle';
+
+export type ModuloRegistry = {
+  montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;
+  onboarding: OnboardingFinanceiro<Conexao>;
+  consultaCadastros: (cx: Conexao, usuarioId: number) => ConsultaCadastros;
+};
+
+export function criarModuloRegistry(d: { pool: Pool }): ModuloRegistry {
+  const uow = new UnitOfWorkOracle(d.pool);
+  const deps: DepsRegistry<Conexao> = { repos: criarRepositoriosRegistry };
+  return {
+    onboarding: new OnboardingOracle(),
+    consultaCadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
+    montarRotas(v1, autenticado) {
+      rotasRegistry(v1, {
+        autenticado,
+        meios: {
+          listar: new ListarMeios(uow, deps),
+          criar: new CriarMeio(uow, deps),
+          atualizar: new AtualizarMeio(uow, deps),
+          alterarAtivo: new AlterarAtivoMeio(uow, deps),
+          excluir: new ExcluirMeio(uow, deps),
+        },
+        responsaveis: {
+          listar: new ListarResponsaveis(uow, deps),
+          criar: new CriarResponsavel(uow, deps),
+          atualizar: new AtualizarResponsavel(uow, deps),
+          alterarAtivo: new AlterarAtivoResponsavel(uow, deps),
+          excluir: new ExcluirResponsavel(uow, deps),
+        },
+        categorias: {
+          listar: new ListarCategorias(uow, deps),
+          criar: new CriarCategoria(uow, deps),
+          atualizar: new AtualizarCategoria(uow, deps),
+          alterarAtivo: new AlterarAtivoCategoria(uow, deps),
+          excluir: new ExcluirCategoria(uow, deps),
+        },
+        consultarPreferencias: new ConsultarPreferencias(uow, deps),
+        atualizarPreferencias: new AtualizarPreferencias(uow, deps),
+      });
+    },
+  };
+}
