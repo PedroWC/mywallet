@@ -1,0 +1,16 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import '../styles.css';
+import { Provedores } from './provedores';
+import { Rotas } from './rotas';
+
+const raiz = document.getElementById('raiz');
+if (!raiz) throw new Error('Elemento #raiz não encontrado');
+
+createRoot(raiz).render(
+  <StrictMode>
+    <Provedores>
+      <Rotas />
+    </Provedores>
+  </StrictMode>,
+);
