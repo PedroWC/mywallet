@@ -1,0 +1,69 @@
+# Extrato
+
+PWA de orçamento pessoal em pt-BR: lançamentos, faturas de cartão, metas e relatórios, com dados isolados por usuário.
+
+Monorepo Bun com três pacotes: `apps/api` (Hono + Oracle), `apps/web` (React + Vite, PWA) e `packages/shared` (tipos e regras comuns).
+
+## Pré-requisitos
+
+- Bun 1.4.2
+- Docker com Docker Compose v2 (Oracle, testes de integração e subida em servidor)
+
+## Desenvolvimento local
+
+```sh
+bun install
+cp .env.example .env          # troque as senhas
+docker compose up -d oracle   # aguarde ficar "healthy"
+bun run db:migrate            # lê DATABASE_URL do ambiente (ex.: export $(grep -v '^#' .env | xargs))
+bun run dev                   # api em :3000, web em :5173 (proxy de /api)
+```
+
+O Oracle fica exposto apenas em `127.0.0.1:1521`, serviço `FREEPDB1`.
+
+## Testes
+
+```sh
+bun run lint
+bun run typecheck
+bun run test        # unitários
+bun run test:int    # integração; usa testcontainers e precisa de Docker
+```
+
+A CI (`.github/workflows/ci.yml`) roda tudo isso, mais build do web, `verificar-bundle`, gitleaks e Lighthouse CI (performance e acessibilidade >= 0,9).
+
+## Subida do zero em um servidor (RNF-27)
+
+1. Instale Docker e o plugin Compose; clone o repositório.
+2. `cp .env.example .env` e preencha: `ORACLE_PASSWORD`, `APP_USER_PASSWORD` (apenas letras e números), `APP_URL` (URL pública), `TZ`, e SMTP/IA/`BACKUP_COPIA_CMD` se for usar. O `.env` nunca é versionado.
+3. `docker compose up -d --build`.
+   - `oracle` cria o usuário do app na primeira partida (pode levar alguns minutos).
+   - `api` espera o Oracle ficar saudável, aplica as migrações e sobe na porta interna 3000.
+   - `web` (nginx) serve o PWA e repassa `/api/` e `/health` para a API; fica em `http://servidor:8080`. Coloque um proxy com TLS (Caddy, Traefik, nginx) na frente.
+   - `backup` roda `expdp` todo dia às 03:00 (`TZ`).
+4. Confira: `curl -fsS http://localhost:8080/health` devolve `{"status":"ok"}`.
+
+Atualizar: `git pull && docker compose up -d --build` (migrações rodam sozinhas ao subir a API).
+
+## Backup e restauração (RNF-23)
+
+O serviço `backup` exporta o schema do app com Data Pump para o volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor.
+
+Como funciona: o `DATA_PUMP_DIR` do PDB fica dentro de `/opt/oracle/admin/FREE/dpdump`, montado no volume `backups` nos serviços `oracle` e `backup`. O script `docker/oracle-init.sh` (montado em `startdb.d`) concede `READ, WRITE` nesse diretório ao usuário do app a cada partida.
+
+Backup manual agora:
+
+```sh
+docker compose run --rm backup /backup.sh agora
+docker compose run --rm --entrypoint "" backup find /opt/oracle/admin/FREE/dpdump -name 'extrato_*.dmp'
+```
+
+Restaurar (o dump precisa estar no volume `backups`; se veio de fora, copie-o para dentro do `DATA_PUMP_DIR` do serviço `oracle`, ex. com `docker compose cp`):
+
+```sh
+docker compose exec oracle sh -c 'impdp "$APP_USER/$APP_USER_PASSWORD@localhost:1521/FREEPDB1" \
+  schemas="$APP_USER" directory=DATA_PUMP_DIR dumpfile=extrato_AAAAMMDD_HHMMSS.dmp \
+  logfile=restauracao.log table_exists_action=replace'
+```
+
+Para restaurar em um banco novo, suba só o `oracle` (`docker compose up -d oracle`), rode o `impdp` acima e então `docker compose up -d`. Teste a restauração periodicamente.

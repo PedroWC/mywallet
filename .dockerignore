@@ -1,0 +1,14 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.git
+.github
+.idea
+.env
+.env.*
+!.env.example
+coverage
+docs
+*.log
+.DS_Store

@@ -1,0 +1,89 @@
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    restart: unless-stopped
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD no .env}
+      APP_USER: ${APP_USER:?defina APP_USER no .env}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?defina APP_USER_PASSWORD no .env}
+      TZ: ${TZ:-America/Campo_Grande}
+    ports:
+      - "127.0.0.1:1521:1521"
+    volumes:
+      - oracle-dados:/opt/oracle/oradata
+      - backups:/opt/oracle/admin/FREE/dpdump
+      - ./docker/oracle-init.sh:/container-entrypoint-startdb.d/10-data-pump.sh:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      oracle:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: oracle://${APP_USER}:${APP_USER_PASSWORD}@oracle:1521/FREEPDB1
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TZ: ${TZ:-America/Campo_Grande}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+    command: ["sh", "-c", "bun apps/api/src/infra/oracle/cli-migrar.ts && bun apps/api/src/main.ts"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "const r = await fetch('http://localhost:3000/health'); process.exit(r.ok ? 0 : 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+  backup:
+    image: gvenzl/oracle-free:23-slim
+    restart: unless-stopped
+    depends_on:
+      oracle:
+        condition: service_healthy
+    entrypoint: []
+    command: ["/backup.sh"]
+    environment:
+      APP_USER: ${APP_USER}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD}
+      TZ: ${TZ:-America/Campo_Grande}
+      BACKUP_COPIA_CMD: ${BACKUP_COPIA_CMD:-}
+    volumes:
+      - backups:/opt/oracle/admin/FREE/dpdump
+      - ./docker/backup/backup.sh:/backup.sh:ro
+
+volumes:
+  oracle-dados:
+  backups:

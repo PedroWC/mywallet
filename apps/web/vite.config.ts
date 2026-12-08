@@ -12,6 +12,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/health/, /^\/ready/] },
       manifest: {
         name: 'Extrato',
         short_name: 'Extrato',
