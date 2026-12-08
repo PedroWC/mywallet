@@ -79,6 +79,8 @@ export function criarModuloIdentity(d: DepsModuloIdentity): { montarRotas(v1: Ro
 
   const limiteLogin = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 10, chave: chaveDoIp('login') });
   const limitePublico = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 30, chave: chaveDoIp('pub') });
+  // Instância própria: renovação acontece a cada carga de aba e não pode consumir a cota pública.
+  const limiteRefresh = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 300, chave: chaveDoIp('refresh') });
   const limiteUsuario = limitarTaxa({
     janelaMs: 60_000,
     maximo: 100,
@@ -103,6 +105,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): { montarRotas(v1: Ro
         consultarEu: new ConsultarEu(uow, auditor, deps),
         mail: d.mail,
         limiteLogin,
+        limiteRefresh,
         limitePublico,
         autenticado,
       });

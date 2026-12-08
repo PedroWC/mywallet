@@ -1,0 +1,71 @@
+import { describe, expect, test } from 'bun:test';
+import { carregarAmbiente } from '../../config/ambiente';
+import { criarApp } from '../../infra/http/app';
+import { criarLogger } from '../../infra/logger';
+import { MailSenderNulo } from '../../infra/mail/mail-nulo';
+import type { Pool } from '../../infra/oracle/pool';
+import { relogioFixo } from '../../shared-kernel';
+import { criarModuloIdentity } from './composicao';
+
+const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
+const ambiente = carregarAmbiente({
+  DATABASE_URL: 'oracle://nao-usado',
+  JWT_SECRET: SEGREDO,
+  APP_URL: 'http://app.teste',
+});
+
+/** Pool falso: só a consulta de acesso do middleware responde (usuário ativo). */
+function poolFalso(): Pool {
+  return {
+    getConnection: async () => ({
+      execute: async () => ({ rows: [{ STATUS: 'ATIVO', PAPEL: 'USER' }] }),
+      commit: async () => {},
+      rollback: async () => {},
+      close: async () => {},
+    }),
+  } as unknown as Pool;
+}
+
+function montar() {
+  const relogio = relogioFixo('2026-12-07T12:00:00Z');
+  const logger = criarLogger('silent');
+  const identity = criarModuloIdentity({
+    pool: poolFalso(),
+    ambiente,
+    relogio,
+    mail: new MailSenderNulo(),
+    logger,
+  });
+  const app = criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: identity.montarRotas });
+  const pedir = (metodo: string, caminho: string, ip = '203.0.113.7') =>
+    app.request(`/api/v1${caminho}`, { method: metodo, headers: { 'X-Real-IP': ip } });
+  return { pedir };
+}
+
+async function repetir(n: number, fn: () => Promise<Response>): Promise<number[]> {
+  const status: number[] = [];
+  for (let i = 0; i < n; i++) status.push((await fn()).status);
+  return status;
+}
+
+describe('composição de identity: limites por IP', () => {
+  test('POST /auth/refresh tem limite próprio de 300 por IP (não usa o de 30 público)', async () => {
+    const { pedir } = montar();
+    const status = await repetir(300, () => pedir('POST', '/auth/refresh'));
+    expect(status.every((s) => s === 401)).toBe(true);
+    expect((await pedir('POST', '/auth/refresh')).status).toBe(429);
+    // O limite público (esqueci/redefinir/convites) continua com a cota inteira.
+    expect((await pedir('POST', '/auth/senha/esqueci')).status).toBe(400);
+    // Outro IP não é afetado.
+    expect((await pedir('POST', '/auth/refresh', '203.0.113.8')).status).toBe(401);
+  });
+
+  test('POST /auth/logout fica fora de qualquer limite: sempre 204 e limpa o cookie', async () => {
+    const { pedir } = montar();
+    const status = await repetir(320, () => pedir('POST', '/auth/logout'));
+    expect(status.every((s) => s === 204)).toBe(true);
+    const res = await pedir('POST', '/auth/logout');
+    expect(res.status).toBe(204);
+    expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+});

@@ -46,6 +46,8 @@ export type DepsRotasAuth = {
   consultarEu: Caso<ConsultarEu<unknown>>;
   mail: Pick<MailSender, 'disponivel'>;
   limiteLogin: MiddlewareHandler;
+  /** Só `POST /auth/refresh` (logout fica fora de qualquer limite). */
+  limiteRefresh: MiddlewareHandler;
   limitePublico: MiddlewareHandler;
   /** `autenticar` + limite por usuário. */
   autenticado: MiddlewareHandler;
@@ -81,7 +83,7 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
     },
   );
 
-  v1.post('/auth/refresh', d.limitePublico, async (c) => {
+  v1.post('/auth/refresh', d.limiteRefresh, async (c) => {
     const cookie = lerCookieRefresh(c);
     if (cookie === null || !tokenSchema.safeParse(cookie).success) return recusarSessao(c);
     const r = await d.renovar.rodar(
@@ -92,8 +94,8 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
     return responderSessao(c, r.valor.valor);
   });
 
-  // Logout idempotente: o cliente sempre sai, mesmo que a revogação no servidor falhe.
-  v1.post('/auth/logout', d.limitePublico, async (c) => {
+  // Logout idempotente e sem limite de taxa: o cliente sempre sai, mesmo que a revogação falhe.
+  v1.post('/auth/logout', async (c) => {
     try {
       const r = await d.sair.rodar({ refreshToken: lerCookieRefresh(c) }, contextoDaRequisicao(c));
       if (!r.ok) c.get('logger')?.warn({ code: r.erro.code }, 'logout: revogacao falhou');

@@ -19,6 +19,7 @@ function montar(sair: { rodar: () => Promise<never> }) {
     consultarEu: naoUsado,
     mail: { disponivel: true },
     limiteLogin: passa,
+    limiteRefresh: passa,
     limitePublico: passa,
     autenticado: passa,
   } as unknown as DepsRotasAuth);
