@@ -1,11 +1,23 @@
-import { type DataCivil, falha, normalizarEstabelecimento, ok, type Result } from '../../../shared-kernel';
+import {
+  type Competencia,
+  type DataCivil,
+  falha,
+  normalizarEstabelecimento,
+  ok,
+  type Result,
+} from '../../../shared-kernel';
 import { confirmacaoConferidoNecessaria } from './erros';
-import type { DadosLancamento, EntradaLancamento, Lancamento, MeioParaCompetencia } from './lancamento';
+import type {
+  DadosLancamento,
+  EntradaAlteracao,
+  EntradaLancamento,
+  Lancamento,
+  MeioParaCompetencia,
+} from './lancamento';
 import { resolverCompetencia, validarEntrada } from './lancamento-factory';
 
 export interface ResultadoAlteracao {
   dados: DadosLancamento;
-  mudouValorDataOuMeio: boolean;
   mudouChaveDuplicidade: boolean;
 }
 
@@ -17,15 +29,30 @@ export function mudaValorDataOuMeio(
   return e.valor !== atual.valor || e.data !== atual.data || e.meioPagamentoId !== atual.meioPagamentoId;
 }
 
+/** RN-LAN-04/05: competência omitida preserva a manual e, sem mudar data nem meio, a gravada. */
+function competenciaDaAlteracao(
+  atual: Lancamento,
+  e: EntradaAlteracao,
+  meio: MeioParaCompetencia,
+): Result<{ competencia: Competencia; competenciaManual: boolean }> {
+  if (e.competencia === undefined) {
+    const dataOuMeioMudou = e.data !== atual.data || e.meioPagamentoId !== atual.meioPagamentoId;
+    if (atual.competenciaManual || !dataOuMeioMudou) {
+      return ok({ competencia: atual.competencia, competenciaManual: atual.competenciaManual });
+    }
+  }
+  return resolverCompetencia({ ...e, competencia: e.competencia ?? null }, meio);
+}
+
 export function aplicarAlteracao(
   atual: Lancamento,
-  e: EntradaLancamento,
+  e: EntradaAlteracao,
   c: { hoje: DataCivil; meio: MeioParaCompetencia; confirmarConferido: boolean },
 ): Result<ResultadoAlteracao> {
   const dataMudou = e.data !== atual.data;
-  const v = validarEntrada(e, c.hoje, dataMudou);
+  const v = validarEntrada({ ...e, competencia: e.competencia ?? null }, c.hoje, dataMudou);
   if (!v.ok) return falha(v.erro);
-  const comp = resolverCompetencia(e, c.meio);
+  const comp = competenciaDaAlteracao(atual, e, c.meio);
   if (!comp.ok) return falha(comp.erro);
 
   const valorMudou = e.valor !== atual.valor;
@@ -55,7 +82,6 @@ export function aplicarAlteracao(
       conferidoEm: desfazConferencia ? null : atual.conferidoEm,
       parcelamentoId: atual.parcelamentoId,
     },
-    mudouValorDataOuMeio,
     mudouChaveDuplicidade: valorMudou || dataMudou || normalizado !== atual.estabelecimentoNormalizado,
   });
 }

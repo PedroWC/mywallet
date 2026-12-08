@@ -53,6 +53,14 @@ export interface EntradaLancamento {
   competencia: string | null;
 }
 
+/**
+ * Entrada da alteração (PUT): `competencia` omitida mantém a manual ou a gravada quando data e meio
+ * não mudam; `null` volta à automática; string = manual (RN-LAN-04/05).
+ */
+export type EntradaAlteracao = Omit<EntradaLancamento, 'competencia'> & {
+  competencia?: string | null | undefined;
+};
+
 export interface MeioParaCompetencia {
   tipo: string;
   diaFechamento: number | null;

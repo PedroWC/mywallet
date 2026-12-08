@@ -59,6 +59,8 @@ export const lancamentoEntradaSchema = baseLancamento.superRefine(reservaSoDespe
 export const lancamentoAtualizacaoSchema = baseLancamento
   .extend({
     data: dataCivilSchema,
+    // Omitida = mantém (manual, ou gravada se data e meio não mudaram); null = volta à automática (RN-LAN-04/05).
+    competencia: competenciaSchema.nullable().optional(),
     confirmarConferido: z.boolean().default(false),
   })
   .superRefine(reservaSoDespesa);

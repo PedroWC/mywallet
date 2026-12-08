@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { dataCivilSchema, filtroLancamentosSchema, lancamentoEntradaSchema } from './esquemas';
+import {
+  dataCivilSchema,
+  filtroLancamentosSchema,
+  lancamentoAtualizacaoSchema,
+  lancamentoEntradaSchema,
+} from './esquemas';
 
 const base = { valor: 4590, estabelecimento: ' Comper ', meioPagamentoId: 1, responsavelId: 2 };
 
@@ -30,6 +35,15 @@ describe('lancamentoEntradaSchema', () => {
     const r = lancamentoEntradaSchema.safeParse({ ...base, data: '2026-02-30' });
     expect(mensagens(r)[0]?.message).toBe('Data inválida.');
     expect(lancamentoEntradaSchema.parse({ ...base, observacao: '  ' }).observacao).toBeNull();
+  });
+});
+
+describe('lancamentoAtualizacaoSchema (RN-LAN-04/05)', () => {
+  const put = { ...base, data: '2026-12-07' };
+  test('competência omitida fica ausente; null e mês passam como vieram', () => {
+    expect(lancamentoAtualizacaoSchema.parse(put).competencia).toBeUndefined();
+    expect(lancamentoAtualizacaoSchema.parse({ ...put, competencia: null }).competencia).toBeNull();
+    expect(lancamentoAtualizacaoSchema.parse({ ...put, competencia: '2027-01' }).competencia).toBe('2027-01');
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Competencia } from '../../../shared-kernel';
 import { aplicarAlteracao, mudaValorDataOuMeio } from './alteracao';
-import type { EntradaLancamento, Lancamento, MeioParaCompetencia } from './lancamento';
+import type { EntradaAlteracao, EntradaLancamento, Lancamento, MeioParaCompetencia } from './lancamento';
 
 const hoje = '2026-12-07';
 const credito: MeioParaCompetencia = { tipo: 'CREDITO', diaFechamento: 10 };
@@ -39,14 +39,13 @@ const entrada: EntradaLancamento = {
   pagoComReserva: false,
   competencia: null,
 };
-const alterar = (a: Lancamento, e: Partial<EntradaLancamento>, meio = credito, confirmarConferido = false) =>
+const alterar = (a: Lancamento, e: Partial<EntradaAlteracao>, meio = credito, confirmarConferido = false) =>
   aplicarAlteracao(a, { ...entrada, ...e }, { hoje, meio, confirmarConferido });
 
 describe('aplicarAlteracao (RN-LAN-05/08/10)', () => {
   test('RN-LAN-05: automática recalcula ao trocar o meio', () => {
     const r = alterar(atual, { meioPagamentoId: 2 }, pix);
     expect(r.ok && r.valor.dados.competencia.toString()).toBe('2026-12');
-    expect(r.ok && r.valor.mudouValorDataOuMeio).toBe(true);
   });
   const manual: Lancamento = { ...atual, competencia: Competencia.de(2027, 3), competenciaManual: true };
   test('RN-LAN-05: manual informada continua manual', () => {
@@ -73,13 +72,11 @@ describe('aplicarAlteracao (RN-LAN-05/08/10)', () => {
   test('RN-LAN-08: só categoria mantém conferido', () => {
     const r = alterar(conferido, { categoriaId: 3 });
     expect(r.ok && r.valor.dados.conferido).toBe(true);
-    expect(r.ok && r.valor.mudouValorDataOuMeio).toBe(false);
   });
   test('RN-LAN-08: confirmado desfaz conferência', () => {
     const r = alterar(conferido, { valor: 2000 }, credito, true);
     expect(r.ok && r.valor.dados.conferido).toBe(false);
     expect(r.ok && r.valor.dados.conferidoEm).toBeNull();
-    expect(r.ok && r.valor.mudouValorDataOuMeio).toBe(true);
   });
   test('valor alterado limpa aConfirmar', () => {
     const r = alterar({ ...atual, aConfirmar: true }, { valor: 2000 });
@@ -88,6 +85,43 @@ describe('aplicarAlteracao (RN-LAN-05/08/10)', () => {
   test('mudouChaveDuplicidade', () => {
     const r = alterar(atual, { estabelecimento: 'Outro' });
     expect(r.ok && r.valor.mudouChaveDuplicidade).toBe(true);
+  });
+});
+
+describe('competência omitida, nula ou informada no PUT (RN-LAN-04/05)', () => {
+  const manual: Lancamento = { ...atual, competencia: Competencia.de(2027, 3), competenciaManual: true };
+  // Competência gravada diferente da que o cálculo daria hoje (ex.: o fechamento do meio mudou depois).
+  const automaticoDesatualizado: Lancamento = { ...atual, competencia: Competencia.de(2026, 12) };
+  const comp = (r: ReturnType<typeof alterar>) =>
+    r.ok ? [r.valor.dados.competencia.toString(), r.valor.dados.competenciaManual] : r.erro.code;
+
+  test('RN-LAN-04: omitida em lançamento manual mantém a competência e a flag', () => {
+    expect(comp(alterar(manual, { competencia: undefined, categoriaId: 3, data: '2026-12-20' }))).toEqual([
+      '2027-03',
+      true,
+    ]);
+  });
+  test('RN-LAN-05: omitida em automático sem mudar data nem meio mantém a gravada', () => {
+    expect(comp(alterar(automaticoDesatualizado, { competencia: undefined, observacao: 'x' }))).toEqual([
+      '2026-12',
+      false,
+    ]);
+  });
+  test('RN-LAN-05: omitida em automático com data ou meio alterado recalcula', () => {
+    expect(comp(alterar(automaticoDesatualizado, { competencia: undefined, data: '2026-12-13' }))).toEqual([
+      '2027-01',
+      false,
+    ]);
+    expect(comp(alterar(atual, { competencia: undefined, meioPagamentoId: 2 }, pix))).toEqual([
+      '2026-12',
+      false,
+    ]);
+  });
+  test('RN-LAN-05: null volta à automática explicitamente', () => {
+    expect(comp(alterar(manual, { competencia: null }))).toEqual(['2027-01', false]);
+  });
+  test('RN-LAN-04: string informada vira manual', () => {
+    expect(comp(alterar(atual, { competencia: '2027-05' }))).toEqual(['2027-05', true]);
   });
 });
 
