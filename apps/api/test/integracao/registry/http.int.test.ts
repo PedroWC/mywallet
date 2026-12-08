@@ -198,8 +198,17 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({ ...novo, ...pcts });
     // Ausentes depois de gravar 60/30/10: mantém 60/30/10.
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: 4 })).status).toBe(200);
-    expect(await (await pedir('GET', '/preferencias')).json()).toEqual({ ...novo, ...pcts, toleranciaDias: 4 });
-    const soma = await pedir('PUT', '/preferencias', { ...novo, pctNecessidades: 50, pctDesejos: 30, pctPoupanca: 30 });
+    expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
+      ...novo,
+      ...pcts,
+      toleranciaDias: 4,
+    });
+    const soma = await pedir('PUT', '/preferencias', {
+      ...novo,
+      pctNecessidades: 50,
+      pctDesejos: 30,
+      pctPoupanca: 30,
+    });
     expect(soma.status).toBe(400);
     const corpoSoma = await soma.json();
     expect(corpoSoma.code).toBe('ENTRADA_INVALIDA');

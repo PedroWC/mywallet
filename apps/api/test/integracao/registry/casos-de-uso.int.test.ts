@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
 import { AlterarAtivoCategoria } from '../../../src/modules/registry/application/alterar-ativo-categoria';
-import { AtualizarPreferencias } from '../../../src/modules/registry/application/atualizar-preferencias';
 import { AtualizarMeio } from '../../../src/modules/registry/application/atualizar-meio';
+import { AtualizarPreferencias } from '../../../src/modules/registry/application/atualizar-preferencias';
 import { ExcluirResponsavel } from '../../../src/modules/registry/application/excluir-responsavel';
 import type { Categoria } from '../../../src/modules/registry/domain/categoria';
 import type { MeioPagamento } from '../../../src/modules/registry/domain/meio-pagamento';
@@ -84,7 +84,9 @@ describe('Preferências e migração 005', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.erro.code).toBe('PERCENTUAIS_INVALIDOS');
-      expect(r.erro.detalhes?.erros).toEqual([{ campo: 'pctNecessidades', mensagem: 'Os percentuais precisam somar 100.' }]);
+      expect(r.erro.detalhes?.erros).toEqual([
+        { campo: 'pctNecessidades', mensagem: 'Os percentuais precisam somar 100.' },
+      ]);
     }
     // Ausentes mantêm o gravado.
     const ok1 = await new AtualizarPreferencias(uow, deps).rodar(
@@ -93,7 +95,9 @@ describe('Preferências e migração 005', () => {
     );
     expect(ok1.ok).toBe(true);
     const ok2 = await new AtualizarPreferencias(uow, deps).rodar({ preferencias: base }, ctxDe(a));
-    expect(ok2.ok && [ok2.valor.pctNecessidades, ok2.valor.pctDesejos, ok2.valor.pctPoupanca]).toEqual([60, 30, 10]);
+    expect(ok2.ok && [ok2.valor.pctNecessidades, ok2.valor.pctDesejos, ok2.valor.pctPoupanca]).toEqual([
+      60, 30, 10,
+    ]);
   });
 
   test('HU-17 #6 / RN-ORC-07: desligar e religar modoOrcamento não altera grupoOrcamento', async () => {
@@ -111,9 +115,17 @@ describe('Preferências e migração 005', () => {
         ),
       );
     const antes = await grupos();
-    const base = { toleranciaDias: 2, fuso: 'America/Campo_Grande', incluirTerceirosNoSaldo: false, usarLlm: false };
+    const base = {
+      toleranciaDias: 2,
+      fuso: 'America/Campo_Grande',
+      incluirTerceirosNoSaldo: false,
+      usarLlm: false,
+    };
     for (const modoOrcamento of [true, false, true]) {
-      const r = await new AtualizarPreferencias(uow, deps).rodar({ preferencias: { ...base, modoOrcamento } }, ctxDe(a));
+      const r = await new AtualizarPreferencias(uow, deps).rodar(
+        { preferencias: { ...base, modoOrcamento } },
+        ctxDe(a),
+      );
       expect(r.ok).toBe(true);
     }
     expect(await grupos()).toEqual(antes);

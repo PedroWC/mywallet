@@ -29,6 +29,8 @@ describe('validarPreferencias', () => {
     expect(!r.ok && r.erro.mensagem).toBe('Os percentuais precisam somar 100.');
   });
   test('RN-ORC-03: 60/30/10 passa', () => {
-    expect(validarPreferencias({ ...base, pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 }).ok).toBe(true);
+    expect(validarPreferencias({ ...base, pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 }).ok).toBe(
+      true,
+    );
   });
 });
