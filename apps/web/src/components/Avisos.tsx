@@ -26,7 +26,7 @@ export function ProvedorAvisos({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-20 flex justify-center px-4"
+        className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-4"
       >
         {aviso && (
           <p

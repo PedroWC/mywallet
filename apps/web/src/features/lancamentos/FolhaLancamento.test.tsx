@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type { LancamentoDto } from '@extrato/shared';
+import type { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import {
   criarFetchFalso,
   type RotasFalsas,
@@ -8,6 +10,7 @@ import {
   respostaProblema,
   sessaoDto,
 } from '../../../test/utilitarios';
+import { FormLancamento } from './FormLancamento';
 
 const PREFS = {
   toleranciaDias: 3,
@@ -73,15 +76,34 @@ function abrirApp(rotas: RotasFalsas = {}) {
     'POST /api/v1/lancamentos': () => respostaJson(201, LANCAMENTO),
     ...rotas,
   });
-  renderizarComApp(undefined, { rota: '/mes', fetch: f.fetch, sessaoInicial: sessaoDto('USER') });
+  const { queryClient } = renderizarComApp(undefined, {
+    rota: '/mes',
+    fetch: f.fetch,
+    sessaoInicial: sessaoDto('USER'),
+  });
+  qcAtual = queryClient;
   return f;
 }
 
+let qcAtual: QueryClient | null = null;
+
+/** Espera consultas e mutações em voo terminarem (sem atualizações fora de `act`). */
+async function ocioso() {
+  await waitFor(() => expect((qcAtual?.isFetching() ?? 0) + (qcAtual?.isMutating() ?? 0)).toBe(0));
+}
+
 async function abrirFolha() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Novo lançamento' }));
+  const mais = await screen.findByRole('button', { name: 'Novo lançamento' });
+  // A folha é lazy: a montagem após o carregamento do módulo acontece dentro de `act`.
+  await act(async () => {
+    fireEvent.click(mais);
+    await import('./FolhaLancamento');
+    await new Promise((r) => setTimeout(r, 0));
+  });
   const dialogo = await screen.findByRole('dialog', { name: 'Novo lançamento' });
   // Padrões carregados: o meio padrão aparece selecionado.
   await waitFor(() => expect((screen.getByLabelText('Meio') as HTMLSelectElement).value).toBe('2'));
+  await ocioso();
   return dialogo;
 }
 
@@ -106,7 +128,8 @@ describe('FolhaLancamento (S-05)', () => {
     const dialogo = await abrirFolha();
     expect(dialogo.getAttribute('aria-modal')).toBe('true');
     expect(document.activeElement).toBe(screen.getByLabelText('Valor'));
-    expect(screen.getByLabelText('Valor').getAttribute('inputmode')).toBe('decimal');
+    // Sem teclado nativo: o valor entra pelo teclado próprio (e teclas físicas).
+    expect(screen.getByLabelText('Valor').getAttribute('inputmode')).toBe('none');
     for (const t of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Vírgula', 'Apagar']) {
       expect(within(dialogo).getByRole('button', { name: t })).toBeTruthy();
     }
@@ -331,11 +354,158 @@ describe('FolhaLancamento (S-05)', () => {
     expect(opcoes.some((o) => /Necessidades|Desejos|Poupança/.test(o))).toBe(false);
   });
 
+  test('HU-10 #2: alterar o valor com o aviso de duplicidade aberto descarta o aviso e envia o corpo novo', async () => {
+    let tentativas = 0;
+    const f = abrirApp({
+      'POST /api/v1/lancamentos': () => {
+        tentativas += 1;
+        if (tentativas === 1) {
+          return respostaProblema(409, 'POSSIVEL_DUPLICIDADE', 'Já existe um lançamento igual.', {
+            duplicados: [LANCAMENTO],
+          });
+        }
+        return respostaJson(201, LANCAMENTO);
+      },
+    });
+    await abrirFolha();
+    teclar('4', '5');
+    fireEvent.change(screen.getByLabelText('Estabelecimento'), { target: { value: 'Comper' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('Já existe um lançamento igual.')).toBeTruthy();
+    teclar('6');
+    expect(screen.queryByText('Já existe um lançamento igual.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvar mesmo assim' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(posts(f)).toHaveLength(2));
+    const [p1, p2] = posts(f);
+    const enviado = await corpo(p2);
+    expect(enviado.valor).toBe(45600);
+    expect(enviado.confirmarDuplicidade).toBe(false);
+    expect(p2?.headers.get('Idempotency-Key')).not.toBe(p1?.headers.get('Idempotency-Key') ?? '');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('HU-09 #2: toques repetidos em Salvar não geram POST duplo', async () => {
+    let liberar: () => void = () => {};
+    const f = abrirApp({
+      'POST /api/v1/lancamentos': () =>
+        new Promise<Response>((r) => {
+          liberar = () => r(respostaJson(201, LANCAMENTO));
+        }),
+    });
+    await abrirFolha();
+    teclar('9');
+    fireEvent.change(screen.getByLabelText('Estabelecimento'), { target: { value: 'Feira' } });
+    const salvar = screen.getByRole('button', { name: 'Salvar' });
+    fireEvent.click(salvar);
+    fireEvent.click(salvar);
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar e novo' }));
+    await waitFor(() => expect(posts(f)).toHaveLength(1));
+    await waitFor(() => expect(salvar.getAttribute('aria-busy')).toBe('true'));
+    await act(async () => {
+      liberar();
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posts(f)).toHaveLength(1);
+  });
+
+  test('HU-10 #1: sugestão com meio inativo não preenche o Meio', async () => {
+    abrirApp({
+      'GET /api/v1/lancamentos/sugestoes': () =>
+        respostaJson(200, {
+          itens: [
+            {
+              estabelecimento: 'Comper',
+              tipo: 'DESPESA',
+              meioPagamentoId: 99,
+              responsavelId: 4,
+              categoriaId: 7,
+            },
+          ],
+        }),
+    });
+    await abrirFolha();
+    fireEvent.change(screen.getByLabelText('Estabelecimento'), { target: { value: 'comp' } });
+    const grupo = await screen.findByRole('group', { name: 'Sugestões' });
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Comper' }));
+    expect((screen.getByLabelText('Meio') as HTMLSelectElement).value).toBe('2');
+    expect((screen.getByLabelText('Quem') as HTMLSelectElement).value).toBe('4');
+    await ocioso();
+  });
+
+  test('Escape fecha a folha; Tab e Shift+Tab ficam presos no diálogo', async () => {
+    abrirApp();
+    const dialogo = await abrirFolha();
+    const fechar = within(dialogo).getByRole('button', { name: 'Fechar' });
+    const apagar = within(dialogo).getByRole('button', { name: 'Apagar' });
+    apagar.focus();
+    fireEvent.keyDown(apagar, { key: 'Tab' });
+    expect(document.activeElement).toBe(fechar);
+    fireEvent.keyDown(fechar, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(apagar);
+    fireEvent.keyDown(screen.getByLabelText('Valor'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   test('Fechar devolve o foco ao botão (+)', async () => {
     abrirApp();
     await abrirFolha();
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Novo lançamento' }));
+  });
+});
+
+describe('FormLancamento em edição (S-07)', () => {
+  async function editar(inicial: LancamentoDto) {
+    const f = criarFetchFalso({
+      'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+      'GET /api/v1/lancamentos/padroes': () =>
+        respostaJson(200, { meioPagamentoId: 2, responsavelId: 1, hoje: '2026-12-07' }),
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [CONTA, C6] }),
+      'GET /api/v1/responsaveis': () =>
+        respostaJson(200, { itens: [{ id: 1, nome: 'Eu', titular: true, ativo: true }] }),
+      'GET /api/v1/categorias': () => respostaJson(200, { itens: [] }),
+      'PUT /api/v1/lancamentos/10': () => respostaJson(200, inicial),
+    });
+    const salvos: boolean[] = [];
+    const { queryClient } = renderizarComApp(
+      <FormLancamento modo="edicao" inicial={inicial} onSalvo={(_l, o) => salvos.push(o.novo)} />,
+      { fetch: f.fetch, sessaoInicial: sessaoDto('USER') },
+    );
+    qcAtual = queryClient;
+    await waitFor(() => expect((screen.getByLabelText('Meio') as HTMLSelectElement).value).toBe('2'));
+    await ocioso();
+    return { f, salvos };
+  }
+
+  const puts = (f: { chamadas: Request[] }) => f.chamadas.filter((c) => c.method === 'PUT');
+
+  test('UC-07: competência não manual e não editada vai como null (sem Idempotency-Key)', async () => {
+    const { f, salvos } = await editar(LANCAMENTO as LancamentoDto);
+    expect(valorCampo('Valor')).toBe('R$ 45,90');
+    expect(screen.queryByRole('button', { name: 'Salvar e novo' })).toBeNull();
+    teclar('Apagar', '5');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(puts(f)).toHaveLength(1));
+    const enviado = await corpo(puts(f)[0]);
+    expect(enviado.valor).toBe(4595);
+    expect(enviado.competencia).toBeNull();
+    expect(enviado.data).toBe('2026-12-07');
+    expect(puts(f)[0]?.headers.get('Idempotency-Key')).toBeNull();
+    await waitFor(() => expect(salvos).toEqual([false]));
+  });
+
+  test('UC-07: competência já manual é preservada', async () => {
+    const { f } = await editar({
+      ...(LANCAMENTO as LancamentoDto),
+      competencia: '2027-03',
+      competenciaManual: true,
+    });
+    expect(valorCampo('Mês da competência')).toBe('2027-03');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(puts(f)).toHaveLength(1));
+    expect((await corpo(puts(f)[0])).competencia).toBe('2027-03');
+    await ocioso();
   });
 });

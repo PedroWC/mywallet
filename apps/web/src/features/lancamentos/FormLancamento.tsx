@@ -126,6 +126,13 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
     defaultValues: camposIniciais(inicial),
   });
   const campos = watch();
+  const enviandoRef = useRef(false);
+
+  // O aviso de duplicidade guarda o corpo enviado: qualquer alteração o invalida.
+  useEffect(() => {
+    const assinatura = watch(() => setDuplicidade(null));
+    return () => assinatura.unsubscribe();
+  }, [watch]);
 
   useEffect(() => {
     refValor.current?.focus();
@@ -164,6 +171,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
 
   function tecla(t: TeclaValor) {
     setBuffer((b) => aplicarTeclaValor(b, t));
+    setDuplicidade(null);
     limparErro('valor');
   }
 
@@ -252,6 +260,9 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
   }
 
   async function enviar(corpo: CorpoLancamento, novo: boolean) {
+    // Evita POST duplo (toques repetidos antes de `isPending` refletir na tela).
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
     setMensagem(null);
     setDuplicidade(null);
     try {
@@ -272,11 +283,13 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
         return;
       }
       if (!aplicarErrosDosCampos(e, setError, ['estabelecimento'])) setMensagem(mensagemDoErro(e));
+    } finally {
+      enviandoRef.current = false;
     }
   }
 
   function tentarSalvar(novo: boolean) {
-    if (enviando) return;
+    if (enviandoRef.current) return;
     const corpo = montarCorpo(getValues());
     if (!validar(corpo)) return;
     void enviar(corpo, novo);
@@ -308,7 +321,8 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
       <CampoTexto
         ref={refValor}
         rotulo={T.valor}
-        inputMode="decimal"
+        // Sem teclado nativo: o valor entra pelo TecladoValor; teclas físicas seguem via aplicarTeclaValor.
+        inputMode="none"
         autoComplete="off"
         value={exibirBuffer(buffer)}
         onKeyDown={aoTeclarValor}
@@ -330,6 +344,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
             <button
               type="button"
               className={BOTAO_PRIMARIO}
+              aria-busy={enviando || undefined}
               onClick={() =>
                 void enviar({ ...duplicidade.corpo, confirmarDuplicidade: true }, duplicidade.novo)
               }

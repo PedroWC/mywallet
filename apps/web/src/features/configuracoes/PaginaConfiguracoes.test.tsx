@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   criarFetchFalso,
   renderizarComApp,
@@ -16,6 +16,9 @@ const PREFS = {
   usarLlm: false,
 };
 const prefsFalsas = { 'GET /api/v1/preferencias': () => respostaJson(200, PREFS) };
+
+/** Espera o formulário de preferências montar (a consulta resolve dentro do `waitFor`, sem avisos de act). */
+const aguardarPreferencias = () => screen.findByLabelText('Tolerância de dias na conferência');
 
 function preencher(atual: string, nova: string, confirmacao = nova) {
   fireEvent.change(screen.getByLabelText('Senha atual'), { target: { value: atual } });
@@ -38,7 +41,8 @@ describe('PaginaConfiguracoes', () => {
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await screen.findByRole('heading', { name: 'Segurança' });
+    await aguardarPreferencias();
+    expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('errada-errada', 'senha-bem-longa');
     const campo = screen.getByLabelText('Senha atual');
     const msg = await screen.findByText('Senha atual incorreta.');
@@ -54,7 +58,8 @@ describe('PaginaConfiguracoes', () => {
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await screen.findByRole('heading', { name: 'Segurança' });
+    await aguardarPreferencias();
+    expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('atual-atual-1', 'senha-bem-longa');
     expect(await screen.findByText('Senha alterada. As outras sessões foram encerradas.')).toBeTruthy();
     expect((screen.getByLabelText('Senha atual') as HTMLInputElement).value).toBe('');
@@ -71,7 +76,8 @@ describe('PaginaConfiguracoes', () => {
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await screen.findByRole('heading', { name: 'Segurança' });
+    await aguardarPreferencias();
+    expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('atual-atual-1', '123456789');
     expect(await screen.findByText('A senha precisa ter ao menos 10 caracteres.')).toBeTruthy();
     expect(f.chamadas.filter((c) => c.method !== 'GET')).toHaveLength(0);
@@ -84,6 +90,7 @@ describe('PaginaConfiguracoes', () => {
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
+    await aguardarPreferencias();
     fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
     expect(f.chamadas.some((c) => c.method === 'POST' && c.url.endsWith('/api/v1/auth/logout'))).toBe(true);
@@ -102,6 +109,7 @@ describe('PaginaConfiguracoes', () => {
       sessaoInicial: sessaoDto('USER'),
     });
     queryClient.setQueryData(['dado-privado'], { x: 1 });
+    await aguardarPreferencias();
     fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
     expect(queryClient.getQueryData(['dado-privado'])).toBeUndefined();
@@ -118,7 +126,8 @@ describe('PaginaConfiguracoes', () => {
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await screen.findByRole('heading', { name: 'Segurança' });
+    await aguardarPreferencias();
+    expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('atual-atual-1', 'senha-bem-longa');
     expect((await screen.findByRole('alert')).textContent).toContain(
       'Muitas tentativas. Tente de novo em 15:00.',
@@ -151,7 +160,10 @@ describe('PaginaConfiguracoes', () => {
         target: { value: '5' },
       });
       fireEvent.click(screen.getByLabelText('Usar IA para ler faturas difíceis'));
-      fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      // handleSubmit com resolver zod é assíncrono: o envio roda dentro de act.
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      });
       expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
       const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
       expect(JSON.parse(await put.text())).toEqual({ ...PREFS, toleranciaDias: 5, usarLlm: true });
@@ -172,7 +184,10 @@ describe('PaginaConfiguracoes', () => {
       fireEvent.change(screen.getByLabelText('Tolerância de dias na conferência'), {
         target: { value: '11' },
       });
-      fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      // handleSubmit com resolver zod é assíncrono: o envio roda dentro de act.
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      });
       expect(await screen.findByText('Use um valor entre 0 e 10.')).toBeTruthy();
       expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
     });
@@ -190,7 +205,10 @@ describe('PaginaConfiguracoes', () => {
         ),
       );
       fireEvent.change(screen.getByLabelText('Tolerância de dias na conferência'), { target: { value: '' } });
-      fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      // handleSubmit com resolver zod é assíncrono: o envio roda dentro de act.
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      });
       expect(await screen.findByText('Use um valor entre 0 e 10.')).toBeTruthy();
       expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
     });
