@@ -1,13 +1,20 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Logger } from 'pino';
+import type { ContextoAutenticado } from '../../application/contexto';
 import { ErroDeNegocio, naoEncontrado, type Relogio } from '../../shared-kernel';
 import { aplicarCabecalhosSeguranca } from './cabecalhos';
 import { responderErroInterno, responderProblema, responderProblemaHttp } from './problema';
 import { requestId } from './request-id';
 import { rotasSaude } from './saude';
 
-export type VariaveisApp = { requestId: string; logger: Logger; relogio: Relogio };
+export type VariaveisApp = {
+  requestId: string;
+  logger: Logger;
+  relogio: Relogio;
+  /** Preenchido pelo middleware `autenticar`. */
+  contexto: ContextoAutenticado | undefined;
+};
 export type AppHono = Hono<{ Variables: VariaveisApp }>;
 export type RotasV1 = AppHono;
 

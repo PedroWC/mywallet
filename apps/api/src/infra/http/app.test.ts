@@ -7,6 +7,7 @@ import { ErroDeNegocio, naoEncontrado, relogioFixo } from '../../shared-kernel';
 import { criarLogger } from '../logger';
 import { criarApp } from './app';
 import { ganchoValidacao } from './problema';
+import { rotasSaude } from './saude';
 
 const logger = pino({ level: 'silent' });
 
@@ -163,5 +164,48 @@ describe('extensão de rotas v1', () => {
     const res = await a.request('/api/v1/ping');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ hoje: '2026-12-07' });
+  });
+});
+
+describe('prontidão com prazo', () => {
+  test('GET /ready 503 quando a prontidão não responde dentro do prazo', async () => {
+    const r = rotasSaude(() => new Promise<boolean>(() => {}), 50);
+    const res = await r.request('/ready');
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ status: 'indisponivel' });
+  });
+});
+
+describe('log de acesso', () => {
+  function appComLog() {
+    const linhas: string[] = [];
+    const l = criarLogger('info', { write: (s: string) => void linhas.push(s) });
+    const a = criarApp({
+      logger: l,
+      prontidao: async () => true,
+      relogio: relogioFixo('2026-12-07T12:00:00Z'),
+    });
+    a.post('/eco', (c) => c.json({}));
+    return { a, linhas };
+  }
+
+  test('linha de acesso carrega o request_id recebido no X-Request-Id', async () => {
+    const { a, linhas } = appComLog();
+    await a.request('/health', { headers: { 'X-Request-Id': 'abc-12345678' } });
+    const acesso = linhas.find((l) => l.includes('"msg":"requisicao"'));
+    expect(acesso).toContain('"request_id":"abc-12345678"');
+  });
+
+  test('RNF-11: corpo da requisição nunca vai para o log', async () => {
+    const { a, linhas } = appComLog();
+    await a.request('/eco', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'ana@exemplo.com', segredo: 'valor-confidencial' }),
+    });
+    const saida = linhas.join('');
+    expect(saida).toContain('"msg":"requisicao"');
+    expect(saida).not.toContain('valor-confidencial');
+    expect(saida).not.toContain('ana@exemplo.com');
   });
 });

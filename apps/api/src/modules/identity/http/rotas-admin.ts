@@ -1,0 +1,147 @@
+import {
+  alterarPapelSchema,
+  type ConviteDto,
+  criarConviteSchema,
+  type EventoAuditoriaDto,
+  type LinkRedefinicaoDto,
+  type ListaDto,
+  type PaginaDto,
+  paginacaoSchema,
+  reemitirConviteSchema,
+  type UsuarioAdminDto,
+} from '@extrato/shared';
+import { zValidator } from '@hono/zod-validator';
+import type { MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import type { RotasV1 } from '../../../infra/http/app';
+import { ganchoValidacao } from '../../../infra/http/problema';
+import type { AlterarPapel } from '../application/alterar-papel';
+import type { BloquearUsuario } from '../application/bloquear-usuario';
+import type { CriarConvite } from '../application/criar-convite';
+import type { DesbloquearUsuario } from '../application/desbloquear-usuario';
+import type { GerarLinkRedefinicao } from '../application/gerar-link-redefinicao';
+import type { ListarAuditoria } from '../application/listar-auditoria';
+import type { ListarConvites } from '../application/listar-convites';
+import type { ListarUsuarios } from '../application/listar-usuarios';
+import type { ReemitirConvite } from '../application/reemitir-convite';
+import type { RevogarConvite } from '../application/revogar-convite';
+import { contextoDaRequisicao, responderResultado } from './contexto-http';
+import {
+  paraConviteCriadoDto,
+  paraConviteDto,
+  paraEventoAuditoriaDto,
+  paraUsuarioAdminDto,
+} from './mapeadores';
+
+type Caso<T extends { rodar: unknown }> = Pick<T, 'rodar'>;
+
+export type DepsRotasAdmin = {
+  listarUsuarios: Caso<ListarUsuarios<unknown>>;
+  bloquear: Caso<BloquearUsuario<unknown>>;
+  desbloquear: Caso<DesbloquearUsuario<unknown>>;
+  alterarPapel: Caso<AlterarPapel<unknown>>;
+  gerarLinkRedefinicao: Caso<GerarLinkRedefinicao<unknown>>;
+  listarConvites: Caso<ListarConvites<unknown>>;
+  criarConvite: Caso<CriarConvite<unknown>>;
+  revogarConvite: Caso<RevogarConvite<unknown>>;
+  reemitirConvite: Caso<ReemitirConvite<unknown>>;
+  listarAuditoria: Caso<ListarAuditoria<unknown>>;
+  /** `autenticar` + limite por usuário + `exigirPapel('ADMIN')`. */
+  admin: MiddlewareHandler;
+};
+
+const idParam = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), ganchoValidacao);
+
+export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
+  v1.use('/admin/*', d.admin);
+
+  v1.get('/admin/usuarios', async (c) => {
+    const r = await d.listarUsuarios.rodar(undefined, contextoDaRequisicao(c));
+    return responderResultado(c, r, (us) => {
+      const dto: ListaDto<UsuarioAdminDto> = { itens: us.map(paraUsuarioAdminDto) };
+      return c.json(dto);
+    });
+  });
+
+  v1.post('/admin/usuarios/:id/bloquear', idParam, async (c) => {
+    const r = await d.bloquear.rodar({ usuarioId: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (s) => c.json(paraUsuarioAdminDto(s.usuario)));
+  });
+
+  v1.post('/admin/usuarios/:id/desbloquear', idParam, async (c) => {
+    const r = await d.desbloquear.rodar({ usuarioId: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (s) => c.json(paraUsuarioAdminDto(s.usuario)));
+  });
+
+  v1.put(
+    '/admin/usuarios/:id/papel',
+    idParam,
+    zValidator('json', alterarPapelSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.alterarPapel.rodar(
+        { usuarioId: c.req.valid('param').id, papel: c.req.valid('json').papel },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, (s) => c.json(paraUsuarioAdminDto(s.usuario)));
+    },
+  );
+
+  v1.post('/admin/usuarios/:id/link-redefinicao', idParam, async (c) => {
+    const r = await d.gerarLinkRedefinicao.rodar(
+      { usuarioId: c.req.valid('param').id },
+      contextoDaRequisicao(c),
+    );
+    return responderResultado(c, r, (s) => {
+      const dto: LinkRedefinicaoDto = {
+        link: s.link,
+        expiraEm: s.expiraEm.toISOString(),
+        emailEnviado: s.emailEnviado,
+      };
+      return c.json(dto, 201);
+    });
+  });
+
+  v1.get('/admin/convites', async (c) => {
+    const r = await d.listarConvites.rodar(undefined, contextoDaRequisicao(c));
+    return responderResultado(c, r, (cs) => {
+      const dto: ListaDto<ConviteDto> = { itens: cs.map(paraConviteDto) };
+      return c.json(dto);
+    });
+  });
+
+  v1.post('/admin/convites', zValidator('json', criarConviteSchema, ganchoValidacao), async (c) => {
+    const r = await d.criarConvite.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+    return responderResultado(c, r, (e) => c.json(paraConviteCriadoDto(e), 201));
+  });
+
+  v1.post('/admin/convites/:id/revogar', idParam, async (c) => {
+    const r = await d.revogarConvite.rodar({ conviteId: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (cv) => c.json(paraConviteDto(cv)));
+  });
+
+  v1.post(
+    '/admin/convites/:id/reemitir',
+    idParam,
+    zValidator('json', reemitirConviteSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.reemitirConvite.rodar(
+        { conviteId: c.req.valid('param').id, validadeDias: c.req.valid('json').validadeDias },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, (e) => c.json(paraConviteCriadoDto(e), 201));
+    },
+  );
+
+  v1.get('/admin/auditoria', zValidator('query', paginacaoSchema, ganchoValidacao), async (c) => {
+    const r = await d.listarAuditoria.rodar(c.req.valid('query'), contextoDaRequisicao(c));
+    return responderResultado(c, r, (p) => {
+      const dto: PaginaDto<EventoAuditoriaDto> = {
+        itens: p.itens.map(paraEventoAuditoriaDto),
+        pagina: p.pagina,
+        tamanho: p.tamanho,
+        total: p.total,
+      };
+      return c.json(dto);
+    });
+  });
+}

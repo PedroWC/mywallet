@@ -7,11 +7,15 @@ export type OpcoesLimiteDeTaxa = {
   maximo: number;
   chave: (c: Context) => string | null;
   agora?: () => number;
+  /** Teto de chaves em memória; ao estourar, a mais antiga é despejada. */
+  maxChaves?: number;
 };
 
 /** Janela fixa em memória (instância única). */
 export function limitarTaxa(opcoes: OpcoesLimiteDeTaxa): MiddlewareHandler {
   const agora = opcoes.agora ?? Date.now;
+  const maxChaves = opcoes.maxChaves ?? 10_000;
+  // Ordem de inserção = ordem de início da janela (a chave renovada volta para o fim).
   const contadores = new Map<string, { inicio: number; total: number }>();
   return async (c, next) => {
     const chave = opcoes.chave(c);
@@ -19,9 +23,18 @@ export function limitarTaxa(opcoes: OpcoesLimiteDeTaxa): MiddlewareHandler {
     const t = agora();
     let entrada = contadores.get(chave);
     if (!entrada || t - entrada.inicio >= opcoes.janelaMs) {
+      contadores.delete(chave);
+      for (const [k, v] of contadores) {
+        if (t - v.inicio < opcoes.janelaMs) break;
+        contadores.delete(k);
+      }
+      while (contadores.size >= maxChaves) {
+        const maisAntiga = contadores.keys().next().value;
+        if (maisAntiga === undefined) break;
+        contadores.delete(maisAntiga);
+      }
       entrada = { inicio: t, total: 0 };
       contadores.set(chave, entrada);
-      for (const [k, v] of contadores) if (t - v.inicio >= opcoes.janelaMs) contadores.delete(k);
     }
     entrada.total += 1;
     if (entrada.total > opcoes.maximo) {

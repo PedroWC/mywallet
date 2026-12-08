@@ -1,0 +1,122 @@
+import { every } from 'hono/combine';
+import type { Logger } from 'pino';
+import type { Ambiente } from '../../config/ambiente';
+import type { RotasV1 } from '../../infra/http/app';
+import { ipDoCliente } from '../../infra/http/ip';
+import { limitarTaxa } from '../../infra/http/limite-de-taxa';
+import { AuditorOracle } from '../../infra/oracle/auditor-oracle';
+import type { Conexao } from '../../infra/oracle/conexao';
+import type { Pool } from '../../infra/oracle/pool';
+import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import type { Relogio } from '../../shared-kernel';
+import { AceitarConvite } from './application/aceitar-convite';
+import { AlterarPapel } from './application/alterar-papel';
+import { BloquearUsuario } from './application/bloquear-usuario';
+import { ConsultarConvite } from './application/consultar-convite';
+import { ConsultarEu } from './application/consultar-eu';
+import { ConsultarRedefinicao } from './application/consultar-redefinicao';
+import { CriarConvite } from './application/criar-convite';
+import type { DepsIdentity } from './application/deps';
+import { DesbloquearUsuario } from './application/desbloquear-usuario';
+import { Entrar } from './application/entrar';
+import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
+import { ListarAuditoria } from './application/listar-auditoria';
+import { ListarConvites } from './application/listar-convites';
+import { ListarUsuarios } from './application/listar-usuarios';
+import { RedefinirSenha } from './application/redefinir-senha';
+import { ReemitirConvite } from './application/reemitir-convite';
+import { RenovarSessao } from './application/renovar-sessao';
+import { RevogarConvite } from './application/revogar-convite';
+import { Sair } from './application/sair';
+import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
+import { TrocarSenha } from './application/trocar-senha';
+import type { MailSender } from './domain/portas';
+import { autenticar, exigirPapel } from './http/autenticar';
+import { rotasAdmin } from './http/rotas-admin';
+import { rotasAuth } from './http/rotas-auth';
+import { rotasConvites } from './http/rotas-convites';
+import { consultarAcesso } from './infra/consultar-acesso';
+import { HasherArgon2 } from './infra/hasher-argon2';
+import { EmissorJwt } from './infra/jwt-jose';
+import { criarRepositoriosOracle } from './infra/repositorios-oracle';
+import { TokensOpacos } from './infra/tokens-opacos';
+
+export type DepsModuloIdentity = {
+  pool: Pool;
+  ambiente: Ambiente;
+  relogio: Relogio;
+  mail: MailSender;
+  logger: Logger;
+};
+
+const QUINZE_MIN_MS = 15 * 60_000;
+
+/** Sem X-Real-IP (proxy mal configurado), todos dividem um balde: falha fechada. */
+const chaveDoIp = (prefixo: string) => (c: Parameters<typeof ipDoCliente>[0]) =>
+  `${prefixo}:${ipDoCliente(c) ?? 'sem-ip'}`;
+
+export function criarModuloIdentity(d: DepsModuloIdentity): { montarRotas(v1: RotasV1): void } {
+  const uow = new UnitOfWorkOracle(d.pool);
+  const auditor = (cx: Conexao) => new AuditorOracle(cx);
+  const jwt = new EmissorJwt(d.ambiente.JWT_SECRET, d.relogio);
+  const deps: DepsIdentity<Conexao> = {
+    repos: criarRepositoriosOracle,
+    relogio: d.relogio,
+    hasher: new HasherArgon2(),
+    tokens: new TokensOpacos(),
+    jwt,
+    mail: d.mail,
+    appUrl: d.ambiente.APP_URL,
+    log: { aviso: (mensagem, extra) => d.logger.warn(extra ?? {}, mensagem) },
+  };
+
+  const limiteLogin = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 10, chave: chaveDoIp('login') });
+  const limitePublico = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 30, chave: chaveDoIp('pub') });
+  const limiteUsuario = limitarTaxa({
+    janelaMs: 60_000,
+    maximo: 100,
+    chave: (c) => {
+      const id = c.get('contexto')?.usuarioId;
+      return id === undefined ? null : `u:${id}`;
+    },
+  });
+  const autenticarReq = autenticar({ jwt, consultarAcesso: (id) => consultarAcesso(d.pool, id) });
+  const autenticado = every(autenticarReq, limiteUsuario);
+
+  return {
+    montarRotas(v1) {
+      rotasAuth(v1, {
+        entrar: new Entrar(uow, auditor, deps),
+        renovar: new RenovarSessao(uow, auditor, deps),
+        sair: new Sair(uow, auditor, deps),
+        solicitarRedefinicao: new SolicitarRedefinicao(uow, auditor, deps),
+        consultarRedefinicao: new ConsultarRedefinicao(uow, auditor, deps),
+        redefinirSenha: new RedefinirSenha(uow, auditor, deps),
+        trocarSenha: new TrocarSenha(uow, auditor, deps),
+        consultarEu: new ConsultarEu(uow, auditor, deps),
+        mail: d.mail,
+        limiteLogin,
+        limitePublico,
+        autenticado,
+      });
+      rotasConvites(v1, {
+        consultarConvite: new ConsultarConvite(uow, auditor, deps),
+        aceitarConvite: new AceitarConvite(uow, auditor, deps),
+        limitePublico,
+      });
+      rotasAdmin(v1, {
+        listarUsuarios: new ListarUsuarios(uow, auditor, deps),
+        bloquear: new BloquearUsuario(uow, auditor, deps),
+        desbloquear: new DesbloquearUsuario(uow, auditor, deps),
+        alterarPapel: new AlterarPapel(uow, auditor, deps),
+        gerarLinkRedefinicao: new GerarLinkRedefinicao(uow, auditor, deps),
+        listarConvites: new ListarConvites(uow, auditor, deps),
+        criarConvite: new CriarConvite(uow, auditor, deps),
+        revogarConvite: new RevogarConvite(uow, auditor, deps),
+        reemitirConvite: new ReemitirConvite(uow, auditor, deps),
+        listarAuditoria: new ListarAuditoria(uow, auditor, deps),
+        admin: every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')),
+      });
+    },
+  };
+}

@@ -1,0 +1,100 @@
+import { describe, expect, test } from 'bun:test';
+import pino from 'pino';
+import { criarApp } from '../../../infra/http/app';
+import { relogioFixo } from '../../../shared-kernel';
+import type { EmissorDeAccessToken } from '../domain/portas';
+import type { Papel, StatusUsuario } from '../domain/usuario';
+import { autenticar, exigirPapel } from './autenticar';
+
+const jwt: EmissorDeAccessToken = {
+  emitir: async () => ({ token: 'x', expiraEm: new Date(0) }),
+  verificar: async (token) => (token === 'valido-7' ? { usuarioId: 7, papel: 'ADMIN', jti: 'j' } : null),
+};
+
+function app(acesso: { status: StatusUsuario; papel: Papel } | null, papelExigido?: Papel) {
+  const consultas: number[] = [];
+  const a = criarApp({
+    logger: pino({ level: 'silent' }),
+    prontidao: async () => true,
+    relogio: relogioFixo('2026-12-07T12:00:00Z'),
+    montarRotasV1: (v1) => {
+      const mw = autenticar({
+        jwt,
+        consultarAcesso: async (id) => {
+          consultas.push(id);
+          return acesso;
+        },
+      });
+      if (papelExigido) v1.get('/p', mw, exigirPapel(papelExigido), (c) => c.json(c.get('contexto')));
+      else v1.get('/p', mw, (c) => c.json(c.get('contexto')));
+    },
+  });
+  return { a, consultas };
+}
+
+const pedir = (a: ReturnType<typeof app>['a'], auth?: string) =>
+  a.request('/api/v1/p', {
+    headers: { 'X-Real-IP': '198.51.100.9', ...(auth ? { Authorization: auth } : {}) },
+  });
+
+describe('autenticar', () => {
+  test('sem Bearer → 401 NAO_AUTENTICADO', async () => {
+    const res = await pedir(app({ status: 'ATIVO', papel: 'USER' }).a);
+    expect(res.status).toBe(401);
+    expect(res.headers.get('content-type')).toStartWith('application/problem+json');
+    const corpo = await res.json();
+    expect(corpo.code).toBe('NAO_AUTENTICADO');
+    expect(corpo.detail).toBe('Faça login para continuar.');
+  });
+
+  test('token inválido → 401 SESSAO_INVALIDA', async () => {
+    const res = await pedir(app({ status: 'ATIVO', papel: 'USER' }).a, 'Bearer outro');
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('SESSAO_INVALIDA');
+  });
+
+  test('usuário inexistente → 401 SESSAO_INVALIDA', async () => {
+    const res = await pedir(app(null).a, 'Bearer valido-7');
+    expect((await res.json()).code).toBe('SESSAO_INVALIDA');
+  });
+
+  test('RN-USR-06: usuário BLOQUEADO com token válido → 401 SESSAO_INVALIDA', async () => {
+    const res = await pedir(app({ status: 'BLOQUEADO', papel: 'ADMIN' }).a, 'Bearer valido-7');
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('SESSAO_INVALIDA');
+  });
+
+  test('papel do banco prevalece sobre o do token e o contexto leva request id e IP', async () => {
+    const { a, consultas } = app({ status: 'ATIVO', papel: 'USER' });
+    const res = await a.request('/api/v1/p', {
+      headers: {
+        Authorization: 'Bearer valido-7',
+        'X-Real-IP': '198.51.100.9',
+        'X-Request-Id': 'req-12345678',
+      },
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      usuarioId: 7,
+      papel: 'USER',
+      requestId: 'req-12345678',
+      ip: '198.51.100.9',
+    });
+    expect(consultas).toEqual([7]);
+  });
+});
+
+describe('exigirPapel', () => {
+  test('papel diferente → 403 ACESSO_NEGADO', async () => {
+    const res = await pedir(app({ status: 'ATIVO', papel: 'USER' }, 'ADMIN').a, 'Bearer valido-7');
+    expect(res.status).toBe(403);
+    const corpo = await res.json();
+    expect(corpo.code).toBe('ACESSO_NEGADO');
+    expect(corpo.detail).toBe('Acesso negado.');
+  });
+
+  test('papel igual → segue', async () => {
+    const res = await pedir(app({ status: 'ATIVO', papel: 'ADMIN' }, 'ADMIN').a, 'Bearer valido-7');
+    expect(res.status).toBe(200);
+  });
+});

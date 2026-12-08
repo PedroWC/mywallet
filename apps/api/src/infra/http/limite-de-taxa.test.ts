@@ -24,4 +24,41 @@ describe('limitarTaxa', () => {
     a.get('/', (c) => c.text('ok'));
     for (let i = 0; i < 3; i++) expect((await a.request('/')).status).toBe(200);
   });
+
+  test('maxChaves: com o Map cheio, a chave mais antiga é despejada', async () => {
+    const a = new Hono();
+    a.use(
+      limitarTaxa({ janelaMs: 60_000, maximo: 1, maxChaves: 2, chave: (c) => c.req.header('k') ?? null }),
+    );
+    a.get('/', (c) => c.text('ok'));
+    const pedir = (k: string) => a.request('/', { headers: { k } });
+    expect((await pedir('a')).status).toBe(200);
+    expect((await pedir('b')).status).toBe(200);
+    expect((await pedir('c')).status).toBe(200);
+    expect((await pedir('a')).status).toBe(200);
+    expect((await pedir('c')).status).toBe(429);
+  });
+
+  test('janela renovada reposiciona a chave no fim da ordem de despejo', async () => {
+    let t = 0;
+    const a = new Hono();
+    a.use(
+      limitarTaxa({
+        janelaMs: 1000,
+        maximo: 1,
+        maxChaves: 2,
+        chave: (c) => c.req.header('k') ?? null,
+        agora: () => t,
+      }),
+    );
+    a.get('/', (c) => c.text('ok'));
+    const pedir = (k: string) => a.request('/', { headers: { k } });
+    expect((await pedir('a')).status).toBe(200);
+    t = 500;
+    expect((await pedir('b')).status).toBe(200);
+    t = 1000; // 'a' expirou e é renovada: agora a mais antiga é 'b'
+    expect((await pedir('a')).status).toBe(200);
+    expect((await pedir('c')).status).toBe(200); // despeja 'b'
+    expect((await pedir('a')).status).toBe(429);
+  });
 });

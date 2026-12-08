@@ -1,0 +1,155 @@
+import {
+  loginEntradaSchema,
+  type RespostaGenericaDto,
+  redefinirSenhaSchema,
+  solicitarRedefinicaoSchema,
+  tokenSchema,
+  trocarSenhaSchema,
+  type UsuarioSessaoDto,
+} from '@extrato/shared';
+import { zValidator } from '@hono/zod-validator';
+import type { MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import type { RotasV1 } from '../../../infra/http/app';
+import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import type { ConsultarEu } from '../application/consultar-eu';
+import type { ConsultarRedefinicao } from '../application/consultar-redefinicao';
+import type { Entrar } from '../application/entrar';
+import type { RedefinirSenha } from '../application/redefinir-senha';
+import type { RenovarSessao } from '../application/renovar-sessao';
+import type { Sair } from '../application/sair';
+import type { SessaoEmitida } from '../application/sessao';
+import type { SolicitarRedefinicao } from '../application/solicitar-redefinicao';
+import type { TrocarSenha } from '../application/trocar-senha';
+import { linkInvalido, sessaoInvalida } from '../domain/erros';
+import type { MailSender } from '../domain/portas';
+import {
+  type ContextoHttp,
+  contextoDaRequisicao,
+  responderDesfecho,
+  responderResultado,
+  userAgentDe,
+} from './contexto-http';
+import { gravarCookieRefresh, lerCookieRefresh, limparCookieRefresh } from './cookie-refresh';
+import { paraSessaoDto } from './mapeadores';
+
+type Caso<T extends { rodar: unknown }> = Pick<T, 'rodar'>;
+
+export type DepsRotasAuth = {
+  entrar: Caso<Entrar<unknown>>;
+  renovar: Caso<RenovarSessao<unknown>>;
+  sair: Caso<Sair<unknown>>;
+  solicitarRedefinicao: Caso<SolicitarRedefinicao<unknown>>;
+  consultarRedefinicao: Caso<ConsultarRedefinicao<unknown>>;
+  redefinirSenha: Caso<RedefinirSenha<unknown>>;
+  trocarSenha: Caso<TrocarSenha<unknown>>;
+  consultarEu: Caso<ConsultarEu<unknown>>;
+  mail: Pick<MailSender, 'disponivel'>;
+  limiteLogin: MiddlewareHandler;
+  limitePublico: MiddlewareHandler;
+  /** `autenticar` + limite por usuário. */
+  autenticado: MiddlewareHandler;
+};
+
+export const MENSAGEM_ESQUECI: RespostaGenericaDto = {
+  mensagem: 'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.',
+};
+
+const tokenParam = z.object({ token: tokenSchema });
+
+export function responderSessao(c: ContextoHttp, s: SessaoEmitida, status: 200 | 201 = 200): Response {
+  gravarCookieRefresh(c, s.refreshToken);
+  return c.json(paraSessaoDto(s), status);
+}
+
+function recusarSessao(c: ContextoHttp): Response {
+  limparCookieRefresh(c);
+  return responderProblema(c, sessaoInvalida());
+}
+
+export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
+  v1.post(
+    '/auth/login',
+    d.limiteLogin,
+    zValidator('json', loginEntradaSchema, ganchoValidacao),
+    async (c) => {
+      const { email, senha } = c.req.valid('json');
+      const r = await d.entrar.rodar({ email, senha, userAgent: userAgentDe(c) }, contextoDaRequisicao(c));
+      return responderResultado(c, r, (desfecho) =>
+        responderDesfecho(c, desfecho, (s) => responderSessao(c, s)),
+      );
+    },
+  );
+
+  v1.post('/auth/refresh', async (c) => {
+    const cookie = lerCookieRefresh(c);
+    if (cookie === null || !tokenSchema.safeParse(cookie).success) return recusarSessao(c);
+    const r = await d.renovar.rodar(
+      { refreshToken: cookie, userAgent: userAgentDe(c) },
+      contextoDaRequisicao(c),
+    );
+    if (!r.ok || r.valor.tipo === 'RECUSADO') return recusarSessao(c);
+    return responderSessao(c, r.valor.valor);
+  });
+
+  v1.post('/auth/logout', async (c) => {
+    const r = await d.sair.rodar({ refreshToken: lerCookieRefresh(c) }, contextoDaRequisicao(c));
+    return responderResultado(c, r, () => {
+      limparCookieRefresh(c);
+      return c.body(null, 204);
+    });
+  });
+
+  v1.post(
+    '/auth/senha/esqueci',
+    d.limitePublico,
+    zValidator('json', solicitarRedefinicaoSchema, ganchoValidacao),
+    async (c) => {
+      if (!d.mail.disponivel) {
+        c.get('logger').warn('redefinicao de senha solicitada sem SMTP configurado');
+        return c.json(MENSAGEM_ESQUECI, 202);
+      }
+      const r = await d.solicitarRedefinicao.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+      return responderResultado(c, r, () => c.json(MENSAGEM_ESQUECI, 202));
+    },
+  );
+
+  v1.get(
+    '/auth/senha/redefinir/:token',
+    d.limitePublico,
+    zValidator('param', tokenParam, (resultado, c) =>
+      resultado.success ? undefined : responderProblema(c, linkInvalido()),
+    ),
+    async (c) => {
+      const r = await d.consultarRedefinicao.rodar(c.req.valid('param'), contextoDaRequisicao(c));
+      return responderResultado(c, r, () => c.body(null, 204));
+    },
+  );
+
+  v1.post(
+    '/auth/senha/redefinir',
+    d.limitePublico,
+    zValidator('json', redefinirSenhaSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.redefinirSenha.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+      return responderResultado(c, r, () => c.body(null, 204));
+    },
+  );
+
+  v1.put('/auth/senha', d.autenticado, zValidator('json', trocarSenhaSchema, ganchoValidacao), async (c) => {
+    const { senhaAtual, novaSenha } = c.req.valid('json');
+    const r = await d.trocarSenha.rodar(
+      { senhaAtual, novaSenha, refreshToken: lerCookieRefresh(c) },
+      contextoDaRequisicao(c),
+    );
+    return responderResultado(c, r, () => c.body(null, 204));
+  });
+
+  v1.get('/eu', d.autenticado, async (c) => {
+    const r = await d.consultarEu.rodar(undefined, contextoDaRequisicao(c));
+    return responderResultado(c, r, (u) => {
+      const dto: UsuarioSessaoDto = { id: String(u.id), nome: u.nome, email: u.email, papel: u.papel };
+      return c.json(dto);
+    });
+  });
+}

@@ -1,7 +1,9 @@
 import { carregarAmbiente } from './config/ambiente';
 import { criarApp } from './infra/http/app';
 import { criarLogger } from './infra/logger';
+import { criarMailSender } from './infra/mail/criar-mail-sender';
 import { criarPool } from './infra/oracle/pool';
+import { criarModuloIdentity } from './modules/identity/composicao';
 import { relogioDoSistema } from './shared-kernel';
 
 const ambiente = carregarAmbiente(process.env);
@@ -18,7 +20,9 @@ async function prontidao(): Promise<boolean> {
   }
 }
 
-const app = criarApp({ logger, prontidao, relogio: relogioDoSistema(ambiente.TZ) });
+const relogio = relogioDoSistema(ambiente.TZ);
+const identity = criarModuloIdentity({ pool, ambiente, relogio, mail: criarMailSender(ambiente), logger });
+const app = criarApp({ logger, prontidao, relogio, montarRotasV1: identity.montarRotas });
 const servidor = Bun.serve({ port: ambiente.PORT, fetch: app.fetch });
 logger.info({ port: servidor.port }, 'api no ar');
 
