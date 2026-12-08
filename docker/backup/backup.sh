@@ -9,16 +9,29 @@ RETENCAO_DIAS="${BACKUP_RETENCAO_DIAS:-30}"
 HORA_ALVO="${BACKUP_HORA:-03:00}"
 CONEXAO="${APP_USER}/${APP_USER_PASSWORD}@${ORACLE_HOST:-oracle}:1521/FREEPDB1"
 
+PARFILE_ATUAL=""
+
+limpar_parfile() {
+  if [ -n "${PARFILE_ATUAL:-}" ]; then
+    rm -f "${PARFILE_ATUAL}"
+    PARFILE_ATUAL=""
+  fi
+}
+
+# Configurado uma vez: o parfile (contém a senha) some em qualquer saída.
+trap limpar_parfile EXIT
+trap 'limpar_parfile; exit 130' INT
+trap 'limpar_parfile; exit 143' TERM
+
 executar_backup() {
-  local carimbo base dump parfile status=0
+  local carimbo base dump status=0
   carimbo="$(date +%Y%m%d_%H%M%S)"
   base="extrato_${carimbo}"
   echo "[backup] iniciando ${base}"
-  # Senha fora do argv: parfile temporário (600), removido ao sair mesmo em erro.
-  parfile="$(mktemp)"
-  trap 'rm -f "${parfile}"' RETURN
-  chmod 600 "${parfile}"
-  cat > "${parfile}" <<PAR
+  # Senha fora do argv: parfile temporário (600), removido em todos os caminhos.
+  PARFILE_ATUAL="$(mktemp)"
+  chmod 600 "${PARFILE_ATUAL}"
+  cat > "${PARFILE_ATUAL}" <<PAR
 userid=${CONEXAO}
 schemas=${APP_USER}
 directory=DATA_PUMP_DIR
@@ -26,11 +39,12 @@ dumpfile=${base}.dmp
 logfile=${base}.log
 reuse_dumpfiles=yes
 PAR
-  if ! expdp parfile="${parfile}"; then
+  if ! expdp parfile="${PARFILE_ATUAL}"; then
+    limpar_parfile
     echo "[backup] ERRO: expdp falhou" >&2
     return 1
   fi
-  rm -f "${parfile}"
+  limpar_parfile
   # O DATA_PUMP_DIR do PDB é uma subpasta de DIR_DUMPS; localiza o arquivo gerado.
   dump="$(find "${DIR_DUMPS}" -type f -name "${base}.dmp" | head -n 1)"
   if [ -z "${dump}" ]; then
