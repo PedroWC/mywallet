@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { BindParameters } from 'oracledb';
+import type { MailSender } from '../../../src/application/mail';
 import type { Pool } from '../../../src/infra/oracle/pool';
 import { ConsultarRedefinicao } from '../../../src/modules/identity/application/consultar-redefinicao';
 import type { DepsIdentity } from '../../../src/modules/identity/application/deps';
@@ -9,7 +10,6 @@ import { RenovarSessao } from '../../../src/modules/identity/application/renovar
 import type { Desfecho, SessaoEmitida } from '../../../src/modules/identity/application/sessao';
 import { SolicitarRedefinicao } from '../../../src/modules/identity/application/solicitar-redefinicao';
 import { TrocarSenha } from '../../../src/modules/identity/application/trocar-senha';
-import type { MailSender } from '../../../src/modules/identity/domain/portas';
 import type { Result } from '../../../src/shared-kernel';
 import {
   casoDeUso,

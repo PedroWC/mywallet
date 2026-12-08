@@ -1,10 +1,10 @@
+import type { MailSender } from '../../src/application/mail';
 import { carregarAmbiente } from '../../src/config/ambiente';
 import { type AppHono, criarApp } from '../../src/infra/http/app';
 import { criarLogger } from '../../src/infra/logger';
 import type { Pool } from '../../src/infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
 import { criarModuloIdentity } from '../../src/modules/identity/composicao';
-import type { MailSender } from '../../src/modules/identity/domain/portas';
 import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usuario';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';

@@ -1,4 +1,4 @@
-import type { MailSender } from '../../modules/identity/domain/portas';
+import type { MailSender } from '../../application/mail';
 
 export class MailSenderNulo implements MailSender {
   readonly disponivel = false;

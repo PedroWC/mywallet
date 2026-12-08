@@ -2,8 +2,9 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Auditor, EventoAuditoria } from '../../../application/auditoria';
 import { BaseUseCase, type UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { ContextoExecucao } from '../../../application/contexto';
+import type { MailSender } from '../../../application/mail';
 import type { Relogio, Result } from '../../../shared-kernel';
-import type { EmissorDeAccessToken, GeradorDeTokens, HasherDeSenha, MailSender } from '../domain/portas';
+import type { EmissorDeAccessToken, GeradorDeTokens, HasherDeSenha } from '../domain/portas';
 import type { RepositoriosIdentity } from '../domain/repositorios';
 
 export interface DepsIdentity<Cx> {

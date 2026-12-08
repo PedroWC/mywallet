@@ -1,12 +1,12 @@
 import type { Auditor } from '../../src/application/auditoria';
 import type { BaseUseCase, UnidadeDeTrabalho } from '../../src/application/base-use-case';
 import type { ContextoAnonimo, ContextoAutenticado } from '../../src/application/contexto';
+import type { MailSender } from '../../src/application/mail';
 import { AuditorOracle } from '../../src/infra/oracle/auditor-oracle';
 import type { Conexao } from '../../src/infra/oracle/conexao';
 import type { Pool } from '../../src/infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
 import type { DepsIdentity } from '../../src/modules/identity/application/deps';
-import type { MailSender } from '../../src/modules/identity/domain/portas';
 import type { Papel } from '../../src/modules/identity/domain/usuario';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';

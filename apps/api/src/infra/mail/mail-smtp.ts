@@ -1,5 +1,5 @@
 import type { Transporter } from 'nodemailer';
-import type { MailSender } from '../../modules/identity/domain/portas';
+import type { MailSender } from '../../application/mail';
 
 export class MailSenderSmtp implements MailSender {
   readonly disponivel = true;

@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
+import type { MailSender } from '../../application/mail';
 import type { Ambiente } from '../../config/ambiente';
-import type { MailSender } from '../../modules/identity/domain/portas';
 import { MailSenderNulo } from './mail-nulo';
 import { MailSenderSmtp } from './mail-smtp';
 

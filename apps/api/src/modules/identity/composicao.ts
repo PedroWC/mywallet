@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
+import type { MailSender } from '../../application/mail';
 import type { Ambiente } from '../../config/ambiente';
 import type { RotasV1 } from '../../infra/http/app';
 import { ipDoCliente } from '../../infra/http/ip';
@@ -31,7 +32,6 @@ import { RevogarConvite } from './application/revogar-convite';
 import { Sair } from './application/sair';
 import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
 import { TrocarSenha } from './application/trocar-senha';
-import type { MailSender } from './domain/portas';
 import { autenticar, exigirPapel } from './http/autenticar';
 import { rotasAdmin } from './http/rotas-admin';
 import { rotasAuth } from './http/rotas-auth';

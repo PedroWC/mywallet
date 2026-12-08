@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+import type { MailSender } from '../../../src/application/mail';
 import { carregarAmbiente } from '../../../src/config/ambiente';
 import { criarApp } from '../../../src/infra/http/app';
 import { criarLogger } from '../../../src/infra/logger';
 import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
 import type { Pool } from '../../../src/infra/oracle/pool';
 import { criarModuloIdentity } from '../../../src/modules/identity/composicao';
-import type { MailSender } from '../../../src/modules/identity/domain/portas';
 import { MailFalso, SEGREDO_JWT_TESTE } from '../../support/identity';
 import { obterOracleDeTeste } from '../../support/oracle';
 import { relogioAjustavel } from '../../support/relogio';

@@ -10,6 +10,7 @@ import {
 import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
+import type { MailSender } from '../../../application/mail';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
 import type { ConsultarEu } from '../application/consultar-eu';
@@ -22,7 +23,6 @@ import type { SessaoEmitida } from '../application/sessao';
 import type { SolicitarRedefinicao } from '../application/solicitar-redefinicao';
 import type { TrocarSenha } from '../application/trocar-senha';
 import { linkInvalido, sessaoInvalida } from '../domain/erros';
-import type { MailSender } from '../domain/portas';
 import {
   type ContextoHttp,
   contextoDaRequisicao,
