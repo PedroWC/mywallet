@@ -31,16 +31,19 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
   const [confirmando, setConfirmando] = useState(false);
   const [link, setLink] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const ocupado =
+    bloquear.isPending || desbloquear.isPending || alterarPapel.isPending || linkRedefinicao.isPending;
   const bloqueado = usuario.status === 'BLOQUEADO';
   const admin = usuario.papel === 'ADMIN';
 
   async function executar(acao: () => Promise<unknown>) {
     setErro(null);
-    setMenuAberto(false);
     try {
       await acao();
     } catch (e) {
       setErro(mensagemDaAcao(e));
+    } finally {
+      setMenuAberto(false);
     }
   }
 
@@ -73,6 +76,7 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
               <button
                 type="button"
                 className={BOTAO_SECUNDARIO}
+                disabled={ocupado}
                 onClick={() => void executar(() => desbloquear.mutateAsync(usuario.id))}
               >
                 {textos.admin.desbloquear}
@@ -81,6 +85,7 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
               <button
                 type="button"
                 className={BOTAO_SECUNDARIO}
+                disabled={ocupado}
                 onClick={() => {
                   setMenuAberto(false);
                   setConfirmando(true);
@@ -94,6 +99,7 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
             <button
               type="button"
               className={BOTAO_SECUNDARIO}
+              disabled={ocupado}
               onClick={() =>
                 void executar(() =>
                   alterarPapel.mutateAsync({ id: usuario.id, papel: admin ? 'USER' : 'ADMIN' }),
@@ -107,6 +113,7 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
             <button
               type="button"
               className={BOTAO_SECUNDARIO}
+              disabled={ocupado}
               onClick={() => {
                 setLink(null);
                 void executar(async () => {
@@ -127,10 +134,10 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
             <button
               type="button"
               className={BOTAO_PRIMARIO}
-              onClick={() => {
-                setConfirmando(false);
-                void executar(() => bloquear.mutateAsync(usuario.id));
-              }}
+              disabled={ocupado}
+              onClick={() =>
+                void executar(() => bloquear.mutateAsync(usuario.id)).then(() => setConfirmando(false))
+              }
             >
               {textos.admin.confirmar}
             </button>
@@ -140,7 +147,7 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
           </div>
         </div>
       )}
-      {link && <LinkCopiavel link={link} />}
+      {link && <LinkCopiavel key={link} link={link} />}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
     </li>
   );

@@ -60,7 +60,7 @@ describe('PaginaUsuarios (S-23)', () => {
   test('ULTIMO_ADMIN aparece em alerta', async () => {
     abrir({
       'POST /api/v1/admin/usuarios/3/bloquear': () =>
-        respostaProblema(422, 'ULTIMO_ADMIN', 'O sistema precisa de ao menos um administrador ativo.'),
+        respostaProblema(422, 'ULTIMO_ADMIN', 'mensagem diferente do servidor'),
     });
     await screen.findByText('Léo · Administrador · Ativo');
     fireEvent.click(screen.getByRole('button', { name: 'Ações de Léo' }));
@@ -127,5 +127,82 @@ describe('PaginaUsuarios (S-23)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByText('Ana · Usuário · Bloqueado')).toBeTruthy();
     expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.endsWith('/admin/usuarios'))).toHaveLength(2);
+  });
+
+  function comListaMutavel(
+    rota: string,
+    aplicar: (u: Record<string, unknown>) => Record<string, unknown>,
+    alvo = 0,
+  ) {
+    let lista = USUARIOS.itens.map((u) => ({ ...u }));
+    let gets = 0;
+    const f = criarFetchFalso({
+      'GET /api/v1/admin/usuarios': () => {
+        gets += 1;
+        return respostaJson(200, { itens: lista });
+      },
+      [rota]: () => {
+        lista = lista.map((u, i) => (i === alvo ? (aplicar(u) as (typeof lista)[number]) : u));
+        return respostaJson(200, lista[alvo]);
+      },
+    });
+    renderizarComApp(undefined, { rota: ROTA, fetch: f.fetch, sessaoInicial: sessaoDto('ADMIN') });
+    return { gets: () => gets };
+  }
+
+  test('desbloquear refaz o GET e mostra o novo status', async () => {
+    const m = comListaMutavel('POST /api/v1/admin/usuarios/2/desbloquear', (u) => ({
+      ...u,
+      status: 'ATIVO',
+    }));
+    await screen.findByText('Ana · Usuário · Bloqueado');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Desbloquear' }));
+    expect(await screen.findByText('Ana · Usuário · Ativo')).toBeTruthy();
+    expect(m.gets()).toBe(2);
+  });
+
+  test('bloquear refaz o GET e mostra o novo status', async () => {
+    const m = comListaMutavel(
+      'POST /api/v1/admin/usuarios/3/bloquear',
+      (u) => ({ ...u, status: 'BLOQUEADO' }),
+      1,
+    );
+    await screen.findByText('Léo · Administrador · Ativo');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Léo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bloquear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findByText('Léo · Administrador · Bloqueado')).toBeTruthy();
+    expect(m.gets()).toBe(2);
+  });
+
+  test('alterar papel refaz o GET e mostra o novo papel', async () => {
+    const m = comListaMutavel('PUT /api/v1/admin/usuarios/2/papel', (u) => ({ ...u, papel: 'ADMIN' }));
+    await screen.findByText('Ana · Usuário · Bloqueado');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tornar administrador' }));
+    expect(await screen.findByText('Ana · Administrador · Bloqueado')).toBeTruthy();
+    expect(m.gets()).toBe(2);
+  });
+
+  test('botões ficam desabilitados enquanto a mutação está pendente', async () => {
+    let liberar: () => void = () => {};
+    abrir({
+      'POST /api/v1/admin/usuarios/2/desbloquear': () =>
+        new Promise<Response>((r) => {
+          liberar = () => r(respostaJson(200, USUARIOS.itens[0]));
+        }),
+    });
+    await screen.findByText('Ana · Usuário · Bloqueado');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Desbloquear' }));
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Tornar administrador' }) as HTMLButtonElement).disabled,
+      ).toBe(true),
+    );
+    expect((screen.getByRole('button', { name: 'Desbloquear' }) as HTMLButtonElement).disabled).toBe(true);
+    liberar();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tornar administrador' })).toBeNull());
   });
 });

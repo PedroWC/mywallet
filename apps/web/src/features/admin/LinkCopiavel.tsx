@@ -18,12 +18,14 @@ export function LinkCopiavel({ link }: { link: string }) {
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <code className="break-all rounded-md bg-slate-100 p-2 text-sm dark:bg-slate-800">{link}</code>
+      <code className="select-all break-all rounded-md bg-slate-100 p-2 text-sm dark:bg-slate-800">
+        {link}
+      </code>
       <button type="button" className={BOTAO_PRIMARIO} onClick={() => void copiar()}>
         {textos.admin.copiarLink}
       </button>
       {estado === 'copiado' && <Aviso tom="sucesso">{textos.admin.linkCopiado}</Aviso>}
-      {estado === 'falhou' && <Aviso tom="erro">{textos.estado.erro}</Aviso>}
+      {estado === 'falhou' && <Aviso tom="erro">{textos.admin.copiaFalhou}</Aviso>}
     </div>
   );
 }

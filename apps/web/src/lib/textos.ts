@@ -82,6 +82,7 @@ export const textos = {
     criarConvite: 'Criar convite',
     copiarLink: 'Copiar link',
     linkCopiado: 'Link copiado.',
+    copiaFalhou: 'Não foi possível copiar. Selecione o link e copie manualmente.',
     emailEnviado: 'E-mail enviado ao convidado.',
     semEmail: 'Sem envio de e-mail: copie o link e envie ao convidado.',
     emailJaCadastrado: 'Já existe uma conta com este e-mail.',

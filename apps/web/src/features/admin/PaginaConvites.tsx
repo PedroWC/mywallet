@@ -24,7 +24,7 @@ function PainelLink({ emitido }: { emitido: ConviteCriadoDto }) {
       <Aviso tom={emitido.emailEnviado ? 'sucesso' : 'info'}>
         {emitido.emailEnviado ? textos.admin.emailEnviado : textos.admin.semEmail}
       </Aviso>
-      <LinkCopiavel link={emitido.link} />
+      <LinkCopiavel key={emitido.link} link={emitido.link} />
     </section>
   );
 }
@@ -135,7 +135,12 @@ function ItemConvite({
       <p className="text-sm">{`${textos.admin.expiraEm} ${formatarDataHora(convite.expiraEm)}`}</p>
       <div className="flex flex-wrap gap-2">
         {pendente && !confirmando && (
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setConfirmando(true)}>
+          <button
+            type="button"
+            className={BOTAO_SECUNDARIO}
+            disabled={reemitir.isPending || revogar.isPending}
+            onClick={() => setConfirmando(true)}
+          >
             {textos.admin.revogar}
           </button>
         )}
@@ -143,7 +148,7 @@ function ItemConvite({
           <button
             type="button"
             className={BOTAO_SECUNDARIO}
-            disabled={reemitir.isPending}
+            disabled={reemitir.isPending || revogar.isPending}
             onClick={() =>
               void executar(async () =>
                 aoEmitir(await reemitir.mutateAsync({ id: convite.id, validadeDias: VALIDADE_PADRAO })),
@@ -161,6 +166,7 @@ function ItemConvite({
             <button
               type="button"
               className={BOTAO_PRIMARIO}
+              disabled={revogar.isPending}
               onClick={() => {
                 setConfirmando(false);
                 void executar(async () => {
