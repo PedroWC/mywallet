@@ -3,6 +3,7 @@ import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { VALIDADE_REDEFINICAO_MS } from '../domain/convite';
+import { contaSuspensa } from '../domain/erros';
 import { CasoDeUsoIdentity } from './deps';
 import { emailRedefinicao } from './mensagens-email';
 
@@ -23,8 +24,9 @@ export class GerarLinkRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<Saida>> {
     const repos = this.deps.repos(cx);
     const agora = this.deps.relogio.agora();
-    const alvo = await repos.usuarios.buscarPorId(entrada.usuarioId);
+    const alvo = await repos.usuarios.buscarPorIdParaAtualizar(entrada.usuarioId);
     if (!alvo) return falha(naoEncontrado());
+    if (alvo.status === 'BLOQUEADO') return falha(contaSuspensa());
 
     await repos.resetSenha.invalidarPendentes(alvo.id, agora);
     const token = this.deps.tokens.gerar();

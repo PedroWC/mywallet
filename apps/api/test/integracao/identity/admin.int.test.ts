@@ -164,20 +164,24 @@ describe('Último administrador (RN-USR-07)', () => {
     expect(promovido.alterado).toBe(true);
   });
 
-  test('Review Focus 3: dois admins se bloqueando em paralelo, um passa e um admin continua ativo', async () => {
+  test('Review Focus 3: dois admins se bloqueando em paralelo (5 corridas), um passa e um admin continua ativo', async () => {
     const m = await montar();
-    const b = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
-    const resultados = await Promise.all([
-      m.bloquear.rodar({ usuarioId: b.id }, ctxDe(m.admin)),
-      m.bloquear.rodar({ usuarioId: m.admin.id }, ctxDe(b)),
-    ]);
-    expect(resultados.filter((r) => r.ok)).toHaveLength(1);
-    expect(resultados.filter((r) => codigo(r) === 'ULTIMO_ADMIN')).toHaveLength(1);
-    const [ativos] = await sql<{ N: number }>(
-      m.pool,
-      "SELECT COUNT(*) AS n FROM usuario WHERE papel = 'ADMIN' AND status = 'ATIVO'",
-    );
-    expect(ativos?.N).toBe(1);
+    for (let i = 0; i < 5; i++) {
+      await sql(m.pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
+      const a = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
+      const b = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
+      const resultados = await Promise.all([
+        m.bloquear.rodar({ usuarioId: b.id }, ctxDe(a)),
+        m.bloquear.rodar({ usuarioId: a.id }, ctxDe(b)),
+      ]);
+      expect(resultados.filter((r) => r.ok)).toHaveLength(1);
+      expect(resultados.filter((r) => codigo(r) === 'ULTIMO_ADMIN')).toHaveLength(1);
+      const [ativos] = await sql<{ N: number }>(
+        m.pool,
+        "SELECT COUNT(*) AS n FROM usuario WHERE papel = 'ADMIN' AND status = 'ATIVO'",
+      );
+      expect(ativos?.N).toBe(1);
+    }
   });
 });
 
@@ -253,6 +257,22 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     expect(codigo(velho)).toBe('LINK_INVALIDO');
   });
 
+  test('link para usuário bloqueado é recusado com CONTA_SUSPENSA e não cria token', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool, { status: 'BLOQUEADO' });
+    const r = await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin);
+    expect(codigo(r)).toBe('CONTA_SUSPENSA');
+    const [n] = await sql<{ N: number }>(
+      m.pool,
+      'SELECT COUNT(*) AS n FROM reset_senha_token WHERE usuario_id = :id',
+      {
+        id: u.id,
+      },
+    );
+    expect(n?.N).toBe(0);
+    expect(m.mail.enviados.filter((e) => e.para === u.email)).toHaveLength(0);
+  });
+
   test('USER recebe ACESSO_NEGADO em todos os casos de uso de administração', async () => {
     const m = await montar();
     const user = await criarUsuarioDeTeste(m.pool);
@@ -298,6 +318,11 @@ describe('CriarPrimeiroAdmin (bootstrap)', () => {
     expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({ forcar: false });
 
     const outro = { ...entrada, email: `b-${email}` };
+    for (const nome of ['   ', 'x'.repeat(121)]) {
+      expect(codigo(await m.primeiroAdmin.rodar({ ...outro, forcar: true, nome }, ctxAnonimo()))).toBe(
+        'NOME_INVALIDO',
+      );
+    }
     expect(codigo(await m.primeiroAdmin.rodar(outro, ctxAnonimo()))).toBe('ADMIN_JA_EXISTE');
     expect(
       codigo(await m.primeiroAdmin.rodar({ ...outro, forcar: true, senha: 'curta' }, ctxAnonimo())),

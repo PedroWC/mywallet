@@ -1,7 +1,7 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
 import { permitirAnonimo } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
-import { EmailAddress, falha, ok, type Result } from '../../../shared-kernel';
+import { EmailAddress, ErroDeNegocio, falha, ok, type Result } from '../../../shared-kernel';
 import { adminJaExiste } from '../domain/erros';
 import { validarSenha } from '../domain/senha';
 import { CasoDeUsoIdentity } from './deps';
@@ -24,12 +24,20 @@ export class CriarPrimeiroAdmin<Cx> extends CasoDeUsoIdentity<Entrada, { usuario
     if (!entrada.forcar && (await repos.usuarios.existeAdmin())) return falha(adminJaExiste());
     const email = EmailAddress.criar(entrada.email);
     if (!email.ok) return email;
+    const nome = entrada.nome.trim();
+    if (nome.length < 1 || nome.length > 120) {
+      return falha(
+        new ErroDeNegocio('VALIDACAO', 'NOME_INVALIDO', 'O nome precisa ter de 1 a 120 caracteres.', {
+          erros: [{ campo: 'nome', mensagem: 'O nome precisa ter de 1 a 120 caracteres.' }],
+        }),
+      );
+    }
     const valida = validarSenha(entrada.senha);
     if (!valida.ok) return valida;
 
     const criado = await repos.usuarios.criar({
       email: email.valor.valor,
-      nome: entrada.nome.trim(),
+      nome,
       senhaHash: await this.deps.hasher.gerar(entrada.senha),
       papel: 'ADMIN',
     });
