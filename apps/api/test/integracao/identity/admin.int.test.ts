@@ -207,6 +207,36 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     ]);
   });
 
+  test('RN-USR-08: a auditoria do admin só lista ações de conta/segurança (nada financeiro)', async () => {
+    const m = await montar();
+    const cx = await m.pool.getConnection();
+    let id = 0;
+    try {
+      const r = await cx.execute<{ id: number[] }>(
+        `INSERT INTO auditoria (ator_id, acao, entidade, criado_em)
+         VALUES (:ator, 'LANCAMENTO_CRIADO', 'lancamento', TIMESTAMP '2099-01-01 00:00:00 UTC')
+         RETURNING id INTO :id`,
+        { ator: m.admin.id, id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER } },
+        { autoCommit: true },
+      );
+      id = (r.outBinds as { id: number[] }).id[0] as number;
+    } finally {
+      await cx.close();
+    }
+    try {
+      const pagina = valor(await m.auditoria.rodar({ pagina: 1, tamanho: 100 }, m.ctxAdmin));
+      expect(pagina.itens.some((i) => i.id === id)).toBe(false);
+      expect(pagina.itens.some((i) => i.acao === 'LANCAMENTO_CRIADO')).toBe(false);
+      const [contagem] = await sql<{ N: number }>(
+        m.pool,
+        "SELECT COUNT(*) AS n FROM auditoria WHERE acao <> 'LANCAMENTO_CRIADO'",
+      );
+      expect(pagina.total).toBe(contagem?.N ?? -1);
+    } finally {
+      await sql(m.pool, 'DELETE FROM auditoria WHERE id = :id', { id });
+    }
+  });
+
   test('HU-05 #5: bloqueio audita ator, alvo e IP; a listagem traz o evento primeiro', async () => {
     const m = await montar();
     const u = await criarUsuarioDeTeste(m.pool);

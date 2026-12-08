@@ -1,4 +1,5 @@
 import oracledb from 'oracledb';
+import { ACOES_DE_CONTA } from '../../../application/auditoria';
 import type { Conexao } from '../../../infra/oracle/conexao';
 import type { ConsultaAuditoria, RegistroAuditoria } from '../domain/repositorios';
 
@@ -14,6 +15,12 @@ type Linha = {
   DETALHE: string | null;
 };
 
+// RN-USR-08: o admin só vê ações de conta/segurança; uma bind por ação (nada interpolado).
+const NOMES_BIND = ACOES_DE_CONTA.map((_, i) => `a${i}`);
+const FILTRO_ACOES = `acao IN (${NOMES_BIND.map((n) => `:${n}`).join(', ')})`;
+const bindsDasAcoes = (): Record<string, string> =>
+  Object.fromEntries(ACOES_DE_CONTA.map((acao, i) => [NOMES_BIND[i] as string, acao]));
+
 function referencia(id: number | null, nome: string | null): { id: number; nome: string } | null {
   return id === null ? null : { id, nome: nome ?? '' };
 }
@@ -25,16 +32,20 @@ export class AuditoriaConsultaOracle implements ConsultaAuditoria {
     pagina: number;
     tamanho: number;
   }): Promise<{ itens: RegistroAuditoria[]; total: number }> {
-    const total = await this.cx.execute<{ N: number }>('SELECT COUNT(*) AS n FROM auditoria');
+    const total = await this.cx.execute<{ N: number }>(
+      `SELECT COUNT(*) AS n FROM auditoria WHERE ${FILTRO_ACOES}`,
+      bindsDasAcoes(),
+    );
     const r = await this.cx.execute<Linha>(
       `SELECT a.id, a.criado_em, a.acao, a.ator_id, ator.nome AS ator_nome,
               a.alvo_id, alvo.nome AS alvo_nome, a.ip, a.detalhe
        FROM auditoria a
        LEFT JOIN usuario ator ON ator.id = a.ator_id
        LEFT JOIN usuario alvo ON alvo.id = a.alvo_id
+       WHERE a.${FILTRO_ACOES}
        ORDER BY a.criado_em DESC, a.id DESC
        OFFSET :inicio ROWS FETCH NEXT :tamanho ROWS ONLY`,
-      { inicio: (p.pagina - 1) * p.tamanho, tamanho: p.tamanho },
+      { ...bindsDasAcoes(), inicio: (p.pagina - 1) * p.tamanho, tamanho: p.tamanho },
       { fetchInfo: { DETALHE: { type: oracledb.STRING } } },
     );
     const itens = (r.rows ?? []).map(
