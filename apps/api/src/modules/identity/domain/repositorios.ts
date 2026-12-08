@@ -1,0 +1,108 @@
+import type { Result } from '../../../shared-kernel';
+import type { Convite } from './convite';
+import type { Papel, StatusUsuario, Usuario } from './usuario';
+
+export interface RepositorioUsuarios {
+  buscarPorEmail(email: string): Promise<Usuario | null>;
+  buscarPorId(id: number): Promise<Usuario | null>;
+  /** SELECT ... FOR UPDATE. */
+  buscarPorIdParaAtualizar(id: number): Promise<Usuario | null>;
+  existeEmail(email: string): Promise<boolean>;
+  existeAdmin(): Promise<boolean>;
+  /** Trava (FOR UPDATE) e devolve os ids dos administradores ativos. */
+  travarAdminsAtivos(): Promise<number[]>;
+  /** Insere também `parametro_usuario`; e-mail duplicado vira `emailJaCadastrado()`. */
+  criar(d: { email: string; nome: string; senhaHash: string; papel: Papel }): Promise<Result<number>>;
+  registrarFalhaLogin(id: number, falhas: number, bloqueadoAte: Date | null): Promise<void>;
+  /** Zera falhas e bloqueio e grava `ultimo_login_em`. */
+  registrarLoginOk(id: number, agora: Date): Promise<void>;
+  registrarAcesso(id: number, agora: Date): Promise<void>;
+  /** Zera falhas e bloqueio. */
+  atualizarSenha(id: number, senhaHash: string, agora: Date): Promise<void>;
+  atualizarStatus(id: number, status: StatusUsuario, agora: Date): Promise<void>;
+  atualizarPapel(id: number, papel: Papel, agora: Date): Promise<void>;
+  /** Ordenado por nome. */
+  listar(): Promise<Usuario[]>;
+}
+
+export interface RepositorioConvites {
+  criar(d: {
+    email: string;
+    papel: Papel;
+    tokenHash: string;
+    expiraEm: Date;
+    criadoPor: number;
+  }): Promise<Convite>;
+  buscarPorId(id: number): Promise<Convite | null>;
+  buscarPorTokenHash(hash: string): Promise<Convite | null>;
+  existePendente(email: string, agora: Date): Promise<boolean>;
+  /** `criado_em DESC`. */
+  listar(): Promise<Convite[]>;
+  revogar(id: number, agora: Date): Promise<void>;
+  /** Zera `revogado_em`. */
+  reemitir(id: number, d: { tokenHash: string; expiraEm: Date }): Promise<Convite>;
+  /** Só se `usado_em IS NULL AND revogado_em IS NULL`; devolve se marcou. */
+  marcarUsado(id: number, usuarioId: number, agora: Date): Promise<boolean>;
+}
+
+export interface RefreshToken {
+  readonly id: number;
+  readonly usuarioId: number;
+  readonly familiaId: string;
+  readonly tokenHash: string;
+  readonly expiraEm: Date;
+  readonly usadoEm: Date | null;
+  readonly revogadoEm: Date | null;
+}
+
+export interface RepositorioRefreshTokens {
+  criar(d: {
+    usuarioId: number;
+    familiaId: string;
+    tokenHash: string;
+    expiraEm: Date;
+    userAgent: string | null;
+    ip: string | null;
+  }): Promise<void>;
+  buscarPorHash(hash: string): Promise<RefreshToken | null>;
+  /** Condicional em `usado_em IS NULL AND revogado_em IS NULL`. */
+  consumir(id: number, agora: Date): Promise<boolean>;
+  revogarFamilia(familiaId: string, agora: Date): Promise<number>;
+  revogarTodasDoUsuario(usuarioId: number, agora: Date, exceto?: { familiaId: string }): Promise<number>;
+}
+
+export interface ResetSenha {
+  readonly id: number;
+  readonly usuarioId: number;
+  readonly expiraEm: Date;
+  readonly usadoEm: Date | null;
+}
+
+export interface RepositorioResetSenha {
+  criar(d: { usuarioId: number; tokenHash: string; expiraEm: Date }): Promise<void>;
+  invalidarPendentes(usuarioId: number, agora: Date): Promise<void>;
+  buscarPorHash(hash: string): Promise<ResetSenha | null>;
+  consumir(id: number, agora: Date): Promise<boolean>;
+}
+
+export interface RegistroAuditoria {
+  readonly id: number;
+  readonly criadoEm: Date;
+  readonly acao: string;
+  readonly ator: { id: number; nome: string } | null;
+  readonly alvo: { id: number; nome: string } | null;
+  readonly ip: string | null;
+  readonly detalhe: Record<string, unknown> | null;
+}
+
+export interface ConsultaAuditoria {
+  listar(p: { pagina: number; tamanho: number }): Promise<{ itens: RegistroAuditoria[]; total: number }>;
+}
+
+export interface RepositoriosIdentity {
+  usuarios: RepositorioUsuarios;
+  convites: RepositorioConvites;
+  refreshTokens: RepositorioRefreshTokens;
+  resetSenha: RepositorioResetSenha;
+  auditoria: ConsultaAuditoria;
+}

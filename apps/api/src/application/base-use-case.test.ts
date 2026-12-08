@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { ErroDeNegocio, falha, ok, type Result } from '../shared-kernel';
-import type { Auditor, EventoAuditoria } from './auditoria';
+import type { AcaoAuditoria, Auditor, EventoAuditoria } from './auditoria';
 import { permitirAnonimo } from './autorizacao';
 import { BaseUseCase, type EventoDeUseCase } from './base-use-case';
 import type { ContextoExecucao } from './contexto';
@@ -38,7 +38,7 @@ class Teste extends BaseUseCase<{ negar?: boolean; falhar?: boolean; semEvento?:
     entrada: { semEvento?: boolean },
     saida: string,
   ): EventoDeUseCase | null {
-    return entrada.semEvento ? null : { acao: 'TESTE', detalhe: { saida } };
+    return entrada.semEvento ? null : { acao: 'TESTE' as AcaoAuditoria, detalhe: { saida } };
   }
 }
 
@@ -56,7 +56,7 @@ describe('BaseUseCase', () => {
     const r = await new Teste(uow, criarAuditor).rodar({}, ctx);
     expect(r).toEqual(ok('feito'));
     expect(chamadas.eventos).toEqual([
-      { acao: 'TESTE', atorId: 1, detalhe: { saida: 'feito' }, ip: '10.0.0.1' },
+      { acao: 'TESTE' as AcaoAuditoria, atorId: 1, detalhe: { saida: 'feito' }, ip: '10.0.0.1' },
     ]);
   });
 
@@ -64,7 +64,9 @@ describe('BaseUseCase', () => {
     const { chamadas, uow, criarAuditor } = montar();
     const anonimo: ContextoExecucao = { usuarioId: null, papel: null, requestId: 'r2' };
     await new Teste(uow, criarAuditor).rodar({}, anonimo);
-    expect(chamadas.eventos).toEqual([{ acao: 'TESTE', atorId: null, detalhe: { saida: 'feito' } }]);
+    expect(chamadas.eventos).toEqual([
+      { acao: 'TESTE' as AcaoAuditoria, atorId: null, detalhe: { saida: 'feito' } },
+    ]);
   });
 
   test('falha não audita e a UoW recebe o Result de falha', async () => {

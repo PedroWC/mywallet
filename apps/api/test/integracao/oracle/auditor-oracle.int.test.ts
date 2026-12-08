@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import type { AcaoAuditoria } from '../../../src/application/auditoria';
 import { permitirAnonimo } from '../../../src/application/autorizacao';
 import { BaseUseCase, type EventoDeUseCase } from '../../../src/application/base-use-case';
 import type { ContextoExecucao } from '../../../src/application/contexto';
@@ -23,7 +24,7 @@ class Auditado extends BaseUseCase<{ acao: string; falharDepois: boolean }, void
     return e.falharDepois ? falha(new ErroDeNegocio('REGRA', 'X', 'x')) : ok(undefined);
   }
   protected override eventoDeAuditoria(e: { acao: string }): EventoDeUseCase {
-    return { acao: e.acao, detalhe: { a: 1 } };
+    return { acao: e.acao as AcaoAuditoria, detalhe: { a: 1 } };
   }
 }
 
