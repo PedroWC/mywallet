@@ -46,9 +46,14 @@ async function subirOracle(): Promise<{ url: string; parar(): Promise<void> }> {
 
 const oracle = process.env.ORACLE_TEST_URL ? undefined : await subirOracle();
 const env = { ...process.env, ...(oracle ? { ORACLE_TEST_URL: oracle.url } : {}) };
-const filho = Bun.spawn(comando, { cwd: RAIZ, env, stdio: ['inherit', 'inherit', 'inherit'] });
-for (const sinal of ['SIGINT', 'SIGTERM'] as const) process.on(sinal, () => filho.kill(sinal));
-
-const codigo = await filho.exited;
-await oracle?.parar();
+let codigo = 1;
+try {
+  const filho = Bun.spawn(comando, { cwd: RAIZ, env, stdio: ['inherit', 'inherit', 'inherit'] });
+  for (const sinal of ['SIGINT', 'SIGTERM'] as const) process.on(sinal, () => filho.kill(sinal));
+  codigo = await filho.exited;
+} catch (e) {
+  console.error('Não foi possível rodar o bun test:', e);
+} finally {
+  await oracle?.parar().catch(() => {});
+}
 process.exit(codigo);

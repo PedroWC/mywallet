@@ -47,7 +47,7 @@ bun run test        # unitários
 bun run test:int    # integração; usa testcontainers e precisa de Docker
 ```
 
-`bun run test:int` sobe um único Oracle Free por execução (cerca de 2 GiB de memória no Docker) e o remove no fim. Para reaproveitar um Oracle já ligado, defina `ORACLE_TEST_URL` (ex.: `oracle://extrato:extrato@localhost:1521/FREEPDB1`); a suíte pode rodar várias vezes no mesmo banco. Argumentos extras vão para o `bun test` (`bun run test:int -- apps/api/test/integracao/ledger`).
+`bun run test:int` sobe um único Oracle Free por execução (cerca de 2 GiB de memória no Docker) e o remove no fim. Para reaproveitar um Oracle já ligado, defina `ORACLE_TEST_URL` (ex.: `oracle://extrato:extrato@localhost:1521/FREEPDB1`); a suíte pode rodar várias vezes seguidas no mesmo banco, mas duas execuções simultâneas contra o mesmo banco não são suportadas (testes que mexem em dados globais, como admins e auditoria, interferem entre si). Argumentos extras vão para o `bun test` (`bun run test:int -- apps/api/test/integracao/ledger`).
 
 A CI (`.github/workflows/ci.yml`) roda tudo isso, mais build do web, `verificar-bundle`, gitleaks e Lighthouse CI (performance e acessibilidade >= 0,9).
 

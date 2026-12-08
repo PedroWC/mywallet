@@ -17,18 +17,30 @@ export async function aguardarAte(
   }
 }
 
-/** Ponto de encontro: cada `chegar()` só resolve quando `n` chamadas chegaram. */
-export function criarBarreira(n: number): { chegar(): Promise<void> } {
+/**
+ * Ponto de encontro: cada `chegar()` só resolve quando `n` chamadas chegaram. Se não chegarem em
+ * `timeoutMs`, rejeita com `barreira: só X de N chegaram` (o teste falha rápido em vez de pendurar).
+ */
+export function criarBarreira(n: number, o: { timeoutMs?: number } = {}): { chegar(): Promise<void> } {
+  const timeoutMs = o.timeoutMs ?? 5000;
   let chegaram = 0;
   let liberar!: () => void;
   const liberada = new Promise<void>((r) => {
     liberar = r;
   });
   return {
-    chegar() {
+    async chegar() {
       chegaram++;
       if (chegaram >= n) liberar();
-      return liberada;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const estouro = new Promise<never>((_, rejeitar) => {
+        timer = setTimeout(() => rejeitar(new Error(`barreira: só ${chegaram} de ${n} chegaram`)), timeoutMs);
+      });
+      try {
+        await Promise.race([liberada, estouro]);
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 }
