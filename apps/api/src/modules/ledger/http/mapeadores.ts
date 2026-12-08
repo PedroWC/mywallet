@@ -2,11 +2,15 @@ import type {
   GrupoOrcamento,
   LancamentoDto,
   PadroesLancamentoDto,
+  PreviaGeracaoDto,
+  RecorrenciaDto,
   SugestaoEstabelecimentoDto,
 } from '@extrato/shared';
 import { ErroDeNegocio } from '../../../shared-kernel';
 import type { PadroesLancamento } from '../application/consultar-padroes';
+import type { SaidaPrevia } from '../application/previa-geracao-fixos';
 import type { LancamentoVisao } from '../domain/lancamento';
+import { type RecorrenciaVisao, situacao } from '../domain/recorrencia';
 import type { SugestaoEstabelecimento } from '../domain/repositorios';
 
 /** `emFaturaFechada` vem do gateway; onde não foi consultado (listagem, alerta), `false`. */
@@ -64,3 +68,32 @@ export function erroParaHttp(erro: ErroDeNegocio): ErroDeNegocio {
     duplicados: (duplicados as LancamentoVisao[]).map(paraLancamentoDto),
   });
 }
+
+export const paraRecorrenciaDto = (r: RecorrenciaVisao): RecorrenciaDto => ({
+  id: r.id,
+  descricao: r.descricao,
+  estabelecimento: r.estabelecimento,
+  tipo: r.tipo,
+  valorPadrao: r.valorPadrao,
+  valorVariavel: r.valorVariavel,
+  diaMes: r.diaMes,
+  meioPagamento: { id: r.meioPagamentoId, nome: r.meioNome },
+  responsavel: { id: r.responsavelId, nome: r.responsavelNome },
+  categoria:
+    r.categoriaId === null
+      ? null
+      : {
+          id: r.categoriaId,
+          nome: r.categoriaNome ?? '',
+          grupoOrcamento: r.categoriaGrupo as GrupoOrcamento | null,
+        },
+  ativa: r.ativa,
+  inicioCompetencia: r.inicioCompetencia.toString(),
+  fimCompetencia: r.fimCompetencia === null ? null : r.fimCompetencia.toString(),
+  situacao: situacao(r),
+});
+
+export const paraPreviaDto = (p: SaidaPrevia): PreviaGeracaoDto => ({
+  competencia: p.competencia,
+  itens: p.itens.map((i) => ({ ...i })),
+});

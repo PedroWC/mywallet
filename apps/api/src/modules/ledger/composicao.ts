@@ -5,16 +5,25 @@ import type { Pool } from '../../infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
+import { AlterarSituacaoRecorrencia } from './application/alterar-situacao-recorrencia';
 import { AtualizarLancamento } from './application/atualizar-lancamento';
+import { AtualizarRecorrencia } from './application/atualizar-recorrencia';
 import { ConsultarLancamento } from './application/consultar-lancamento';
 import { ConsultarPadroes } from './application/consultar-padroes';
 import { CriarLancamento } from './application/criar-lancamento';
+import { CriarRecorrencia } from './application/criar-recorrencia';
 import type { DepsLedger } from './application/deps';
+import { EncerrarRecorrencia } from './application/encerrar-recorrencia';
 import { ExcluirLancamento } from './application/excluir-lancamento';
+import { ExcluirRecorrencia } from './application/excluir-recorrencia';
+import { GerarFixos } from './application/gerar-fixos';
 import { ListarLancamentos } from './application/listar-lancamentos';
+import { ListarRecorrencias } from './application/listar-recorrencias';
+import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
 import { type FaturaFechadaGateway, FaturaFechadaSempreAberta } from './domain/portas';
 import { rotasLedger } from './http/rotas';
+import { rotasRecorrencias } from './http/rotas-recorrencias';
 import { criarRepositoriosLedger } from './infra/repositorios-oracle';
 import { sha256Hex } from './infra/sha256';
 
@@ -47,6 +56,17 @@ export function criarModuloLedger(d: {
         listar: new ListarLancamentos(uow, deps),
         sugerir: new SugerirEstabelecimentos(uow, deps),
         padroes: new ConsultarPadroes(uow, deps),
+      });
+      rotasRecorrencias(v1, {
+        autenticado,
+        listar: new ListarRecorrencias(uow, deps),
+        criar: new CriarRecorrencia(uow, deps),
+        atualizar: new AtualizarRecorrencia(uow, deps),
+        situacao: new AlterarSituacaoRecorrencia(uow, deps),
+        encerrar: new EncerrarRecorrencia(uow, deps),
+        excluir: new ExcluirRecorrencia(uow, deps),
+        previa: new PreviaGeracaoFixos(uow, deps),
+        gerar: new GerarFixos(uow, deps),
       });
     },
   };

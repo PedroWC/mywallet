@@ -144,6 +144,36 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     }
   });
 
+  test('fixos: listas e prévia de B e ADMIN C não contêm os de A; geração de B não usa fixos de A', async () => {
+    const { app, a, b, adminC } = await montar();
+    const recurso = RECURSOS_FINANCEIROS.find(
+      (r) => r.nome === 'recorrência',
+    ) as (typeof RECURSOS_FINANCEIROS)[number];
+    const idA = await recurso.criar(app, a.token);
+    const lerPrevia = '/recorrencias/geracao?competencia=2026-12';
+    expect(ids((await listar(app, a, '/recorrencias')).itens)).toContain(idA);
+    const previaA = await json<{ itens: { recorrenciaId: number; descricao: string }[] }>(
+      await pedirComo(app, a.token, { metodo: 'GET', caminho: lerPrevia }),
+    );
+    expect(previaA.itens.map((i) => i.recorrenciaId)).toContain(idA);
+    for (const u of [b, adminC]) {
+      expect(ids((await listar(app, u, '/recorrencias')).itens)).not.toContain(idA);
+      const previa = await json<{ itens: { recorrenciaId: number }[] }>(
+        await pedirComo(app, u.token, { metodo: 'GET', caminho: lerPrevia }),
+      );
+      expect(previa.itens).toEqual([]);
+      const r = await pedirComo(app, u.token, {
+        metodo: 'POST',
+        caminho: '/recorrencias/geracao',
+        corpo: { competencia: '2026-12' },
+      });
+      expect(r.status).toBe(200);
+      expect(await json(r)).toEqual({ competencia: '2026-12', criados: 0, jaExistentes: 0 });
+      expect((await listar(app, u, '/lancamentos?competencia=2026-12')).itens).toEqual([]);
+    }
+    expect((await listar(app, a, '/lancamentos?competencia=2026-12')).itens).toEqual([]);
+  });
+
   test('Idempotency-Key igual em A e B gera dois lançamentos, sem 409', async () => {
     const { app, a, b } = await montar();
     const chave = { 'Idempotency-Key': `chave-${crypto.randomUUID()}` };

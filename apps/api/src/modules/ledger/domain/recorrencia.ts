@@ -2,7 +2,7 @@ import { type Centavos, type Competencia, falha, ok, type Result } from '../../.
 import { encerramentoInvalido } from './erros';
 import type { TipoLancamento } from './lancamento';
 
-export type TipoRecorrencia = Extract<TipoLancamento, 'DESPESA' | 'RECEITA'>;
+export type TipoRecorrencia = Extract<TipoLancamento, 'DESPESA' | 'RECEITA' | 'APORTE_RESERVA'>;
 
 export interface Recorrencia {
   id: number;

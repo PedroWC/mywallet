@@ -159,6 +159,44 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       { metodo: 'DELETE', caminho: `/lancamentos/${id}` },
     ],
   },
+  {
+    nome: 'recorrência',
+    async criar(app, token) {
+      const meio = await primeiroId(app, token, '/meios-pagamento');
+      const responsavel = await primeiroId(app, token, '/responsaveis');
+      return criarVia(app, token, {
+        metodo: 'POST',
+        caminho: '/recorrencias',
+        corpo: {
+          descricao: `Fixo ${sufixo()}`,
+          valorPadrao: 9990,
+          diaMes: 10,
+          meioPagamentoId: meio,
+          responsavelId: responsavel,
+          inicioCompetencia: '2026-12',
+        },
+      });
+    },
+    ler: () => ({ metodo: 'GET', caminho: '/recorrencias' }),
+    rotas: (id, ctx) => [
+      {
+        metodo: 'PUT',
+        caminho: `/recorrencias/${id}`,
+        corpo: {
+          descricao: 'Invasor',
+          valorPadrao: 1,
+          diaMes: 1,
+          meioPagamentoId: ctx.meio,
+          responsavelId: ctx.titular,
+          inicioCompetencia: '2026-12',
+        },
+      },
+      { metodo: 'POST', caminho: `/recorrencias/${id}/pausar` },
+      { metodo: 'POST', caminho: `/recorrencias/${id}/retomar` },
+      { metodo: 'POST', caminho: `/recorrencias/${id}/encerrar`, corpo: { fimCompetencia: '2027-01' } },
+      { metodo: 'DELETE', caminho: `/recorrencias/${id}` },
+    ],
+  },
 ];
 
 export type UsuarioComToken = ReferenciasDoUsuario & { usuario: UsuarioDeTeste; token: string };
