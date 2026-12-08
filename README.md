@@ -40,9 +40,16 @@ A CI (`.github/workflows/ci.yml`) roda tudo isso, mais build do web, `verificar-
    - `oracle` cria o usuário do app na primeira partida (pode levar alguns minutos).
    - `api` espera o Oracle ficar saudável, aplica as migrações e sobe na porta interna 3000.
    - `web` (nginx) serve o PWA e repassa `/api/` e `/health` para a API; fica em `http://servidor:8080`. Coloque um proxy com TLS (Caddy, Traefik, nginx) na frente.
+   - `WEB_BIND` (padrão `127.0.0.1`) define em qual interface o `web` publica a porta 8080; o padrão só aceita conexões locais, ou seja, o proxy TLS na mesma máquina. Use `0.0.0.0` só se o proxy estiver em outro host.
+   - `NGINX_PROXY_CONFIAVEL` (padrão `127.0.0.1`) é o IP/CIDR do proxy TLS cujo `X-Forwarded-For` o nginx aceita para descobrir o IP real do cliente (limite de taxa e auditoria). Se o proxy chega ao container por outra rede (ex.: gateway do Docker, `172.16.0.0/12`), ajuste; um valor largo demais deixa clientes forjarem o IP.
    - O proxy TLS na frente deve emitir `Strict-Transport-Security` (RNF-06); o nginx do `web` não faz TLS.
    - `backup` roda `expdp` todo dia às 03:00 (`TZ`).
 4. Confira: `curl -fsS http://localhost:8080/health` devolve `{"status":"ok"}`.
+
+Se uma migração falhar no meio (o DDL do Oracle faz commit implícito, então ela fica parcialmente aplicada e `schema_version` não registra a versão), a API não sobe e reexecutar a mesma migração falha em "objeto já existe". Corrigir só na próxima migração não basta: a falha trava o executor antes dela. Recupere à mão e reinicie:
+
+- Dropar os objetos que a migração com falha chegou a criar (tabelas, índices, constraints) e corrigir o arquivo `NNN_*.sql` que nunca foi registrado; ou
+- se você já completou o estado manualmente, registrar a versão: `INSERT INTO schema_version (versao, descricao) VALUES (NNN, '<descricao>'); COMMIT;`.
 
 Atualizar: `git pull && docker compose up -d --build` (migrações rodam sozinhas ao subir a API).
 

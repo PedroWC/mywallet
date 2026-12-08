@@ -42,7 +42,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
-    command: ["sh", "-c", "bun apps/api/src/infra/oracle/cli-migrar.ts && bun apps/api/src/main.ts"]
+    command: ["sh", "-c", "bun apps/api/src/infra/oracle/cli-migrar.ts && exec bun apps/api/src/main.ts"]
     healthcheck:
       test:
         [
@@ -64,8 +64,10 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    environment:
+      NGINX_PROXY_CONFIAVEL: ${NGINX_PROXY_CONFIAVEL:-127.0.0.1}
     ports:
-      - "8080:80"
+      - "${WEB_BIND:-127.0.0.1}:8080:80"
 
   backup:
     image: gvenzl/oracle-free:23-slim
