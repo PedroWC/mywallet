@@ -1,0 +1,277 @@
+import oracledb from 'oracledb';
+import type { Conexao } from '../../../infra/oracle/conexao';
+import {
+  type Centavos,
+  Competencia,
+  type DataCivil,
+  deDecimalOracle,
+  paraDecimalOracle,
+} from '../../../shared-kernel';
+import type { FiltroLancamentos } from '../domain/filtro';
+import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from '../domain/lancamento';
+import type { RepositorioLancamentos, SugestaoEstabelecimento } from '../domain/repositorios';
+import { deFiltro, escaparLike, porUsuario } from './especificacoes';
+
+type Linha = {
+  ID: number;
+  TIPO: TipoLancamento;
+  DATA_LANCAMENTO: string;
+  COMPETENCIA: string;
+  COMPETENCIA_MANUAL: number;
+  ESTABELECIMENTO: string;
+  ESTABELECIMENTO_NORMALIZADO: string;
+  OBSERVACAO: string | null;
+  VALOR: number;
+  MEIO_PAGAMENTO_ID: number;
+  RESPONSAVEL_ID: number;
+  CATEGORIA_ID: number | null;
+  PAGO_COM_RESERVA: number;
+  A_CONFIRMAR: number;
+  CONFERIDO: number;
+  CONFERIDO_EM: Date | null;
+  PARCELAMENTO_ID: number | null;
+  CRIADO_EM: Date;
+};
+
+type LinhaVisao = Linha & {
+  MEIO_NOME: string;
+  RESPONSAVEL_NOME: string;
+  RESPONSAVEL_TITULAR: number;
+  CATEGORIA_NOME: string | null;
+  CATEGORIA_GRUPO: string | null;
+};
+
+const COLUNAS = `l.id, l.tipo, TO_CHAR(l.data_lancamento, 'YYYY-MM-DD') AS data_lancamento,
+  TO_CHAR(l.competencia, 'YYYY-MM-DD') AS competencia, l.competencia_manual, l.estabelecimento,
+  l.estabelecimento_normalizado, l.observacao, l.valor, l.meio_pagamento_id, l.responsavel_id,
+  l.categoria_id, l.pago_com_reserva, l.a_confirmar, l.conferido, l.conferido_em,
+  l.parcelamento_id, l.criado_em`;
+
+const COLUNAS_VISAO = `${COLUNAS}, m.nome AS meio_nome, r.nome AS responsavel_nome,
+  r.titular AS responsavel_titular, c.nome AS categoria_nome, c.grupo_orcamento AS categoria_grupo`;
+
+const JUNCOES = `FROM lancamento l
+  JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = l.usuario_id
+  JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = l.usuario_id
+  LEFT JOIN categoria c ON c.id = l.categoria_id AND c.usuario_id = l.usuario_id`;
+
+const paraLancamento = (l: Linha): Lancamento => ({
+  id: l.ID,
+  tipo: l.TIPO,
+  data: l.DATA_LANCAMENTO,
+  competencia: Competencia.daData(l.COMPETENCIA),
+  competenciaManual: l.COMPETENCIA_MANUAL === 1,
+  estabelecimento: l.ESTABELECIMENTO,
+  estabelecimentoNormalizado: l.ESTABELECIMENTO_NORMALIZADO,
+  observacao: l.OBSERVACAO,
+  valor: deDecimalOracle(l.VALOR),
+  meioPagamentoId: l.MEIO_PAGAMENTO_ID,
+  responsavelId: l.RESPONSAVEL_ID,
+  categoriaId: l.CATEGORIA_ID,
+  pagoComReserva: l.PAGO_COM_RESERVA === 1,
+  aConfirmar: l.A_CONFIRMAR === 1,
+  conferido: l.CONFERIDO === 1,
+  conferidoEm: l.CONFERIDO_EM,
+  parcelamentoId: l.PARCELAMENTO_ID,
+  criadoEm: l.CRIADO_EM,
+});
+
+const paraVisao = (l: LinhaVisao): LancamentoVisao => ({
+  ...paraLancamento(l),
+  meioNome: l.MEIO_NOME,
+  responsavelNome: l.RESPONSAVEL_NOME,
+  responsavelTitular: l.RESPONSAVEL_TITULAR === 1,
+  categoriaNome: l.CATEGORIA_NOME,
+  categoriaGrupo: l.CATEGORIA_GRUPO,
+});
+
+function bindsDeDados(d: DadosLancamento): Record<string, unknown> {
+  return {
+    tipo: d.tipo,
+    data: d.data,
+    comp: d.competencia.primeiroDia(),
+    compManual: d.competenciaManual ? 1 : 0,
+    estab: d.estabelecimento,
+    estabNorm: d.estabelecimentoNormalizado,
+    obs: d.observacao,
+    valor: paraDecimalOracle(d.valor),
+    meioId: d.meioPagamentoId,
+    responsavelId: d.responsavelId,
+    categoriaId: d.categoriaId,
+    reserva: d.pagoComReserva ? 1 : 0,
+    aConfirmar: d.aConfirmar ? 1 : 0,
+    conferido: d.conferido ? 1 : 0,
+    conferidoEm: { val: d.conferidoEm, type: oracledb.DB_TYPE_TIMESTAMP_TZ },
+  };
+}
+
+export class LancamentoRepositorioOracle implements RepositorioLancamentos {
+  constructor(
+    private readonly cx: Conexao,
+    private readonly usuarioId: number,
+  ) {}
+
+  async inserir(d: DadosLancamento): Promise<number> {
+    const r = await this.cx.execute(
+      `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, competencia_manual,
+         estabelecimento, estabelecimento_normalizado, observacao, valor, meio_pagamento_id,
+         responsavel_id, categoria_id, pago_com_reserva, a_confirmar, conferido, conferido_em,
+         parcelamento_id, parcela_numero)
+       VALUES (:usuarioId, :tipo, TO_DATE(:data, 'YYYY-MM-DD'), TO_DATE(:comp, 'YYYY-MM-DD'), :compManual,
+         :estab, :estabNorm, :obs, :valor, :meioId, :responsavelId, :categoriaId, :reserva,
+         :aConfirmar, :conferido, :conferidoEm, :parcelamentoId, :parcelaNumero)
+       RETURNING id INTO :id`,
+      {
+        ...bindsDeDados(d),
+        usuarioId: this.usuarioId,
+        parcelamentoId: d.parcelamentoId,
+        // ck_lanc_parcela exige parcela_numero junto de parcelamento_id; o fluxo de parcelas é de fase futura.
+        parcelaNumero: d.parcelamentoId === null ? null : 1,
+        id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+      },
+    );
+    return (r.outBinds as { id: number[] }).id[0] as number;
+  }
+
+  async buscar(id: number): Promise<LancamentoVisao | null> {
+    const r = await this.cx.execute<LinhaVisao>(
+      `SELECT ${COLUNAS_VISAO} ${JUNCOES} WHERE l.id = :id AND l.usuario_id = :usuarioId`,
+      { id, usuarioId: this.usuarioId },
+    );
+    const l = r.rows?.[0];
+    return l ? paraVisao(l) : null;
+  }
+
+  async buscarParaAtualizar(id: number): Promise<Lancamento | null> {
+    const r = await this.cx.execute<Linha>(
+      `SELECT ${COLUNAS} FROM lancamento l
+       WHERE l.id = :id AND l.usuario_id = :usuarioId FOR UPDATE`,
+      { id, usuarioId: this.usuarioId },
+    );
+    const l = r.rows?.[0];
+    return l ? paraLancamento(l) : null;
+  }
+
+  async atualizar(id: number, d: DadosLancamento): Promise<void> {
+    await this.cx.execute(
+      `UPDATE lancamento SET tipo = :tipo, data_lancamento = TO_DATE(:data, 'YYYY-MM-DD'),
+         competencia = TO_DATE(:comp, 'YYYY-MM-DD'), competencia_manual = :compManual,
+         estabelecimento = :estab, estabelecimento_normalizado = :estabNorm, observacao = :obs,
+         valor = :valor, meio_pagamento_id = :meioId, responsavel_id = :responsavelId,
+         categoria_id = :categoriaId, pago_com_reserva = :reserva, a_confirmar = :aConfirmar,
+         conferido = :conferido, conferido_em = :conferidoEm, atualizado_em = SYSTIMESTAMP
+       WHERE id = :id AND usuario_id = :usuarioId`,
+      { ...bindsDeDados(d), id, usuarioId: this.usuarioId },
+    );
+  }
+
+  async excluir(id: number): Promise<void> {
+    await this.cx.execute('DELETE FROM lancamento WHERE id = :id AND usuario_id = :usuarioId', {
+      id,
+      usuarioId: this.usuarioId,
+    });
+  }
+
+  async buscarDuplicados(c: {
+    data: DataCivil;
+    valor: Centavos;
+    estabelecimentoNormalizado: string;
+    excetoId?: number;
+  }): Promise<LancamentoVisao[]> {
+    const r = await this.cx.execute<LinhaVisao>(
+      `SELECT ${COLUNAS_VISAO} ${JUNCOES}
+       WHERE l.usuario_id = :usuarioId
+         AND l.data_lancamento = TO_DATE(:data, 'YYYY-MM-DD')
+         AND l.valor = :valor
+         AND l.estabelecimento_normalizado = :estabNorm
+         AND (:excetoId IS NULL OR l.id <> :excetoId)
+       ORDER BY l.criado_em DESC, l.id DESC
+       FETCH FIRST 3 ROWS ONLY`,
+      {
+        usuarioId: this.usuarioId,
+        data: c.data,
+        valor: paraDecimalOracle(c.valor),
+        estabNorm: c.estabelecimentoNormalizado,
+        excetoId: c.excetoId ?? null,
+      },
+    );
+    return (r.rows ?? []).map(paraVisao);
+  }
+
+  async listar(
+    f: FiltroLancamentos,
+    p: { pagina: number; tamanho: number },
+  ): Promise<{ itens: LancamentoVisao[]; total: number; saidas: Centavos; entradas: Centavos }> {
+    const spec = deFiltro(this.usuarioId, f);
+    const tot = await this.cx.execute<{ TOTAL: number; SAIDAS: number | null; ENTRADAS: number | null }>(
+      `SELECT COUNT(*) AS total,
+         SUM(CASE WHEN l.tipo IN ('DESPESA', 'APORTE_RESERVA') THEN l.valor END) AS saidas,
+         SUM(CASE WHEN l.tipo IN ('RECEITA', 'ESTORNO') THEN l.valor END) AS entradas
+       FROM lancamento l WHERE ${spec.sql}`,
+      spec.binds as never,
+    );
+    const t = tot.rows?.[0];
+    const r = await this.cx.execute<LinhaVisao>(
+      `SELECT ${COLUNAS_VISAO} ${JUNCOES}
+       WHERE ${spec.sql}
+       ORDER BY l.data_lancamento DESC, l.id DESC
+       OFFSET :inicio ROWS FETCH NEXT :tamanho ROWS ONLY`,
+      { ...spec.binds, inicio: (p.pagina - 1) * p.tamanho, tamanho: p.tamanho } as never,
+    );
+    return {
+      itens: (r.rows ?? []).map(paraVisao),
+      total: t?.TOTAL ?? 0,
+      saidas: deDecimalOracle(t?.SAIDAS ?? 0),
+      entradas: deDecimalOracle(t?.ENTRADAS ?? 0),
+    };
+  }
+
+  async sugerir(prefixoNormalizado: string, limite: number): Promise<SugestaoEstabelecimento[]> {
+    const r = await this.cx.execute<{
+      ESTABELECIMENTO: string;
+      TIPO: TipoLancamento;
+      MEIO_ID: number | null;
+      RESPONSAVEL_ID: number | null;
+      CATEGORIA_ID: number | null;
+    }>(
+      `SELECT x.estabelecimento, x.tipo, m.id AS meio_id, r.id AS responsavel_id, c.id AS categoria_id
+       FROM (
+         SELECT l.estabelecimento, l.tipo, l.meio_pagamento_id, l.responsavel_id, l.categoria_id,
+                l.data_lancamento, l.id,
+                ROW_NUMBER() OVER (PARTITION BY l.estabelecimento_normalizado
+                                   ORDER BY l.data_lancamento DESC, l.id DESC) AS rn
+         FROM lancamento l
+         WHERE l.usuario_id = :usuarioId
+           AND l.estabelecimento_normalizado LIKE :prefixo || '%' ESCAPE '\\'
+       ) x
+       LEFT JOIN meio_pagamento m ON m.id = x.meio_pagamento_id AND m.usuario_id = :usuarioId AND m.ativo = 1
+       LEFT JOIN responsavel r ON r.id = x.responsavel_id AND r.usuario_id = :usuarioId AND r.ativo = 1
+       LEFT JOIN categoria c ON c.id = x.categoria_id AND c.usuario_id = :usuarioId AND c.ativa = 1
+       WHERE x.rn = 1
+       ORDER BY x.data_lancamento DESC, x.id DESC
+       FETCH FIRST :limite ROWS ONLY`,
+      { usuarioId: this.usuarioId, prefixo: escaparLike(prefixoNormalizado), limite },
+    );
+    return (r.rows ?? []).map((l) => ({
+      estabelecimento: l.ESTABELECIMENTO,
+      tipo: l.TIPO,
+      meioPagamentoId: l.MEIO_ID,
+      responsavelId: l.RESPONSAVEL_ID,
+      categoriaId: l.CATEGORIA_ID,
+    }));
+  }
+
+  async ultimoMeioAtivoUsado(): Promise<number | null> {
+    const spec = porUsuario(this.usuarioId);
+    const r = await this.cx.execute<{ MEIO_ID: number }>(
+      `SELECT m.id AS meio_id
+       FROM lancamento l
+       JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = l.usuario_id AND m.ativo = 1
+       WHERE ${spec.sql}
+       ORDER BY l.data_lancamento DESC, l.id DESC
+       FETCH FIRST 1 ROWS ONLY`,
+      spec.binds as never,
+    );
+    return r.rows?.[0]?.MEIO_ID ?? null;
+  }
+}
