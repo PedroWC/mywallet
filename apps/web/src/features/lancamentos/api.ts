@@ -6,7 +6,13 @@ import type {
   SugestaoEstabelecimentoDto,
   TipoLancamento,
 } from '@extrato/shared';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApi } from '../auth/ProvedorSessao';
 
@@ -149,5 +155,6 @@ export function useLancamentos(filtro: FiltroLancamentos, habilitado = true) {
     getNextPageParam: (ultima) =>
       ultima.pagina * ultima.tamanho < ultima.total ? ultima.pagina + 1 : undefined,
     enabled: habilitado,
+    placeholderData: keepPreviousData,
   });
 }

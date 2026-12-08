@@ -60,25 +60,41 @@ export function PaginaLancamentos() {
     return () => obs.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-  const chips: { rotulo: string; remover(): void }[] = [];
+  const chips: { chave: string; rotulo: string; remover(): void }[] = [];
   const meio = meios.find((m) => m.id === filtros.meioId);
-  if (meio) chips.push({ rotulo: meio.nome, remover: () => mudar({ meioId: undefined }) });
+  if (meio) chips.push({ chave: 'meio', rotulo: meio.nome, remover: () => mudar({ meioId: undefined }) });
   const resp = responsaveis.find((r) => r.id === filtros.responsavelId);
-  if (resp) chips.push({ rotulo: resp.nome, remover: () => mudar({ responsavelId: undefined }) });
+  if (resp)
+    chips.push({
+      chave: 'responsavel',
+      rotulo: resp.nome,
+      remover: () => mudar({ responsavelId: undefined }),
+    });
   if (filtros.semCategoria)
-    chips.push({ rotulo: T.semCategoria, remover: () => mudar({ semCategoria: undefined }) });
+    chips.push({
+      chave: 'semCategoria',
+      rotulo: T.semCategoria,
+      remover: () => mudar({ semCategoria: undefined }),
+    });
   const cat = categorias.find((c) => c.id === filtros.categoriaId);
-  if (cat) chips.push({ rotulo: cat.nome, remover: () => mudar({ categoriaId: undefined }) });
+  if (cat)
+    chips.push({ chave: 'categoria', rotulo: cat.nome, remover: () => mudar({ categoriaId: undefined }) });
   if (filtros.tipo)
-    chips.push({ rotulo: textos.lancamento.tipos[filtros.tipo], remover: () => mudar({ tipo: undefined }) });
+    chips.push({
+      chave: 'tipo',
+      rotulo: textos.lancamento.tipos[filtros.tipo],
+      remover: () => mudar({ tipo: undefined }),
+    });
   if (filtros.conferido !== undefined) {
     chips.push({
+      chave: 'conferido',
       rotulo: filtros.conferido ? T.conferido : T.naoConferido,
       remover: () => mudar({ conferido: undefined }),
     });
   }
   if (filtros.texto) {
     chips.push({
+      chave: 'texto',
       rotulo: filtros.texto,
       remover: () => {
         setBusca('');
@@ -153,7 +169,7 @@ export function PaginaLancamentos() {
       {chips.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {chips.map((c) => (
-            <li key={c.rotulo}>
+            <li key={c.chave}>
               <button
                 type="button"
                 aria-label={T.removerFiltro(c.rotulo)}
@@ -175,7 +191,14 @@ export function PaginaLancamentos() {
         </p>
       )}
 
-      {consulta.isPending ? (
+      {padroes.isError ? (
+        <div className="flex flex-col items-start gap-3">
+          <Aviso tom="erro">{textos.estado.erro}</Aviso>
+          <button type="button" className={BOTAO_PRIMARIO} onClick={() => void padroes.refetch()}>
+            {textos.estado.tentarDeNovo}
+          </button>
+        </div>
+      ) : consulta.isPending ? (
         <div aria-busy="true" className="flex flex-col gap-2">
           <span className="sr-only">{textos.estado.carregando}</span>
           <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />

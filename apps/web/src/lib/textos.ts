@@ -175,7 +175,6 @@ export const textos = {
     confirmar: 'Confirmar',
     cancelar: 'Cancelar',
     detalhe: 'Lançamento',
-    excluido: 'Lançamento excluído.',
   },
   mes: { verLancamentos: 'Ver lançamentos' },
   estado: {

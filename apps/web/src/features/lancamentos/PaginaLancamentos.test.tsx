@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
-import { abrirApp, lancamento, listagens, ocioso, pagina } from './testes-lancamentos';
+import { abrirApp, lancamento, listagens, ocioso, PREFS, pagina } from './testes-lancamentos';
 
 const LISTA = () =>
   respostaJson(
@@ -134,6 +134,67 @@ describe('PaginaLancamentos (S-06)', () => {
     });
     expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('Próximo mês refaz a consulta', async () => {
+    const f = abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    await screen.findByText('Comper');
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    await waitFor(() => expect(listagens(f).some((p) => p.get('competencia') === '2027-01')).toBe(true));
+    await ocioso();
+  });
+
+  test('grupo aparece só com o modo 50/30/20 ligado', async () => {
+    const item = lancamento({ categoria: { id: 7, nome: 'Mercado', grupoOrcamento: 'NECESSIDADES' } });
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': () => respostaJson(200, pagina([item])),
+      'GET /api/v1/preferencias': () => respostaJson(200, { ...PREFS, modoOrcamento: true }),
+    });
+    expect(await screen.findByText(/Eu · Necessidades/)).toBeTruthy();
+    await ocioso();
+  });
+
+  test('sem o modo ligado, o grupo não aparece', async () => {
+    const item = lancamento({ categoria: { id: 7, nome: 'Mercado', grupoOrcamento: 'NECESSIDADES' } });
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': () => respostaJson(200, pagina([item])) });
+    await screen.findByText('Comper');
+    expect(screen.queryByText(/Necessidades/)).toBeNull();
+    await ocioso();
+  });
+
+  test('Escape fecha o menu e devolve o foco ao botão', async () => {
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    await screen.findByText('Comper');
+    const botao = screen.getByRole('button', { name: 'Ações de Comper' });
+    fireEvent.click(botao);
+    fireEvent.keyDown(screen.getByRole('link', { name: 'Editar' }), { key: 'Escape' });
+    expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull();
+    expect(document.activeElement).toBe(botao);
+    await ocioso();
+  });
+
+  test('deslize mais vertical que horizontal não abre o menu', async () => {
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    const item = (await screen.findByText('Comper')).closest('li') as HTMLElement;
+    fireEvent.touchStart(item, { touches: [{ clientX: 200, clientY: 10 }] });
+    fireEvent.touchEnd(item, { changedTouches: [{ clientX: 130, clientY: 150 }] });
+    expect(within(item).queryByRole('link', { name: 'Editar' })).toBeNull();
+    await ocioso();
+  });
+
+  test('padrões com erro: Algo deu errado. e Tentar de novo carrega a lista', async () => {
+    let n = 0;
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': LISTA,
+      'GET /api/v1/lancamentos/padroes': () =>
+        ++n === 1
+          ? respostaProblema(500, 'ERRO_INTERNO', 'falhou')
+          : respostaJson(200, { meioPagamentoId: 2, responsavelId: 1, hoje: '2026-12-07' }),
+    });
+    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Comper')).toBeTruthy();
     await ocioso();
   });
 });
