@@ -29,6 +29,9 @@ export default defineConfig({
     }),
   ],
   server: {
-    proxy: { '/api': 'http://localhost:3000' },
+    proxy: {
+      // Sem nginx em dev, a API precisa de um IP de cliente para o limite de login.
+      '/api': { target: 'http://localhost:3000', headers: { 'X-Real-IP': '127.0.0.1' } },
+    },
   },
 });

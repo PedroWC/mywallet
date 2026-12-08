@@ -1,19 +1,107 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { RotaAdmin, RotaProtegida, RotaPublica } from '../features/auth/guardas';
+import {
+  PaginaConvite,
+  PaginaEntrar,
+  PaginaEsqueciSenha,
+  PaginaRedefinirSenha,
+} from '../features/auth/paginas-provisorias';
+import { PaginaConfiguracoes } from '../features/configuracoes/PaginaConfiguracoes';
 import { PaginaFaturas } from '../features/faturas/PaginaFaturas';
 import { PaginaLancamentos } from '../features/lancamentos/PaginaLancamentos';
 import { PaginaMais } from '../features/mais/PaginaMais';
 import { PaginaMes } from '../features/mes/PaginaMes';
+import { textos } from '../lib/textos';
 import { AppShell } from './layout/AppShell';
+
+const PaginaAdmin = lazy(() =>
+  import('../features/admin/PaginaAdmin').then((m) => ({ default: m.PaginaAdmin })),
+);
+const PaginaUsuarios = lazy(() =>
+  import('../features/admin/PaginaUsuarios').then((m) => ({ default: m.PaginaUsuarios })),
+);
+const PaginaConvites = lazy(() =>
+  import('../features/admin/PaginaConvites').then((m) => ({ default: m.PaginaConvites })),
+);
+const PaginaAuditoria = lazy(() =>
+  import('../features/admin/PaginaAuditoria').then((m) => ({ default: m.PaginaAuditoria })),
+);
+
+function Admin({ children }: { children: React.ReactNode }) {
+  return (
+    <RotaAdmin>
+      <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>{children}</Suspense>
+    </RotaAdmin>
+  );
+}
 
 export function Rotas() {
   return (
     <Routes>
-      <Route element={<AppShell />}>
+      <Route
+        path="entrar"
+        element={
+          <RotaPublica>
+            <PaginaEntrar />
+          </RotaPublica>
+        }
+      />
+      <Route
+        path="esqueci-senha"
+        element={
+          <RotaPublica>
+            <PaginaEsqueciSenha />
+          </RotaPublica>
+        }
+      />
+      <Route path="redefinir-senha/:token" element={<PaginaRedefinirSenha />} />
+      <Route path="convite/:token" element={<PaginaConvite />} />
+      <Route
+        element={
+          <RotaProtegida>
+            <AppShell />
+          </RotaProtegida>
+        }
+      >
         <Route index element={<Navigate to="/mes" replace />} />
         <Route path="mes" element={<PaginaMes />} />
         <Route path="lancamentos" element={<PaginaLancamentos />} />
         <Route path="faturas" element={<PaginaFaturas />} />
         <Route path="mais" element={<PaginaMais />} />
+        <Route path="mais/configuracoes" element={<PaginaConfiguracoes />} />
+        <Route
+          path="mais/admin"
+          element={
+            <Admin>
+              <PaginaAdmin />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/usuarios"
+          element={
+            <Admin>
+              <PaginaUsuarios />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/convites"
+          element={
+            <Admin>
+              <PaginaConvites />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/auditoria"
+          element={
+            <Admin>
+              <PaginaAuditoria />
+            </Admin>
+          }
+        />
       </Route>
     </Routes>
   );

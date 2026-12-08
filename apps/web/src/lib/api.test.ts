@@ -1,0 +1,96 @@
+import { describe, expect, spyOn, test } from 'bun:test';
+import { criarFetchFalso, respostaJson, respostaProblema, sessaoDto } from '../../test/utilitarios';
+import { criarSessao } from '../features/auth/sessao';
+import { criarClienteApi, ErroApi } from './api';
+
+function montar(rotas: Parameters<typeof criarFetchFalso>[0]) {
+  const falso = criarFetchFalso(rotas);
+  const sessao = criarSessao(falso.fetch);
+  sessao.definir(sessaoDto('USER', 't1'));
+  return { ...falso, sessao, api: criarClienteApi(sessao, falso.fetch) };
+}
+
+const refresh = (token: string) => () => respostaJson(200, sessaoDto('USER', token));
+
+describe('cliente api', () => {
+  test('envia Authorization Bearer', async () => {
+    const { api, chamadas } = montar({ 'GET /api/v1/eu': () => respostaJson(200, { ok: 1 }) });
+    await api.requisitar('/eu');
+    expect(chamadas[0]?.headers.get('Authorization')).toBe('Bearer t1');
+  });
+
+  test('401 renova e repete uma vez com o token novo', async () => {
+    let n = 0;
+    const { api, chamadas } = montar({
+      'GET /api/v1/eu': (req) =>
+        req.headers.get('Authorization') === 'Bearer t2'
+          ? respostaJson(200, { ok: n++ })
+          : respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+      'POST /api/v1/auth/refresh': refresh('t2'),
+    });
+    expect(await api.requisitar('/eu')).toEqual({ ok: 0 });
+    expect(chamadas.map((c) => c.headers.get('Authorization'))).toEqual(['Bearer t1', null, 'Bearer t2']);
+  });
+
+  test('várias 401 simultâneas disparam um único refresh (single-flight)', async () => {
+    const { api, chamadas } = montar({
+      'GET /api/v1/eu': (req) =>
+        req.headers.get('Authorization') === 'Bearer t2'
+          ? respostaJson(200, { ok: true })
+          : respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+      'POST /api/v1/auth/refresh': async () => {
+        await new Promise((r) => setTimeout(r, 20));
+        return respostaJson(200, sessaoDto('USER', 't2'));
+      },
+    });
+    const rs = await Promise.all([api.requisitar('/eu'), api.requisitar('/eu'), api.requisitar('/eu')]);
+    expect(rs).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
+  test('refresh recusado limpa a sessão e lança SESSAO_INVALIDA', async () => {
+    const { api, sessao } = montar({
+      'GET /api/v1/eu': () => respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+      'POST /api/v1/auth/refresh': () => respostaProblema(401, 'SESSAO_INVALIDA', 'x'),
+    });
+    const erro = (await api.requisitar('/eu').catch((e) => e)) as ErroApi;
+    expect(erro).toBeInstanceOf(ErroApi);
+    expect(erro.code).toBe('SESSAO_INVALIDA');
+    expect(sessao.obter().status).toBe('anonimo');
+  });
+
+  test('problem+json vira ErroApi', async () => {
+    const { api } = montar({
+      'POST /api/v1/x': () => respostaProblema(409, 'EMAIL_JA_CADASTRADO', 'E-mail já cadastrado.'),
+    });
+    const erro = await api.requisitar('/x', { metodo: 'POST', corpo: { a: 1 } }).catch((e) => e);
+    expect(erro).toMatchObject({ status: 409, code: 'EMAIL_JA_CADASTRADO', detail: 'E-mail já cadastrado.' });
+  });
+
+  test('204 devolve undefined', async () => {
+    const { api } = montar({ 'DELETE /api/v1/x': () => respostaJson(204) });
+    expect(await api.requisitar('/x', { metodo: 'DELETE' })).toBeUndefined();
+  });
+
+  test('falha de rede vira ERRO_DE_REDE', async () => {
+    const sessao = criarSessao(fetch);
+    const api = criarClienteApi(sessao, () => Promise.reject(new TypeError('boom')));
+    const erro = await api.requisitar('/x', { autenticado: false }).catch((e) => e);
+    expect(erro).toMatchObject({ status: 0, code: 'ERRO_DE_REDE', detail: 'Algo deu errado.' });
+  });
+});
+
+describe('ADR-09: token só em memória', () => {
+  test('nada vai a localStorage, sessionStorage ou cookie', async () => {
+    const ls = spyOn(localStorage, 'setItem');
+    const ss = spyOn(sessionStorage, 'setItem');
+    const falso = criarFetchFalso({ 'POST /api/v1/auth/refresh': refresh('segredo-t9') });
+    const sessao = criarSessao(falso.fetch);
+    sessao.definir(sessaoDto('USER', 'segredo-t9'));
+    await sessao.renovar();
+    expect(ls).not.toHaveBeenCalled();
+    expect(ss).not.toHaveBeenCalled();
+    expect(document.cookie).not.toContain('segredo-t9');
+    expect(JSON.stringify({ ...localStorage })).not.toContain('segredo-t9');
+  });
+});

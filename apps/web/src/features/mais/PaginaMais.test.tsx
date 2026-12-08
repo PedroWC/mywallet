@@ -1,0 +1,20 @@
+import { describe, expect, test } from 'bun:test';
+import { screen } from '@testing-library/react';
+import { criarFetchFalso, renderizarComApp, sessaoDto } from '../../../test/utilitarios';
+import { PaginaMais } from './PaginaMais';
+
+const fetch = criarFetchFalso({}).fetch;
+
+describe('PaginaMais', () => {
+  test('USER não vê Admin', () => {
+    renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
+    expect(screen.getByRole('link', { name: 'Configurações' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
+  });
+
+  test('ADMIN vê Admin e Configurações', () => {
+    renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('ADMIN') });
+    expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('/mais/admin');
+    expect(screen.getByRole('link', { name: 'Configurações' })).toBeTruthy();
+  });
+});

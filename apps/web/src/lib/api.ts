@@ -1,0 +1,103 @@
+import { CODIGOS, type ProblemaDto } from '@extrato/shared';
+import type { Fetcher, Sessao } from '../features/auth/sessao';
+import { textos } from './textos';
+
+export class ErroApi extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly detail: string;
+  readonly erros: { campo: string; mensagem: string }[];
+  readonly dados: ProblemaDto | null;
+
+  constructor(
+    status: number,
+    code: string,
+    detail: string,
+    erros: { campo: string; mensagem: string }[] = [],
+    dados: ProblemaDto | null = null,
+  ) {
+    super(detail);
+    this.name = 'ErroApi';
+    this.status = status;
+    this.code = code;
+    this.detail = detail;
+    this.erros = erros;
+    this.dados = dados;
+  }
+}
+
+export interface OpcoesRequisicao {
+  metodo?: string;
+  corpo?: unknown;
+  autenticado?: boolean;
+}
+
+export interface ClienteApi {
+  requisitar<T>(caminho: string, opcoes?: OpcoesRequisicao): Promise<T>;
+}
+
+const erroDeRede = () => new ErroApi(0, 'ERRO_DE_REDE', textos.estado.erro);
+
+export function criarClienteApi(
+  sessao: Sessao,
+  fetcher: Fetcher = (...a) => fetch(...a),
+  base = '/api/v1',
+): ClienteApi {
+  function tokenAtual(): string | null {
+    const s = sessao.obter();
+    return s.status === 'autenticado' ? s.accessToken : null;
+  }
+
+  async function enviar(caminho: string, opcoes: OpcoesRequisicao, token: string | null) {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (opcoes.corpo !== undefined) headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
+    try {
+      return await fetcher(`${base}${caminho}`, {
+        method: opcoes.metodo ?? 'GET',
+        headers,
+        credentials: 'same-origin',
+        ...(opcoes.corpo !== undefined ? { body: JSON.stringify(opcoes.corpo) } : {}),
+      });
+    } catch {
+      throw erroDeRede();
+    }
+  }
+
+  async function interpretar<T>(r: Response): Promise<T> {
+    if (r.status === 204) return undefined as T;
+    if (r.ok) {
+      try {
+        return (await r.json()) as T;
+      } catch {
+        throw erroDeRede();
+      }
+    }
+    let problema: ProblemaDto | null = null;
+    try {
+      problema = (await r.json()) as ProblemaDto;
+    } catch {
+      problema = null;
+    }
+    if (!problema || typeof problema.code !== 'string') {
+      throw new ErroApi(r.status, 'ERRO_DESCONHECIDO', textos.estado.erro);
+    }
+    throw new ErroApi(r.status, problema.code, problema.detail, problema.erros ?? [], problema);
+  }
+
+  return {
+    async requisitar<T>(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<T> {
+      const autenticado = opcoes.autenticado ?? true;
+      const tokenEnviado = autenticado ? tokenAtual() : null;
+      let r = await enviar(caminho, opcoes, tokenEnviado);
+      if (r.status === 401 && autenticado) {
+        // Se outra requisição já renovou enquanto esta estava em voo, só repete.
+        const atual = tokenAtual();
+        const renovado = atual !== null && atual !== tokenEnviado ? true : await sessao.renovar();
+        if (!renovado) throw new ErroApi(401, CODIGOS.SESSAO_INVALIDA, textos.estado.erro);
+        r = await enviar(caminho, opcoes, tokenAtual());
+      }
+      return interpretar<T>(r);
+    },
+  };
+}

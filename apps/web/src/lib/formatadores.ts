@@ -35,3 +35,28 @@ export function formatarCompetencia(competencia: string): string {
   const [ano, mes] = competencia.split('-');
   return `${MESES[Number(mes) - 1]} ${ano}`;
 }
+
+/** Segundos → `mm:ss` (ex.: 900 → `15:00`). */
+export function formatarMmSs(segundos: number): string {
+  const total = Math.max(0, Math.floor(segundos));
+  const mm = Math.floor(total / 60)
+    .toString()
+    .padStart(2, '0');
+  const ss = (total % 60).toString().padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+/** ISO UTC → `dd/MM/yyyy HH:mm` no fuso informado. */
+export function formatarDataHora(iso: string, fuso = 'America/Campo_Grande'): string {
+  const partes = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: fuso,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(iso));
+  const p = (t: string) => partes.find((x) => x.type === t)?.value ?? '';
+  return `${p('day')}/${p('month')}/${p('year')} ${p('hour')}:${p('minute')}`;
+}
