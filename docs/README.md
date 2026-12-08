@@ -18,7 +18,7 @@ Nome provisório: **Extrato**. App web mobile (PWA) que substitui a planilha `ex
 | [09-modelo-de-dados.md](09-modelo-de-dados.md) | Diagrama ER e dicionário de dados (Oracle) |
 | [10-api.md](10-api.md) | Contrato da API REST |
 | [11-plano-de-entrega.md](11-plano-de-entrega.md) | Fases, backlog, definição de pronto, riscos |
-| [sql/001_schema.sql](sql/001_schema.sql) | DDL Oracle completo |
+| [db/migrations/001_schema.sql](../db/migrations/001_schema.sql) | DDL Oracle completo |
 
 ## Ordem de leitura
 
