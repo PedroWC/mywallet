@@ -81,12 +81,13 @@ export class ConviteRepositorioOracle implements RepositorioConvites {
     return l ? paraConvite(l) : null;
   }
 
-  async existePendente(email: string, agora: Date): Promise<boolean> {
+  async existePendente(email: string, agora: Date, excetoId?: number): Promise<boolean> {
     const r = await this.cx.execute(
       `SELECT 1 FROM convite
        WHERE email = :email AND usado_em IS NULL AND revogado_em IS NULL AND expira_em > :agora
+         AND (:excetoId IS NULL OR id <> :excetoId)
        FETCH FIRST 1 ROWS ONLY`,
-      { email, agora },
+      { email, agora, excetoId: excetoId ?? null },
     );
     return (r.rows?.length ?? 0) > 0;
   }

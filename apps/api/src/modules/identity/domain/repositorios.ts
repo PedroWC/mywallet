@@ -35,7 +35,8 @@ export interface RepositorioConvites {
   }): Promise<Convite>;
   buscarPorId(id: number): Promise<Convite | null>;
   buscarPorTokenHash(hash: string): Promise<Convite | null>;
-  existePendente(email: string, agora: Date): Promise<boolean>;
+  /** `excetoId`: ignora este convite (reemissão do próprio). */
+  existePendente(email: string, agora: Date, excetoId?: number): Promise<boolean>;
   /** `criado_em DESC`. */
   listar(): Promise<Convite[]>;
   /** Só se `usado_em IS NULL AND revogado_em IS NULL`; devolve se revogou. */

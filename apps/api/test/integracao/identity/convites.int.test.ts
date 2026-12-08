@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import oracledb, { type BindParameters, type ExecuteOptions } from 'oracledb';
+import type { MailSender } from '../../../src/application/mail';
 import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
 import type { Pool } from '../../../src/infra/oracle/pool';
 import { AceitarConvite } from '../../../src/modules/identity/application/aceitar-convite';
@@ -9,7 +10,6 @@ import type { ConviteEmitido } from '../../../src/modules/identity/application/e
 import { ListarConvites } from '../../../src/modules/identity/application/listar-convites';
 import { ReemitirConvite } from '../../../src/modules/identity/application/reemitir-convite';
 import { RevogarConvite } from '../../../src/modules/identity/application/revogar-convite';
-import type { MailSender } from '../../../src/modules/identity/domain/portas';
 import { TokensOpacos } from '../../../src/modules/identity/infra/tokens-opacos';
 import type { Result } from '../../../src/shared-kernel';
 import {
@@ -242,6 +242,25 @@ describe('Convites (HU-03)', () => {
     expect(
       codigo(await t.reemitir.rodar({ conviteId: original.convite.id, validadeDias: 7 }, t.ctxAdmin)),
     ).toBe('CONVITE_JA_ACEITO');
+  });
+
+  test('RN-USR-02: não reemite se já houver outro convite pendente para o mesmo e-mail', async () => {
+    const t = await montar();
+    const email = emailUnico();
+    const antigo = valor(await t.criar(email));
+    valor(await t.revogar.rodar({ conviteId: antigo.convite.id }, t.ctxAdmin));
+    const atual = valor(await t.criar(email));
+
+    const r = await t.reemitir.rodar({ conviteId: antigo.convite.id, validadeDias: 7 }, t.ctxAdmin);
+    expect(codigo(r)).toBe('CONVITE_PENDENTE_EXISTENTE');
+    expect(await t.status(antigo.convite.id)).toBe('REVOGADO');
+    expect(await auditados(t.pool, 'CONVITE_REEMITIDO', antigo.convite.id)).toHaveLength(0);
+
+    // O próprio convite pendente pode ser reemitido (ele não conta como "outro").
+    const reemitido = valor(
+      await t.reemitir.rodar({ conviteId: atual.convite.id, validadeDias: 7 }, t.ctxAdmin),
+    );
+    expect(reemitido.convite.status).toBe('PENDENTE');
   });
 });
 

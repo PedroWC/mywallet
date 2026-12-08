@@ -3,12 +3,12 @@ import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { expiracaoDoConvite, statusDoConvite } from '../domain/convite';
-import { conviteJaAceito, emailJaCadastrado } from '../domain/erros';
+import { conviteJaAceito, convitePendenteExistente, emailJaCadastrado } from '../domain/erros';
 import { EmissorDeConvite } from './emissao-convite';
 
 type Entrada = { conviteId: number; validadeDias: number };
 
-/** HU-03 #6: novo token no mesmo registro; o anterior deixa de valer. */
+/** HU-03 #6: novo token no mesmo registro; o anterior deixa de valer. Um pendente por e-mail. */
 export class ReemitirConvite<Cx> extends EmissorDeConvite<Entrada, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
     return exigirAdmin(ctx);
@@ -21,6 +21,9 @@ export class ReemitirConvite<Cx> extends EmissorDeConvite<Entrada, Cx> {
     if (!atual) return falha(naoEncontrado());
     if (statusDoConvite(atual, agora) === 'ACEITO') return falha(conviteJaAceito());
     if (await repos.usuarios.existeEmail(atual.email)) return falha(emailJaCadastrado());
+    if (await repos.convites.existePendente(atual.email, agora, atual.id)) {
+      return falha(convitePendenteExistente());
+    }
 
     const token = this.deps.tokens.gerar();
     const convite = await repos.convites.reemitir(atual.id, {
