@@ -23,7 +23,7 @@ export function validarPreferencias(p: Preferencias): Result<Preferencias> {
   if (!Number.isInteger(p.toleranciaDias) || p.toleranciaDias < 0 || p.toleranciaDias > 10) {
     const mensagem = 'Use um valor entre 0 e 10.';
     return falha(
-      new ErroDeNegocio('VALIDACAO', 'VALIDACAO_FALHOU', mensagem, {
+      new ErroDeNegocio('VALIDACAO', 'ENTRADA_INVALIDA', mensagem, {
         erros: [{ campo: 'toleranciaDias', mensagem }],
       }),
     );
