@@ -1,17 +1,22 @@
 import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Logger } from 'pino';
-import { ErroDeNegocio, naoEncontrado } from '../../shared-kernel';
+import { ErroDeNegocio, naoEncontrado, type Relogio } from '../../shared-kernel';
 import { aplicarCabecalhosSeguranca } from './cabecalhos';
 import { responderErroInterno, responderProblema, responderProblemaHttp } from './problema';
 import { requestId } from './request-id';
 import { rotasSaude } from './saude';
 
-export type VariaveisApp = { requestId: string; logger: Logger };
+export type VariaveisApp = { requestId: string; logger: Logger; relogio: Relogio };
 export type AppHono = Hono<{ Variables: VariaveisApp }>;
 export type RotasV1 = AppHono;
 
-export type DepsApp = { logger: Logger; prontidao: () => Promise<boolean> };
+export type DepsApp = {
+  logger: Logger;
+  prontidao: () => Promise<boolean>;
+  relogio: Relogio;
+  montarRotasV1?: (v1: RotasV1) => void;
+};
 
 export function criarApp(deps: DepsApp): AppHono {
   const app: AppHono = new Hono<{ Variables: VariaveisApp }>();
@@ -22,6 +27,7 @@ export function criarApp(deps: DepsApp): AppHono {
     const inicio = performance.now();
     const filho = deps.logger.child({ request_id: c.get('requestId') });
     c.set('logger', filho);
+    c.set('relogio', deps.relogio);
     await next();
     filho.info(
       {
@@ -37,6 +43,7 @@ export function criarApp(deps: DepsApp): AppHono {
   app.route('/', rotasSaude(deps.prontidao) as unknown as AppHono);
 
   const v1: RotasV1 = new Hono<{ Variables: VariaveisApp }>();
+  deps.montarRotasV1?.(v1);
   app.route('/api/v1', v1);
 
   app.notFound((c) => responderProblema(c, naoEncontrado()));

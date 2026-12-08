@@ -8,13 +8,17 @@ export type TipoErro =
   | 'BLOQUEADO'
   | 'LIMITE';
 
-export class ErroDeNegocio {
+export class ErroDeNegocio extends Error {
+  override readonly name = 'ErroDeNegocio';
+
   constructor(
     readonly tipo: TipoErro,
     readonly code: string,
     readonly mensagem: string,
     readonly detalhes?: Readonly<Record<string, unknown>>,
-  ) {}
+  ) {
+    super(mensagem);
+  }
 }
 
 /** Mesma resposta para recurso inexistente e de outro usuário (RN-ISO-03). */

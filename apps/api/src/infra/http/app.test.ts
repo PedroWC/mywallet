@@ -3,6 +3,7 @@ import { zValidator } from '@hono/zod-validator';
 import { HTTPException } from 'hono/http-exception';
 import pino from 'pino';
 import { z } from 'zod';
+import { ErroDeNegocio, naoEncontrado, relogioFixo } from '../../shared-kernel';
 import { criarLogger } from '../logger';
 import { criarApp } from './app';
 import { ganchoValidacao } from './problema';
@@ -10,7 +11,7 @@ import { ganchoValidacao } from './problema';
 const logger = pino({ level: 'silent' });
 
 function app(prontidao: () => Promise<boolean> = async () => true) {
-  return criarApp({ logger, prontidao });
+  return criarApp({ logger, prontidao, relogio: relogioFixo('2026-12-07T12:00:00Z') });
 }
 
 describe('criarApp', () => {
@@ -121,5 +122,46 @@ describe('erros do Hono', () => {
     const res = await a.request('/g');
     expect(res.status).toBe(413);
     expect((await res.json()).code).toBe('CORPO_MUITO_GRANDE');
+  });
+});
+
+describe('ErroDeNegocio lançado', () => {
+  test('throw ErroDeNegocio → status do tipo, code preservado e request_id', async () => {
+    const a = app();
+    a.get('/conflito', () => {
+      throw new ErroDeNegocio('CONFLITO', 'FATURA_JA_IMPORTADA', 'Este PDF já foi importado.');
+    });
+    const res = await a.request('/conflito');
+    expect(res.status).toBe(409);
+    expect(res.headers.get('content-type')).toStartWith('application/problem+json');
+    const corpo = await res.json();
+    expect(corpo.code).toBe('FATURA_JA_IMPORTADA');
+    expect(corpo.request_id).toBe(res.headers.get('x-request-id'));
+  });
+
+  test('throw naoEncontrado() → 404 RECURSO_NAO_ENCONTRADO', async () => {
+    const a = app();
+    a.get('/x', () => {
+      throw naoEncontrado();
+    });
+    const res = await a.request('/x');
+    expect(res.status).toBe(404);
+    expect((await res.json()).code).toBe('RECURSO_NAO_ENCONTRADO');
+  });
+});
+
+describe('extensão de rotas v1', () => {
+  test('montarRotasV1 injeta rotas antes de montar /api/v1', async () => {
+    const a = criarApp({
+      logger,
+      prontidao: async () => true,
+      relogio: relogioFixo('2026-12-07T12:00:00Z'),
+      montarRotasV1: (v1) => {
+        v1.get('/ping', (c) => c.json({ hoje: c.get('relogio').hoje() }));
+      },
+    });
+    const res = await a.request('/api/v1/ping');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ hoje: '2026-12-07' });
   });
 });
