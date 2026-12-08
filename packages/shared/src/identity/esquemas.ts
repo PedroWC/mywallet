@@ -4,7 +4,7 @@ export const emailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .max(254)
+  .max(254, 'O e-mail pode ter no máximo 254 caracteres.')
   .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'E-mail inválido.');
 
 export const senhaSchema = z
@@ -20,11 +20,11 @@ export const nomeSchema = z
 
 export const papelSchema = z.enum(['ADMIN', 'USER']);
 
-export const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+export const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Link ou código inválido.');
 
 export const loginEntradaSchema = z.object({
   email: emailSchema,
-  senha: z.string().min(1, 'Informe a senha.').max(128),
+  senha: z.string().min(1, 'Informe a senha.').max(128, 'A senha pode ter no máximo 128 caracteres.'),
 });
 
 export const solicitarRedefinicaoSchema = z.object({ email: emailSchema });
@@ -35,7 +35,10 @@ export const redefinirSenhaSchema = z.object({
 });
 
 export const trocarSenhaSchema = z.object({
-  senhaAtual: z.string().min(1, 'Informe a senha atual.').max(128),
+  senhaAtual: z
+    .string()
+    .min(1, 'Informe a senha atual.')
+    .max(128, 'A senha pode ter no máximo 128 caracteres.'),
   novaSenha: senhaSchema,
 });
 
@@ -44,7 +47,12 @@ export const aceitarConviteSchema = z.object({
   senha: senhaSchema,
 });
 
-const validadeDiasSchema = z.number().int().min(1).max(30).default(7);
+const validadeDiasSchema = z
+  .number({ error: 'Informe a validade em dias.' })
+  .int('A validade deve ser um número inteiro de dias.')
+  .min(1, 'A validade mínima é 1 dia.')
+  .max(30, 'A validade máxima é 30 dias.')
+  .default(7);
 
 export const criarConviteSchema = z.object({
   email: emailSchema,
@@ -57,8 +65,17 @@ export const reemitirConviteSchema = z.object({ validadeDias: validadeDiasSchema
 export const alterarPapelSchema = z.object({ papel: papelSchema });
 
 export const paginacaoSchema = z.object({
-  pagina: z.coerce.number().int().min(1).default(1),
-  tamanho: z.coerce.number().int().min(1).max(100).default(20),
+  pagina: z.coerce
+    .number({ error: 'Página inválida.' })
+    .int('Página inválida.')
+    .min(1, 'Página inválida.')
+    .default(1),
+  tamanho: z.coerce
+    .number({ error: 'Tamanho de página inválido.' })
+    .int('Tamanho de página inválido.')
+    .min(1, 'O tamanho mínimo da página é 1.')
+    .max(100, 'O tamanho máximo da página é 100.')
+    .default(20),
 });
 
 const MSG_CONFIRMACAO = 'As senhas não conferem.';

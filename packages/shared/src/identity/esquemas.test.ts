@@ -3,9 +3,12 @@ import {
   aceitarConviteFormSchema,
   criarConviteSchema,
   emailSchema,
+  loginEntradaSchema,
   paginacaoSchema,
+  reemitirConviteSchema,
   senhaSchema,
   tokenSchema,
+  trocarSenhaSchema,
 } from './esquemas';
 
 describe('emailSchema', () => {
@@ -77,4 +80,48 @@ describe('paginacaoSchema', () => {
   it('rejeita tamanho 101', () => {
     expect(paginacaoSchema.safeParse({ tamanho: '101' }).success).toBe(false);
   });
+});
+
+describe('mensagens em pt-BR', () => {
+  const inglesPadrao = /^(Too |Invalid |Number |String )/;
+  const mensagens = (r: { success: boolean; error?: { issues: { message: string }[] } }) =>
+    r.error?.issues.map((i) => i.message) ?? [];
+
+  const casos: [string, { success: boolean; error?: { issues: { message: string }[] } }, string][] = [
+    [
+      'e-mail longo',
+      emailSchema.safeParse(`${'a'.repeat(250)}@b.co`),
+      'O e-mail pode ter no máximo 254 caracteres.',
+    ],
+    [
+      'senha longa no login',
+      loginEntradaSchema.safeParse({ email: 'a@b.co', senha: 'x'.repeat(129) }),
+      'A senha pode ter no máximo 128 caracteres.',
+    ],
+    [
+      'senha atual longa',
+      trocarSenhaSchema.safeParse({ senhaAtual: 'x'.repeat(129), novaSenha: 'x'.repeat(10) }),
+      'A senha pode ter no máximo 128 caracteres.',
+    ],
+    ['token curto', tokenSchema.safeParse('abc'), 'Link ou código inválido.'],
+    ['validade 0', reemitirConviteSchema.safeParse({ validadeDias: 0 }), 'A validade mínima é 1 dia.'],
+    ['validade 31', reemitirConviteSchema.safeParse({ validadeDias: 31 }), 'A validade máxima é 30 dias.'],
+    [
+      'validade fracionada',
+      reemitirConviteSchema.safeParse({ validadeDias: 1.5 }),
+      'A validade deve ser um número inteiro de dias.',
+    ],
+    ['validade texto', reemitirConviteSchema.safeParse({ validadeDias: 'x' }), 'Informe a validade em dias.'],
+    ['página 0', paginacaoSchema.safeParse({ pagina: '0' }), 'Página inválida.'],
+    ['tamanho 101', paginacaoSchema.safeParse({ tamanho: '101' }), 'O tamanho máximo da página é 100.'],
+    ['tamanho texto', paginacaoSchema.safeParse({ tamanho: 'abc' }), 'Tamanho de página inválido.'],
+  ];
+
+  for (const [nome, resultado, esperada] of casos) {
+    it(`${nome}: mensagem literal em pt-BR`, () => {
+      expect(resultado.success).toBe(false);
+      expect(mensagens(resultado)).toContain(esperada);
+      for (const m of mensagens(resultado)) expect(inglesPadrao.test(m)).toBe(false);
+    });
+  }
 });

@@ -1,12 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RotaAdmin, RotaProtegida, RotaPublica } from '../features/auth/guardas';
-import {
-  PaginaConvite,
-  PaginaEntrar,
-  PaginaEsqueciSenha,
-  PaginaRedefinirSenha,
-} from '../features/auth/paginas-provisorias';
+import { PaginaAceitarConvite } from '../features/auth/PaginaAceitarConvite';
+import { PaginaEntrar } from '../features/auth/PaginaEntrar';
+import { PaginaEsqueciSenha } from '../features/auth/PaginaEsqueciSenha';
+import { PaginaRedefinirSenha } from '../features/auth/PaginaRedefinirSenha';
 import { PaginaConfiguracoes } from '../features/configuracoes/PaginaConfiguracoes';
 import { PaginaFaturas } from '../features/faturas/PaginaFaturas';
 import { PaginaLancamentos } from '../features/lancamentos/PaginaLancamentos';
@@ -56,7 +54,7 @@ export function Rotas() {
         }
       />
       <Route path="redefinir-senha/:token" element={<PaginaRedefinirSenha />} />
-      <Route path="convite/:token" element={<PaginaConvite />} />
+      <Route path="convite/:token" element={<PaginaAceitarConvite />} />
       <Route
         element={
           <RotaProtegida>
