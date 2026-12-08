@@ -1,0 +1,312 @@
+import { describe, expect, test } from 'bun:test';
+import oracledb, { type BindParameters } from 'oracledb';
+import type { Pool } from '../../../src/infra/oracle/pool';
+import { AlterarPapel } from '../../../src/modules/identity/application/alterar-papel';
+import { BloquearUsuario } from '../../../src/modules/identity/application/bloquear-usuario';
+import { CriarPrimeiroAdmin } from '../../../src/modules/identity/application/criar-primeiro-admin';
+import { DesbloquearUsuario } from '../../../src/modules/identity/application/desbloquear-usuario';
+import { Entrar } from '../../../src/modules/identity/application/entrar';
+import { GerarLinkRedefinicao } from '../../../src/modules/identity/application/gerar-link-redefinicao';
+import { ListarAuditoria } from '../../../src/modules/identity/application/listar-auditoria';
+import { ListarUsuarios } from '../../../src/modules/identity/application/listar-usuarios';
+import { RedefinirSenha } from '../../../src/modules/identity/application/redefinir-senha';
+import { RenovarSessao } from '../../../src/modules/identity/application/renovar-sessao';
+import type { Result } from '../../../src/shared-kernel';
+import { casoDeUso, ctxAnonimo, ctxDe, MailFalso, montarDepsDeTeste } from '../../support/identity';
+import { obterOracleDeTeste } from '../../support/oracle';
+import { relogioAjustavel } from '../../support/relogio';
+import { criarUsuarioDeTeste } from '../../support/usuarios';
+
+async function sql<T extends object>(pool: Pool, texto: string, binds: BindParameters = {}): Promise<T[]> {
+  const cx = await pool.getConnection();
+  try {
+    const r = await cx.execute<T>(texto, binds, {
+      autoCommit: true,
+      fetchInfo: { DETALHE: { type: oracledb.STRING } },
+    });
+    return r.rows ?? [];
+  } finally {
+    await cx.close();
+  }
+}
+
+const codigo = (r: Result<unknown>) => (r.ok ? null : r.erro.code);
+
+function valor<T>(r: Result<T>): T {
+  if (!r.ok) throw new Error(`falha inesperada: ${r.erro.code}`);
+  return r.valor;
+}
+
+async function montar() {
+  const { pool } = await obterOracleDeTeste();
+  const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
+  const mail = new MailFalso();
+  const deps = montarDepsDeTeste(pool, relogio, { mail });
+  // Nenhum admin ativo além dos criados pelo teste (a contagem de admins vale para o banco todo).
+  await sql(pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
+  const admin = await criarUsuarioDeTeste(pool, { papel: 'ADMIN' });
+  return {
+    pool,
+    relogio,
+    mail,
+    admin,
+    ctxAdmin: ctxDe(admin),
+    bloquear: casoDeUso(BloquearUsuario, pool, deps),
+    desbloquear: casoDeUso(DesbloquearUsuario, pool, deps),
+    papel: casoDeUso(AlterarPapel, pool, deps),
+    listar: casoDeUso(ListarUsuarios, pool, deps),
+    link: casoDeUso(GerarLinkRedefinicao, pool, deps),
+    auditoria: casoDeUso(ListarAuditoria, pool, deps),
+    entrar: casoDeUso(Entrar, pool, deps),
+    renovar: casoDeUso(RenovarSessao, pool, deps),
+    redefinir: casoDeUso(RedefinirSenha, pool, deps),
+    primeiroAdmin: casoDeUso(CriarPrimeiroAdmin, pool, deps),
+  };
+}
+
+const login = (m: Awaited<ReturnType<typeof montar>>, u: { email: string; senha: string }) =>
+  m.entrar.rodar({ email: u.email, senha: u.senha, userAgent: 'teste' }, ctxAnonimo());
+
+function desfecho(r: Awaited<ReturnType<typeof login>>) {
+  const v = valor(r);
+  return v.tipo === 'SUCESSO'
+    ? { tipo: v.tipo, refresh: v.valor.refreshToken }
+    : { tipo: v.tipo, codigo: v.erro.code };
+}
+
+describe('Bloquear e desbloquear (HU-05)', () => {
+  test('HU-05 #1 / RN-USR-06: bloquear revoga sessões e links pendentes e impede o login', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool);
+    const sessao = desfecho(await login(m, u));
+    expect(sessao.tipo).toBe('SUCESSO');
+    const link = valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin)).link;
+
+    const r = valor(await m.bloquear.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    expect(r.alterado).toBe(true);
+    expect(r.usuario.status).toBe('BLOQUEADO');
+
+    const [linha] = await sql<{ STATUS: string }>(m.pool, 'SELECT status FROM usuario WHERE id = :id', {
+      id: u.id,
+    });
+    expect(linha?.STATUS).toBe('BLOQUEADO');
+    const renovado = valor(
+      await m.renovar.rodar({ refreshToken: sessao.refresh as string, userAgent: null }, ctxAnonimo()),
+    );
+    expect(renovado.tipo === 'RECUSADO' && renovado.erro.code).toBe('SESSAO_INVALIDA');
+    expect(desfecho(await login(m, u))).toEqual({ tipo: 'RECUSADO', codigo: 'CONTA_SUSPENSA' });
+
+    // O link de redefinição pendente também morreu.
+    const redefinida = await m.redefinir.rodar(
+      { token: link.split('/').at(-1) ?? '', novaSenha: 'outra-senha-123' },
+      ctxAnonimo(),
+    );
+    expect(codigo(redefinida)).toBe('LINK_INVALIDO');
+  });
+
+  test('bloquear usuário já bloqueado não altera nem audita', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool);
+    await m.bloquear.rodar({ usuarioId: u.id }, m.ctxAdmin);
+    const r = valor(await m.bloquear.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    expect(r.alterado).toBe(false);
+    const eventos = await sql(
+      m.pool,
+      "SELECT id FROM auditoria WHERE acao = 'USUARIO_BLOQUEADO' AND alvo_id = :id",
+      {
+        id: u.id,
+      },
+    );
+    expect(eventos).toHaveLength(1);
+  });
+
+  test('HU-05 #2: desbloquear devolve o acesso com a mesma senha', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool);
+    await m.bloquear.rodar({ usuarioId: u.id }, m.ctxAdmin);
+    const r = valor(await m.desbloquear.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    expect(r).toMatchObject({ alterado: true, usuario: { status: 'ATIVO' } });
+    expect(desfecho(await login(m, u)).tipo).toBe('SUCESSO');
+    const outra = valor(await m.desbloquear.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    expect(outra.alterado).toBe(false);
+  });
+
+  test('usuário inexistente: RECURSO_NAO_ENCONTRADO', async () => {
+    const m = await montar();
+    expect(codigo(await m.bloquear.rodar({ usuarioId: 999_999_999 }, m.ctxAdmin))).toBe(
+      'RECURSO_NAO_ENCONTRADO',
+    );
+    expect(codigo(await m.link.rodar({ usuarioId: 999_999_999 }, m.ctxAdmin))).toBe('RECURSO_NAO_ENCONTRADO');
+  });
+});
+
+describe('Último administrador (RN-USR-07)', () => {
+  test('HU-05 #3: único admin ativo não se bloqueia nem se rebaixa; com dois, rebaixar um funciona', async () => {
+    const m = await montar();
+    expect(codigo(await m.bloquear.rodar({ usuarioId: m.admin.id }, m.ctxAdmin))).toBe('ULTIMO_ADMIN');
+    expect(codigo(await m.papel.rodar({ usuarioId: m.admin.id, papel: 'USER' }, m.ctxAdmin))).toBe(
+      'ULTIMO_ADMIN',
+    );
+
+    const outro = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
+    const r = valor(await m.papel.rodar({ usuarioId: outro.id, papel: 'USER' }, m.ctxAdmin));
+    expect(r).toMatchObject({ alterado: true, usuario: { papel: 'USER' } });
+    const [evento] = await sql<{ DETALHE: string }>(
+      m.pool,
+      "SELECT detalhe FROM auditoria WHERE acao = 'USUARIO_PAPEL_ALTERADO' AND alvo_id = :id",
+      { id: outro.id },
+    );
+    expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({ de: 'ADMIN', para: 'USER' });
+
+    const mesmo = valor(await m.papel.rodar({ usuarioId: outro.id, papel: 'USER' }, m.ctxAdmin));
+    expect(mesmo.alterado).toBe(false);
+    const promovido = valor(await m.papel.rodar({ usuarioId: outro.id, papel: 'ADMIN' }, m.ctxAdmin));
+    expect(promovido.alterado).toBe(true);
+  });
+
+  test('Review Focus 3: dois admins se bloqueando em paralelo, um passa e um admin continua ativo', async () => {
+    const m = await montar();
+    const b = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
+    const resultados = await Promise.all([
+      m.bloquear.rodar({ usuarioId: b.id }, ctxDe(m.admin)),
+      m.bloquear.rodar({ usuarioId: m.admin.id }, ctxDe(b)),
+    ]);
+    expect(resultados.filter((r) => r.ok)).toHaveLength(1);
+    expect(resultados.filter((r) => codigo(r) === 'ULTIMO_ADMIN')).toHaveLength(1);
+    const [ativos] = await sql<{ N: number }>(
+      m.pool,
+      "SELECT COUNT(*) AS n FROM usuario WHERE papel = 'ADMIN' AND status = 'ATIVO'",
+    );
+    expect(ativos?.N).toBe(1);
+  });
+});
+
+describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
+  test('HU-05 #4 / RN-USR-08: o admin só vê dados de conta', async () => {
+    const m = await montar();
+    const lista = valor(await m.listar.rodar(undefined, m.ctxAdmin));
+    expect(lista.length).toBeGreaterThan(0);
+    expect(Object.keys(lista[0] ?? {}).sort()).toEqual([
+      'email',
+      'id',
+      'nome',
+      'papel',
+      'status',
+      'ultimoAcessoEm',
+    ]);
+  });
+
+  test('HU-05 #5: bloqueio audita ator, alvo e IP; a listagem traz o evento primeiro', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool);
+    m.relogio.avancar(1000);
+    valor(await m.bloquear.rodar({ usuarioId: u.id }, ctxDe(m.admin, '203.0.113.7')));
+    const [linha] = await sql<{ ATOR_ID: number; ALVO_ID: number; IP: string; CRIADO_EM: Date | null }>(
+      m.pool,
+      "SELECT ator_id, alvo_id, ip, criado_em FROM auditoria WHERE acao = 'USUARIO_BLOQUEADO' AND alvo_id = :id",
+      { id: u.id },
+    );
+    expect(linha).toMatchObject({ ATOR_ID: m.admin.id, ALVO_ID: u.id, IP: '203.0.113.7' });
+    expect(linha?.CRIADO_EM).not.toBeNull();
+
+    const pagina = valor(await m.auditoria.rodar({ pagina: 1, tamanho: 1 }, m.ctxAdmin));
+    expect(pagina.itens).toHaveLength(1);
+    expect(pagina.itens[0]).toMatchObject({
+      acao: 'USUARIO_BLOQUEADO',
+      ator: { id: m.admin.id },
+      alvo: { id: u.id },
+      ip: '203.0.113.7',
+    });
+    expect(pagina.total).toBeGreaterThan(0);
+    expect(codigo(await m.auditoria.rodar({ pagina: 0, tamanho: 10 }, m.ctxAdmin))).toBe(
+      'PAGINACAO_INVALIDA',
+    );
+  });
+
+  test('RF-USR-05: link do admin vale 1 h, é aceito pela redefinição e o e-mail sai após o commit', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool);
+    const r = valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    expect(r.link.startsWith('http://app.teste/redefinir-senha/')).toBe(true);
+    expect(r.expiraEm.toISOString()).toBe('2026-12-07T13:00:00.000Z');
+    expect(r.emailEnviado).toBe(true);
+    expect(m.mail.enviados.at(-1)).toMatchObject({ para: u.email });
+
+    const nova = 'nova-senha-valida-1';
+    valor(await m.redefinir.rodar({ token: r.link.split('/').at(-1) ?? '', novaSenha: nova }, ctxAnonimo()));
+    expect(desfecho(await login(m, { email: u.email, senha: nova })).tipo).toBe('SUCESSO');
+  });
+
+  test('link novo invalida o anterior; sem e-mail disponível o link ainda volta', async () => {
+    const m = await montar();
+    const u = await criarUsuarioDeTeste(m.pool);
+    const a = valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    m.mail.disponivel = false;
+    const antes = m.mail.enviados.length;
+    const b = valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    expect(b.emailEnviado).toBe(false);
+    expect(m.mail.enviados).toHaveLength(antes);
+    const velho = await m.redefinir.rodar(
+      { token: a.link.split('/').at(-1) ?? '', novaSenha: 'nova-senha-valida-1' },
+      ctxAnonimo(),
+    );
+    expect(codigo(velho)).toBe('LINK_INVALIDO');
+  });
+
+  test('USER recebe ACESSO_NEGADO em todos os casos de uso de administração', async () => {
+    const m = await montar();
+    const user = await criarUsuarioDeTeste(m.pool);
+    const ctx = ctxDe(user);
+    const alvo = { usuarioId: m.admin.id };
+    const rs = [
+      await m.listar.rodar(undefined, ctx),
+      await m.bloquear.rodar(alvo, ctx),
+      await m.desbloquear.rodar(alvo, ctx),
+      await m.papel.rodar({ ...alvo, papel: 'USER' }, ctx),
+      await m.link.rodar(alvo, ctx),
+      await m.auditoria.rodar({ pagina: 1, tamanho: 10 }, ctx),
+    ];
+    expect(rs.map(codigo)).toEqual(Array(6).fill('ACESSO_NEGADO'));
+  });
+});
+
+describe('CriarPrimeiroAdmin (bootstrap)', () => {
+  test('sem admin cria ADMIN ativo com evento; repetir recusa; --forcar cria', async () => {
+    const m = await montar();
+    await sql(m.pool, "UPDATE usuario SET papel = 'USER' WHERE papel = 'ADMIN'");
+    const email = `boot-${crypto.randomUUID().slice(0, 8)}@exemplo.com`;
+    const entrada = {
+      email: `  ${email.toUpperCase()} `,
+      nome: ' Dona ',
+      senha: 'senha-valida-123',
+      forcar: false,
+    };
+
+    const { usuarioId } = valor(await m.primeiroAdmin.rodar(entrada, ctxAnonimo()));
+    const [u] = await sql<{ PAPEL: string; STATUS: string; NOME: string; EMAIL: string }>(
+      m.pool,
+      'SELECT papel, status, nome, email FROM usuario WHERE id = :id',
+      { id: usuarioId },
+    );
+    expect(u).toEqual({ PAPEL: 'ADMIN', STATUS: 'ATIVO', NOME: 'Dona', EMAIL: email });
+    const [evento] = await sql<{ ATOR_ID: number | null; ALVO_ID: number; DETALHE: string }>(
+      m.pool,
+      "SELECT ator_id, alvo_id, detalhe FROM auditoria WHERE acao = 'ADMIN_BOOTSTRAP' AND alvo_id = :id",
+      { id: usuarioId },
+    );
+    expect(evento?.ATOR_ID).toBeNull();
+    expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({ forcar: false });
+
+    const outro = { ...entrada, email: `b-${email}` };
+    expect(codigo(await m.primeiroAdmin.rodar(outro, ctxAnonimo()))).toBe('ADMIN_JA_EXISTE');
+    expect(
+      codigo(await m.primeiroAdmin.rodar({ ...outro, forcar: true, senha: 'curta' }, ctxAnonimo())),
+    ).toBe('SENHA_FRACA');
+    expect(
+      valor(await m.primeiroAdmin.rodar({ ...outro, forcar: true }, ctxAnonimo())).usuarioId,
+    ).toBeGreaterThan(0);
+    expect(codigo(await m.primeiroAdmin.rodar({ ...outro, forcar: true }, ctxAnonimo()))).toBe(
+      'EMAIL_JA_CADASTRADO',
+    );
+  });
+});
