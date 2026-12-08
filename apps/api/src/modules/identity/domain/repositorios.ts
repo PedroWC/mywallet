@@ -38,7 +38,8 @@ export interface RepositorioConvites {
   existePendente(email: string, agora: Date): Promise<boolean>;
   /** `criado_em DESC`. */
   listar(): Promise<Convite[]>;
-  revogar(id: number, agora: Date): Promise<void>;
+  /** Só se `usado_em IS NULL AND revogado_em IS NULL`; devolve se revogou. */
+  revogar(id: number, agora: Date): Promise<boolean>;
   /** Zera `revogado_em`. */
   reemitir(id: number, d: { tokenHash: string; expiraEm: Date }): Promise<Convite>;
   /** Só se `usado_em IS NULL AND revogado_em IS NULL`; devolve se marcou. */

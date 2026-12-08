@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { BindParameters } from 'oracledb';
+import oracledb, { type BindParameters, type ExecuteOptions } from 'oracledb';
 import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
 import type { Pool } from '../../../src/infra/oracle/pool';
 import { AceitarConvite } from '../../../src/modules/identity/application/aceitar-convite';
@@ -24,10 +24,11 @@ async function consultar<T extends object>(
   pool: Pool,
   sql: string,
   binds: BindParameters = {},
+  opcoes: ExecuteOptions = {},
 ): Promise<T[]> {
   const cx = await pool.getConnection();
   try {
-    return (await cx.execute<T>(sql, binds)).rows ?? [];
+    return (await cx.execute<T>(sql, binds, opcoes)).rows ?? [];
   } finally {
     await cx.close();
   }
@@ -36,6 +37,15 @@ async function consultar<T extends object>(
 function valor<T>(r: Result<T>): T {
   if (!r.ok) throw new Error(`falha inesperada: ${r.erro.code}`);
   return r.valor;
+}
+
+async function auditados(pool: Pool, acao: string, conviteId: number) {
+  return consultar<{ ATOR_ID: number; DETALHE: unknown }>(
+    pool,
+    'SELECT ator_id, detalhe FROM auditoria WHERE acao = :acao AND entidade_id = :id',
+    { acao, id: conviteId },
+    { fetchInfo: { DETALHE: { type: oracledb.STRING } } },
+  );
 }
 
 const codigo = (r: Result<unknown>) => (r.ok ? null : r.erro.code);
@@ -74,9 +84,9 @@ async function montar(opcoes: { mail?: MailSender } = {}) {
 describe('Convites (HU-03)', () => {
   test('HU-03 #1: cria pendente, e-mail normalizado, link com o token e só o hash no banco', async () => {
     const t = await montar();
-    const emitido = valor(await t.criar('  Nova@Exemplo.com '.replace('Nova', `N${Date.now()}`)));
-    const email = emitido.convite.email;
-    expect(email).toBe(email.toLowerCase());
+    const sufixo = crypto.randomUUID().slice(0, 8);
+    const emitido = valor(await t.criar(`  Nova.${sufixo.toUpperCase()}@Exemplo.com `));
+    expect(emitido.convite.email).toBe(`nova.${sufixo}@exemplo.com`);
     expect(emitido.convite.status).toBe('PENDENTE');
     expect(emitido.convite.expiraEm).toEqual(new Date(t.relogio.agora().getTime() + 7 * DIA));
     expect(emitido.link.startsWith('http://app.teste/convite/')).toBe(true);
@@ -88,6 +98,15 @@ describe('Convites (HU-03)', () => {
     );
     expect(linhas[0]?.TOKEN_HASH).toBe(new TokensOpacos().hash(tokenDoLink(emitido.link)));
     expect(linhas[0]?.TOKEN_HASH).not.toContain(tokenDoLink(emitido.link));
+
+    const eventos = await auditados(t.pool, 'CONVITE_CRIADO', emitido.convite.id);
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]?.ATOR_ID).toBe(t.admin.id);
+    expect(JSON.parse(Buffer.from(eventos[0]?.DETALHE as Buffer).toString('utf8'))).toEqual({
+      email: emitido.convite.email,
+      papel: 'USER',
+      validadeDias: 7,
+    });
   });
 
   test('HU-03 #2: com SMTP, envia o link para o e-mail do convidado', async () => {
@@ -122,11 +141,11 @@ describe('Convites (HU-03)', () => {
   test('HU-03 #4: e-mail com conta ou com convite pendente é recusado', async () => {
     const t = await montar();
     const ana = await criarUsuarioDeTeste(t.pool, { email: emailUnico() });
-    expect(codigo(await t.criar(ana.email.toUpperCase()))).toBe('EMAIL_JA_CADASTRADO');
+    expect(codigo(await t.criar(`  ${ana.email.toUpperCase()} `))).toBe('EMAIL_JA_CADASTRADO');
 
     const email = emailUnico();
     valor(await t.criar(email));
-    expect(codigo(await t.criar(email.toUpperCase()))).toBe('CONVITE_PENDENTE_EXISTENTE');
+    expect(codigo(await t.criar(` ${email.toUpperCase()} `))).toBe('CONVITE_PENDENTE_EXISTENTE');
   });
 
   test('USER não cria convite: ACESSO_NEGADO e nenhuma linha nova', async () => {
@@ -147,6 +166,9 @@ describe('Convites (HU-03)', () => {
     const emitido = valor(await t.criar(emailUnico()));
     const revogado = valor(await t.revogar.rodar({ conviteId: emitido.convite.id }, t.ctxAdmin));
     expect(revogado.status).toBe('REVOGADO');
+    const eventos = await auditados(t.pool, 'CONVITE_REVOGADO', emitido.convite.id);
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]?.ATOR_ID).toBe(t.admin.id);
     expect(codigo(await t.consultarConvite(emitido.link))).toBe('CONVITE_INVALIDO');
     expect(codigo(await t.revogar.rodar({ conviteId: emitido.convite.id }, t.ctxAdmin))).toBe(
       'CONVITE_NAO_PENDENTE',
@@ -154,6 +176,25 @@ describe('Convites (HU-03)', () => {
     expect(codigo(await t.revogar.rodar({ conviteId: 999_999_999 }, t.ctxAdmin))).toBe(
       'RECURSO_NAO_ENCONTRADO',
     );
+  });
+
+  test('revogar é condicional: convite aceito não é revogado e revogações simultâneas passam uma vez', async () => {
+    const t = await montar();
+    const aceito = valor(await t.criar(emailUnico()));
+    valor(await t.aceitar(aceito.link));
+    expect(codigo(await t.revogar.rodar({ conviteId: aceito.convite.id }, t.ctxAdmin))).toBe(
+      'CONVITE_NAO_PENDENTE',
+    );
+    expect(await t.status(aceito.convite.id)).toBe('ACEITO');
+
+    const par = valor(await t.criar(emailUnico()));
+    const rs = await Promise.all([
+      t.revogar.rodar({ conviteId: par.convite.id }, t.ctxAdmin),
+      t.revogar.rodar({ conviteId: par.convite.id }, t.ctxAdmin),
+    ]);
+    expect(rs.filter((r) => r.ok)).toHaveLength(1);
+    expect(rs.map(codigo).filter(Boolean)).toEqual(['CONVITE_NAO_PENDENTE']);
+    expect(await auditados(t.pool, 'CONVITE_REVOGADO', par.convite.id)).toHaveLength(1);
   });
 
   test('HU-03 #6: reemitir convite expirado gera link novo e invalida o antigo; aceito não reemite', async () => {
@@ -166,6 +207,9 @@ describe('Convites (HU-03)', () => {
       await t.reemitir.rodar({ conviteId: original.convite.id, validadeDias: 7 }, t.ctxAdmin),
     ) as ConviteEmitido;
     expect(novo.convite.status).toBe('PENDENTE');
+    const eventos = await auditados(t.pool, 'CONVITE_REEMITIDO', original.convite.id);
+    expect(eventos).toHaveLength(1);
+    expect(eventos[0]?.ATOR_ID).toBe(t.admin.id);
     expect(novo.link).not.toBe(original.link);
     expect(codigo(await t.consultarConvite(original.link))).toBe('CONVITE_INVALIDO');
     expect(codigo(await t.consultarConvite(novo.link))).toBeNull();

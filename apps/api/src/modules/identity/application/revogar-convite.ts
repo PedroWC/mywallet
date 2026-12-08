@@ -26,7 +26,8 @@ export class RevogarConvite<Cx> extends CasoDeUsoIdentity<Entrada, ConviteResumo
     if (!convite) return falha(naoEncontrado());
     if (statusDoConvite(convite, agora) !== 'PENDENTE') return falha(conviteNaoPendente());
 
-    await repos.convites.revogar(convite.id, agora);
+    // Condicional: revogações ou aceites simultâneos não passam duas vezes.
+    if (!(await repos.convites.revogar(convite.id, agora))) return falha(conviteNaoPendente());
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.CONVITE_REVOGADO,
       atorId: ctx.usuarioId,

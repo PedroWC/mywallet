@@ -96,8 +96,12 @@ export class ConviteRepositorioOracle implements RepositorioConvites {
     return (r.rows ?? []).map(paraConvite);
   }
 
-  async revogar(id: number, agora: Date): Promise<void> {
-    await this.cx.execute('UPDATE convite SET revogado_em = :agora WHERE id = :id', { agora, id });
+  async revogar(id: number, agora: Date): Promise<boolean> {
+    const r = await this.cx.execute(
+      'UPDATE convite SET revogado_em = :agora WHERE id = :id AND usado_em IS NULL AND revogado_em IS NULL',
+      { agora, id },
+    );
+    return (r.rowsAffected ?? 0) > 0;
   }
 
   async reemitir(id: number, d: { tokenHash: string; expiraEm: Date }): Promise<Convite> {
