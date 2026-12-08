@@ -95,7 +95,8 @@ export async function criarAppDeTeste(
 }
 
 /**
- * Usar em todo endpoint novo: B recebe 404 nos recursos de A (RNF-05).
+ * Usar em todo endpoint novo: B recebe 404 nos recursos de A (RNF-05). Para os endpoints
+ * financeiros, ver o helper genérico `isolamento.ts` (esperarNaoEncontradoIndistinguivel).
  * Aqui, as rotas de administração: USER (A) recebe 403 e nada muda em B (RN-USR-08).
  */
 export const ROTAS_ADMIN: ReadonlyArray<{
