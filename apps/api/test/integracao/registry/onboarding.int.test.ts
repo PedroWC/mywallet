@@ -115,6 +115,24 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
     expect(resp?.TITULAR).toBe(1);
   });
 
+  test('RNF-20: CriarPrimeiroAdmin com onboarding que lança não deixa usuário criado', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const falso: OnboardingFinanceiro<Conexao> = {
+      garantir: async () => {
+        throw new Error('falha simulada');
+      },
+    };
+    const deps = { ...montarDepsDeTeste(pool, relogioAjustavel('2026-12-07T12:00:00Z')), onboarding: falso };
+    const email = `ra-${crypto.randomUUID().slice(0, 8)}@teste.dev`;
+    await expect(
+      casoDeUso(CriarPrimeiroAdmin, pool, deps).rodar(
+        { email, nome: 'Chefe', senha: SENHA, forcar: true },
+        ctxAnonimo(),
+      ),
+    ).rejects.toThrow('falha simulada');
+    expect(await consultar(pool, 'SELECT 1 FROM usuario WHERE email = :e', { e: email })).toHaveLength(0);
+  });
+
   test('garantirOnboarding é idempotente', async () => {
     const { pool } = await obterOracleDeTeste();
     const u = await criarUsuarioDeTeste(pool);

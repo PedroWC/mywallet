@@ -7,6 +7,9 @@
  * 4. Roda o Playwright e sai com o código dele.
  * 5. Em `finally` (inclusive Ctrl+C) mata os processos, fecha o pool e para o contêiner.
  *
+ * Com `ORACLE_TEST_URL`, só aceita host local (ou `E2E_PERMITIR_BANCO_EXTERNO=1`) e, no `finally`,
+ * remove o usuário e2e criado, para não deixar um ADMIN com senha conhecida num banco que fica.
+ *
  * API, Vite e Playwright são executados pelos binários (um processo cada, sem `bun run` no meio),
  * para que o sinal de término chegue a quem segura a porta e nada fique órfão.
  */
@@ -15,6 +18,7 @@ import { join } from 'node:path';
 import { executarCriarAdmin } from '../apps/api/src/modules/identity/cli/criar-admin';
 import { relogioDoSistema } from '../apps/api/src/shared-kernel';
 import { IMAGEM_ORACLE, obterOracleDeTeste, pararOracleDeTeste } from '../apps/api/test/support/oracle';
+import { validarBancoDeE2e } from './banco-e2e';
 
 const RAIZ = join(import.meta.dir, '..');
 const PORTA_API = 3100;
@@ -56,6 +60,24 @@ async function esperarPronto(nome: string, url: string, processo: Processo, praz
   throw new Error(`${nome} não respondeu 200 em ${url} dentro de ${prazoMs / 1000} s.`);
 }
 
+type PoolDeTeste = Awaited<ReturnType<typeof obterOracleDeTeste>>['pool'];
+
+/** Remove o usuário e2e (e o que não cai em cascata) de um banco que não é descartável. */
+async function removerUsuarioE2e(pool: PoolDeTeste, email: string): Promise<void> {
+  const cx = await pool.getConnection();
+  try {
+    const r = await cx.execute<{ ID: number }>('SELECT id FROM usuario WHERE email = :email', { email });
+    const id = r.rows?.[0]?.ID;
+    if (id === undefined) return;
+    await cx.execute('DELETE FROM lancamento WHERE usuario_id = :id', { id });
+    await cx.execute('DELETE FROM convite WHERE criado_por = :id', { id });
+    await cx.execute('DELETE FROM usuario WHERE id = :id', { id });
+    await cx.commit();
+  } finally {
+    await cx.close();
+  }
+}
+
 async function encerrar(processo: Processo | undefined): Promise<void> {
   if (!processo || processo.exitCode !== null || processo.signalCode !== null) return;
   processo.kill('SIGTERM');
@@ -77,7 +99,13 @@ export async function main(): Promise<number> {
   process.on('SIGINT', aoSinal);
   process.on('SIGTERM', aoSinal);
 
+  const urlExterna = process.env.ORACLE_TEST_URL;
+  let limpeza: { pool: PoolDeTeste; email: string } | undefined;
   try {
+    if (urlExterna) {
+      const recusa = validarBancoDeE2e(urlExterna, process.env);
+      if (recusa) throw new Error(recusa);
+    }
     let oracle: Awaited<ReturnType<typeof obterOracleDeTeste>>;
     try {
       oracle = await obterOracleDeTeste();
@@ -97,6 +125,7 @@ export async function main(): Promise<number> {
 
     const email = `e2e-${crypto.randomUUID().slice(0, 8)}@teste.dev`;
     const senha = `E2e-${randomBytes(18).toString('base64url')}`;
+    if (urlExterna) limpeza = { pool: oracle.pool, email };
     const saidaAdmin: string[] = [];
     const criado = await executarCriarAdmin(['--email', email, '--nome', 'Pessoa E2E', '--forcar'], {
       env: { ADMIN_SENHA: senha },
@@ -154,6 +183,11 @@ export async function main(): Promise<number> {
   } finally {
     await encerrar(playwright);
     for (const p of processos.reverse()) await encerrar(p);
+    if (limpeza) {
+      await removerUsuarioE2e(limpeza.pool, limpeza.email).catch((e) =>
+        console.error('Não foi possível remover o usuário e2e:', e instanceof Error ? e.message : e),
+      );
+    }
     await pararOracleDeTeste();
     process.off('SIGINT', aoSinal);
     process.off('SIGTERM', aoSinal);

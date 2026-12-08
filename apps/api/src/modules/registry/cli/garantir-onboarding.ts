@@ -3,6 +3,17 @@ import { UnitOfWorkOracle } from '../../../infra/oracle/unit-of-work';
 import { ok } from '../../../shared-kernel';
 import { OnboardingOracle } from '../infra/onboarding-oracle';
 
+/** Só `code`/`errorNum` do erro (sem mensagem, que pode trazer nome, e-mail ou valores). */
+export function descreverFalha(e: unknown): string {
+  const { code, errorNum } = (typeof e === 'object' && e !== null ? e : {}) as {
+    code?: unknown;
+    errorNum?: unknown;
+  };
+  const partes = [`code=${typeof code === 'string' ? code : 'desconhecido'}`];
+  if (typeof errorNum === 'number') partes.push(`errorNum=${errorNum}`);
+  return partes.join(' ');
+}
+
 /** Backfill: garante o onboarding financeiro de todos os usuários (uma UoW por usuário). */
 export async function executarGarantirOnboarding(d: {
   pool: Pool;
@@ -26,8 +37,8 @@ export async function executarGarantirOnboarding(d: {
       const r = await uow.executar(async (c) => ok(await onboarding.garantir(c, u.id, u.nome)));
       if (r.ok && r.valor.criado) criados++;
       else prontos++;
-    } catch {
-      d.saida(`Falha no usuário ${u.id}.`);
+    } catch (e) {
+      d.saida(`Falha no usuário ${u.id} (${descreverFalha(e)}).`);
       codigo = 1;
     }
   }
@@ -46,8 +57,8 @@ if (import.meta.main) {
   let codigo = 1;
   try {
     codigo = await executarGarantirOnboarding({ pool, saida: (l) => console.log(l) });
-  } catch {
-    console.error('Falha ao garantir o onboarding.');
+  } catch (e) {
+    console.error(`Falha ao garantir o onboarding (${descreverFalha(e)}).`);
   } finally {
     await pool.close(0);
   }
