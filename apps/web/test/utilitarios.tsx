@@ -51,7 +51,7 @@ export function criarFetchFalso(rotas: RotasFalsas): FetchFalso {
 }
 
 export interface OpcoesRender {
-  rota?: string;
+  rota?: string | { pathname: string; state?: unknown };
   fetch: Fetcher;
   /** `undefined`: carregando (refresh inicial); `null`: anônimo; DTO: autenticado. */
   sessaoInicial?: SessaoDto | null;

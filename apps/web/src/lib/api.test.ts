@@ -72,6 +72,19 @@ describe('cliente api', () => {
     expect(sessao.obter().status).toBe('autenticado');
   });
 
+  test('PUT /auth/senha envia Authorization e, em 401, renova e repete', async () => {
+    const { api, chamadas } = montar({
+      'PUT /api/v1/auth/senha': (req) =>
+        req.headers.get('Authorization') === 'Bearer t2'
+          ? respostaJson(204)
+          : respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+      'POST /api/v1/auth/refresh': refresh('t2'),
+    });
+    await api.requisitar('/auth/senha', { metodo: 'PUT', corpo: {} });
+    expect(chamadas[0]?.headers.get('Authorization')).toBe('Bearer t1');
+    expect(chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
   test('onda concorrente com refresh falho: um POST, todas SESSAO_INVALIDA, e nova requisição renova de novo', async () => {
     const { api, chamadas, sessao } = montar({
       'GET /api/v1/eu': () => respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
@@ -88,7 +101,7 @@ describe('cliente api', () => {
     ]);
     expect(chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
     expect(sessao.obter().status).toBe('anonimo');
-    await sessao.renovar();
+    await api.requisitar('/eu').catch(() => undefined);
     expect(chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(2);
   });
 

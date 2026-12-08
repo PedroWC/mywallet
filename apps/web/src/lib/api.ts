@@ -41,6 +41,13 @@ export interface ClienteApi {
   requisitar<T>(caminho: string, opcoes?: OpcoesRequisicao): Promise<T>;
 }
 
+/** Rotas anônimas ou de sessão: um 401 aqui é erro de credencial/link, nunca expiração do access token. */
+const SEM_REFRESH = [
+  /^\/auth\/(login|refresh|logout)$/,
+  /^\/auth\/senha\/(esqueci|redefinir)(\/|$)/,
+  /^\/convites\/[^/]+(\/aceitar)?$/,
+];
+
 const erroDeRede = () => new ErroApi(0, 'ERRO_DE_REDE', textos.estado.erro);
 
 export function criarClienteApi(
@@ -92,11 +99,12 @@ export function criarClienteApi(
 
   return {
     async requisitar<T>(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<T> {
-      // /auth/* nunca entra no fluxo de refresh: um 401 ali é erro de credencial, não de sessão.
-      const autenticado = (opcoes.autenticado ?? true) && !caminho.startsWith('/auth/');
+      const autenticado = opcoes.autenticado ?? true;
+      const caminhoSemQuery = caminho.split('?')[0] ?? caminho;
+      const tentaRefresh = autenticado && !SEM_REFRESH.some((re) => re.test(caminhoSemQuery));
       const tokenEnviado = autenticado ? tokenAtual() : null;
       let r = await enviar(caminho, opcoes, tokenEnviado);
-      if (r.status === 401 && autenticado) {
+      if (r.status === 401 && tentaRefresh) {
         // Se outra requisição já renovou enquanto esta estava em voo, só repete.
         const atual = tokenAtual();
         const renovado = atual !== null && atual !== tokenEnviado ? true : await sessao.renovar();

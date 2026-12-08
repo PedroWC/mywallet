@@ -26,7 +26,9 @@ export function RotaPublica({ children }: { children: ReactNode }) {
   if (sessao.status === 'carregando') return <p role="status">{textos.estado.carregando}</p>;
   if (sessao.status === 'autenticado') {
     const de = (location.state as { de?: { pathname?: string; search?: string; hash?: string } } | null)?.de;
-    const destino = de?.pathname ? `${de.pathname}${de.search ?? ''}${de.hash ?? ''}` : '/mes';
+    const p = de?.pathname;
+    const interno = typeof p === 'string' && p.startsWith('/') && !p.startsWith('//') && !p.includes('\\');
+    const destino = interno ? `${p}${de?.search ?? ''}${de?.hash ?? ''}` : '/mes';
     return <Navigate to={destino} replace />;
   }
   return <>{children}</>;

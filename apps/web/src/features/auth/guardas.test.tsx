@@ -50,6 +50,20 @@ describe('guardas de rota', () => {
   });
 });
 
+describe('RotaPublica: destino inválido', () => {
+  for (const de of ['//evil.com', 'https://x']) {
+    test(`state.de ${de} cai em /mes`, async () => {
+      const f = criarFetchFalso({});
+      renderizarComApp(undefined, {
+        rota: { pathname: '/entrar', state: { de: { pathname: de } } },
+        fetch: f.fetch,
+        sessaoInicial: sessaoDto('USER'),
+      });
+      expect(await screen.findByRole('heading', { name: 'Mês' })).toBeTruthy();
+    });
+  }
+});
+
 describe('bootstrap do ProvedorSessao', () => {
   test('chama renovar uma vez; sucesso renderiza a rota privada', async () => {
     const f = criarFetchFalso({
