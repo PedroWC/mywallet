@@ -22,7 +22,12 @@ export function RotaAdmin({ children }: { children: ReactNode }) {
 
 export function RotaPublica({ children }: { children: ReactNode }) {
   const sessao = useSessao();
+  const location = useLocation();
   if (sessao.status === 'carregando') return <p role="status">{textos.estado.carregando}</p>;
-  if (sessao.status === 'autenticado') return <Navigate to="/mes" replace />;
+  if (sessao.status === 'autenticado') {
+    const de = (location.state as { de?: { pathname?: string; search?: string; hash?: string } } | null)?.de;
+    const destino = de?.pathname ? `${de.pathname}${de.search ?? ''}${de.hash ?? ''}` : '/mes';
+    return <Navigate to={destino} replace />;
+  }
   return <>{children}</>;
 }

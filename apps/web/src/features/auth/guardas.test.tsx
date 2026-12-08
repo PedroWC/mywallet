@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { screen } from '@testing-library/react';
-import { criarFetchFalso, renderizarComApp, sessaoDto } from '../../../test/utilitarios';
+import { act, screen } from '@testing-library/react';
+import {
+  criarFetchFalso,
+  renderizarComApp,
+  respostaJson,
+  respostaProblema,
+  sessaoDto,
+} from '../../../test/utilitarios';
 
 const semRede = criarFetchFalso({}).fetch;
 
@@ -29,5 +35,37 @@ describe('guardas de rota', () => {
     const f = criarFetchFalso({ 'POST /api/v1/auth/refresh': () => new Promise<Response>(() => {}) });
     renderizarComApp(undefined, { rota: '/mes', fetch: f.fetch });
     expect(screen.getByText('Carregando…')).toBeTruthy();
+  });
+
+  test('RotaPublica leva para o destino gravado por RotaProtegida após autenticar', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/refresh': () => respostaJson(200, sessaoDto('USER', 't2')),
+    });
+    const { sessao } = renderizarComApp(undefined, { rota: '/faturas', fetch: f.fetch, sessaoInicial: null });
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
+    await act(async () => {
+      sessao.definir(sessaoDto('USER'));
+    });
+    expect(await screen.findByRole('heading', { name: 'Faturas' })).toBeTruthy();
+  });
+});
+
+describe('bootstrap do ProvedorSessao', () => {
+  test('chama renovar uma vez; sucesso renderiza a rota privada', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/refresh': () => respostaJson(200, sessaoDto('USER', 't2')),
+    });
+    renderizarComApp(undefined, { rota: '/mes', fetch: f.fetch });
+    expect(await screen.findByRole('heading', { name: 'Mês' })).toBeTruthy();
+    expect(f.chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
+  });
+
+  test('falha do refresh leva a /entrar', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/refresh': () => respostaProblema(401, 'SESSAO_INVALIDA', 'x'),
+    });
+    renderizarComApp(undefined, { rota: '/mes', fetch: f.fetch });
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
+    expect(f.chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
   });
 });

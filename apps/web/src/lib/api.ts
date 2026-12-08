@@ -1,5 +1,5 @@
 import { CODIGOS, type ProblemaDto } from '@extrato/shared';
-import type { Fetcher, Sessao } from '../features/auth/sessao';
+import type { Fetcher } from './fetcher';
 import { textos } from './textos';
 
 export class ErroApi extends Error {
@@ -26,6 +26,11 @@ export class ErroApi extends Error {
   }
 }
 
+interface SessaoDoCliente {
+  obter(): { status: string; accessToken?: string };
+  renovar(): Promise<boolean>;
+}
+
 export interface OpcoesRequisicao {
   metodo?: string;
   corpo?: unknown;
@@ -39,13 +44,13 @@ export interface ClienteApi {
 const erroDeRede = () => new ErroApi(0, 'ERRO_DE_REDE', textos.estado.erro);
 
 export function criarClienteApi(
-  sessao: Sessao,
+  sessao: SessaoDoCliente,
   fetcher: Fetcher = (...a) => fetch(...a),
   base = '/api/v1',
 ): ClienteApi {
   function tokenAtual(): string | null {
     const s = sessao.obter();
-    return s.status === 'autenticado' ? s.accessToken : null;
+    return s.status === 'autenticado' ? (s.accessToken ?? null) : null;
   }
 
   async function enviar(caminho: string, opcoes: OpcoesRequisicao, token: string | null) {
@@ -87,14 +92,15 @@ export function criarClienteApi(
 
   return {
     async requisitar<T>(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<T> {
-      const autenticado = opcoes.autenticado ?? true;
+      // /auth/* nunca entra no fluxo de refresh: um 401 ali é erro de credencial, não de sessão.
+      const autenticado = (opcoes.autenticado ?? true) && !caminho.startsWith('/auth/');
       const tokenEnviado = autenticado ? tokenAtual() : null;
       let r = await enviar(caminho, opcoes, tokenEnviado);
       if (r.status === 401 && autenticado) {
         // Se outra requisição já renovou enquanto esta estava em voo, só repete.
         const atual = tokenAtual();
         const renovado = atual !== null && atual !== tokenEnviado ? true : await sessao.renovar();
-        if (!renovado) throw new ErroApi(401, CODIGOS.SESSAO_INVALIDA, textos.estado.erro);
+        if (!renovado) throw new ErroApi(401, CODIGOS.SESSAO_INVALIDA, textos.sessao.expirada);
         r = await enviar(caminho, opcoes, tokenAtual());
       }
       return interpretar<T>(r);

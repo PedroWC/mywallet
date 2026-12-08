@@ -59,6 +59,59 @@ describe('cliente api', () => {
     expect(sessao.obter().status).toBe('anonimo');
   });
 
+  test('401 em /auth/login preserva o erro e não dispara refresh', async () => {
+    const { api, chamadas, sessao } = montar({
+      'POST /api/v1/auth/login': () =>
+        respostaProblema(401, 'CREDENCIAIS_INVALIDAS', 'E-mail ou senha inválidos.'),
+    });
+    const erro = (await api
+      .requisitar('/auth/login', { metodo: 'POST', corpo: {} })
+      .catch((e) => e)) as ErroApi;
+    expect(erro).toMatchObject({ code: 'CREDENCIAIS_INVALIDAS', detail: 'E-mail ou senha inválidos.' });
+    expect(chamadas.some((c) => c.url.endsWith('/auth/refresh'))).toBe(false);
+    expect(sessao.obter().status).toBe('autenticado');
+  });
+
+  test('onda concorrente com refresh falho: um POST, todas SESSAO_INVALIDA, e nova requisição renova de novo', async () => {
+    const { api, chamadas, sessao } = montar({
+      'GET /api/v1/eu': () => respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+      'POST /api/v1/auth/refresh': async () => {
+        await new Promise((r) => setTimeout(r, 10));
+        return respostaProblema(401, 'SESSAO_INVALIDA', 'x');
+      },
+    });
+    const rs = await Promise.all([1, 2, 3].map(() => api.requisitar('/eu').catch((e) => e as ErroApi)));
+    expect(rs.map((e) => (e as ErroApi).code)).toEqual([
+      'SESSAO_INVALIDA',
+      'SESSAO_INVALIDA',
+      'SESSAO_INVALIDA',
+    ]);
+    expect(chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(1);
+    expect(sessao.obter().status).toBe('anonimo');
+    await sessao.renovar();
+    expect(chamadas.filter((c) => c.url.endsWith('/auth/refresh'))).toHaveLength(2);
+  });
+
+  test('fetcher que lança de forma síncrona não deixa o refresh preso', async () => {
+    let n = 0;
+    const sessao = criarSessao((() => {
+      n++;
+      throw new Error('sync');
+    }) as never);
+    expect(await sessao.renovar()).toBe(false);
+    expect(await sessao.renovar()).toBe(false);
+    expect(n).toBe(2);
+  });
+
+  test('limpar e sair acionam o callback de limpeza do cache', async () => {
+    let limpezas = 0;
+    const falso = criarFetchFalso({ 'POST /api/v1/auth/logout': () => respostaJson(204) });
+    const sessao = criarSessao(falso.fetch, '/api/v1', () => limpezas++);
+    sessao.limpar();
+    await sessao.sair();
+    expect(limpezas).toBe(2);
+  });
+
   test('problem+json vira ErroApi', async () => {
     const { api } = montar({
       'POST /api/v1/x': () => respostaProblema(409, 'EMAIL_JA_CADASTRADO', 'E-mail já cadastrado.'),

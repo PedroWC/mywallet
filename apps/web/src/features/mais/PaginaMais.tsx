@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { textos } from '../../lib/textos';
 import { useSessao } from '../auth/ProvedorSessao';
 
 export function PaginaMais() {
@@ -6,14 +7,14 @@ export function PaginaMais() {
   const admin = sessao.status === 'autenticado' && sessao.usuario.papel === 'ADMIN';
   return (
     <section>
-      <h1 className="text-xl font-semibold">Mais</h1>
+      <h1 className="text-xl font-semibold">{textos.paginas.mais}</h1>
       <ul className="mt-4 space-y-2">
         <li>
-          <Link to="/mais/configuracoes">Configurações</Link>
+          <Link to="/mais/configuracoes">{textos.paginas.configuracoes}</Link>
         </li>
         {admin && (
           <li>
-            <Link to="/mais/admin">Admin</Link>
+            <Link to="/mais/admin">{textos.paginas.admin}</Link>
           </li>
         )}
       </ul>

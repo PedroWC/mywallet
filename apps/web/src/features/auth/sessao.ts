@@ -1,11 +1,10 @@
 import type { SessaoDto, UsuarioSessaoDto } from '@extrato/shared';
+import type { Fetcher } from '../../lib/fetcher';
 
 export type EstadoSessao =
   | { status: 'carregando' }
   | { status: 'anonimo' }
   | { status: 'autenticado'; usuario: UsuarioSessaoDto; accessToken: string };
-
-export type Fetcher = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 export interface Sessao {
   obter(): EstadoSessao;
@@ -17,7 +16,7 @@ export interface Sessao {
 }
 
 /** Sessão só em memória (ADR-09): o access token nunca vai a storage nem a cookie legível. */
-export function criarSessao(fetcher: Fetcher, base = '/api/v1'): Sessao {
+export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () => void): Sessao {
   let estado: EstadoSessao = { status: 'carregando' };
   const ouvintes = new Set<() => void>();
   let emVoo: Promise<boolean> | null = null;
@@ -37,11 +36,13 @@ export function criarSessao(fetcher: Fetcher, base = '/api/v1'): Sessao {
       mudar({ status: 'autenticado', usuario: s.usuario, accessToken: s.accessToken });
     },
     limpar() {
+      aoLimpar?.();
       mudar({ status: 'anonimo' });
     },
     renovar() {
       if (emVoo) return emVoo;
       emVoo = (async () => {
+        await Promise.resolve(); // garante que `emVoo` já esteja atribuído antes de qualquer fetch
         try {
           const r = await fetcher(`${base}/auth/refresh`, {
             method: 'POST',

@@ -5,8 +5,9 @@ import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { Rotas } from '../src/app/rotas';
 import { ProvedorSessao } from '../src/features/auth/ProvedorSessao';
-import { criarSessao, type Fetcher, type Sessao } from '../src/features/auth/sessao';
+import { criarSessao, type Sessao } from '../src/features/auth/sessao';
 import { criarClienteApi } from '../src/lib/api';
+import type { Fetcher } from '../src/lib/fetcher';
 
 export function respostaJson(status: number, corpo?: unknown): Response {
   if (corpo === undefined) return new Response(null, { status });
@@ -57,11 +58,11 @@ export interface OpcoesRender {
 }
 
 export function renderizarComApp(ui: ReactElement | undefined, opcoes: OpcoesRender) {
-  const sessao: Sessao = criarSessao(opcoes.fetch);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const sessao: Sessao = criarSessao(opcoes.fetch, '/api/v1', () => queryClient.clear());
   if (opcoes.sessaoInicial) sessao.definir(opcoes.sessaoInicial);
   else if (opcoes.sessaoInicial === null) sessao.limpar();
   const cliente = criarClienteApi(sessao, opcoes.fetch);
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const resultado = render(
     <QueryClientProvider client={queryClient}>
       <ProvedorSessao sessao={sessao} cliente={cliente}>
