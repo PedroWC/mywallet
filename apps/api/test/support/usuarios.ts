@@ -110,7 +110,11 @@ export const ROTAS_ADMIN: ReadonlyArray<{
   { metodo: 'PUT', caminho: (id) => `/admin/usuarios/${id}/papel`, corpo: { papel: 'ADMIN' } },
   { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/link-redefinicao` },
   { metodo: 'GET', caminho: () => '/admin/convites' },
-  { metodo: 'POST', caminho: () => '/admin/convites', corpo: { email: 'convite-isolamento@teste.dev' } },
+  {
+    metodo: 'POST',
+    caminho: () => '/admin/convites',
+    corpo: { email: `convite-isolamento-${crypto.randomUUID().slice(0, 8)}@teste.dev` },
+  },
   { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/revogar` },
   { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/reemitir`, corpo: { validadeDias: 7 } },
   { metodo: 'GET', caminho: () => '/admin/auditoria' },

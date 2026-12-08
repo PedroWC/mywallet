@@ -10,7 +10,7 @@
     "format": "biome format --write .",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test apps/api/src packages/shared/src && bun run --filter @extrato/web test",
-    "test:int": "bun test --config=bunfig.int.toml --timeout 300000 apps/api/test/integracao",
+    "test:int": "bun apps/api/test/support/rodar-integracao.ts",
     "db:migrate": "bun apps/api/src/infra/oracle/cli-migrar.ts",
     "onboarding:garantir": "bun apps/api/src/modules/registry/cli/garantir-onboarding.ts",
     "admin:criar": "bun apps/api/src/modules/identity/cli/criar-admin.ts",

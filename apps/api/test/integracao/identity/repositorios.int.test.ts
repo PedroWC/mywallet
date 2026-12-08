@@ -271,7 +271,6 @@ describe('AuditoriaConsultaOracle', () => {
           detalhe: { n: alvo },
           ip: '127.0.0.1',
         });
-        await new Promise((r) => setTimeout(r, 5));
       }
     });
     const r = await comTx((cx) => criarRepositoriosOracle(cx).auditoria.listar({ pagina: 1, tamanho: 2 }));

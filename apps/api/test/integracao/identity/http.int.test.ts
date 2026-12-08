@@ -7,6 +7,7 @@ import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
 import type { Pool } from '../../../src/infra/oracle/pool';
 import { criarModuloIdentity } from '../../../src/modules/identity/composicao';
 import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
+import { aguardarAte } from '../../support/esperar';
 import { MailFalso, SEGREDO_JWT_TESTE } from '../../support/identity';
 import { obterOracleDeTeste } from '../../support/oracle';
 import { relogioAjustavel } from '../../support/relogio';
@@ -410,7 +411,7 @@ describe('HTTP de recuperação de senha', () => {
     expect(JSON.parse(corpoA).mensagem).toBe(
       'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.',
     );
-    await Bun.sleep(20);
+    await aguardarAte(() => (mail as MailFalso).enviados.length === 1);
     expect((mail as MailFalso).enviados.map((m) => m.para)).toEqual([u.email]);
   });
 

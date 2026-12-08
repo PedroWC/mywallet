@@ -5,7 +5,10 @@ import { Entrar } from '../../../src/modules/identity/application/entrar';
 import { RenovarSessao } from '../../../src/modules/identity/application/renovar-sessao';
 import { Sair } from '../../../src/modules/identity/application/sair';
 import type { Desfecho, SessaoEmitida } from '../../../src/modules/identity/application/sessao';
+import type { RepositorioRefreshTokens } from '../../../src/modules/identity/domain/repositorios';
+import { criarRepositoriosOracle } from '../../../src/modules/identity/infra/repositorios-oracle';
 import type { Result } from '../../../src/shared-kernel';
+import { criarBarreira } from '../../support/esperar';
 import { casoDeUso, ctxAnonimo, montarDepsDeTeste } from '../../support/identity';
 import { obterOracleDeTeste } from '../../support/oracle';
 import { relogioAjustavel } from '../../support/relogio';
@@ -57,6 +60,26 @@ function codigoRecusado(r: Result<Desfecho<SessaoEmitida>>): string {
   if (!r.ok) throw new Error(`falha inesperada: ${r.erro.code}`);
   if (r.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
   return r.valor.erro.code;
+}
+
+/** Repositório que, depois de `buscarPorHash`, espera a barreira antes de devolver o token. */
+function comBarreira(
+  base: RepositorioRefreshTokens,
+  barreira: ReturnType<typeof criarBarreira>,
+): RepositorioRefreshTokens {
+  return new Proxy(base, {
+    get(alvo, prop, receptor) {
+      if (prop !== 'buscarPorHash') {
+        const v = Reflect.get(alvo, prop, receptor);
+        return typeof v === 'function' ? v.bind(alvo) : v;
+      }
+      return async (hash: string) => {
+        const rt = await alvo.buscarPorHash(hash);
+        await barreira.chegar();
+        return rt;
+      };
+    },
+  });
 }
 
 async function montar() {
@@ -228,22 +251,22 @@ describe('RenovarSessao e Sair', () => {
   });
 
   test('Review Focus 5: corrida de verdade não revoga a família e o vencedor continua renovável', async () => {
-    const { pool, login, renovacao } = await montar();
+    const { pool, deps, login, renovacao } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     const s1 = sessaoDe(await login(u, u.senha));
-    // Trava a linha de R1 para as duas renovações lerem o token ainda não usado e
-    // pararem juntas no UPDATE condicional de `consumir`.
-    const trava = await pool.getConnection();
-    let resultados: Awaited<ReturnType<typeof renovacao>>[];
-    try {
-      await trava.execute('SELECT id FROM refresh_token WHERE usuario_id = :id FOR UPDATE', { id: u.id });
-      const corrida = Promise.all([renovacao(s1.refreshToken), renovacao(s1.refreshToken)]);
-      await Bun.sleep(1000);
-      await trava.rollback();
-      resultados = await corrida;
-    } finally {
-      await trava.close();
-    }
+    // As duas renovações leem o token ainda não usado e só então disputam o UPDATE condicional de
+    // `consumir` (barreira de 2 logo depois de `buscarPorHash`): sem trava nem tempo chutado.
+    const barreira = criarBarreira(2);
+    const renovarNaCorrida = casoDeUso(RenovarSessao, pool, {
+      ...deps,
+      repos: (cx) => {
+        const base = criarRepositoriosOracle(cx);
+        return { ...base, refreshTokens: comBarreira(base.refreshTokens, barreira) };
+      },
+    });
+    const correr = () =>
+      renovarNaCorrida.rodar({ refreshToken: s1.refreshToken, userAgent: 'teste' }, ctxAnonimo());
+    const resultados = await Promise.all([correr(), correr()]);
     const vencedores = resultados.filter((r) => r.ok && r.valor.tipo === 'SUCESSO').map(sessaoDe);
     expect(vencedores).toHaveLength(1);
     expect(await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_REFRESH_REUSO'", { id: u.id })).toHaveLength(

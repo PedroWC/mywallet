@@ -10,21 +10,34 @@ const DIRETORIO_MIGRACOES = join(import.meta.dir, '../../../../db/migrations');
 
 let instancia: Promise<OracleDeTeste> | undefined;
 
+export const IMAGEM_ORACLE = 'gvenzl/oracle-free:23-slim-faststart';
+
+/**
+ * Sobe um Oracle Free descartável (o Ryuk do Testcontainers o remove quando o processo sai).
+ * `bun run test:int` chama isto UMA vez e passa a URL aos arquivos por `ORACLE_TEST_URL`.
+ */
+export async function iniciarContainerOracle(): Promise<{ url: string; parar(): Promise<void> }> {
+  const container = await new GenericContainer(IMAGEM_ORACLE)
+    .withEnvironment({
+      ORACLE_PASSWORD: 'test',
+      APP_USER: 'extrato',
+      APP_USER_PASSWORD: 'extrato',
+    })
+    .withExposedPorts(1521)
+    .withWaitStrategy(Wait.forLogMessage('DATABASE IS READY TO USE!'))
+    .withStartupTimeout(240_000)
+    .start();
+  return {
+    url: `oracle://extrato:extrato@${container.getHost()}:${container.getMappedPort(1521)}/FREEPDB1`,
+    parar: async () => {
+      await container.stop();
+    },
+  };
+}
+
 async function iniciar(): Promise<OracleDeTeste> {
-  let url = process.env.ORACLE_TEST_URL;
-  if (!url) {
-    const container = await new GenericContainer('gvenzl/oracle-free:23-slim-faststart')
-      .withEnvironment({
-        ORACLE_PASSWORD: 'test',
-        APP_USER: 'extrato',
-        APP_USER_PASSWORD: 'extrato',
-      })
-      .withExposedPorts(1521)
-      .withWaitStrategy(Wait.forLogMessage('DATABASE IS READY TO USE!'))
-      .withStartupTimeout(240_000)
-      .start();
-    url = `oracle://extrato:extrato@${container.getHost()}:${container.getMappedPort(1521)}/FREEPDB1`;
-  }
+  // Sem ORACLE_TEST_URL (ex.: `bun test` direto num arquivo) o processo sobe o próprio contêiner.
+  const url = process.env.ORACLE_TEST_URL ?? (await iniciarContainerOracle()).url;
   const pool = await criarPool(url, { min: 1, max: 4 });
   await aplicarMigracoes(pool, DIRETORIO_MIGRACOES);
   return { url, pool };
