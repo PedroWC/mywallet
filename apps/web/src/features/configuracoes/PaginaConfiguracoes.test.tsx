@@ -169,6 +169,27 @@ describe('PaginaConfiguracoes', () => {
       expect(JSON.parse(await put.text())).toEqual({ ...PREFS, toleranciaDias: 5, usarLlm: true });
     });
 
+    test('salvar invalida os lançamentos (padrões com o "hoje" no fuso novo)', async () => {
+      const f = criarFetchFalso({
+        'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+        'PUT /api/v1/preferencias': () => respostaJson(200, { ...PREFS, fuso: 'America/Sao_Paulo' }),
+      });
+      const { queryClient } = renderizarComApp(undefined, {
+        rota: '/mais/configuracoes',
+        fetch: f.fetch,
+        sessaoInicial: sessaoDto('USER'),
+      });
+      await aguardarPreferencias();
+      const padroes = ['lancamentos', 'padroes'];
+      queryClient.setQueryData(padroes, { meioPagamentoId: 2, responsavelId: 1, hoje: '2026-12-07' });
+      expect(queryClient.getQueryState(padroes)?.isInvalidated).toBe(false);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      });
+      expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
+      expect(queryClient.getQueryState(padroes)?.isInvalidated).toBe(true);
+    });
+
     test('tolerância 11 mostra erro e não envia', async () => {
       const f = criarFetchFalso(prefsFalsas);
       renderizarComApp(undefined, {

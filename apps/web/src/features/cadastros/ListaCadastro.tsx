@@ -1,18 +1,13 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { type Recurso, useAlterarAtivo, useExcluir } from './api';
 import type { PropsForm } from './tipos';
-
-export const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-500 px-4 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 disabled:cursor-not-allowed disabled:opacity-60';
-export const CLASSE_SELECT =
-  'min-h-11 rounded-md border border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100';
 
 interface ItemBase {
   id: number;
@@ -133,48 +128,58 @@ export function ListaCadastro<T extends ItemBase>({
               </button>
             </div>
           </div>
+        ) : item.titular ? (
+          // S-19: o titular só pode ser renomeado (sem Excluir nem Inativar).
+          <div className="flex flex-wrap gap-2 pb-2">
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              aria-describedby={idNome}
+              onClick={() => setEdicao({ id: item.id })}
+            >
+              {textos.cadastros.editar}
+            </button>
+          </div>
         ) : (
-          !item.titular && (
-            <div className="flex flex-wrap gap-2 pb-2">
-              {item.ativo && (
-                <button
-                  type="button"
-                  className={BOTAO_SECUNDARIO}
-                  aria-describedby={idNome}
-                  onClick={() => setEdicao({ id: item.id })}
-                >
-                  {textos.cadastros.editar}
-                </button>
-              )}
-              {item.ativo ? (
-                <button
-                  type="button"
-                  className={BOTAO_SECUNDARIO}
-                  aria-describedby={idNome}
-                  onClick={() => void mudarAtivo(item.id, false)}
-                >
-                  {textos.cadastros.inativar}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={BOTAO_SECUNDARIO}
-                  aria-describedby={idNome}
-                  onClick={() => void mudarAtivo(item.id, true)}
-                >
-                  {textos.cadastros.reativar}
-                </button>
-              )}
+          <div className="flex flex-wrap gap-2 pb-2">
+            {item.ativo && (
               <button
                 type="button"
                 className={BOTAO_SECUNDARIO}
                 aria-describedby={idNome}
-                onClick={() => setExcluindo({ id: item.id, mensagem: null, emUso: false })}
+                onClick={() => setEdicao({ id: item.id })}
               >
-                {textos.cadastros.excluir}
+                {textos.cadastros.editar}
               </button>
-            </div>
-          )
+            )}
+            {item.ativo ? (
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                aria-describedby={idNome}
+                onClick={() => void mudarAtivo(item.id, false)}
+              >
+                {textos.cadastros.inativar}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                aria-describedby={idNome}
+                onClick={() => void mudarAtivo(item.id, true)}
+              >
+                {textos.cadastros.reativar}
+              </button>
+            )}
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              aria-describedby={idNome}
+              onClick={() => setExcluindo({ id: item.id, mensagem: null, emUso: false })}
+            >
+              {textos.cadastros.excluir}
+            </button>
+          </div>
         )}
       </>
     );

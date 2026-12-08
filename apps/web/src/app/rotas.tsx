@@ -7,7 +7,6 @@ import { PaginaEsqueciSenha } from '../features/auth/PaginaEsqueciSenha';
 import { PaginaRedefinirSenha } from '../features/auth/PaginaRedefinirSenha';
 import { PaginaConfiguracoes } from '../features/configuracoes/PaginaConfiguracoes';
 import { PaginaFaturas } from '../features/faturas/PaginaFaturas';
-import { PaginaDetalheLancamento } from '../features/lancamentos/PaginaDetalheLancamento';
 import { PaginaLancamentos } from '../features/lancamentos/PaginaLancamentos';
 import { PaginaMais } from '../features/mais/PaginaMais';
 import { PaginaMes } from '../features/mes/PaginaMes';
@@ -25,6 +24,12 @@ const PaginaConvites = lazy(() =>
 );
 const PaginaAuditoria = lazy(() =>
   import('../features/admin/PaginaAuditoria').then((m) => ({ default: m.PaginaAuditoria })),
+);
+
+const PaginaDetalheLancamento = lazy(() =>
+  import('../features/lancamentos/PaginaDetalheLancamento').then((m) => ({
+    default: m.PaginaDetalheLancamento,
+  })),
 );
 
 const PaginaCadastros = lazy(() =>
@@ -70,7 +75,14 @@ export function Rotas() {
         <Route index element={<Navigate to="/mes" replace />} />
         <Route path="mes" element={<PaginaMes />} />
         <Route path="lancamentos" element={<PaginaLancamentos />} />
-        <Route path="lancamentos/:id" element={<PaginaDetalheLancamento />} />
+        <Route
+          path="lancamentos/:id"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaDetalheLancamento />
+            </Suspense>
+          }
+        />
         <Route path="faturas" element={<PaginaFaturas />} />
         <Route path="mais" element={<PaginaMais />} />
         <Route

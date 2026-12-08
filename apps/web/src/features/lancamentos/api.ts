@@ -23,7 +23,8 @@ export interface CorpoLancamento {
   categoriaId: number | null;
   observacao: string | null;
   pagoComReserva: boolean;
-  competencia: string | null;
+  /** Omitida no PUT = mantém (RN-LAN-04/05); `null` = automática; `AAAA-MM` = manual. */
+  competencia?: string | null;
   confirmarDuplicidade: boolean;
   confirmarConferido?: boolean;
 }

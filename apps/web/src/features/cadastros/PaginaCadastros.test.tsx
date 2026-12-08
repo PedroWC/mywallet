@@ -125,6 +125,29 @@ describe('PaginaCadastros', () => {
     expect(screen.getByLabelText('Nome').getAttribute('aria-describedby')).toBe(msg.id);
   });
 
+  test('S-19: titular pode ser renomeado (só Editar, só o campo nome)', async () => {
+    const f = abrir({
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+      'GET /api/v1/responsaveis': () =>
+        respostaJson(200, { itens: [{ id: 1, nome: 'Eu', titular: true, ativo: true }] }),
+      'PUT /api/v1/responsaveis/1': () =>
+        respostaJson(200, { id: 1, nome: 'Ana', titular: true, ativo: true }),
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Responsáveis' }));
+    const linha = (await screen.findByText('Eu')).closest('li') as HTMLElement;
+    expect(within(linha).queryByRole('button', { name: 'Excluir' })).toBeNull();
+    expect(within(linha).queryByRole('button', { name: 'Inativar' })).toBeNull();
+    fireEvent.click(within(linha).getByRole('button', { name: 'Editar' }));
+    const nome = await screen.findByLabelText('Nome');
+    fireEvent.change(nome, { target: { value: 'Ana' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(true));
+    const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
+    expect(new URL(put.url).pathname).toBe('/api/v1/responsaveis/1');
+    expect(JSON.parse(await put.text())).toEqual({ nome: 'Ana' });
+    await waitFor(() => expect(screen.queryByLabelText('Nome')).toBeNull());
+  });
+
   test('HU-08 #2: modo desligado não mostra Grupo nem 50/30/20', async () => {
     abrir({ 'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }) });
     fireEvent.click(await screen.findByRole('tab', { name: 'Categorias' }));

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
+import { BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { textos } from '../../lib/textos';
-import { BOTAO_SECUNDARIO } from '../cadastros/ListaCadastro';
 import { useLancamento } from './api';
 import { ConfirmarExclusao } from './ConfirmarExclusao';
 import { FormLancamento } from './FormLancamento';

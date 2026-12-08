@@ -1,8 +1,8 @@
 import type { TipoLancamento } from '@extrato/shared';
 import { useId } from 'react';
+import { CLASSE_SELECT } from '../../components/classes';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
-import { CLASSE_SELECT } from '../cadastros/ListaCadastro';
 import type { FiltroLancamentos } from './api';
 
 const T = textos.lista;
@@ -35,6 +35,7 @@ function Seletor({
 }
 
 const num = (v: string) => (v === '' ? undefined : Number(v));
+const rotuloDe = (i: { nome: string; ativo: boolean }) => (i.ativo ? i.nome : T.opcaoInativa(i.nome));
 
 /** Painel de filtros de S-06; seletores com inativos (RN-CAD-05). */
 export function FiltrosLancamentos({
@@ -64,7 +65,7 @@ export function FiltrosLancamentos({
         <option value="">{T.todos}</option>
         {meios.map((m) => (
           <option key={m.id} value={m.id}>
-            {m.nome}
+            {rotuloDe(m)}
           </option>
         ))}
       </Seletor>
@@ -76,7 +77,7 @@ export function FiltrosLancamentos({
         <option value="">{T.todos}</option>
         {responsaveis.map((r) => (
           <option key={r.id} value={r.id}>
-            {r.nome}
+            {rotuloDe(r)}
           </option>
         ))}
       </Seletor>
@@ -95,7 +96,7 @@ export function FiltrosLancamentos({
         <option value="sem">{T.semCategoria}</option>
         {categorias.map((c) => (
           <option key={c.id} value={c.id}>
-            {c.nome}
+            {rotuloDe(c)}
           </option>
         ))}
       </Seletor>

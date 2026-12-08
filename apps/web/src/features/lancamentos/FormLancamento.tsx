@@ -7,21 +7,21 @@ import {
   formatarCompetenciaCurta,
   type LancamentoDto,
   lancamentoEntradaSchema,
+  parseValorBRL,
   type SugestaoEstabelecimentoDto,
   type TeclaValor,
   type TipoLancamento,
   valorDoBuffer,
 } from '@extrato/shared';
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
-import { BOTAO_SECUNDARIO, CLASSE_SELECT } from '../cadastros/ListaCadastro';
 import {
   type CorpoLancamento,
   useAtualizarLancamento,
@@ -72,12 +72,16 @@ function camposIniciais(l: LancamentoDto | undefined): Campos {
 
 const TECLA_FISICA: Record<string, TeclaValor> = {
   ',': ',',
-  '.': ',',
   Backspace: '⌫',
 };
 
-function teclaDe(key: string): TeclaValor | null {
+/**
+ * Tecla → tecla do valor. O ponto é separador de milhar (formatado sozinho) e é ignorado,
+ * exceto o ponto do teclado numérico (`NumpadDecimal`), que vira vírgula.
+ */
+function teclaDe(key: string, code?: string): TeclaValor | null {
   if (/^[0-9]$/.test(key)) return key as TeclaValor;
+  if (code === 'NumpadDecimal') return ',';
   return TECLA_FISICA[key] ?? null;
 }
 
@@ -95,8 +99,10 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
   const chave = useChaveIdempotencia();
 
   const [buffer, setBuffer] = useState(() => (inicial ? bufferDeCentavos(inicial.valor) : ''));
-  // Em edição, a competência só é enviada se já era manual ou se o usuário a editou.
+  // Campo de mês visível: competência já manual ou o usuário tocou em "editar".
   const [competenciaEditada, setCompetenciaEditada] = useState(inicial?.competenciaManual ?? false);
+  // Em edição, a competência só vai no PUT se o usuário mexeu nela; omitida, o servidor mantém (RN-LAN-04/05).
+  const [competenciaTocada, setCompetenciaTocada] = useState(false);
   const [maisOpcoes, setMaisOpcoes] = useState(
     Boolean(inicial?.observacao) || (inicial?.pagoComReserva ?? false),
   );
@@ -181,13 +187,27 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
   }
 
   function aoTeclarValor(e: KeyboardEvent<HTMLInputElement>) {
-    const t = teclaDe(e.key);
+    const t = teclaDe(e.key, e.code);
     if (t) {
       e.preventDefault();
       tecla(t);
     } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
     }
+  }
+
+  /** Colar: o texto inteiro é interpretado como BRL; inválido é recusado sem mexer no valor. */
+  function aoColarValor(e: ClipboardEvent<HTMLInputElement>) {
+    e.preventDefault();
+    const c = parseValorBRL(e.clipboardData.getData('text'));
+    if (c === null) {
+      setErros((atual) => ({ ...atual, valor: T.valorColadoInvalido }));
+      return;
+    }
+    setBuffer(bufferDeCentavos(c));
+    setDuplicidade(null);
+    setConferido(null);
+    limparErro('valor');
   }
 
   /** Teclado virtual do sistema (sem keydown confiável): interpreta a diferença do texto. */
@@ -216,7 +236,8 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
   }
 
   function montarCorpo(c: Campos): CorpoLancamento {
-    return {
+    const competencia = competenciaEditada && c.competencia !== '' ? c.competencia : null;
+    const corpo: CorpoLancamento = {
       tipo: c.tipo,
       valor: valor ?? 0,
       estabelecimento: c.estabelecimento.trim(),
@@ -226,9 +247,10 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
       categoriaId: idOuNulo(c.categoriaId),
       observacao: c.observacao.trim() === '' ? null : c.observacao.trim(),
       pagoComReserva: c.tipo === 'DESPESA' && c.pagoComReserva,
-      competencia: competenciaEditada && c.competencia !== '' ? c.competencia : null,
       confirmarDuplicidade: false,
     };
+    if (modo === 'novo' || competenciaTocada) corpo.competencia = competencia;
+    return corpo;
   }
 
   function validar(corpo: CorpoLancamento): boolean {
@@ -257,6 +279,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
     });
     setBuffer('');
     setCompetenciaEditada(false);
+    setCompetenciaTocada(false);
     setMaisOpcoes(false);
     setDigitouEstabelecimento(false);
     setEscolhida(null);
@@ -336,6 +359,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
         autoComplete="off"
         value={exibirBuffer(buffer)}
         onKeyDown={aoTeclarValor}
+        onPaste={aoColarValor}
         onChange={(e) => aoMudarValor(e.target.value)}
         erro={erros.valor}
         className="text-center text-3xl font-semibold"
@@ -478,7 +502,11 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
 
       {competenciaEditada ? (
         <div className="flex flex-col gap-1">
-          <CampoTexto rotulo={T.mesCompetencia} type="month" {...register('competencia')} />
+          <CampoTexto
+            rotulo={T.mesCompetencia}
+            type="month"
+            {...register('competencia', { onChange: () => setCompetenciaTocada(true) })}
+          />
           <p className="text-sm text-slate-600 dark:text-slate-300">{T.competenciaManual}</p>
         </div>
       ) : (
@@ -495,6 +523,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
               onClick={() => {
                 setValue('competencia', competenciaCalculada);
                 setCompetenciaEditada(true);
+                setCompetenciaTocada(true);
               }}
             >
               {T.editarCompetencia}

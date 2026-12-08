@@ -1,8 +1,8 @@
 import { formatarBRL, type LancamentoDto } from '@extrato/shared';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BOTAO_SECUNDARIO } from '../../components/classes';
 import { textos } from '../../lib/textos';
-import { BOTAO_SECUNDARIO } from '../cadastros/ListaCadastro';
 import { ConfirmarExclusao } from './ConfirmarExclusao';
 
 const T = textos.lista;

@@ -175,12 +175,46 @@ describe('FolhaLancamento (S-05)', () => {
     expect((await screen.findByRole('status')).textContent).toContain('Lançamento salvo.');
   });
 
-  test('HU-09 #2: teclas físicas no campo valor', async () => {
+  test('HU-09 #2: teclas físicas no campo valor (ponto do teclado numérico vira vírgula)', async () => {
     abrirApp();
     await abrirFolha();
     const campo = screen.getByLabelText('Valor');
-    for (const key of ['1', '2', '.', '5', 'Backspace', '7']) fireEvent.keyDown(campo, { key });
+    fireEvent.keyDown(campo, { key: '1' });
+    fireEvent.keyDown(campo, { key: '2' });
+    fireEvent.keyDown(campo, { key: '.', code: 'NumpadDecimal' });
+    for (const key of ['5', 'Backspace', '7']) fireEvent.keyDown(campo, { key });
     expect(valorCampo('Valor')).toBe('R$ 12,7');
+  });
+
+  test('HU-09 #2: teclado físico com ponto de milhar — o ponto é ignorado', async () => {
+    abrirApp();
+    await abrirFolha();
+    const campo = screen.getByLabelText('Valor');
+    for (const key of ['1', '.', '2', '3', '4', ',', '5', '6'])
+      fireEvent.keyDown(campo, { key, code: 'Digit0' });
+    expect(valorCampo('Valor')).toBe('R$ 1.234,56');
+  });
+
+  test('HU-09 #2: colar valor BRL válido preenche o campo inteiro', async () => {
+    abrirApp();
+    await abrirFolha();
+    fireEvent.paste(screen.getByLabelText('Valor'), { clipboardData: { getData: () => '1.234,56' } });
+    expect(valorCampo('Valor')).toBe('R$ 1.234,56');
+    fireEvent.paste(screen.getByLabelText('Valor'), { clipboardData: { getData: () => 'R$ 12,34' } });
+    expect(valorCampo('Valor')).toBe('R$ 12,34');
+  });
+
+  test('HU-09 #2: colar valor inválido é recusado com erro no campo, sem mudar o valor', async () => {
+    abrirApp();
+    await abrirFolha();
+    teclar('4', '5');
+    const campo = screen.getByLabelText('Valor');
+    fireEvent.paste(campo, { clipboardData: { getData: () => 'R$ 12,345' } });
+    expect(valorCampo('Valor')).toBe('R$ 45');
+    const erro = screen.getByText('Valor colado inválido. Use o formato 1.234,56.');
+    expect(campo.getAttribute('aria-describedby')).toContain(erro.id);
+    teclar('6');
+    expect(screen.queryByText('Valor colado inválido. Use o formato 1.234,56.')).toBeNull();
   });
 
   test('HU-09 #3: linha de competência conforme o meio e a data', async () => {
@@ -485,7 +519,7 @@ describe('FormLancamento em edição (S-07)', () => {
 
   const puts = (f: { chamadas: Request[] }) => f.chamadas.filter((c) => c.method === 'PUT');
 
-  test('UC-07: competência não manual e não editada vai como null (sem Idempotency-Key)', async () => {
+  test('UC-07 / RN-LAN-05: competência não mexida é omitida no PUT (sem Idempotency-Key)', async () => {
     const { f, salvos } = await editar(LANCAMENTO as LancamentoDto);
     expect(valorCampo('Valor')).toBe('R$ 45,90');
     expect(screen.queryByRole('button', { name: 'Salvar e novo' })).toBeNull();
@@ -494,13 +528,13 @@ describe('FormLancamento em edição (S-07)', () => {
     await waitFor(() => expect(puts(f)).toHaveLength(1));
     const enviado = await corpo(puts(f)[0]);
     expect(enviado.valor).toBe(4595);
-    expect(enviado.competencia).toBeNull();
+    expect('competencia' in enviado).toBe(false);
     expect(enviado.data).toBe('2026-12-07');
     expect(puts(f)[0]?.headers.get('Idempotency-Key')).toBeNull();
     await waitFor(() => expect(salvos).toEqual([false]));
   });
 
-  test('UC-07: competência já manual é preservada', async () => {
+  test('UC-07 / RN-LAN-04: competência já manual e não mexida é omitida (o servidor a preserva)', async () => {
     const { f } = await editar({
       ...(LANCAMENTO as LancamentoDto),
       competencia: '2027-03',
@@ -509,7 +543,30 @@ describe('FormLancamento em edição (S-07)', () => {
     expect(valorCampo('Mês da competência')).toBe('2027-03');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(puts(f)).toHaveLength(1));
-    expect((await corpo(puts(f)[0])).competencia).toBe('2027-03');
+    expect('competencia' in (await corpo(puts(f)[0]))).toBe(false);
+    await ocioso();
+  });
+
+  test('UC-07 / RN-LAN-04: competência editada vai no PUT', async () => {
+    const { f } = await editar({
+      ...(LANCAMENTO as LancamentoDto),
+      competencia: '2027-03',
+      competenciaManual: true,
+    });
+    fireEvent.change(screen.getByLabelText('Mês da competência'), { target: { value: '2027-04' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(puts(f)).toHaveLength(1));
+    expect((await corpo(puts(f)[0])).competencia).toBe('2027-04');
+    await ocioso();
+  });
+
+  test('UC-07 / RN-LAN-04: tocar em "editar" num automático envia o mês escolhido', async () => {
+    const { f } = await editar(LANCAMENTO as LancamentoDto);
+    fireEvent.click(screen.getByRole('button', { name: 'editar' }));
+    fireEvent.change(screen.getByLabelText('Mês da competência'), { target: { value: '2027-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(puts(f)).toHaveLength(1));
+    expect((await corpo(puts(f)[0])).competencia).toBe('2027-01');
     await ocioso();
   });
 });

@@ -4,11 +4,10 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { type MeioEntrada, useSalvarMeio } from './api';
-import { BOTAO_SECUNDARIO, CLASSE_SELECT } from './ListaCadastro';
 import type { PropsForm } from './tipos';
 
 const TIPOS = ['CREDITO', 'DEBITO', 'PIX', 'DINHEIRO', 'OUTRO'] as const;

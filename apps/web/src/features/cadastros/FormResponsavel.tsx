@@ -5,11 +5,10 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { type ResponsavelEntrada, useSalvarResponsavel } from './api';
-import { BOTAO_SECUNDARIO } from './ListaCadastro';
 import type { PropsForm } from './tipos';
 
 export function FormResponsavel({ item, aoConcluir }: PropsForm<ResponsavelDto>) {

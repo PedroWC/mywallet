@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
-import { BOTAO_SECUNDARIO } from '../cadastros/ListaCadastro';
 import { useExcluirLancamento } from './api';
 
 const T = textos.lista;

@@ -47,6 +47,51 @@ describe('PaginaLancamentos (S-06)', () => {
     await ocioso();
   });
 
+  test('RN-CAD-05: filtros listam itens inativos com o sufixo "(inativo)"', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': LISTA,
+      'GET /api/v1/meios-pagamento': () =>
+        respostaJson(200, {
+          itens: [
+            {
+              id: 2,
+              nome: 'Conta',
+              tipo: 'DEBITO',
+              diaFechamento: null,
+              diaVencimento: null,
+              emissor: null,
+              ativo: true,
+            },
+            {
+              id: 5,
+              nome: 'Nubank',
+              tipo: 'CREDITO',
+              diaFechamento: 3,
+              diaVencimento: 10,
+              emissor: null,
+              ativo: false,
+            },
+          ],
+        }),
+      'GET /api/v1/responsaveis': () =>
+        respostaJson(200, { itens: [{ id: 6, nome: 'Tio', titular: false, ativo: false }] }),
+      'GET /api/v1/categorias': () =>
+        respostaJson(200, { itens: [{ id: 9, nome: 'Academia', grupoOrcamento: null, ativo: false }] }),
+    });
+    await screen.findByText('Comper');
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    const meio = await screen.findByLabelText('Meio');
+    await waitFor(() => expect(within(meio).getByRole('option', { name: 'Nubank (inativo)' })).toBeTruthy());
+    expect(within(meio).getByRole('option', { name: 'Conta' })).toBeTruthy();
+    expect(
+      within(screen.getByLabelText('Responsável')).getByRole('option', { name: 'Tio (inativo)' }),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByLabelText('Categoria')).getByRole('option', { name: 'Academia (inativo)' }),
+    ).toBeTruthy();
+    await ocioso();
+  });
+
   test('indicadores: Conferido e A confirmar', async () => {
     abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
     const comper = (await screen.findByText('Comper')).closest('li') as HTMLElement;
