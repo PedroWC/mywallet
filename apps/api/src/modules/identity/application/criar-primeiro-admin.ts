@@ -42,6 +42,7 @@ export class CriarPrimeiroAdmin<Cx> extends CasoDeUsoIdentity<Entrada, { usuario
       papel: 'ADMIN',
     });
     if (!criado.ok) return criado;
+    await this.deps.onboarding.garantir(cx, criado.valor, nome);
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.ADMIN_BOOTSTRAP,
       atorId: null,

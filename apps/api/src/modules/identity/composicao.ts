@@ -2,6 +2,7 @@ import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
 import type { MailSender } from '../../application/mail';
+import type { OnboardingFinanceiro } from '../../application/onboarding';
 import type { Ambiente } from '../../config/ambiente';
 import type { RotasV1 } from '../../infra/http/app';
 import { ipDoCliente } from '../../infra/http/ip';
@@ -47,6 +48,7 @@ export type DepsModuloIdentity = {
   ambiente: Ambiente;
   relogio: Relogio;
   mail: MailSender;
+  onboarding: OnboardingFinanceiro<Conexao>;
   logger: Logger;
 };
 
@@ -72,6 +74,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     tokens: new TokensOpacos(),
     jwt,
     mail: d.mail,
+    onboarding: d.onboarding,
     appUrl: d.ambiente.APP_URL,
     log: { aviso: (mensagem, extra) => d.logger.warn(extra ?? {}, mensagem) },
   };

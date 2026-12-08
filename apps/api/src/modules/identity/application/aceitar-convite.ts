@@ -10,7 +10,7 @@ import { emitirSessao, type SessaoEmitida } from './sessao';
 
 type Entrada = { token: string; nome: string; senha: string; userAgent: string | null };
 
-/** HU-04 #2-#4: cria só `usuario` + `parametro_usuario`; o onboarding é outra fase. */
+/** HU-04 #2-#4: cria `usuario` + `parametro_usuario` e o onboarding financeiro na mesma transação (RNF-20). */
 export class AceitarConvite<Cx> extends CasoDeUsoIdentity<Entrada, SessaoEmitida, Cx> {
   protected override autorizar(): Result<void> {
     return permitirAnonimo();
@@ -39,6 +39,8 @@ export class AceitarConvite<Cx> extends CasoDeUsoIdentity<Entrada, SessaoEmitida
       return falha(criado.erro.code === 'EMAIL_JA_CADASTRADO' ? conviteInvalido() : criado.erro);
     // Se outro aceite marcou o convite antes, falhar aqui desfaz o usuário (rollback da UoW).
     if (!(await repos.convites.marcarUsado(convite.id, criado.valor, agora))) return falha(conviteInvalido());
+
+    await this.deps.onboarding.garantir(cx, criado.valor, entrada.nome.trim());
 
     const sessao = await emitirSessao(
       repos,

@@ -12,6 +12,7 @@ import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
 import { criarRepositoriosOracle } from '../../src/modules/identity/infra/repositorios-oracle';
 import { TokensOpacos } from '../../src/modules/identity/infra/tokens-opacos';
+import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
 import type { Relogio } from '../../src/shared-kernel';
 
 export const SEGREDO_JWT_TESTE = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -48,6 +49,7 @@ export function montarDepsDeTeste(
     tokens: new TokensOpacos(),
     jwt: new EmissorJwt(SEGREDO_JWT_TESTE, relogio),
     mail: opcoes.mail ?? new MailFalso(),
+    onboarding: new OnboardingOracle(),
     appUrl: 'http://app.teste',
   };
 }

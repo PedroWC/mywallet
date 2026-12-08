@@ -265,7 +265,7 @@ describe('Convites (HU-03)', () => {
 });
 
 describe('Aceite de convite (HU-04)', () => {
-  test('HU-04 #1 e #2: consulta mostra e-mail e papel; aceite cria só usuário e parâmetros', async () => {
+  test('HU-04 #1 e #2: consulta mostra e-mail e papel; aceite cria usuário, parâmetros e onboarding', async () => {
     const t = await montar();
     const email = emailUnico();
     const emitido = valor(await t.criar(email.toUpperCase()));
@@ -281,9 +281,13 @@ describe('Aceite de convite (HU-04)', () => {
     expect(
       await consultar(t.pool, 'SELECT 1 FROM parametro_usuario WHERE usuario_id = :id', { id }),
     ).toHaveLength(1);
-    for (const tabela of ['responsavel', 'meio_pagamento', 'categoria']) {
+    for (const [tabela, n] of [
+      ['responsavel', 1],
+      ['meio_pagamento', 1],
+      ['categoria', 12],
+    ] as const) {
       expect(await consultar(t.pool, `SELECT 1 FROM ${tabela} WHERE usuario_id = :id`, { id })).toHaveLength(
-        0,
+        n,
       );
     }
     const eventos = await consultar<{ ATOR_ID: number }>(

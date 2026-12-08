@@ -9,6 +9,7 @@ import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usu
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
 import { UsuarioRepositorioOracle } from '../../src/modules/identity/infra/usuario-repositorio-oracle';
+import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
 import { ok, type Relogio, relogioDoSistema } from '../../src/shared-kernel';
 import { MailFalso, SEGREDO_JWT_TESTE } from './identity';
 import { obterOracleDeTeste } from './oracle';
@@ -82,6 +83,7 @@ export async function criarAppDeTeste(
     ambiente: ambienteDeTeste,
     relogio,
     mail: opcoes.mail ?? new MailFalso(),
+    onboarding: new OnboardingOracle(),
     logger,
   });
   return criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: identity.montarRotas });

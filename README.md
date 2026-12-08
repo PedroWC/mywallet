@@ -32,6 +32,12 @@ ADMIN_SENHA='uma-senha-longa-123' bun run admin:criar -- --email voce@exemplo.co
 
 Se já existe um administrador, o comando recusa; use `--forcar` para criar outro. Requer `DATABASE_URL` no ambiente.
 
+Para garantir titular, "Conta própria (Pix/débito)" e as 12 categorias sugeridas em usuários criados antes do onboarding (idempotente):
+
+```sh
+bun run onboarding:garantir
+```
+
 ## Testes
 
 ```sh

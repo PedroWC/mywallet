@@ -6,6 +6,7 @@ import { criarLogger } from '../../../src/infra/logger';
 import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
 import type { Pool } from '../../../src/infra/oracle/pool';
 import { criarModuloIdentity } from '../../../src/modules/identity/composicao';
+import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
 import { MailFalso, SEGREDO_JWT_TESTE } from '../../support/identity';
 import { obterOracleDeTeste } from '../../support/oracle';
 import { relogioAjustavel } from '../../support/relogio';
@@ -27,7 +28,14 @@ async function montar(opcoes: { mail?: MailSender } = {}) {
   const linhas: string[] = [];
   const logger = criarLogger('info', { write: (s: string) => void linhas.push(s) });
   const mail = opcoes.mail ?? new MailFalso();
-  const identity = criarModuloIdentity({ pool, ambiente, relogio, mail, logger });
+  const identity = criarModuloIdentity({
+    pool,
+    ambiente,
+    relogio,
+    mail,
+    onboarding: new OnboardingOracle(),
+    logger,
+  });
   const app = criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: identity.montarRotas });
   ultimoIp += 1;
   const ipPadrao = `198.51.100.${ultimoIp}`;

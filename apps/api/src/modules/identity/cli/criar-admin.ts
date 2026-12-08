@@ -5,6 +5,7 @@ import type { Conexao } from '../../../infra/oracle/conexao';
 import type { Pool } from '../../../infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../../infra/oracle/unit-of-work';
 import { ErroDeNegocio, type Relogio } from '../../../shared-kernel';
+import { OnboardingOracle } from '../../registry/infra/onboarding-oracle';
 import { CriarPrimeiroAdmin } from '../application/criar-primeiro-admin';
 import type { DepsIdentity } from '../application/deps';
 import { HasherArgon2 } from '../infra/hasher-argon2';
@@ -53,6 +54,7 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     // Não emite tokens aqui; o EmissorJwt só satisfaz a interface das dependências.
     jwt: new EmissorJwt(crypto.randomUUID() + crypto.randomUUID(), d.relogio),
     mail: new MailSenderNulo(),
+    onboarding: new OnboardingOracle(),
     appUrl: d.env.APP_URL ?? 'http://localhost:5173',
   };
   const caso = new CriarPrimeiroAdmin(new UnitOfWorkOracle(d.pool), (cx) => new AuditorOracle(cx), deps);

@@ -3,6 +3,7 @@ import type { Auditor, EventoAuditoria } from '../../../application/auditoria';
 import { BaseUseCase, type UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { MailSender } from '../../../application/mail';
+import type { OnboardingFinanceiro } from '../../../application/onboarding';
 import type { Relogio, Result } from '../../../shared-kernel';
 import type { EmissorDeAccessToken, GeradorDeTokens, HasherDeSenha } from '../domain/portas';
 import type { RepositoriosIdentity } from '../domain/repositorios';
@@ -14,6 +15,7 @@ export interface DepsIdentity<Cx> {
   tokens: GeradorDeTokens;
   jwt: EmissorDeAccessToken;
   mail: MailSender;
+  onboarding: OnboardingFinanceiro<Cx>;
   appUrl: string;
   /** Avisos operacionais (a composição passa o pino). Nunca recebe link, token ou e-mail. */
   log?: { aviso(mensagem: string, extra?: Record<string, unknown>): void };

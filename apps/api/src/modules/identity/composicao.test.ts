@@ -35,6 +35,7 @@ function montar() {
     ambiente,
     relogio,
     mail: new MailSenderNulo(),
+    onboarding: { garantir: async () => ({ criado: false }) },
     logger,
   });
   const app = criarApp({
