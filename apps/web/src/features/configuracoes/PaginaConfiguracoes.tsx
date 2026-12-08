@@ -44,9 +44,14 @@ export function PaginaConfiguracoes() {
   }
 
   async function sair() {
-    await sessao.sair();
-    queryClient.clear();
-    navigate('/entrar', { replace: true });
+    try {
+      await sessao.sair();
+    } finally {
+      // Local e incondicional: o logout no servidor é de melhor esforço.
+      sessao.limpar();
+      queryClient.clear();
+      navigate('/entrar', { replace: true });
+    }
   }
 
   return (

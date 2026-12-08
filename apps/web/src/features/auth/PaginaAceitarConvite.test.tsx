@@ -89,4 +89,35 @@ describe('PaginaAceitarConvite', () => {
       await screen.findByText('Este convite é inválido, expirou, foi revogado ou já foi usado.'),
     ).toBeTruthy();
   });
+
+  test('aceite com outra sessão aberta limpa o cache do usuário anterior', async () => {
+    const f = criarFetchFalso({
+      [`GET /api/v1/convites/${TOKEN}`]: convite,
+      [`POST /api/v1/convites/${TOKEN}/aceitar`]: () =>
+        respostaJson(201, {
+          ...sessaoDto('USER', 't9'),
+          usuario: { id: '2', nome: 'Nova', email: 'nova@exemplo.com', papel: 'USER' },
+        }),
+    });
+    const { queryClient } = renderizarComApp(undefined, {
+      rota: `/convite/${TOKEN}`,
+      fetch: f.fetch,
+      sessaoInicial: sessaoDto('USER'),
+    });
+    queryClient.setQueryData(['dado-privado'], { x: 1 });
+    await screen.findByText('nova@exemplo.com');
+    preencher('Nova', 'senha-bem-longa', 'senha-bem-longa');
+    expect(await screen.findByRole('heading', { name: 'Mês' })).toBeTruthy();
+    expect(queryClient.getQueryData(['dado-privado'])).toBeUndefined();
+  });
+
+  test('429 ao consultar o convite mostra erro genérico com Tentar de novo, não "convite inválido"', async () => {
+    const f = criarFetchFalso({
+      [`GET /api/v1/convites/${TOKEN}`]: () => respostaProblema(429, 'MUITAS_REQUISICOES', 'x'),
+    });
+    renderizarComApp(undefined, { rota: `/convite/${TOKEN}`, fetch: f.fetch, sessaoInicial: null });
+    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    expect(screen.queryByText('Este convite é inválido, expirou, foi revogado ou já foi usado.')).toBeNull();
+  });
 });

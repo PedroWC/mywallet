@@ -113,4 +113,30 @@ describe('PaginaEntrar', () => {
     const link = await screen.findByRole('link', { name: 'Esqueci minha senha' });
     expect(link.getAttribute('href')).toBe('/esqueci-senha');
   });
+
+  test('contador do bloqueio fica em elemento aria-live="off" dentro do alerta', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/login': () =>
+        respostaProblema(423, 'LOGIN_BLOQUEADO_TEMPORARIAMENTE', 'x', { segundosRestantes: 900 }),
+    });
+    renderizarComApp(undefined, { rota: '/entrar', fetch: f.fetch, sessaoInicial: null });
+    await screen.findByRole('heading', { name: 'Entrar' });
+    preencher();
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.querySelector('[aria-live="off"]')?.textContent).toBe('15:00');
+  });
+
+  test('login limpa o cache', async () => {
+    const f = criarFetchFalso({ 'POST /api/v1/auth/login': () => respostaJson(200, sessaoDto('USER')) });
+    const { queryClient } = renderizarComApp(undefined, {
+      rota: '/entrar',
+      fetch: f.fetch,
+      sessaoInicial: null,
+    });
+    queryClient.setQueryData(['resto'], 1);
+    await screen.findByRole('heading', { name: 'Entrar' });
+    preencher();
+    await screen.findByRole('heading', { name: 'Mês' });
+    expect(queryClient.getQueryData(['resto'])).toBeUndefined();
+  });
 });

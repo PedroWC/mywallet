@@ -33,6 +33,8 @@ export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () =>
       return () => ouvintes.delete(fn);
     },
     definir(s) {
+      // Outro usuário na mesma aba: nada do anterior pode sobrar no cache.
+      if (estado.status === 'autenticado' && estado.usuario.id !== s.usuario.id) aoLimpar?.();
       mudar({ status: 'autenticado', usuario: s.usuario, accessToken: s.accessToken });
     },
     limpar() {

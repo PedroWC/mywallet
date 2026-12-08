@@ -14,6 +14,9 @@ import { useApi } from './ProvedorSessao';
 
 type Saida = { novaSenha: string; confirmacao: string };
 
+const ehLinkInvalido = (e: unknown) =>
+  e instanceof ErroApi && (e.code === 'LINK_INVALIDO' || e.status === 404);
+
 function LinkInvalido() {
   return (
     <div className="mt-4 flex flex-col gap-2">
@@ -59,7 +62,7 @@ export function PaginaRedefinirSenha() {
       });
       setConcluido(true);
     } catch (e) {
-      if (e instanceof ErroApi && e.code === 'LINK_INVALIDO') setInvalido(true);
+      if (ehLinkInvalido(e)) setInvalido(true);
       else if (!aplicarErrosDosCampos(e, setError, ['novaSenha'])) setMensagem(mensagemDoErro(e));
     }
   }
@@ -67,13 +70,7 @@ export function PaginaRedefinirSenha() {
   let corpo: React.ReactNode;
   if (validacao.isPending) {
     corpo = <p role="status">{textos.estado.carregando}</p>;
-  } else if (
-    invalido ||
-    (validacao.isError &&
-      validacao.error instanceof ErroApi &&
-      validacao.error.status < 500 &&
-      validacao.error.status > 0)
-  ) {
+  } else if (invalido || (validacao.isError && ehLinkInvalido(validacao.error))) {
     corpo = <LinkInvalido />;
   } else if (validacao.isError) {
     corpo = (

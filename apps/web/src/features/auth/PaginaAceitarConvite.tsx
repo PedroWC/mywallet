@@ -1,6 +1,6 @@
 import { aceitarConviteFormSchema, type ConvitePublicoDto, type SessaoDto } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -22,6 +22,7 @@ export function PaginaAceitarConvite() {
   const api = useApi();
   const sessao = useControleSessao();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [invalido, setInvalido] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const {
@@ -48,6 +49,7 @@ export function PaginaAceitarConvite() {
         corpo: { nome: dados.nome, senha: dados.senha },
         autenticado: false,
       });
+      queryClient.clear();
       sessao.definir(s);
       navigate('/mes', { replace: true });
     } catch (e) {

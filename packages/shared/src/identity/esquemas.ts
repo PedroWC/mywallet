@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+// Locale pt-BR global: erros de tipo/ausência nunca saem em inglês (vale para api e web).
+z.config(z.locales.ptBR());
+
 export const emailSchema = z
   .string()
   .trim()
@@ -18,7 +21,7 @@ export const nomeSchema = z
   .min(1, 'Informe o nome.')
   .max(120, 'O nome pode ter no máximo 120 caracteres.');
 
-export const papelSchema = z.enum(['ADMIN', 'USER']);
+export const papelSchema = z.enum(['ADMIN', 'USER'], 'Papel inválido.');
 
 export const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Link ou código inválido.');
 

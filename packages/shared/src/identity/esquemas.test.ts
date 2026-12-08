@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import {
   aceitarConviteFormSchema,
+  aceitarConviteSchema,
+  alterarPapelSchema,
   criarConviteSchema,
   emailSchema,
   loginEntradaSchema,
   paginacaoSchema,
+  redefinirSenhaSchema,
   reemitirConviteSchema,
   senhaSchema,
   tokenSchema,
@@ -124,4 +127,31 @@ describe('mensagens em pt-BR', () => {
       for (const m of mensagens(resultado)) expect(inglesPadrao.test(m)).toBe(false);
     });
   }
+});
+
+describe('erros de tipo e ausência em pt-BR', () => {
+  const ingles = /(Invalid|expected|received|Required|Too (big|small)|must (be|contain))/i;
+  const entradas: [string, { success: boolean; error?: { issues: { message: string }[] } }][] = [
+    ['login {}', loginEntradaSchema.safeParse({})],
+    ['login null', loginEntradaSchema.safeParse(null)],
+    ['email número', emailSchema.safeParse(1)],
+    ['email undefined', emailSchema.safeParse(undefined)],
+    ['aceite sem senha', aceitarConviteSchema.safeParse({ nome: 'Ana' })],
+    ['trocar senha {}', trocarSenhaSchema.safeParse({})],
+    ['redefinir sem token', redefinirSenhaSchema.safeParse({ novaSenha: 'x'.repeat(10) })],
+    ['papel inválido', alterarPapelSchema.safeParse({ papel: 'ROOT' })],
+    ['papel ausente', alterarPapelSchema.safeParse({})],
+    ['convite sem e-mail', criarConviteSchema.safeParse({})],
+  ];
+  for (const [nome, r] of entradas) {
+    it(`${nome}: nenhuma mensagem em inglês`, () => {
+      expect(r.success).toBe(false);
+      const msgs = r.error?.issues.map((i) => i.message) ?? [];
+      expect(msgs.length).toBeGreaterThan(0);
+      for (const m of msgs) expect(ingles.test(m)).toBe(false);
+    });
+  }
+  it('papel inválido tem a mensagem literal', () => {
+    expect(alterarPapelSchema.safeParse({ papel: 'ROOT' }).error?.issues[0]?.message).toBe('Papel inválido.');
+  });
 });

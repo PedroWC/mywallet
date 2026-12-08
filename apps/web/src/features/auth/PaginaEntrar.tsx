@@ -1,5 +1,6 @@
 import { loginEntradaSchema, type SessaoDto } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
@@ -16,21 +17,32 @@ type Saida = { email: string; senha: string };
 export function PaginaEntrar() {
   const api = useApi();
   const sessao = useControleSessao();
+  const queryClient = useQueryClient();
   const [mensagem, setMensagem] = useState<string | null>(null);
-  const [restante, setRestante] = useState(0);
+  const [limite, setLimite] = useState<number | null>(null);
+  const [agora, setAgora] = useState(() => Date.now());
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<Saida>({ resolver: zodResolver(loginEntradaSchema) });
 
+  // Contagem a partir de um instante-limite: não deriva se a aba ficar em segundo plano.
+  const restante = limite === null ? 0 : Math.max(0, Math.ceil((limite - agora) / 1000));
   const bloqueado = restante > 0;
 
   useEffect(() => {
-    if (!bloqueado) return;
-    const id = setInterval(() => setRestante((s) => Math.max(0, s - 1)), 1000);
+    if (limite === null) return;
+    const id = setInterval(() => {
+      const t = Date.now();
+      setAgora(t);
+      if (t >= limite) setLimite(null);
+    }, 1000);
     return () => clearInterval(id);
-  }, [bloqueado]);
+  }, [limite]);
+
+  // O alerta é anunciado uma vez; o contador fica fora do anúncio.
+  const [antes = '', depois = ''] = textos.auth.bloqueioTemporario('\u0000').split('\u0000');
 
   async function enviar(dados: Saida) {
     setMensagem(null);
@@ -41,10 +53,13 @@ export function PaginaEntrar() {
         autenticado: false,
       });
       // RotaPublica leva ao destino validado (state.de) ou a /mes.
+      queryClient.clear();
       sessao.definir(s);
     } catch (e) {
       if (e instanceof ErroApi && e.status === 423) {
-        setRestante(Math.max(1, Math.ceil(e.dados?.segundosRestantes ?? 1)));
+        const t = Date.now();
+        setAgora(t);
+        setLimite(t + Math.max(1, Math.ceil(e.dados?.segundosRestantes ?? 1)) * 1000);
       } else if (e instanceof ErroApi && e.status === 403 && e.code === 'CONTA_SUSPENSA') {
         setMensagem(textos.auth.contaSuspensa);
       } else if (e instanceof ErroApi && e.status === 401) {
@@ -60,7 +75,11 @@ export function PaginaEntrar() {
       <h1 className="text-xl font-semibold">{textos.paginas.entrar}</h1>
       <form noValidate onSubmit={handleSubmit(enviar)} className="mt-4 flex flex-col gap-4">
         {bloqueado ? (
-          <Aviso tom="erro">{textos.auth.bloqueioTemporario(formatarMmSs(restante))}</Aviso>
+          <Aviso tom="erro">
+            {antes}
+            <span aria-live="off">{formatarMmSs(restante)}</span>
+            {depois}
+          </Aviso>
         ) : (
           mensagem && <Aviso tom="erro">{mensagem}</Aviso>
         )}

@@ -78,4 +78,21 @@ describe('PaginaConfiguracoes', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
     expect(f.chamadas.some((c) => c.method === 'POST' && c.url.endsWith('/api/v1/auth/logout'))).toBe(true);
   });
+
+  test('Sair com logout falhando (rede fora) ainda limpa cache e vai para /entrar', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/logout': () => {
+        throw new TypeError('rede fora');
+      },
+    });
+    const { queryClient } = renderizarComApp(undefined, {
+      rota: '/mais/configuracoes',
+      fetch: f.fetch,
+      sessaoInicial: sessaoDto('USER'),
+    });
+    queryClient.setQueryData(['dado-privado'], { x: 1 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
+    expect(queryClient.getQueryData(['dado-privado'])).toBeUndefined();
+  });
 });

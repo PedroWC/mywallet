@@ -75,4 +75,14 @@ describe('PaginaRedefinirSenha', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Redefinir senha' }));
     expect(await screen.findByText('Este link é inválido, expirou ou já foi usado.')).toBeTruthy();
   });
+
+  test('429 ao validar o link mostra erro genérico com Tentar de novo, não "link inválido"', async () => {
+    const f = criarFetchFalso({
+      [`GET /api/v1/auth/senha/redefinir/${TOKEN}`]: () => respostaProblema(429, 'MUITAS_REQUISICOES', 'x'),
+    });
+    renderizarComApp(undefined, { rota: `/redefinir-senha/${TOKEN}`, fetch: f.fetch, sessaoInicial: null });
+    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    expect(screen.queryByText('Este link é inválido, expirou ou já foi usado.')).toBeNull();
+  });
 });
