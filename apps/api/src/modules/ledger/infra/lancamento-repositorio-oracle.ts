@@ -1,12 +1,6 @@
 import oracledb from 'oracledb';
 import type { Conexao } from '../../../infra/oracle/conexao';
-import {
-  type Centavos,
-  Competencia,
-  type DataCivil,
-  deDecimalOracle,
-  paraDecimalOracle,
-} from '../../../shared-kernel';
+import { type Centavos, Competencia, type DataCivil, deDecimalOracle } from '../../../shared-kernel';
 import type { FiltroLancamentos } from '../domain/filtro';
 import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from '../domain/lancamento';
 import type { RepositorioLancamentos, SugestaoEstabelecimento } from '../domain/repositorios';
@@ -85,6 +79,12 @@ const paraVisao = (l: LinhaVisao): LancamentoVisao => ({
   categoriaGrupo: l.CATEGORIA_GRUPO,
 });
 
+/**
+ * `:valor` vai em centavos inteiros (bind numérico exato) e o Oracle divide em NUMBER decimal:
+ * independente de NLS_NUMERIC_CHARACTERS, sem texto nem ponto flutuante (RNF-19, ADR-03).
+ */
+const VALOR_EM_REAIS = '(:valor / 100)';
+
 function bindsDeDados(d: DadosLancamento): Record<string, unknown> {
   return {
     tipo: d.tipo,
@@ -94,7 +94,7 @@ function bindsDeDados(d: DadosLancamento): Record<string, unknown> {
     estab: d.estabelecimento,
     estabNorm: d.estabelecimentoNormalizado,
     obs: d.observacao,
-    valor: paraDecimalOracle(d.valor),
+    valor: d.valor,
     meioId: d.meioPagamentoId,
     responsavelId: d.responsavelId,
     categoriaId: d.categoriaId,
@@ -118,7 +118,7 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
          responsavel_id, categoria_id, pago_com_reserva, a_confirmar, conferido, conferido_em,
          parcelamento_id, parcela_numero)
        VALUES (:usuarioId, :tipo, TO_DATE(:data, 'YYYY-MM-DD'), TO_DATE(:comp, 'YYYY-MM-DD'), :compManual,
-         :estab, :estabNorm, :obs, :valor, :meioId, :responsavelId, :categoriaId, :reserva,
+         :estab, :estabNorm, :obs, ${VALOR_EM_REAIS}, :meioId, :responsavelId, :categoriaId, :reserva,
          :aConfirmar, :conferido, :conferidoEm, :parcelamentoId, :parcelaNumero)
        RETURNING id INTO :id`,
       {
@@ -157,7 +157,7 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
       `UPDATE lancamento SET tipo = :tipo, data_lancamento = TO_DATE(:data, 'YYYY-MM-DD'),
          competencia = TO_DATE(:comp, 'YYYY-MM-DD'), competencia_manual = :compManual,
          estabelecimento = :estab, estabelecimento_normalizado = :estabNorm, observacao = :obs,
-         valor = :valor, meio_pagamento_id = :meioId, responsavel_id = :responsavelId,
+         valor = ${VALOR_EM_REAIS}, meio_pagamento_id = :meioId, responsavel_id = :responsavelId,
          categoria_id = :categoriaId, pago_com_reserva = :reserva, a_confirmar = :aConfirmar,
          conferido = :conferido, conferido_em = :conferidoEm, atualizado_em = SYSTIMESTAMP
        WHERE id = :id AND usuario_id = :usuarioId`,
@@ -182,7 +182,7 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
       `SELECT ${COLUNAS_VISAO} ${JUNCOES}
        WHERE l.usuario_id = :usuarioId
          AND l.data_lancamento = TO_DATE(:data, 'YYYY-MM-DD')
-         AND l.valor = :valor
+         AND l.valor = ${VALOR_EM_REAIS}
          AND l.estabelecimento_normalizado = :estabNorm
          AND (:excetoId IS NULL OR l.id <> :excetoId)
        ORDER BY l.criado_em DESC, l.id DESC
@@ -190,7 +190,7 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
       {
         usuarioId: this.usuarioId,
         data: c.data,
-        valor: paraDecimalOracle(c.valor),
+        valor: c.valor,
         estabNorm: c.estabelecimentoNormalizado,
         excetoId: c.excetoId ?? null,
       },
@@ -237,9 +237,10 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
       `SELECT x.estabelecimento, x.tipo, m.id AS meio_id, r.id AS responsavel_id, c.id AS categoria_id
        FROM (
          SELECT l.estabelecimento, l.tipo, l.meio_pagamento_id, l.responsavel_id, l.categoria_id,
-                l.data_lancamento, l.id,
+                l.criado_em, l.id,
+                -- Último lançado (criado_em), não a data do lançamento: retroativos contam como recentes.
                 ROW_NUMBER() OVER (PARTITION BY l.estabelecimento_normalizado
-                                   ORDER BY l.data_lancamento DESC, l.id DESC) AS rn
+                                   ORDER BY l.criado_em DESC, l.id DESC) AS rn
          FROM lancamento l
          WHERE l.usuario_id = :usuarioId
            AND l.estabelecimento_normalizado LIKE :prefixo || '%' ESCAPE '\\'
@@ -248,7 +249,7 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
        LEFT JOIN responsavel r ON r.id = x.responsavel_id AND r.usuario_id = :usuarioId AND r.ativo = 1
        LEFT JOIN categoria c ON c.id = x.categoria_id AND c.usuario_id = :usuarioId AND c.ativa = 1
        WHERE x.rn = 1
-       ORDER BY x.data_lancamento DESC, x.id DESC
+       ORDER BY x.criado_em DESC, x.id DESC
        FETCH FIRST :limite ROWS ONLY`,
       { usuarioId: this.usuarioId, prefixo: escaparLike(prefixoNormalizado), limite },
     );
@@ -268,7 +269,7 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
        FROM lancamento l
        JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = l.usuario_id AND m.ativo = 1
        WHERE ${spec.sql}
-       ORDER BY l.data_lancamento DESC, l.id DESC
+       ORDER BY l.criado_em DESC, l.id DESC
        FETCH FIRST 1 ROWS ONLY`,
       spec.binds as never,
     );

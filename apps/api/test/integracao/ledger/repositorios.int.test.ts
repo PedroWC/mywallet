@@ -149,12 +149,12 @@ describe('repositório de lançamentos (RF-LAN-01..05)', () => {
     expect(await uow(u.id, (r) => r.lancamentos.buscarDuplicados(bruto))).toEqual([]);
   });
 
-  test('sugerir: mais recente por estabelecimento; inativos viram null', async () => {
+  test('sugerir: último lançado (criado_em) por estabelecimento; inativos viram null', async () => {
     const { pool, u, c, base } = await cenario();
     const ins = (p: Parameters<typeof inserirLancamentoDireto>[2]) => inserirLancamentoDireto(pool, u.id, p);
-    await ins({ ...base, estabelecimento: 'Comper', data: '2026-11-01' });
-    await ins({ ...base, estabelecimento: 'Comper', data: '2026-12-01', categoriaId: c.mercadoId });
-    await ins({ ...base, estabelecimento: 'Compra online', data: '2026-10-01' });
+    await ins({ ...base, estabelecimento: 'Compra online', data: '2026-12-20' });
+    await ins({ ...base, estabelecimento: 'Comper', data: '2026-12-15' });
+    await ins({ ...base, estabelecimento: 'Comper', data: '2026-11-01', categoriaId: c.mercadoId });
     await ins({ ...base, estabelecimento: 'Outro', data: '2026-12-05' });
 
     const s = await uow(u.id, (r) => r.lancamentos.sugerir('comp', 5));

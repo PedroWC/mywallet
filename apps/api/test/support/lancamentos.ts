@@ -1,6 +1,5 @@
 import oracledb from 'oracledb';
 import type { Pool } from '../../src/infra/oracle/pool';
-import { paraDecimalOracle } from '../../src/shared-kernel';
 
 type Parametros = Partial<{
   tipo: 'DESPESA' | 'RECEITA' | 'ESTORNO' | 'APORTE_RESERVA';
@@ -42,14 +41,14 @@ export async function inserirLancamentoDireto(
        estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id, categoria_id,
        a_confirmar, conferido)
      VALUES (:usuarioId, :tipo, TO_DATE(:data, 'YYYY-MM-DD'), TRUNC(TO_DATE(:data, 'YYYY-MM-DD'), 'MM'),
-       :estab, :norm, :valor, :meioId, :responsavelId, :categoriaId, :aConfirmar, :conferido)`,
+       :estab, :norm, :valor / 100, :meioId, :responsavelId, :categoriaId, :aConfirmar, :conferido)`,
     {
       usuarioId,
       tipo: p.tipo ?? 'DESPESA',
       data,
       estab: estabelecimento,
       norm: estabelecimento.trim().toLowerCase(),
-      valor: paraDecimalOracle(p.valor ?? 1000),
+      valor: p.valor ?? 1000,
       meioId: p.meioId,
       responsavelId: p.responsavelId,
       categoriaId: p.categoriaId ?? null,
