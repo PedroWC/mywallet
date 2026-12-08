@@ -1,0 +1,22 @@
+{
+  "name": "extrato",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun test apps/api/src packages/shared/src",
+    "test:int": "bun test --timeout 300000 apps/api/test/integracao",
+    "db:migrate": "bun apps/api/src/infra/oracle/cli-migrar.ts",
+    "dev": "bun run --filter '*' dev"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/bun": "1.4.5",
+    "typescript": "7.0.2"
+  }
+}
