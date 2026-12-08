@@ -1,26 +1,44 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  corpoDoProblema,
   esperarNaoEncontradoIndistinguivel,
   pedirComo,
   RECURSOS_FINANCEIROS,
   type RequisicaoDeTeste,
+  type UsuarioComToken,
   usuariosComOnboarding,
 } from '../../support/isolamento';
 import { obterOracleDeTeste } from '../../support/oracle';
 import { criarAppDeTeste } from '../../support/usuarios';
 
-type Item = { id: number; nome?: string; estabelecimento?: string };
+type Item = { id: number };
 const json = async <T>(r: Response) => (await r.json()) as T;
-const semRequestId = (o: unknown) => {
-  const { request_id: _ignorado, ...resto } = o as Record<string, unknown>;
-  return resto;
-};
 
 async function montar() {
   const { pool } = await obterOracleDeTeste();
   const app = await criarAppDeTeste();
-  const u = await usuariosComOnboarding(pool);
-  return { app, ...u };
+  return { app, ...(await usuariosComOnboarding(app, pool)) };
+}
+
+const ids = (itens: Item[]) => itens.map((i) => i.id);
+const listar = async (
+  app: Awaited<ReturnType<typeof criarAppDeTeste>>,
+  u: UsuarioComToken,
+  caminho: string,
+) => json<{ itens: Item[] }>(await pedirComo(app, u.token, { metodo: 'GET', caminho }));
+
+function lancamento(u: UsuarioComToken, extra: object = {}): RequisicaoDeTeste {
+  return {
+    metodo: 'POST',
+    caminho: '/lancamentos',
+    corpo: {
+      valor: 100,
+      estabelecimento: 'Isolamento Próprio',
+      meioPagamentoId: u.meio,
+      responsavelId: u.titular,
+      ...extra,
+    },
+  };
 }
 
 describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-08)', () => {
@@ -29,96 +47,108 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
       const { app, a, b, adminC } = await montar();
       const id = await recurso.criar(app, a.token);
       const antes = await json(await pedirComo(app, a.token, recurso.ler(id)));
-      await esperarNaoEncontradoIndistinguivel(app, b.token, recurso.rotas, id);
-      await esperarNaoEncontradoIndistinguivel(app, adminC.token, recurso.rotas, id);
+      for (const intruso of [b, adminC]) {
+        await esperarNaoEncontradoIndistinguivel(app, intruso.token, (x) => recurso.rotas(x, intruso), id);
+      }
       expect(await json(await pedirComo(app, a.token, recurso.ler(id)))).toEqual(antes);
     });
   }
 
-  test('listas de B não contêm ids de A; sugestões e padrões são de B', async () => {
-    const { app, a, b } = await montar();
-    const ids: Record<string, number> = {};
-    for (const r of RECURSOS_FINANCEIROS) ids[r.nome] = await r.criar(app, a.token);
-    for (const caminho of [
-      '/meios-pagamento?incluirInativos=true',
-      '/responsaveis?incluirInativos=true',
-      '/categorias?incluirInativos=true',
-      '/lancamentos',
-    ]) {
-      const { itens } = await json<{ itens: Item[] }>(
-        await pedirComo(app, b.token, { metodo: 'GET', caminho }),
+  for (const [nome, caminho] of [
+    ['meio de pagamento', '/meios-pagamento?incluirInativos=true'],
+    ['responsável', '/responsaveis?incluirInativos=true'],
+    ['categoria', '/categorias?incluirInativos=true'],
+  ] as const) {
+    test(`lista de ${nome}: B e ADMIN C não veem o item de A (A vê)`, async () => {
+      const { app, a, b, adminC } = await montar();
+      const recurso = RECURSOS_FINANCEIROS.find(
+        (r) => r.nome === nome,
+      ) as (typeof RECURSOS_FINANCEIROS)[number];
+      const idA = await recurso.criar(app, a.token);
+      expect(ids((await listar(app, a, caminho)).itens)).toContain(idA);
+      for (const u of [b, adminC]) expect(ids((await listar(app, u, caminho)).itens)).not.toContain(idA);
+    });
+  }
+
+  test('lançamentos, sugestões e padrões: cada um vê só o seu (com controle positivo)', async () => {
+    const { app, a, b, adminC } = await montar();
+    const criar = async (u: UsuarioComToken, estabelecimento: string) =>
+      json<{ id: number }>(await pedirComo(app, u.token, lancamento(u, { estabelecimento })));
+    const deA = await criar(a, 'Isolamento Alfa');
+    const deB = await criar(b, 'Isolamento Beta');
+
+    const sugestoes = async (u: UsuarioComToken) =>
+      (
+        await json<{ itens: { estabelecimento: string }[] }>(
+          await pedirComo(app, u.token, { metodo: 'GET', caminho: '/lancamentos/sugestoes?prefixo=isol' }),
+        )
+      ).itens.map((i) => i.estabelecimento);
+    expect(await sugestoes(a)).toEqual(['Isolamento Alfa']);
+    expect(await sugestoes(b)).toEqual(['Isolamento Beta']);
+    expect(await sugestoes(adminC)).toEqual([]);
+
+    expect(ids((await listar(app, a, '/lancamentos')).itens)).toEqual([deA.id]);
+    expect(ids((await listar(app, b, '/lancamentos')).itens)).toEqual([deB.id]);
+    expect((await listar(app, adminC, '/lancamentos')).itens).toEqual([]);
+
+    for (const u of [a, b, adminC]) {
+      const p = await json<{ responsavelId: number }>(
+        await pedirComo(app, u.token, { metodo: 'GET', caminho: '/lancamentos/padroes' }),
       );
-      const deA = Object.values(ids);
-      const nomesA = RECURSOS_FINANCEIROS.map((r) => r.nome);
-      expect(nomesA.length).toBeGreaterThan(0);
-      if (caminho === '/lancamentos') expect(itens.map((i) => i.id)).not.toContain(ids.lançamento);
-      else {
-        const doRecurso = {
-          '/meios-pagamento': 'meio de pagamento',
-          '/responsaveis': 'responsável',
-          '/categorias': 'categoria',
-        }[caminho.split('?')[0] as string] as string;
-        expect(itens.map((i) => i.id)).not.toContain(ids[doRecurso] as number);
-      }
-      expect(deA.length).toBe(RECURSOS_FINANCEIROS.length);
+      expect(p.responsavelId).toBe(u.titular);
     }
-    const sug = await json<{ itens: unknown[] }>(
-      await pedirComo(app, b.token, { metodo: 'GET', caminho: '/lancamentos/sugestoes?prefixo=isol' }),
-    );
-    expect(sug.itens).toEqual([]);
-    const padroes = await json<{ responsavelId: number }>(
-      await pedirComo(app, b.token, { metodo: 'GET', caminho: '/lancamentos/padroes' }),
-    );
-    expect(padroes.responsavelId).toBe(b.titular);
   });
 
-  test('RN-ISO-02: B não referencia meio, responsável ou categoria de A', async () => {
-    const { app, a, b } = await montar();
-    const ids: Record<string, number> = {};
-    for (const r of RECURSOS_FINANCEIROS) ids[r.nome] = await r.criar(app, a.token);
-    const base = { valor: 100, estabelecimento: 'X', meioPagamentoId: b.meio, responsavelId: b.titular };
+  test('RN-ISO-02: B e ADMIN C não referenciam meio, responsável ou categoria de A', async () => {
+    const { app, a, b, adminC } = await montar();
+    const alheios: Record<string, number> = {};
+    for (const r of RECURSOS_FINANCEIROS) alheios[r.nome] = await r.criar(app, a.token);
     const inexistente = 999_999_999;
-    const tentar = async (campo: string, idAlheio: number, metodo: 'POST' | 'PUT', caminho: string) => {
-      const req = (v: number): RequisicaoDeTeste => ({
-        metodo,
-        caminho,
-        corpo: { ...base, data: '2026-12-01', [campo]: v },
-      });
-      const alheio = await pedirComo(app, b.token, req(idAlheio));
-      const nada = await pedirComo(app, b.token, req(inexistente));
-      expect(alheio.status).toBe(404);
-      const c = await json<Record<string, unknown>>(alheio);
-      expect(c.code).toBe('RECURSO_NAO_ENCONTRADO');
-      expect(semRequestId(c)).toEqual(semRequestId(await json(nada)));
-    };
-    const proprio = await json<{ id: number }>(
-      await pedirComo(app, b.token, { metodo: 'POST', caminho: '/lancamentos', corpo: base }),
-    );
-    for (const [campo, nome] of [
-      ['meioPagamentoId', 'meio de pagamento'],
-      ['responsavelId', 'responsável'],
-      ['categoriaId', 'categoria'],
-    ] as const) {
-      await tentar(campo, ids[nome] as number, 'POST', '/lancamentos');
+
+    for (const u of [b, adminC]) {
+      const proprio = await json<{ id: number }>(await pedirComo(app, u.token, lancamento(u)));
+      const cenarios = [
+        ['meioPagamentoId', alheios['meio de pagamento']],
+        ['responsavelId', alheios.responsável],
+        ['categoriaId', alheios.categoria],
+      ] as const;
+      for (const [metodo, caminho] of [
+        ['POST', '/lancamentos'],
+        ['PUT', `/lancamentos/${proprio.id}`],
+      ] as const) {
+        for (const [campo, idAlheio] of cenarios) {
+          const req = (v: number): RequisicaoDeTeste => ({
+            metodo,
+            caminho,
+            corpo: {
+              valor: 100,
+              estabelecimento: 'X',
+              data: '2026-12-01',
+              meioPagamentoId: u.meio,
+              responsavelId: u.titular,
+              [campo]: v,
+            },
+          });
+          const rotulo = `${metodo} ${campo}`;
+          const alheio = await pedirComo(app, u.token, req(idAlheio as number));
+          const nada = await pedirComo(app, u.token, req(inexistente));
+          expect(alheio.status, rotulo).toBe(404);
+          const corpoAlheio = await corpoDoProblema(alheio);
+          expect(corpoAlheio.code, rotulo).toBe('RECURSO_NAO_ENCONTRADO');
+          expect(corpoAlheio, rotulo).toEqual(await corpoDoProblema(nada));
+        }
+      }
+      const { itens } = await listar(app, u, '/lancamentos');
+      expect(ids(itens)).toEqual([proprio.id]);
+      expect((itens[0] as unknown as { estabelecimento: string }).estabelecimento).toBe('Isolamento Próprio');
     }
-    await tentar('categoriaId', ids.categoria as number, 'PUT', `/lancamentos/${proprio.id}`);
-    const { itens } = await json<{ itens: Item[] }>(
-      await pedirComo(app, b.token, { metodo: 'GET', caminho: '/lancamentos' }),
-    );
-    expect(itens).toHaveLength(1);
-    expect((itens[0] as unknown as { categoria: unknown }).categoria).toBeNull();
   });
 
   test('Idempotency-Key igual em A e B gera dois lançamentos, sem 409', async () => {
     const { app, a, b } = await montar();
     const chave = { 'Idempotency-Key': `chave-${crypto.randomUUID()}` };
-    const lanc = (u: { meio: number; titular: number }) => ({
-      metodo: 'POST' as const,
-      caminho: '/lancamentos',
-      corpo: { valor: 500, estabelecimento: 'Comper', meioPagamentoId: u.meio, responsavelId: u.titular },
-    });
-    const ra = await pedirComo(app, a.token, lanc(a), chave);
-    const rb = await pedirComo(app, b.token, lanc(b), chave);
+    const ra = await pedirComo(app, a.token, lancamento(a), chave);
+    const rb = await pedirComo(app, b.token, lancamento(b), chave);
     expect(ra.status).toBe(201);
     expect(rb.status).toBe(201);
     expect((await json<{ id: number }>(ra)).id).not.toBe((await json<{ id: number }>(rb)).id);
@@ -136,8 +166,7 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     });
     expect(r.status).toBe(200);
     expect(await json(await pedirComo(app, a.token, ler))).toEqual(antes);
-    expect((await json<{ toleranciaDias: number }>(await pedirComo(app, b.token, ler))).toleranciaDias).toBe(
-      7,
-    );
+    const deB = await json<{ toleranciaDias: number }>(await pedirComo(app, b.token, ler));
+    expect(deB.toleranciaDias).toBe(7);
   });
 });

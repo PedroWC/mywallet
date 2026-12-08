@@ -33,7 +33,8 @@ export function pedirComo(
   );
 }
 
-async function problema(res: Response): Promise<Record<string, unknown>> {
+/** Corpo problem+json sem `request_id` (varia por requisição). */
+export async function corpoDoProblema(res: Response): Promise<Record<string, unknown>> {
   const { request_id: _ignorado, ...resto } = (await res.json()) as Record<string, unknown>;
   return resto;
 }
@@ -57,14 +58,11 @@ export async function esperarNaoEncontradoIndistinguivel(
     const alheio = await pedirComo(app, tokenIntruso, rota);
     const inexistente = await pedirComo(app, tokenIntruso, nenhuma[i] as RequisicaoDeTeste);
     expect(alheio.status, rotulo).toBe(404);
-    const corpoAlheio = await problema(alheio);
+    const corpoAlheio = await corpoDoProblema(alheio);
     expect(corpoAlheio.code, rotulo).toBe('RECURSO_NAO_ENCONTRADO');
-    const corpoNenhum = await problema(inexistente);
     expect(inexistente.status, rotulo).toBe(404);
-    // Normaliza o id ecoado (se houver) para comparar só o formato.
-    const norm = (o: Record<string, unknown>, id: number) =>
-      JSON.parse(JSON.stringify(o).replaceAll(String(id), '<id>'));
-    expect(norm(corpoAlheio, idAlheio), rotulo).toEqual(norm(corpoNenhum, idInexistente));
+    expect(alheio.headers.get('content-type'), rotulo).toBe(inexistente.headers.get('content-type'));
+    expect(corpoAlheio, rotulo).toEqual(await corpoDoProblema(inexistente));
   }
 }
 
@@ -72,8 +70,11 @@ export type RecursoFinanceiro = {
   nome: string;
   criar(app: AppHono, token: string): Promise<number>;
   ler(id: number): RequisicaoDeTeste;
-  rotas(id: number): RequisicaoDeTeste[];
+  /** `ctx` traz referências válidas do solicitante, para o 404 vir só do recurso alheio. */
+  rotas(id: number, ctx: ReferenciasDoUsuario): RequisicaoDeTeste[];
 };
+
+export type ReferenciasDoUsuario = { meio: number; titular: number; categoria: number };
 
 async function criarVia(app: AppHono, token: string, r: RequisicaoDeTeste): Promise<number> {
   const res = await pedirComo(app, token, r);
@@ -141,7 +142,7 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       });
     },
     ler: (id) => ({ metodo: 'GET', caminho: `/lancamentos/${id}` }),
-    rotas: (id) => [
+    rotas: (id, ctx) => [
       { metodo: 'GET', caminho: `/lancamentos/${id}` },
       {
         metodo: 'PUT',
@@ -150,8 +151,9 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
           valor: 1,
           estabelecimento: 'Invasor',
           data: '2026-12-01',
-          meioPagamentoId: 1,
-          responsavelId: 1,
+          meioPagamentoId: ctx.meio,
+          responsavelId: ctx.titular,
+          categoriaId: ctx.categoria,
         },
       },
       { metodo: 'DELETE', caminho: `/lancamentos/${id}` },
@@ -159,38 +161,29 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
   },
 ];
 
-export type UsuarioComToken = {
-  usuario: UsuarioDeTeste;
-  token: string;
-  meio: number;
-  titular: number;
-};
+export type UsuarioComToken = ReferenciasDoUsuario & { usuario: UsuarioDeTeste; token: string };
 
-async function comOnboarding(
-  pool: Pool,
-  papel: 'USER' | 'ADMIN',
-  nome: string,
-): Promise<UsuarioComToken & { id: number }> {
+async function comOnboarding(app: AppHono, pool: Pool, papel: 'USER' | 'ADMIN', nome: string) {
   const u = await criarUsuarioDeTeste(pool, { papel, nome });
   const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
     await new OnboardingOracle().garantir(cx, u.id, u.nome);
     return ok(undefined);
   });
   if (!r.ok) throw r.erro;
-  return { usuario: u, id: u.id, token: await emitirAccessToken(u), meio: 0, titular: 0 };
+  const token = await emitirAccessToken(u);
+  return {
+    usuario: u,
+    token,
+    meio: await primeiroId(app, token, '/meios-pagamento'),
+    titular: await primeiroId(app, token, '/responsaveis'),
+    categoria: await primeiroId(app, token, '/categorias'),
+  } satisfies UsuarioComToken;
 }
 
-/** A e B (USER) e C (ADMIN), todos com onboarding; `meio` e `titular` já resolvidos. */
-export async function usuariosComOnboarding(pool: Pool) {
-  const { criarAppDeTeste } = await import('./usuarios');
-  const app = await criarAppDeTeste();
-  const completar = async (u: UsuarioComToken & { id: number }) => {
-    u.meio = await primeiroId(app, u.token, '/meios-pagamento');
-    u.titular = await primeiroId(app, u.token, '/responsaveis');
-    return u;
-  };
-  const a = await completar(await comOnboarding(pool, 'USER', 'Ana Isolamento'));
-  const b = await completar(await comOnboarding(pool, 'USER', 'Bruno Isolamento'));
-  const adminC = await completar(await comOnboarding(pool, 'ADMIN', 'Carla Admin'));
+/** A e B (USER) e C (ADMIN), todos com onboarding e referências próprias resolvidas. */
+export async function usuariosComOnboarding(app: AppHono, pool: Pool) {
+  const a = await comOnboarding(app, pool, 'USER', 'Ana Isolamento');
+  const b = await comOnboarding(app, pool, 'USER', 'Bruno Isolamento');
+  const adminC = await comOnboarding(app, pool, 'ADMIN', 'Carla Admin');
   return { a, b, adminC };
 }
