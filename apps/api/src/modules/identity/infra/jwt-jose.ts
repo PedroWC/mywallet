@@ -6,6 +6,7 @@ import type { Papel } from '../domain/usuario';
 export const ACCESS_TOKEN_TTL_S = 900;
 
 const PAPEIS: readonly string[] = ['ADMIN', 'USER'];
+const SUB_CANONICO = /^[1-9]\d*$/;
 
 export class EmissorJwt implements EmissorDeAccessToken {
   private readonly chave: Uint8Array;
@@ -35,12 +36,14 @@ export class EmissorJwt implements EmissorDeAccessToken {
       const { payload } = await jwtVerify(token, this.chave, {
         algorithms: ['HS256'],
         currentDate: this.relogio.agora(),
+        requiredClaims: ['exp', 'sub', 'jti'],
       });
-      const usuarioId = Number(payload.sub);
+      const sub = payload.sub ?? '';
+      const usuarioId = Number(sub);
       const papel = payload.papel;
       if (
+        !SUB_CANONICO.test(sub) ||
         !Number.isSafeInteger(usuarioId) ||
-        usuarioId <= 0 ||
         typeof papel !== 'string' ||
         !PAPEIS.includes(papel) ||
         typeof payload.jti !== 'string'

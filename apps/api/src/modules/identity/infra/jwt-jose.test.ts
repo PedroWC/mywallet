@@ -60,4 +60,30 @@ describe('EmissorJwt', () => {
     expect(await emissor.verificar(token)).toBeNull();
     expect(await emissor.verificar('lixo')).toBeNull();
   });
+
+  test('token sem exp devolve null', async () => {
+    const agora = Math.floor(relogio.agora().getTime() / 1000);
+    const token = await new SignJWT({ papel: 'USER' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('7')
+      .setJti(crypto.randomUUID())
+      .setIssuedAt(agora)
+      .sign(chave(SEGREDO));
+    expect(await emissor.verificar(token)).toBeNull();
+  });
+
+  test('sub não canônico (7.0) e token sem jti devolvem null', async () => {
+    const agora = Math.floor(relogio.agora().getTime() / 1000);
+    const assinar = (sub: string, jti?: string) => {
+      const b = new SignJWT({ papel: 'USER' })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setSubject(sub)
+        .setIssuedAt(agora)
+        .setExpirationTime(agora + 900);
+      return (jti ? b.setJti(jti) : b).sign(chave(SEGREDO));
+    };
+    expect(await emissor.verificar(await assinar('7.0', crypto.randomUUID()))).toBeNull();
+    expect(await emissor.verificar(await assinar('07', crypto.randomUUID()))).toBeNull();
+    expect(await emissor.verificar(await assinar('7'))).toBeNull();
+  });
 });

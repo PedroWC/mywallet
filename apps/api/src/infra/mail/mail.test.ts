@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import nodemailer from 'nodemailer';
 import { carregarAmbiente } from '../../config/ambiente';
-import { criarMailSender } from './criar-mail-sender';
+import { criarMailSender, opcoesSmtp } from './criar-mail-sender';
 import { MailSenderNulo } from './mail-nulo';
 import { MailSenderSmtp } from './mail-smtp';
 
@@ -33,5 +33,19 @@ describe('e-mail', () => {
   test('com SMTP_HOST cria o remetente SMTP', () => {
     const s = criarMailSender({ ...amb, SMTP_HOST: 'smtp.x', SMTP_FROM: 'a@x' });
     expect(s).toBeInstanceOf(MailSenderSmtp);
+  });
+
+  test('porta 587 com usuário exige STARTTLS; 465 usa TLS direto; sem usuário não exige', () => {
+    const base = { ...amb, SMTP_HOST: 'smtp.x', SMTP_FROM: 'a@x' };
+    const comUsuario = opcoesSmtp({ ...base, SMTP_PORT: 587, SMTP_USER: 'u', SMTP_PASS: 'p' });
+    expect(comUsuario.secure).toBe(false);
+    expect(comUsuario.requireTLS).toBe(true);
+    expect(comUsuario.auth).toEqual({ user: 'u', pass: 'p' });
+    const tlsDireto = opcoesSmtp({ ...base, SMTP_PORT: 465, SMTP_USER: 'u', SMTP_PASS: 'p' });
+    expect(tlsDireto.secure).toBe(true);
+    expect(tlsDireto.requireTLS).toBeUndefined();
+    const semUsuario = opcoesSmtp({ ...base, SMTP_PORT: 25, SMTP_USER: undefined });
+    expect(semUsuario.requireTLS).toBeUndefined();
+    expect(semUsuario.auth).toBeUndefined();
   });
 });

@@ -5,7 +5,12 @@ export class HasherArgon2 implements HasherDeSenha {
     return Bun.password.hash(senha, { algorithm: 'argon2id', memoryCost: 19456, timeCost: 2 });
   }
 
-  verificar(senha: string, hash: string): Promise<boolean> {
-    return Bun.password.verify(senha, hash);
+  /** Hash malformado (ou de algoritmo desconhecido) conta como senha errada. */
+  async verificar(senha: string, hash: string): Promise<boolean> {
+    try {
+      return await Bun.password.verify(senha, hash);
+    } catch {
+      return false;
+    }
   }
 }
