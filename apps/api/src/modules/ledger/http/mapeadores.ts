@@ -33,8 +33,11 @@ export const paraLancamentoDto = (l: LancamentoVisao & { emFaturaFechada?: boole
   aConfirmar: l.aConfirmar,
   conferido: l.conferido,
   emFaturaFechada: l.emFaturaFechada ?? false,
-  recorrenciaId: null,
-  parcela: null,
+  recorrenciaId: l.recorrenciaId,
+  parcela:
+    l.parcelamentoId !== null && l.parcelaNumero !== null && l.parcelaTotal !== null
+      ? { parcelamentoId: l.parcelamentoId, numero: l.parcelaNumero, total: l.parcelaTotal }
+      : null,
   criadoEm: l.criadoEm.toISOString(),
 });
 

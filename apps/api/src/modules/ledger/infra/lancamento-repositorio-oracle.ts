@@ -1,5 +1,6 @@
 import oracledb from 'oracledb';
 import type { Conexao } from '../../../infra/oracle/conexao';
+import { ehViolacaoUnica } from '../../../infra/oracle/erros-oracle';
 import { type Centavos, Competencia, type DataCivil, deDecimalOracle } from '../../../shared-kernel';
 import type { FiltroLancamentos } from '../domain/filtro';
 import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from '../domain/lancamento';
@@ -181,28 +182,63 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
     );
   }
 
-  // Stubs: a Task 4 implementa as portas de recorrência e parcelamento.
-  async inserirSeAusente(_d: DadosLancamento): Promise<number | null> {
-    throw new Error('Task 4: inserirSeAusente');
+  async inserirSeAusente(d: DadosLancamento): Promise<number | null> {
+    // O Oracle desfaz só a instrução que violou ux_lanc_recorrencia_comp; a transação segue.
+    try {
+      return await this.inserir(d);
+    } catch (e) {
+      if (ehViolacaoUnica(e)) return null;
+      throw e;
+    }
   }
 
-  async atualizarCategoria(_id: number, _categoriaId: number): Promise<void> {
-    throw new Error('Task 4: atualizarCategoria');
+  async atualizarCategoria(id: number, categoriaId: number): Promise<void> {
+    await this.cx.execute(
+      `UPDATE lancamento SET categoria_id = :categoriaId, atualizado_em = SYSTIMESTAMP
+       WHERE id = :id AND usuario_id = :usuarioId`,
+      { categoriaId, id, usuarioId: this.usuarioId },
+    );
   }
 
   async atualizarParcela(
-    _id: number,
-    _d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
+    id: number,
+    d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
   ): Promise<void> {
-    throw new Error('Task 4: atualizarParcela');
+    await this.cx.execute(
+      `UPDATE lancamento SET valor = ${VALOR_EM_REAIS}, responsavel_id = :responsavelId,
+         categoria_id = :categoriaId, atualizado_em = SYSTIMESTAMP
+       WHERE id = :id AND usuario_id = :usuarioId`,
+      {
+        valor: d.valor,
+        responsavelId: d.responsavelId,
+        categoriaId: d.categoriaId,
+        id,
+        usuarioId: this.usuarioId,
+      },
+    );
   }
 
-  async excluirVarios(_ids: number[]): Promise<void> {
-    throw new Error('Task 4: excluirVarios');
+  async excluirVarios(ids: number[]): Promise<void> {
+    if (ids.length === 0) return;
+    const binds: Record<string, number> = { usuarioId: this.usuarioId };
+    const nomes = ids.map((id, i) => {
+      binds[`id${i}`] = id;
+      return `:id${i}`;
+    });
+    await this.cx.execute(
+      `DELETE FROM lancamento WHERE usuario_id = :usuarioId AND id IN (${nomes.join(', ')})`,
+      binds,
+    );
   }
 
-  async daParcelamento(_parcelamentoId: number): Promise<LancamentoVisao[]> {
-    throw new Error('Task 4: daParcelamento');
+  async daParcelamento(parcelamentoId: number): Promise<LancamentoVisao[]> {
+    const r = await this.cx.execute<LinhaVisao>(
+      `SELECT ${COLUNAS_VISAO} ${JUNCOES}
+       WHERE l.parcelamento_id = :parcelamentoId AND l.usuario_id = :usuarioId
+       ORDER BY l.parcela_numero, l.id`,
+      { parcelamentoId, usuarioId: this.usuarioId },
+    );
+    return (r.rows ?? []).map(paraVisao);
   }
 
   async excluir(id: number): Promise<void> {
