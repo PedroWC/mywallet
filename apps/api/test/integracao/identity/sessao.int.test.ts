@@ -227,6 +227,33 @@ describe('RenovarSessao e Sair', () => {
     expect(contagem?.N).toBe(2);
   });
 
+  test('Review Focus 5: corrida de verdade não revoga a família e o vencedor continua renovável', async () => {
+    const { pool, login, renovacao } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s1 = sessaoDe(await login(u, u.senha));
+    // Trava a linha de R1 para as duas renovações lerem o token ainda não usado e
+    // pararem juntas no UPDATE condicional de `consumir`.
+    const trava = await pool.getConnection();
+    let resultados: Awaited<ReturnType<typeof renovacao>>[];
+    try {
+      await trava.execute('SELECT id FROM refresh_token WHERE usuario_id = :id FOR UPDATE', { id: u.id });
+      const corrida = Promise.all([renovacao(s1.refreshToken), renovacao(s1.refreshToken)]);
+      await Bun.sleep(1000);
+      await trava.rollback();
+      resultados = await corrida;
+    } finally {
+      await trava.close();
+    }
+    const vencedores = resultados.filter((r) => r.ok && r.valor.tipo === 'SUCESSO').map(sessaoDe);
+    expect(vencedores).toHaveLength(1);
+    expect(await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_REFRESH_REUSO'", { id: u.id })).toHaveLength(
+      0,
+    );
+    const vencedor = vencedores[0];
+    if (!vencedor) throw new Error('sem vencedor');
+    sessaoDe(await renovacao(vencedor.refreshToken));
+  });
+
   test('refresh expirado (30 dias) é SESSAO_INVALIDA', async () => {
     const { pool, relogio, login, renovacao } = await montar();
     const u = await criarUsuarioDeTeste(pool);

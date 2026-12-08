@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { BindParameters } from 'oracledb';
 import type { Pool } from '../../../src/infra/oracle/pool';
 import { ConsultarRedefinicao } from '../../../src/modules/identity/application/consultar-redefinicao';
+import type { DepsIdentity } from '../../../src/modules/identity/application/deps';
 import { Entrar } from '../../../src/modules/identity/application/entrar';
 import { RedefinirSenha } from '../../../src/modules/identity/application/redefinir-senha';
 import { RenovarSessao } from '../../../src/modules/identity/application/renovar-sessao';
@@ -46,11 +47,11 @@ function codigo(r: Result<unknown> | Result<Desfecho<unknown>>): string | null {
   return v && typeof v === 'object' && 'tipo' in v && v.tipo === 'RECUSADO' ? v.erro.code : null;
 }
 
-async function montar(opcoes: { mail?: MailSender } = {}) {
+async function montar(opcoes: { mail?: MailSender; log?: DepsIdentity<unknown>['log'] } = {}) {
   const { pool } = await obterOracleDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
   const mail = new MailFalso();
-  const deps = montarDepsDeTeste(pool, relogio, { mail: opcoes.mail ?? mail });
+  const deps = montarDepsDeTeste(pool, relogio, { ...opcoes, mail: opcoes.mail ?? mail });
   const entrar = casoDeUso(Entrar, pool, deps);
   const renovar = casoDeUso(RenovarSessao, pool, deps);
   const login = (email: string, senha: string) =>
@@ -102,7 +103,7 @@ describe('Recuperação de senha (HU-02)', () => {
     expect(mail.enviados).toHaveLength(1);
   });
 
-  test('HU-02 #1: nova solicitação invalida o link anterior; falha no envio não desfaz o token', async () => {
+  test('HU-02 #1: nova solicitação invalida o link anterior', async () => {
     const { pool, mail, solicitar, consultarLink } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     await solicitar.rodar({ email: u.email }, ctxAnonimo());
@@ -111,22 +112,70 @@ describe('Recuperação de senha (HU-02)', () => {
     const segundo = tokenDoLink(linkDoUltimoEmail(mail));
     expect(codigo(await consultarLink.rodar({ token: primeiro }, ctxAnonimo()))).toBe('LINK_INVALIDO');
     expect((await consultarLink.rodar({ token: segundo }, ctxAnonimo())).ok).toBe(true);
+  });
 
-    const quebrado: MailSender = {
+  test('HU-02 #1: o e-mail sai só depois do commit, com o token já visível', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const u = await criarUsuarioDeTeste(pool);
+    let pendentesNoEnvio: Promise<number> | undefined;
+    const espiao: MailSender = {
       disponivel: true,
       enviar: async () => {
-        throw new Error('SMTP fora do ar');
+        pendentesNoEnvio = consultar<{ N: number }>(
+          pool,
+          'SELECT COUNT(*) AS n FROM reset_senha_token WHERE usuario_id = :id AND usado_em IS NULL',
+          { id: u.id },
+        ).then((l) => l[0]?.N ?? 0);
+        // Aguarda a consulta: se o envio ocorresse dentro da transação, ela veria 0.
+        await pendentesNoEnvio;
       },
     };
-    const comFalha = await montar({ mail: quebrado });
+    const { solicitar } = await montar({ mail: espiao });
+    expect((await solicitar.rodar({ email: u.email }, ctxAnonimo())).ok).toBe(true);
+    expect(await pendentesNoEnvio).toBe(1);
+  });
+
+  test('HU-02 #1: falha no envio não desfaz o token e é registrada sem token nem e-mail', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const u = await criarUsuarioDeTeste(pool);
+    let avisado: (v: [string, Record<string, unknown> | undefined]) => void = () => {};
+    const aviso = new Promise<[string, Record<string, unknown> | undefined]>((r) => {
+      avisado = r;
+    });
+    const quebrado: MailSender = {
+      disponivel: true,
+      enviar: async (m) => {
+        throw Object.assign(new Error(`SMTP recusou ${m.para}: ${m.texto}`), { code: 'EAUTH' });
+      },
+    };
+    const comFalha = await montar({
+      mail: quebrado,
+      log: { aviso: (mensagem, extra) => avisado([mensagem, extra]) },
+    });
     const r = await comFalha.solicitar.rodar({ email: u.email }, ctxAnonimo());
     expect(r.ok).toBe(true);
+    const [mensagem, extra] = await aviso;
+    expect(extra).toEqual({ usuarioId: u.id, erro: 'Error', codigo: 'EAUTH' });
+    const registrado = JSON.stringify([mensagem, extra]);
+    expect(registrado).not.toContain(u.email);
+    expect(registrado).not.toContain('redefinir-senha');
     const [pendentes] = await consultar<{ N: number }>(
       pool,
       'SELECT COUNT(*) AS n FROM reset_senha_token WHERE usuario_id = :id AND usado_em IS NULL',
       { id: u.id },
     );
     expect(pendentes?.N).toBe(1);
+  });
+
+  test('HU-02 #1: a resposta não espera o envio do e-mail', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const u = await criarUsuarioDeTeste(pool);
+    const travado: MailSender = { disponivel: true, enviar: () => new Promise<void>(() => {}) };
+    const { solicitar } = await montar({ mail: travado });
+    expect(await solicitar.rodar({ email: u.email }, ctxAnonimo())).toEqual({
+      ok: true,
+      valor: { usuarioId: u.id },
+    });
   });
 
   test('HU-02 #1: usuário BLOQUEADO não recebe link', async () => {

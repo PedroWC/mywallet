@@ -1,7 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Auditor, EventoAuditoria } from '../../../application/auditoria';
 import { BaseUseCase, type UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { ContextoExecucao } from '../../../application/contexto';
-import type { Relogio } from '../../../shared-kernel';
+import type { Relogio, Result } from '../../../shared-kernel';
 import type { EmissorDeAccessToken, GeradorDeTokens, HasherDeSenha, MailSender } from '../domain/portas';
 import type { RepositoriosIdentity } from '../domain/repositorios';
 
@@ -13,12 +14,28 @@ export interface DepsIdentity<Cx> {
   jwt: EmissorDeAccessToken;
   mail: MailSender;
   appUrl: string;
+  /** Avisos operacionais (a composição passa o pino). Nunca recebe link, token ou e-mail. */
+  log?: { aviso(mensagem: string, extra?: Record<string, unknown>): void };
 }
+
+/** Rótulo do aviso registrado se um efeito pós-commit falhar; `extra` sem dados sensíveis. */
+export interface RotuloDeEfeito {
+  mensagem: string;
+  extra?: Record<string, unknown>;
+}
+
+type EfeitoPendente = { efeito: () => Promise<void>; rotulo: RotuloDeEfeito };
+
+/** Fila por execução de `rodar` (isolada entre chamadas concorrentes da mesma instância). */
+const filaDeEfeitos = new AsyncLocalStorage<EfeitoPendente[]>();
 
 /**
  * Base dos casos de uso de identity: guarda as dependências e permite auditar dentro da
  * transação quando o evento depende do caminho percorrido (vários eventos, ator ≠ contexto,
  * desfecho RECUSADO que precisa de commit).
+ *
+ * Os casos de identity auditam só via `auditar()`; não sobrescreva `eventoDeAuditoria`.
+ * Efeitos externos (e-mail) entram por `aposCommit()` e só rodam depois do commit.
  */
 export abstract class CasoDeUsoIdentity<Entrada, Saida, Cx> extends BaseUseCase<Entrada, Saida, Cx> {
   constructor(
@@ -33,5 +50,38 @@ export abstract class CasoDeUsoIdentity<Entrada, Saida, Cx> extends BaseUseCase<
   protected async auditar(cx: Cx, ctx: ContextoExecucao, evento: EventoAuditoria): Promise<void> {
     const ip = evento.ip ?? ctx.ip;
     await this.auditorDe(cx).registrar({ ...evento, ...(ip === undefined ? {} : { ip }) });
+  }
+
+  /**
+   * Agenda um efeito para depois do commit. Só roda se a UoW terminar `ok`; não é aguardado
+   * (a resposta não espera o SMTP) e uma falha vira `log.aviso` com o rótulo dado.
+   */
+  protected aposCommit(efeito: () => Promise<void>, rotulo: RotuloDeEfeito): void {
+    const fila = filaDeEfeitos.getStore();
+    if (!fila) throw new Error('aposCommit chamado fora de rodar().');
+    fila.push({ efeito, rotulo });
+  }
+
+  override async rodar(entrada: Entrada, ctx: ContextoExecucao): Promise<Result<Saida>> {
+    const fila: EfeitoPendente[] = [];
+    const resultado = await filaDeEfeitos.run(fila, () => super.rodar(entrada, ctx));
+    if (resultado.ok) for (const pendente of fila) this.disparar(pendente);
+    return resultado;
+  }
+
+  private disparar({ efeito, rotulo }: EfeitoPendente): void {
+    const registrar = (erro: unknown) => {
+      const codigo = (erro as { code?: unknown } | null)?.code;
+      this.deps.log?.aviso(rotulo.mensagem, {
+        ...rotulo.extra,
+        erro: erro instanceof Error ? erro.name : typeof erro,
+        ...(typeof codigo === 'string' || typeof codigo === 'number' ? { codigo } : {}),
+      });
+    };
+    try {
+      efeito().catch(registrar);
+    } catch (erro) {
+      registrar(erro);
+    }
   }
 }

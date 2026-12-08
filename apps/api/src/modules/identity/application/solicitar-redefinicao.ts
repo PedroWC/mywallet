@@ -33,11 +33,13 @@ export class SolicitarRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, 
         expiraEm: new Date(agora.getTime() + VALIDADE_REDEFINICAO_MS),
       });
       const msg = emailRedefinicao(`${this.deps.appUrl}/redefinir-senha/${token.claro}`);
-      try {
-        await this.deps.mail.enviar({ para: usuario.email, ...msg });
-      } catch {
-        // Falha de envio não desfaz o token; o admin pode gerar o link manualmente (HU-03).
-      }
+      const para = usuario.email;
+      // Depois do commit e sem esperar o SMTP: a resposta não denuncia pelo tempo de envio.
+      // Se o envio falhar o token fica; o admin pode gerar o link manualmente (HU-03).
+      this.aposCommit(() => this.deps.mail.enviar({ para, ...msg }), {
+        mensagem: 'Falha ao enviar o e-mail de redefinição de senha',
+        extra: { usuarioId: usuario.id },
+      });
     }
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.AUTH_REDEFINICAO_SOLICITADA,

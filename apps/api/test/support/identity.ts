@@ -28,9 +28,10 @@ export class MailFalso implements MailSender {
 export function montarDepsDeTeste(
   _pool: Pool,
   relogio: Relogio,
-  opcoes: { mail?: MailSender } = {},
+  opcoes: { mail?: MailSender; log?: DepsIdentity<Conexao>['log'] } = {},
 ): DepsIdentity<Conexao> {
   return {
+    ...(opcoes.log ? { log: opcoes.log } : {}),
     repos: criarRepositoriosOracle,
     relogio,
     hasher: new HasherArgon2(),
