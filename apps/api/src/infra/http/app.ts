@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import type { Logger } from 'pino';
 import { ErroDeNegocio, naoEncontrado } from '../../shared-kernel';
 import { aplicarCabecalhosSeguranca } from './cabecalhos';
-import { responderErroInterno, responderProblema } from './problema';
+import { responderErroInterno, responderProblema, responderProblemaHttp } from './problema';
 import { requestId } from './request-id';
 import { rotasSaude } from './saude';
 
@@ -41,8 +42,16 @@ export function criarApp(deps: DepsApp): AppHono {
   app.notFound((c) => responderProblema(c, naoEncontrado()));
   app.onError((erro, c) => {
     const logger = c.get('logger') ?? deps.logger;
-    logger.error({ err: erro, request_id: c.get('requestId') }, 'erro nao tratado');
-    return erro instanceof ErroDeNegocio ? responderProblema(c, erro) : responderErroInterno(c);
+    if (erro instanceof ErroDeNegocio) {
+      logger.warn({ code: erro.code, tipo: erro.tipo }, 'erro de negocio');
+      return responderProblema(c, erro);
+    }
+    if (erro instanceof HTTPException && erro.status >= 400 && erro.status < 500) {
+      logger.warn({ status: erro.status }, 'requisicao rejeitada');
+      return responderProblemaHttp(c, erro.status);
+    }
+    logger.error({ err: erro }, 'erro nao tratado');
+    return responderErroInterno(c);
   });
   return app;
 }

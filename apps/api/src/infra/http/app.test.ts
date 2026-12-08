@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { zValidator } from '@hono/zod-validator';
+import { HTTPException } from 'hono/http-exception';
 import pino from 'pino';
 import { z } from 'zod';
 import { criarLogger } from '../logger';
@@ -93,5 +94,32 @@ describe('criarLogger', () => {
     const saida = linhas.join('');
     expect(saida).not.toContain('Bearer x');
     expect(saida).not.toContain('"y"');
+  });
+});
+
+describe('erros do Hono', () => {
+  test('JSON malformado → 400 ENTRADA_INVALIDA problem+json', async () => {
+    const a = app();
+    a.post('/v', zValidator('json', z.object({ valor: z.number() }), ganchoValidacao), (c) => c.json({}));
+    const res = await a.request('/v', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{x',
+    });
+    expect(res.status).toBe(400);
+    expect(res.headers.get('content-type')).toStartWith('application/problem+json');
+    const corpo = await res.json();
+    expect(corpo.code).toBe('ENTRADA_INVALIDA');
+    expect(corpo.detail).toBe('Dados inválidos.');
+  });
+
+  test('HTTPException 413 → CORPO_MUITO_GRANDE', async () => {
+    const a = app();
+    a.get('/g', () => {
+      throw new HTTPException(413);
+    });
+    const res = await a.request('/g');
+    expect(res.status).toBe(413);
+    expect((await res.json()).code).toBe('CORPO_MUITO_GRANDE');
   });
 });

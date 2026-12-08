@@ -33,6 +33,13 @@ export function responderProblema(c: Context, erro: ErroDeNegocio): Response {
   return montarProblema(c, STATUS_POR_TIPO[erro.tipo], erro.code, erro.mensagem, erro.detalhes);
 }
 
+export function responderProblemaHttp(c: Context, status: number): Response {
+  if (status === 400) return montarProblema(c, 400, 'ENTRADA_INVALIDA', 'Dados inválidos.');
+  if (status === 413)
+    return montarProblema(c, 413, 'CORPO_MUITO_GRANDE', 'Corpo da requisição muito grande.');
+  return montarProblema(c, status, 'REQUISICAO_INVALIDA', 'Requisição inválida.');
+}
+
 export function responderErroInterno(c: Context): Response {
   return montarProblema(c, 500, 'ERRO_INTERNO', 'Erro inesperado. Tente de novo.');
 }
