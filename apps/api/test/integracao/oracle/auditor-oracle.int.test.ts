@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { EventoAuditoria } from '../../../src/application/auditoria';
-import { BaseUseCase } from '../../../src/application/base-use-case';
+import { permitirAnonimo } from '../../../src/application/autorizacao';
+import { BaseUseCase, type EventoDeUseCase } from '../../../src/application/base-use-case';
 import type { ContextoExecucao } from '../../../src/application/contexto';
 import { AuditorOracle } from '../../../src/infra/oracle/auditor-oracle';
 import type { Conexao } from '../../../src/infra/oracle/conexao';
@@ -11,6 +11,9 @@ import { obterOracleDeTeste } from '../../support/oracle';
 const ctx: ContextoExecucao = { usuarioId: 1, papel: 'USER', requestId: 'r', ip: '127.0.0.1' };
 
 class Auditado extends BaseUseCase<{ acao: string; falharDepois: boolean }, void, Conexao> {
+  protected override autorizar(): Result<void> {
+    return permitirAnonimo();
+  }
   protected override async executar(
     e: { acao: string; falharDepois: boolean },
     _ctx: ContextoExecucao,
@@ -19,8 +22,8 @@ class Auditado extends BaseUseCase<{ acao: string; falharDepois: boolean }, void
     await cx.execute('INSERT INTO auditoria (acao) VALUES (:acao)', { acao: `DADO_${e.acao}` });
     return e.falharDepois ? falha(new ErroDeNegocio('REGRA', 'X', 'x')) : ok(undefined);
   }
-  protected override eventoDeAuditoria(e: { acao: string }): EventoAuditoria {
-    return { acao: e.acao, atorId: null, detalhe: { a: 1 } };
+  protected override eventoDeAuditoria(e: { acao: string }): EventoDeUseCase {
+    return { acao: e.acao, detalhe: { a: 1 } };
   }
 }
 

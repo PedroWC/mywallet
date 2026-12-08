@@ -1,4 +1,4 @@
-import { type ErroDeNegocio, ok, type Result } from '../shared-kernel';
+import type { ErroDeNegocio, Result } from '../shared-kernel';
 import type { Auditor, EventoAuditoria } from './auditoria';
 import type { ContextoExecucao } from './contexto';
 
@@ -6,15 +6,17 @@ export interface UnidadeDeTrabalho<Cx> {
   executar<T, E>(fn: (cx: Cx) => Promise<Result<T, E>>): Promise<Result<T, E>>;
 }
 
+/** Evento devolvido pelo caso de uso; `atorId` omitido vem de `ctx.usuarioId`. */
+export type EventoDeUseCase = Omit<EventoAuditoria, 'atorId'> & { readonly atorId?: number | null };
+
 export abstract class BaseUseCase<Entrada, Saida, Cx> {
   constructor(
     private readonly uow: UnidadeDeTrabalho<Cx>,
     private readonly criarAuditor: (cx: Cx) => Auditor,
   ) {}
 
-  protected autorizar(_entrada: Entrada, _ctx: ContextoExecucao): Result<void> {
-    return ok(undefined);
-  }
+  /** Sem padrão permissivo: cada caso de uso declara a política (ver autorizacao.ts). */
+  protected abstract autorizar(entrada: Entrada, ctx: ContextoExecucao): Result<void>;
 
   protected abstract executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<Saida>>;
 
@@ -22,7 +24,7 @@ export abstract class BaseUseCase<Entrada, Saida, Cx> {
     _entrada: Entrada,
     _saida: Saida,
     _ctx: ContextoExecucao,
-  ): EventoAuditoria | null {
+  ): EventoDeUseCase | null {
     return null;
   }
 
@@ -36,7 +38,12 @@ export abstract class BaseUseCase<Entrada, Saida, Cx> {
       const evento = this.eventoDeAuditoria(entrada, resultado.valor, ctx);
       if (evento) {
         const ip = evento.ip ?? ctx.ip;
-        await this.criarAuditor(cx).registrar(ip === undefined ? evento : { ...evento, ip });
+        const completo: EventoAuditoria = {
+          ...evento,
+          atorId: evento.atorId !== undefined ? evento.atorId : ctx.usuarioId,
+          ...(ip === undefined ? {} : { ip }),
+        };
+        await this.criarAuditor(cx).registrar(completo);
       }
       return resultado;
     });

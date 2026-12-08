@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { ErroDeNegocio, falha, ok, type Result } from '../shared-kernel';
 import type { Auditor, EventoAuditoria } from './auditoria';
-import { BaseUseCase } from './base-use-case';
+import { permitirAnonimo } from './autorizacao';
+import { BaseUseCase, type EventoDeUseCase } from './base-use-case';
 import type { ContextoExecucao } from './contexto';
 
 type Cx = { id: string };
@@ -28,7 +29,7 @@ function montar() {
 
 class Teste extends BaseUseCase<{ negar?: boolean; falhar?: boolean; semEvento?: boolean }, string, Cx> {
   protected override autorizar(entrada: { negar?: boolean }): Result<void> {
-    return entrada.negar ? falha(new ErroDeNegocio('PROIBIDO', 'NEGADO', 'não')) : ok(undefined);
+    return entrada.negar ? falha(new ErroDeNegocio('PROIBIDO', 'NEGADO', 'não')) : permitirAnonimo();
   }
   protected override async executar(entrada: { falhar?: boolean }): Promise<Result<string>> {
     return entrada.falhar ? falha(new ErroDeNegocio('REGRA', 'X', 'x')) : ok('feito');
@@ -36,8 +37,8 @@ class Teste extends BaseUseCase<{ negar?: boolean; falhar?: boolean; semEvento?:
   protected override eventoDeAuditoria(
     entrada: { semEvento?: boolean },
     saida: string,
-  ): EventoAuditoria | null {
-    return entrada.semEvento ? null : { acao: 'TESTE', atorId: 1, detalhe: { saida } };
+  ): EventoDeUseCase | null {
+    return entrada.semEvento ? null : { acao: 'TESTE', detalhe: { saida } };
   }
 }
 
@@ -57,6 +58,13 @@ describe('BaseUseCase', () => {
     expect(chamadas.eventos).toEqual([
       { acao: 'TESTE', atorId: 1, detalhe: { saida: 'feito' }, ip: '10.0.0.1' },
     ]);
+  });
+
+  test('atorId vem de ctx.usuarioId; contexto anônimo audita atorId null', async () => {
+    const { chamadas, uow, criarAuditor } = montar();
+    const anonimo: ContextoExecucao = { usuarioId: null, papel: null, requestId: 'r2' };
+    await new Teste(uow, criarAuditor).rodar({}, anonimo);
+    expect(chamadas.eventos).toEqual([{ acao: 'TESTE', atorId: null, detalhe: { saida: 'feito' } }]);
   });
 
   test('falha não audita e a UoW recebe o Result de falha', async () => {
