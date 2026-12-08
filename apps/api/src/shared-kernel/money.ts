@@ -59,15 +59,4 @@ export function paraDecimalOracle(c: Centavos): string {
   return `${c < 0 ? '-' : ''}${reais}.${cent}`;
 }
 
-const BRL = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/;
-
-/** Aceita "1.234,56", "R$ 12,5", "7". Rejeita vazio, letras e mais de 2 decimais. */
-export function parseValorBRL(texto: string): Centavos | null {
-  const limpo = texto.replace(/^\s*R\$\s*/, '').trim();
-  const m = BRL.exec(limpo);
-  if (!m?.[1]) return null;
-  const reais = m[1].replaceAll('.', '');
-  const cent = (m[2] ?? '').padEnd(2, '0');
-  const n = Number(reais) * 100 + Number(cent);
-  return Number.isSafeInteger(n) ? n : null;
-}
+export { parseValorBRL } from '@extrato/shared';

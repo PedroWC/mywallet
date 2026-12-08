@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { centavos, deDecimalOracle, paraDecimalOracle, parseValorBRL, somar } from './money';
+import { centavos, deDecimalOracle, paraDecimalOracle, somar } from './money';
 
 describe('centavos / somar', () => {
   test('centavos aceita inteiros seguros', () => {
@@ -62,22 +62,5 @@ describe('paraDecimalOracle', () => {
     expect(paraDecimalOracle(0)).toBe('0.00');
     expect(paraDecimalOracle(100)).toBe('1.00');
     expect(paraDecimalOracle(-123456)).toBe('-1234.56');
-  });
-});
-
-describe('parseValorBRL', () => {
-  test('aceita formatos válidos', () => {
-    expect(parseValorBRL('1.234,56')).toBe(123456);
-    expect(parseValorBRL('R$ 12,5')).toBe(1250);
-    expect(parseValorBRL('7')).toBe(700);
-    expect(parseValorBRL('  0,99 ')).toBe(99);
-  });
-  test('rejeita inválidos', () => {
-    expect(parseValorBRL('12,345')).toBeNull();
-    expect(parseValorBRL('abc')).toBeNull();
-    expect(parseValorBRL('')).toBeNull();
-    expect(parseValorBRL('R$')).toBeNull();
-    expect(parseValorBRL('1,2,3')).toBeNull();
-    expect(parseValorBRL('12a')).toBeNull();
   });
 });

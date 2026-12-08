@@ -1,3 +1,9 @@
+export * from './codigos';
+export * from './competencia';
+export * from './dinheiro';
 export * from './identity';
+export * from './ledger';
+export * from './registry';
+export * from './texto';
 
 export const VERSAO_CONTRATO = 1;

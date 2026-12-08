@@ -1,3 +1,5 @@
+import type { LancamentoDto } from '../ledger/dtos';
+
 export type Papel = 'ADMIN' | 'USER';
 export type StatusUsuario = 'ATIVO' | 'BLOQUEADO';
 export type StatusConvite = 'PENDENTE' | 'ACEITO' | 'EXPIRADO' | 'REVOGADO';
@@ -80,6 +82,7 @@ export interface ProblemaDto {
   request_id: string;
   erros?: { campo: string; mensagem: string }[];
   segundosRestantes?: number;
+  duplicados?: LancamentoDto[];
 }
 
 export interface RespostaGenericaDto {

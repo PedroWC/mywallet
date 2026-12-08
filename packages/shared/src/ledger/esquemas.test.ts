@@ -1,0 +1,49 @@
+import { describe, expect, test } from 'bun:test';
+import { filtroLancamentosSchema, lancamentoEntradaSchema } from './esquemas';
+
+const base = { valor: 4590, estabelecimento: ' Comper ', meioPagamentoId: 1, responsavelId: 2 };
+
+function mensagens(r: { success: boolean; error?: { issues: { message: string; path: PropertyKey[] }[] } }) {
+  return r.error?.issues ?? [];
+}
+
+describe('lancamentoEntradaSchema', () => {
+  test('padrões', () => {
+    const v = lancamentoEntradaSchema.parse(base);
+    expect(v.tipo).toBe('DESPESA');
+    expect(v.estabelecimento).toBe('Comper');
+    expect(v.categoriaId).toBeNull();
+    expect(v.observacao).toBeNull();
+    expect(v.competencia).toBeNull();
+    expect(v.confirmarDuplicidade).toBe(false);
+  });
+  test('valor inválido', () => {
+    const r = lancamentoEntradaSchema.safeParse({ ...base, valor: 0 });
+    expect(mensagens(r)[0]?.message).toBe('Informe um valor maior que zero.');
+    expect(lancamentoEntradaSchema.safeParse({ ...base, valor: 1.5 }).success).toBe(false);
+  });
+  test('RN-LAN: reserva só em despesa', () => {
+    const r = lancamentoEntradaSchema.safeParse({ ...base, tipo: 'RECEITA', pagoComReserva: true });
+    expect(mensagens(r).some((i) => i.path[0] === 'pagoComReserva')).toBe(true);
+  });
+  test('data inválida e observação vazia', () => {
+    const r = lancamentoEntradaSchema.safeParse({ ...base, data: '2026-02-30' });
+    expect(mensagens(r)[0]?.message).toBe('Data inválida.');
+    expect(lancamentoEntradaSchema.parse({ ...base, observacao: '  ' }).observacao).toBeNull();
+  });
+});
+
+describe('filtroLancamentosSchema', () => {
+  test('coerções e padrões', () => {
+    expect(filtroLancamentosSchema.parse({ conferido: 'false', meioId: '3' })).toEqual({
+      conferido: false,
+      meioId: 3,
+      pagina: 1,
+      tamanho: 50,
+    });
+  });
+  test('rejeições', () => {
+    expect(filtroLancamentosSchema.safeParse({ categoriaId: '1', semCategoria: 'true' }).success).toBe(false);
+    expect(filtroLancamentosSchema.safeParse({ tamanho: '101' }).success).toBe(false);
+  });
+});

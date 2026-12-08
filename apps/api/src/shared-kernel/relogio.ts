@@ -7,7 +7,7 @@ export interface Relogio {
   hoje(): DataCivil;
 }
 
-function dataNoFuso(instante: Date, fuso: string): DataCivil {
+export function dataNoFuso(instante: Date, fuso: string): DataCivil {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: fuso,
     year: 'numeric',

@@ -1,0 +1,103 @@
+import { z } from 'zod';
+import { ehDataCivil } from '../competencia';
+import { VALOR_MAXIMO_CENTAVOS } from '../dinheiro';
+
+export const tipoLancamentoSchema = z.enum(['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA']);
+
+export const dataCivilSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.')
+  .refine(ehDataCivil, 'Data inválida.');
+
+export const competenciaSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Competência inválida.');
+
+export const valorCentavosSchema = z
+  .number()
+  .int('Informe um valor válido.')
+  .min(1, 'Informe um valor maior que zero.')
+  .max(VALOR_MAXIMO_CENTAVOS, 'Valor muito alto.');
+
+export const idSchema = z.number().int().positive();
+
+const estabelecimentoSchema = z
+  .string()
+  .trim()
+  .min(1, 'Informe o estabelecimento.')
+  .max(200, 'O estabelecimento pode ter no máximo 200 caracteres.');
+
+const observacaoSchema = z
+  .string()
+  .trim()
+  .max(500, 'A observação pode ter no máximo 500 caracteres.')
+  .nullable()
+  .transform((v) => (v === '' ? null : v))
+  .default(null);
+
+const baseLancamento = z.object({
+  tipo: tipoLancamentoSchema.default('DESPESA'),
+  valor: valorCentavosSchema,
+  data: dataCivilSchema.optional(),
+  estabelecimento: estabelecimentoSchema,
+  observacao: observacaoSchema,
+  meioPagamentoId: idSchema,
+  responsavelId: idSchema,
+  categoriaId: idSchema.nullable().default(null),
+  pagoComReserva: z.boolean().default(false),
+  competencia: competenciaSchema.nullable().default(null),
+  confirmarDuplicidade: z.boolean().default(false),
+});
+
+function reservaSoDespesa(v: { pagoComReserva: boolean; tipo: string }, ctx: z.RefinementCtx): void {
+  if (v.pagoComReserva && v.tipo !== 'DESPESA') {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['pagoComReserva'],
+      message: 'Só despesas podem ser pagas com a reserva.',
+    });
+  }
+}
+
+export const lancamentoEntradaSchema = baseLancamento.superRefine(reservaSoDespesa);
+
+export const lancamentoAtualizacaoSchema = baseLancamento
+  .extend({
+    data: dataCivilSchema,
+    confirmarConferido: z.boolean().default(false),
+  })
+  .superRefine(reservaSoDespesa);
+
+const booleanoTexto = z.enum(['true', 'false']).transform((v) => v === 'true');
+
+export const filtroLancamentosSchema = z
+  .object({
+    competencia: competenciaSchema.optional(),
+    meioId: z.coerce.number().int().positive().optional(),
+    responsavelId: z.coerce.number().int().positive().optional(),
+    categoriaId: z.coerce.number().int().positive().optional(),
+    semCategoria: z.literal('true').optional(),
+    tipo: tipoLancamentoSchema.optional(),
+    texto: z.string().trim().max(100).optional(),
+    conferido: booleanoTexto.optional(),
+    pagina: z.coerce.number().int().min(1).default(1),
+    tamanho: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .superRefine((v, ctx) => {
+    if (v.categoriaId !== undefined && v.semCategoria) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['categoriaId'],
+        message: 'Use categoria ou "sem categoria", não os dois.',
+      });
+    }
+  });
+
+export const sugestoesQuerySchema = z.object({
+  prefixo: z.string().trim().min(2).max(100),
+});
+
+export const excluirLancamentoQuerySchema = z.object({
+  confirmarConferido: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+});
