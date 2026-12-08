@@ -10,6 +10,7 @@
   "dependencies": {
     "@extrato/shared": "workspace:*",
     "@hono/zod-validator": "0.9.1",
+    "exceljs": "4.4.0",
     "hono": "4.13.23",
     "jose": "6.3.0",
     "nodemailer": "10.6.4",

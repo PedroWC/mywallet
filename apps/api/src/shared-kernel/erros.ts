@@ -6,7 +6,8 @@ export type TipoErro =
   | 'CONFLITO'
   | 'REGRA'
   | 'BLOQUEADO'
-  | 'LIMITE';
+  | 'LIMITE'
+  | 'MUITO_GRANDE';
 
 export class ErroDeNegocio extends Error {
   override readonly name = 'ErroDeNegocio';

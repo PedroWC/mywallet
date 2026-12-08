@@ -13,6 +13,7 @@ export const STATUS_POR_TIPO: Record<TipoErro, number> = {
   REGRA: 422,
   BLOQUEADO: 423,
   LIMITE: 429,
+  MUITO_GRANDE: 413,
 };
 
 function montarProblema(c: Context, status: number, code: string, detail: string, extra?: object): Response {

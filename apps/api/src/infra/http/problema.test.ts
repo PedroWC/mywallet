@@ -25,4 +25,14 @@ describe('responderProblema', () => {
       x: 1,
     });
   });
+
+  test('MUITO_GRANDE vira 413 (RF-IMP)', async () => {
+    const a = new Hono();
+    a.get('/', (c) =>
+      responderProblema(c, new ErroDeNegocio('MUITO_GRANDE', 'PLANILHA_MUITO_GRANDE', 'Grande demais.')),
+    );
+    const res = await a.request('/');
+    expect(res.status).toBe(413);
+    expect(await res.json()).toMatchObject({ status: 413, code: 'PLANILHA_MUITO_GRANDE' });
+  });
 });
