@@ -42,7 +42,7 @@ function montar() {
   return { pedir };
 }
 
-async function repetir(n: number, fn: () => Promise<Response>): Promise<number[]> {
+async function repetir(n: number, fn: () => Response | Promise<Response>): Promise<number[]> {
   const status: number[] = [];
   for (let i = 0; i < n; i++) status.push((await fn()).status);
   return status;
