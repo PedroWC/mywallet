@@ -1,4 +1,5 @@
 import type { GrupoOrcamento, TipoMeio } from '../domain';
+import type { Preferencias } from '../domain/parametros';
 import type { RepositoriosRegistry } from '../domain/repositorios';
 
 /** Erro reexportado para o `ledger` não depender do domínio do `registry`. */
@@ -17,6 +18,10 @@ export interface ConsultaCadastros {
   categoria(
     id: number,
   ): Promise<{ id: number; nome: string; grupoOrcamento: GrupoOrcamento | null; ativo: boolean } | null>;
+  categorias(): Promise<
+    { id: number; nome: string; grupoOrcamento: GrupoOrcamento | null; ativo: boolean }[]
+  >;
+  preferencias(): Promise<Preferencias>;
   titular(): Promise<{ id: number; nome: string } | null>;
   primeiroMeioAtivo(): Promise<number | null>;
   fuso(): Promise<string>;
@@ -35,6 +40,18 @@ export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCad
     async categoria(id) {
       const c = await repos.categorias.buscar(id);
       return c && { id: c.id, nome: c.nome, grupoOrcamento: c.grupoOrcamento, ativo: c.ativo };
+    },
+    /** Todas as categorias, inclusive inativas. */
+    async categorias() {
+      return (await repos.categorias.listar({ incluirInativos: true })).map((c) => ({
+        id: c.id,
+        nome: c.nome,
+        grupoOrcamento: c.grupoOrcamento,
+        ativo: c.ativo,
+      }));
+    },
+    async preferencias() {
+      return repos.parametros.obter();
     },
     async titular() {
       const t = await repos.responsaveis.titular();

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
 import { AlterarAtivoCategoria } from '../../../src/modules/registry/application/alterar-ativo-categoria';
+import { AtualizarPreferencias } from '../../../src/modules/registry/application/atualizar-preferencias';
 import { AtualizarMeio } from '../../../src/modules/registry/application/atualizar-meio';
 import { ExcluirResponsavel } from '../../../src/modules/registry/application/excluir-responsavel';
 import type { Categoria } from '../../../src/modules/registry/domain/categoria';
@@ -59,5 +60,81 @@ describe('Casos de uso do registry: isolamento (RN-ISO-03)', () => {
     expect(depois.valor.meio?.nome).toBe(meio.nome);
     expect(depois.valor.cat?.ativo).toBe(true);
     expect(depois.valor.resp).not.toBeNull();
+  });
+});
+
+describe('Preferências e migração 005', () => {
+  test('RN-ORC-03: caso de uso recusa soma diferente de 100 com PERCENTUAIS_INVALIDOS', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const uow = new UnitOfWorkOracle(pool);
+    const { a } = await criarDoisUsuarios(pool);
+    await uow.executar(async (cx) => ok(await new OnboardingOracle().garantir(cx, a.id, a.nome)));
+    const deps = { repos: criarRepositoriosRegistry };
+    const base = {
+      toleranciaDias: 2,
+      fuso: 'America/Campo_Grande',
+      modoOrcamento: true,
+      incluirTerceirosNoSaldo: false,
+      usarLlm: false,
+    };
+    const r = await new AtualizarPreferencias(uow, deps).rodar(
+      { preferencias: { ...base, pctNecessidades: 50, pctDesejos: 30, pctPoupanca: 30 } },
+      ctxDe(a),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.erro.code).toBe('PERCENTUAIS_INVALIDOS');
+      expect(r.erro.detalhes?.erros).toEqual([{ campo: 'pctNecessidades', mensagem: 'Os percentuais precisam somar 100.' }]);
+    }
+    // Ausentes mantêm o gravado.
+    const ok1 = await new AtualizarPreferencias(uow, deps).rodar(
+      { preferencias: { ...base, pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 } },
+      ctxDe(a),
+    );
+    expect(ok1.ok).toBe(true);
+    const ok2 = await new AtualizarPreferencias(uow, deps).rodar({ preferencias: base }, ctxDe(a));
+    expect(ok2.ok && [ok2.valor.pctNecessidades, ok2.valor.pctDesejos, ok2.valor.pctPoupanca]).toEqual([60, 30, 10]);
+  });
+
+  test('HU-17 #6 / RN-ORC-07: desligar e religar modoOrcamento não altera grupoOrcamento', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const uow = new UnitOfWorkOracle(pool);
+    const { a } = await criarDoisUsuarios(pool);
+    await uow.executar(async (cx) => ok(await new OnboardingOracle().garantir(cx, a.id, a.nome)));
+    const deps = { repos: criarRepositoriosRegistry };
+    const grupos = () =>
+      uow.executar(async (cx) =>
+        ok(
+          (await criarRepositoriosRegistry(cx, a.id).categorias.listar({ incluirInativos: true })).map(
+            (c) => [c.id, c.grupoOrcamento] as const,
+          ),
+        ),
+      );
+    const antes = await grupos();
+    const base = { toleranciaDias: 2, fuso: 'America/Campo_Grande', incluirTerceirosNoSaldo: false, usarLlm: false };
+    for (const modoOrcamento of [true, false, true]) {
+      const r = await new AtualizarPreferencias(uow, deps).rodar({ preferencias: { ...base, modoOrcamento } }, ctxDe(a));
+      expect(r.ok).toBe(true);
+    }
+    expect(await grupos()).toEqual(antes);
+  });
+
+  test('migração 005: descrição de 120 caracteres acentuados cabe em recorrencia (sem ORA-12899)', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const uow = new UnitOfWorkOracle(pool);
+    const { a } = await criarDoisUsuarios(pool);
+    await uow.executar(async (cx) => ok(await new OnboardingOracle().garantir(cx, a.id, a.nome)));
+    await uow.executar(async (cx) => {
+      const r = criarRepositoriosRegistry(cx, a.id);
+      const meio = (await r.meios.listar({ incluirInativos: true }))[0];
+      const resp = (await r.responsaveis.listar({ incluirInativos: true }))[0];
+      await cx.execute(
+        `INSERT INTO recorrencia (usuario_id, descricao, estabelecimento, valor_padrao, dia_mes,
+           meio_pagamento_id, responsavel_id, inicio_competencia)
+         VALUES (:u, :d, :e, 10, 5, :m, :r, DATE '2026-01-01')`,
+        { u: a.id, d: 'á'.repeat(120), e: 'é'.repeat(200), m: meio?.id, r: resp?.id },
+      );
+      return ok(undefined);
+    });
   });
 });

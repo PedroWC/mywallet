@@ -174,6 +174,9 @@ describe('HTTP de cadastros (Fase 2)', () => {
       modoOrcamento: false,
       incluirTerceirosNoSaldo: false,
       usarLlm: false,
+      pctNecessidades: 50,
+      pctDesejos: 30,
+      pctPoupanca: 20,
     });
     const novo = {
       toleranciaDias: 3,
@@ -183,7 +186,24 @@ describe('HTTP de cadastros (Fase 2)', () => {
       usarLlm: false,
     };
     expect((await pedir('PUT', '/preferencias', novo)).status).toBe(200);
-    expect(await (await pedir('GET', '/preferencias')).json()).toEqual(novo);
+    // Percentuais ausentes mantêm o gravado (50/30/20).
+    expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
+      ...novo,
+      pctNecessidades: 50,
+      pctDesejos: 30,
+      pctPoupanca: 20,
+    });
+    const pcts = { pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 };
+    expect((await pedir('PUT', '/preferencias', { ...novo, ...pcts })).status).toBe(200);
+    expect(await (await pedir('GET', '/preferencias')).json()).toEqual({ ...novo, ...pcts });
+    // Ausentes depois de gravar 60/30/10: mantém 60/30/10.
+    expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: 4 })).status).toBe(200);
+    expect(await (await pedir('GET', '/preferencias')).json()).toEqual({ ...novo, ...pcts, toleranciaDias: 4 });
+    const soma = await pedir('PUT', '/preferencias', { ...novo, pctNecessidades: 50, pctDesejos: 30, pctPoupanca: 30 });
+    expect(soma.status).toBe(400);
+    const corpoSoma = await soma.json();
+    expect(corpoSoma.code).toBe('ENTRADA_INVALIDA');
+    expect(JSON.stringify(corpoSoma)).toContain('Os percentuais precisam somar 100.');
     for (const limite of [0, 10]) {
       expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: limite })).status).toBe(200);
     }

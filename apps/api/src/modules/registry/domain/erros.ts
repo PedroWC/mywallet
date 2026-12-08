@@ -39,3 +39,8 @@ export const fusoInvalido = () =>
   new ErroDeNegocio('VALIDACAO', 'FUSO_INVALIDO', 'Fuso horário inválido.', {
     erros: [{ campo: 'fuso', mensagem: 'Fuso horário inválido.' }],
   });
+
+export const percentuaisInvalidos = () =>
+  new ErroDeNegocio('VALIDACAO', 'PERCENTUAIS_INVALIDOS', 'Os percentuais precisam somar 100.', {
+    erros: [{ campo: 'pctNecessidades', mensagem: 'Os percentuais precisam somar 100.' }],
+  });

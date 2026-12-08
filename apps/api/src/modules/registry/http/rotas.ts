@@ -16,7 +16,7 @@ import { contextoDaRequisicao, responderResultado } from '../../identity/http/co
 import type { DadosCategoria, DadosMeio, DadosResponsavel } from '../domain';
 import type { Categoria } from '../domain/categoria';
 import type { MeioPagamento } from '../domain/meio-pagamento';
-import type { Preferencias } from '../domain/parametros';
+import type { EntradaPreferencias, Preferencias } from '../domain/parametros';
 import type { Responsavel } from '../domain/responsavel';
 import { paraCategoriaDto, paraMeioDto, paraPreferenciasDto, paraResponsavelDto } from './mapeadores';
 
@@ -36,7 +36,7 @@ export type DepsRotasRegistry = {
   responsaveis: CasosRecurso<Pick<DadosResponsavel, 'nome'>, Responsavel>;
   categorias: CasosRecurso<DadosCategoria, Categoria>;
   consultarPreferencias: Caso<Record<string, never>, Preferencias>;
-  atualizarPreferencias: Caso<{ preferencias: Preferencias }, Preferencias>;
+  atualizarPreferencias: Caso<{ preferencias: EntradaPreferencias }, Preferencias>;
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */

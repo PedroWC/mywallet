@@ -35,8 +35,7 @@ export const paraPreferenciasDto = (p: Preferencias): PreferenciasDto => ({
   modoOrcamento: p.modoOrcamento,
   incluirTerceirosNoSaldo: p.incluirTerceirosNoSaldo,
   usarLlm: p.usarLlm,
-  // Provisório até a task de percentuais (persistência): padrão 50/30/20.
-  pctNecessidades: 50,
-  pctDesejos: 30,
-  pctPoupanca: 20,
+  pctNecessidades: p.pctNecessidades,
+  pctDesejos: p.pctDesejos,
+  pctPoupanca: p.pctPoupanca,
 });

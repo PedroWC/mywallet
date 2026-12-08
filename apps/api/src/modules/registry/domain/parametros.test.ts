@@ -7,6 +7,9 @@ const base: Preferencias = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: false,
   usarLlm: false,
+  pctNecessidades: 50,
+  pctDesejos: 30,
+  pctPoupanca: 20,
 };
 
 describe('validarPreferencias', () => {
@@ -19,5 +22,13 @@ describe('validarPreferencias', () => {
   test('fuso inválido', () => {
     const r = validarPreferencias({ ...base, fuso: 'Marte/Olimpo' });
     expect(!r.ok && r.erro.code).toBe('FUSO_INVALIDO');
+  });
+  test('RN-ORC-03 / HU-17 #5: soma diferente de 100 falha', () => {
+    const r = validarPreferencias({ ...base, pctNecessidades: 50, pctDesejos: 30, pctPoupanca: 30 });
+    expect(!r.ok && r.erro.code).toBe('PERCENTUAIS_INVALIDOS');
+    expect(!r.ok && r.erro.mensagem).toBe('Os percentuais precisam somar 100.');
+  });
+  test('RN-ORC-03: 60/30/10 passa', () => {
+    expect(validarPreferencias({ ...base, pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 }).ok).toBe(true);
   });
 });

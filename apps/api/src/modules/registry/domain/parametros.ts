@@ -1,5 +1,5 @@
 import { ErroDeNegocio, falha, ok, type Result } from '../../../shared-kernel';
-import { fusoInvalido } from './erros';
+import { fusoInvalido, percentuaisInvalidos } from './erros';
 
 export interface Preferencias {
   toleranciaDias: number;
@@ -7,7 +7,15 @@ export interface Preferencias {
   modoOrcamento: boolean;
   incluirTerceirosNoSaldo: boolean;
   usarLlm: boolean;
+  /** Percentuais 50/30/20 (RN-ORC-03): inteiros que somam 100. */
+  pctNecessidades: number;
+  pctDesejos: number;
+  pctPoupanca: number;
 }
+
+/** Entrada de atualização: percentuais ausentes mantêm o gravado. */
+export type EntradaPreferencias = Omit<Preferencias, 'pctNecessidades' | 'pctDesejos' | 'pctPoupanca'> &
+  Partial<Pick<Preferencias, 'pctNecessidades' | 'pctDesejos' | 'pctPoupanca'>>;
 
 export function ehFusoValido(f: string): boolean {
   if (f.length < 1 || f.length > 40) return false;
@@ -29,5 +37,6 @@ export function validarPreferencias(p: Preferencias): Result<Preferencias> {
     );
   }
   if (!ehFusoValido(p.fuso)) return falha(fusoInvalido());
+  if (p.pctNecessidades + p.pctDesejos + p.pctPoupanca !== 100) return falha(percentuaisInvalidos());
   return ok({ ...p });
 }

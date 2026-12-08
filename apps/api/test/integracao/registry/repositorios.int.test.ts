@@ -229,6 +229,9 @@ describe('repositórios do registry', () => {
         modoOrcamento: false,
         incluirTerceirosNoSaldo: false,
         usarLlm: false,
+        pctNecessidades: 50,
+        pctDesejos: 30,
+        pctPoupanca: 20,
       });
       const novo = {
         toleranciaDias: 5,
@@ -236,6 +239,9 @@ describe('repositórios do registry', () => {
         modoOrcamento: true,
         incluirTerceirosNoSaldo: true,
         usarLlm: true,
+        pctNecessidades: 60,
+        pctDesejos: 30,
+        pctPoupanca: 10,
       };
       await rep.salvar(novo);
       await cx.commit();
