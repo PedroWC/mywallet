@@ -10,7 +10,7 @@
     "format": "biome format --write .",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun test apps/api/src packages/shared/src",
-    "test:int": "bun test --timeout 300000 apps/api/test/integracao",
+    "test:int": "bun test --config=bunfig.int.toml --timeout 300000 apps/api/test/integracao",
     "db:migrate": "bun apps/api/src/infra/oracle/cli-migrar.ts",
     "dev": "bun run --filter '*' dev"
   },

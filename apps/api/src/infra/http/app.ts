@@ -1,0 +1,48 @@
+import { Hono } from 'hono';
+import type { Logger } from 'pino';
+import { ErroDeNegocio, naoEncontrado } from '../../shared-kernel';
+import { aplicarCabecalhosSeguranca } from './cabecalhos';
+import { responderErroInterno, responderProblema } from './problema';
+import { requestId } from './request-id';
+import { rotasSaude } from './saude';
+
+export type VariaveisApp = { requestId: string; logger: Logger };
+export type AppHono = Hono<{ Variables: VariaveisApp }>;
+export type RotasV1 = AppHono;
+
+export type DepsApp = { logger: Logger; prontidao: () => Promise<boolean> };
+
+export function criarApp(deps: DepsApp): AppHono {
+  const app: AppHono = new Hono<{ Variables: VariaveisApp }>();
+
+  app.use(requestId());
+  app.use(aplicarCabecalhosSeguranca());
+  app.use(async (c, next) => {
+    const inicio = performance.now();
+    const filho = deps.logger.child({ request_id: c.get('requestId') });
+    c.set('logger', filho);
+    await next();
+    filho.info(
+      {
+        metodo: c.req.method,
+        rota: c.req.routePath,
+        status: c.res.status,
+        duracao_ms: Math.round(performance.now() - inicio),
+      },
+      'requisicao',
+    );
+  });
+
+  app.route('/', rotasSaude(deps.prontidao) as unknown as AppHono);
+
+  const v1: RotasV1 = new Hono<{ Variables: VariaveisApp }>();
+  app.route('/api/v1', v1);
+
+  app.notFound((c) => responderProblema(c, naoEncontrado()));
+  app.onError((erro, c) => {
+    const logger = c.get('logger') ?? deps.logger;
+    logger.error({ err: erro, request_id: c.get('requestId') }, 'erro nao tratado');
+    return erro instanceof ErroDeNegocio ? responderProblema(c, erro) : responderErroInterno(c);
+  });
+  return app;
+}
