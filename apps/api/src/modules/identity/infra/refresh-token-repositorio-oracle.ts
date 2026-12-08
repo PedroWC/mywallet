@@ -1,0 +1,88 @@
+import type { Conexao } from '../../../infra/oracle/conexao';
+import type { RefreshToken, RepositorioRefreshTokens } from '../domain/repositorios';
+
+type Linha = {
+  ID: number;
+  USUARIO_ID: number;
+  FAMILIA_ID: string;
+  TOKEN_HASH: string;
+  EXPIRA_EM: Date;
+  USADO_EM: Date | null;
+  REVOGADO_EM: Date | null;
+};
+
+export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
+  constructor(private readonly cx: Conexao) {}
+
+  async criar(d: {
+    usuarioId: number;
+    familiaId: string;
+    tokenHash: string;
+    expiraEm: Date;
+    userAgent: string | null;
+    ip: string | null;
+  }): Promise<void> {
+    await this.cx.execute(
+      `INSERT INTO refresh_token (usuario_id, familia_id, token_hash, expira_em, user_agent, ip)
+       VALUES (:usuarioId, :familiaId, :tokenHash, :expiraEm, :userAgent, :ip)`,
+      {
+        usuarioId: d.usuarioId,
+        familiaId: d.familiaId,
+        tokenHash: d.tokenHash,
+        expiraEm: d.expiraEm,
+        userAgent: d.userAgent?.slice(0, 300) ?? null,
+        ip: d.ip,
+      },
+    );
+  }
+
+  async buscarPorHash(hash: string): Promise<RefreshToken | null> {
+    const r = await this.cx.execute<Linha>(
+      `SELECT id, usuario_id, familia_id, token_hash, expira_em, usado_em, revogado_em
+       FROM refresh_token WHERE token_hash = :hash`,
+      { hash },
+    );
+    const l = r.rows?.[0];
+    if (!l) return null;
+    return {
+      id: l.ID,
+      usuarioId: l.USUARIO_ID,
+      familiaId: l.FAMILIA_ID,
+      tokenHash: l.TOKEN_HASH,
+      expiraEm: l.EXPIRA_EM,
+      usadoEm: l.USADO_EM,
+      revogadoEm: l.REVOGADO_EM,
+    };
+  }
+
+  async consumir(id: number, agora: Date): Promise<boolean> {
+    const r = await this.cx.execute(
+      `UPDATE refresh_token SET usado_em = :agora
+       WHERE id = :id AND usado_em IS NULL AND revogado_em IS NULL`,
+      { agora, id },
+    );
+    return (r.rowsAffected ?? 0) > 0;
+  }
+
+  async revogarFamilia(familiaId: string, agora: Date): Promise<number> {
+    const r = await this.cx.execute(
+      'UPDATE refresh_token SET revogado_em = :agora WHERE familia_id = :familiaId AND revogado_em IS NULL',
+      { agora, familiaId },
+    );
+    return r.rowsAffected ?? 0;
+  }
+
+  async revogarTodasDoUsuario(
+    usuarioId: number,
+    agora: Date,
+    exceto?: { familiaId: string },
+  ): Promise<number> {
+    const r = await this.cx.execute(
+      `UPDATE refresh_token SET revogado_em = :agora
+       WHERE usuario_id = :usuarioId AND revogado_em IS NULL
+         AND (:exceto IS NULL OR familia_id <> :exceto)`,
+      { agora, usuarioId, exceto: exceto?.familiaId ?? null },
+    );
+    return r.rowsAffected ?? 0;
+  }
+}
