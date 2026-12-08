@@ -10,6 +10,9 @@ export function PaginaMais() {
       <h1 className="text-xl font-semibold">{textos.paginas.mais}</h1>
       <ul className="mt-4 space-y-2">
         <li>
+          <Link to="/mais/cadastros">{textos.cadastros.titulo}</Link>
+        </li>
+        <li>
           <Link to="/mais/configuracoes">{textos.paginas.configuracoes}</Link>
         </li>
         {admin && (

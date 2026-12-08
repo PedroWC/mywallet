@@ -26,6 +26,10 @@ const PaginaAuditoria = lazy(() =>
   import('../features/admin/PaginaAuditoria').then((m) => ({ default: m.PaginaAuditoria })),
 );
 
+const PaginaCadastros = lazy(() =>
+  import('../features/cadastros/PaginaCadastros').then((m) => ({ default: m.PaginaCadastros })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -67,6 +71,14 @@ export function Rotas() {
         <Route path="lancamentos" element={<PaginaLancamentos />} />
         <Route path="faturas" element={<PaginaFaturas />} />
         <Route path="mais" element={<PaginaMais />} />
+        <Route
+          path="mais/cadastros"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaCadastros />
+            </Suspense>
+          }
+        />
         <Route path="mais/configuracoes" element={<PaginaConfiguracoes />} />
         <Route
           path="mais/admin"

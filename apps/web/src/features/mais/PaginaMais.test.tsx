@@ -17,4 +17,9 @@ describe('PaginaMais', () => {
     expect(screen.getByRole('link', { name: 'Admin' }).getAttribute('href')).toBe('/mais/admin');
     expect(screen.getByRole('link', { name: 'Configurações' })).toBeTruthy();
   });
+
+  test('mostra o link Cadastros', () => {
+    renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
+    expect(screen.getByRole('link', { name: 'Cadastros' }).getAttribute('href')).toBe('/mais/cadastros');
+  });
 });

@@ -1,7 +1,7 @@
 import { loginEntradaSchema, type SessaoDto } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
@@ -10,6 +10,7 @@ import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { formatarMmSs } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from './ProvedorSessao';
 
 type Saida = { email: string; senha: string };
@@ -19,30 +20,13 @@ export function PaginaEntrar() {
   const sessao = useControleSessao();
   const queryClient = useQueryClient();
   const [mensagem, setMensagem] = useState<string | null>(null);
-  const [limite, setLimite] = useState<number | null>(null);
-  const [agora, setAgora] = useState(() => Date.now());
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<Saida>({ resolver: zodResolver(loginEntradaSchema) });
 
-  // Contagem a partir de um instante-limite: não deriva se a aba ficar em segundo plano.
-  const restante = limite === null ? 0 : Math.max(0, Math.ceil((limite - agora) / 1000));
-  const bloqueado = restante > 0;
-
-  useEffect(() => {
-    if (limite === null) return;
-    const id = setInterval(() => {
-      const t = Date.now();
-      setAgora(t);
-      if (t >= limite) setLimite(null);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [limite]);
-
-  // O alerta é anunciado uma vez; o contador fica fora do anúncio.
-  const [antes = '', depois = ''] = textos.auth.bloqueioTemporario('\u0000').split('\u0000');
+  const { restante, bloqueado, iniciar, prefixo, sufixo } = useContagemRegressiva();
 
   async function enviar(dados: Saida) {
     setMensagem(null);
@@ -57,9 +41,7 @@ export function PaginaEntrar() {
       sessao.definir(s);
     } catch (e) {
       if (e instanceof ErroApi && e.status === 423) {
-        const t = Date.now();
-        setAgora(t);
-        setLimite(t + Math.max(1, Math.ceil(e.dados?.segundosRestantes ?? 1)) * 1000);
+        iniciar(e.dados?.segundosRestantes ?? 1);
       } else if (e instanceof ErroApi && e.status === 403 && e.code === 'CONTA_SUSPENSA') {
         setMensagem(textos.auth.contaSuspensa);
       } else if (e instanceof ErroApi && e.status === 429) {
@@ -78,9 +60,9 @@ export function PaginaEntrar() {
       <form noValidate onSubmit={handleSubmit(enviar)} className="mt-4 flex flex-col gap-4">
         {bloqueado ? (
           <Aviso tom="erro">
-            {antes}
+            {prefixo}
             <span aria-live="off">{formatarMmSs(restante)}</span>
-            {depois}
+            {sufixo}
           </Aviso>
         ) : (
           mensagem && <Aviso tom="erro">{mensagem}</Aviso>

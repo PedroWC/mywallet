@@ -7,9 +7,13 @@ import { useNavigate } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO } from '../../components/classes';
+import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
+import { formatarMmSs } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from '../auth/ProvedorSessao';
+import { SecaoPreferencias } from './SecaoPreferencias';
 
 type Saida = { senhaAtual: string; novaSenha: string; confirmacao: string };
 
@@ -20,6 +24,7 @@ export function PaginaConfiguracoes() {
   const navigate = useNavigate();
   const [trocada, setTrocada] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const { restante, bloqueado, iniciar, prefixo, sufixo } = useContagemRegressiva();
   const {
     register,
     handleSubmit,
@@ -39,7 +44,10 @@ export function PaginaConfiguracoes() {
       reset();
       setTrocada(true);
     } catch (e) {
-      if (!aplicarErrosDosCampos(e, setError, ['senhaAtual', 'novaSenha'])) setMensagem(mensagemDoErro(e));
+      if (e instanceof ErroApi && e.status === 423) {
+        iniciar(e.dados?.segundosRestantes ?? 1);
+      } else if (!aplicarErrosDosCampos(e, setError, ['senhaAtual', 'novaSenha']))
+        setMensagem(mensagemDoErro(e));
     }
   }
 
@@ -57,13 +65,22 @@ export function PaginaConfiguracoes() {
   return (
     <section className="flex flex-col gap-8">
       <h1 className="text-xl font-semibold">{textos.paginas.configuracoes}</h1>
+      <SecaoPreferencias />
       <section aria-labelledby="titulo-seguranca">
         <h2 id="titulo-seguranca" className="text-lg font-semibold">
           {textos.auth.seguranca}
         </h2>
         <form noValidate onSubmit={handleSubmit(trocar)} className="mt-4 flex max-w-sm flex-col gap-4">
           {trocada && <Aviso tom="sucesso">{textos.auth.senhaTrocada}</Aviso>}
-          {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
+          {bloqueado ? (
+            <Aviso tom="erro">
+              {prefixo}
+              <span aria-live="off">{formatarMmSs(restante)}</span>
+              {sufixo}
+            </Aviso>
+          ) : (
+            mensagem && <Aviso tom="erro">{mensagem}</Aviso>
+          )}
           <CampoTexto
             rotulo={textos.auth.senhaAtual}
             type="password"
@@ -85,7 +102,7 @@ export function PaginaConfiguracoes() {
             erro={errors.confirmacao?.message}
             {...register('confirmacao')}
           />
-          <button type="submit" className={BOTAO_PRIMARIO} disabled={isSubmitting}>
+          <button type="submit" className={BOTAO_PRIMARIO} disabled={bloqueado || isSubmitting}>
             {textos.auth.trocarSenha}
           </button>
         </form>
