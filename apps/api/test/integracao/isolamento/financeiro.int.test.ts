@@ -217,6 +217,46 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     }
   });
 
+  test('GET /mes/resumo: B e ADMIN C recebem o resumo vazio do próprio usuário, nada de A (RN-ISO-01)', async () => {
+    const { app, a, b, adminC } = await montar();
+    await pedirComo(app, a.token, lancamento(a, { data: '2026-12-05', competencia: '2026-12' }));
+    await pedirComo(
+      app,
+      a.token,
+      lancamento(a, {
+        tipo: 'RECEITA',
+        estabelecimento: 'Salário Isolamento',
+        data: '2026-12-05',
+        competencia: '2026-12',
+      }),
+    );
+    const fixo = RECURSOS_FINANCEIROS.find(
+      (r) => r.nome === 'recorrência',
+    ) as (typeof RECURSOS_FINANCEIROS)[number];
+    await fixo.criar(app, a.token);
+    const ler = { metodo: 'GET' as const, caminho: '/mes/resumo?competencia=2026-12' };
+    const deA = await json<Record<string, unknown>>(await pedirComo(app, a.token, ler));
+    expect(deA).toMatchObject({ receitas: 100, despesas: 100, fixosPendentes: 1, pendentesClassificacao: 2 });
+    for (const u of [b, adminC]) {
+      const r = await pedirComo(app, u.token, ler);
+      expect(r.status).toBe(200);
+      expect(await json(r)).toMatchObject({
+        receitas: 0,
+        despesas: 0,
+        fixos: 0,
+        variaveis: 0,
+        aportes: 0,
+        saldo: 0,
+        porMeio: [],
+        porResponsavel: [],
+        porCategoria: [],
+        aReceberTerceiros: 0,
+        fixosPendentes: 0,
+        pendentesClassificacao: 0,
+      });
+    }
+  });
+
   test('Idempotency-Key igual em A e B gera dois lançamentos, sem 409', async () => {
     const { app, a, b } = await montar();
     const chave = { 'Idempotency-Key': `chave-${crypto.randomUUID()}` };

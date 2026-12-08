@@ -1,0 +1,34 @@
+import type { Centavos, Competencia, DataCivil } from '../../../shared-kernel';
+
+export type GrupoOrcamento = 'NECESSIDADES' | 'DESEJOS' | 'POUPANCA_DIVIDAS';
+export const GRUPOS_ORCAMENTO: readonly GrupoOrcamento[] = ['NECESSIDADES', 'DESEJOS', 'POUPANCA_DIVIDAS'];
+
+export type TipoMeio = 'CREDITO' | 'DEBITO' | 'PIX' | 'DINHEIRO' | 'OUTRO';
+
+export type TotalPorMeio = { id: number; nome: string; tipo: TipoMeio; total: Centavos };
+export type TotalPorResponsavel = { id: number; nome: string; titular: boolean; total: Centavos };
+export type TotalPorCategoria = { id: number | null; nome: string | null; total: Centavos };
+
+/** Somas da competência lidas por SQL agregado (semântica em `infra/consulta-resumo-oracle.ts`). */
+export interface AgregadosDoMes {
+  receitas: Centavos;
+  despesasFixas: Centavos;
+  despesasVariaveis: Centavos;
+  estornos: Centavos;
+  variaveisAteHoje: Centavos;
+  estornosAteHoje: Centavos;
+  aportes: Centavos;
+  aReceberTerceiros: Centavos;
+  porMeio: TotalPorMeio[];
+  porResponsavel: TotalPorResponsavel[];
+  porCategoria: TotalPorCategoria[];
+  consumoPorGrupo: Record<GrupoOrcamento, Centavos>;
+  naoClassificado: Centavos;
+  fixosPendentes: number;
+  pendentesClassificacao: number;
+}
+
+/** Porta de leitura do `budget`, construída com `(cx, usuarioId)` (RN-ISO-01). */
+export interface ConsultaResumoMes {
+  agregar(c: Competencia, o: { hoje: DataCivil; incluirTerceiros: boolean }): Promise<AgregadosDoMes>;
+}
