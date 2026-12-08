@@ -16,6 +16,11 @@ export abstract class CasoDeUsoFinanceiro<Entrada, Saida, Cx> extends BaseUseCas
     return exigirAutenticado(ctx);
   }
 
+  /** Casos de uso financeiros não auditam (a auditoria cobre só conta/segurança, RN-USR-08). */
+  protected override eventoDeAuditoria(): null {
+    return null;
+  }
+
   protected abstract executarPara(entrada: Entrada, usuarioId: number, cx: Cx): Promise<Result<Saida>>;
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<Saida>> {

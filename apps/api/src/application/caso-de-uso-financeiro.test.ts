@@ -7,6 +7,9 @@ type Cx = { id: string };
 
 class Teste extends CasoDeUsoFinanceiro<null, number, Cx> {
   recebido: number | null = null;
+  eventoParaTeste(ctx: ContextoExecucao) {
+    return this.eventoDeAuditoria(null, 1, ctx);
+  }
   protected override async executarPara(_e: null, usuarioId: number): Promise<Result<number>> {
     this.recebido = usuarioId;
     return ok(usuarioId);
@@ -37,5 +40,6 @@ describe('CasoDeUsoFinanceiro', () => {
     const r = await caso.rodar(null, { usuarioId: 7, papel: 'ADMIN', requestId: 'r' });
     expect(r.ok && r.valor).toBe(7);
     expect(caso.recebido).toBe(7);
+    expect(caso.eventoParaTeste({ usuarioId: 7, papel: 'ADMIN', requestId: 'r' })).toBeNull();
   });
 });
