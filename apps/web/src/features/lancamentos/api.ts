@@ -6,13 +6,7 @@ import type {
   SugestaoEstabelecimentoDto,
   TipoLancamento,
 } from '@extrato/shared';
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApi } from '../auth/ProvedorSessao';
 
