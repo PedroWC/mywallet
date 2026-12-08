@@ -1,0 +1,554 @@
+import {
+  aplicarTeclaValor,
+  bufferDeCentavos,
+  competenciaDaData,
+  exibirBuffer,
+  formatarBRL,
+  formatarCompetenciaCurta,
+  type LancamentoDto,
+  lancamentoEntradaSchema,
+  type SugestaoEstabelecimentoDto,
+  type TeclaValor,
+  type TipoLancamento,
+  valorDoBuffer,
+} from '@extrato/shared';
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { Aviso } from '../../components/Aviso';
+import { CampoTexto } from '../../components/CampoTexto';
+import { BOTAO_PRIMARIO } from '../../components/classes';
+import { ErroApi } from '../../lib/api';
+import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
+import { textos } from '../../lib/textos';
+import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
+import { BOTAO_SECUNDARIO, CLASSE_SELECT } from '../cadastros/ListaCadastro';
+import {
+  type CorpoLancamento,
+  useAtualizarLancamento,
+  useCriarLancamento,
+  usePadroes,
+  useSugestoes,
+} from './api';
+import { ChipsSugestao } from './ChipsSugestao';
+import { TecladoValor } from './TecladoValor';
+import { useChaveIdempotencia } from './useChaveIdempotencia';
+
+const T = textos.lancamento;
+const TIPOS: TipoLancamento[] = ['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA'];
+
+interface Campos {
+  tipo: TipoLancamento;
+  estabelecimento: string;
+  meioPagamentoId: string;
+  responsavelId: string;
+  data: string;
+  categoriaId: string;
+  observacao: string;
+  pagoComReserva: boolean;
+  competencia: string;
+}
+
+type CampoComErro = 'valor' | 'estabelecimento' | 'meioPagamentoId' | 'responsavelId' | 'data';
+
+export interface FormLancamentoProps {
+  inicial?: LancamentoDto | undefined;
+  modo: 'novo' | 'edicao';
+  onSalvo(l: LancamentoDto, opcoes: { novo: boolean }): void;
+}
+
+function camposIniciais(l: LancamentoDto | undefined): Campos {
+  return {
+    tipo: l?.tipo ?? 'DESPESA',
+    estabelecimento: l?.estabelecimento ?? '',
+    meioPagamentoId: l ? String(l.meioPagamento.id) : '',
+    responsavelId: l ? String(l.responsavel.id) : '',
+    data: l?.data ?? '',
+    categoriaId: l?.categoria ? String(l.categoria.id) : '',
+    observacao: l?.observacao ?? '',
+    pagoComReserva: l?.pagoComReserva ?? false,
+    competencia: l?.competenciaManual ? l.competencia : '',
+  };
+}
+
+const TECLA_FISICA: Record<string, TeclaValor> = {
+  ',': ',',
+  '.': ',',
+  Backspace: '⌫',
+};
+
+function teclaDe(key: string): TeclaValor | null {
+  if (/^[0-9]$/.test(key)) return key as TeclaValor;
+  return TECLA_FISICA[key] ?? null;
+}
+
+const idOuNulo = (v: string) => (v === '' ? null : Number(v));
+const ddmm = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
+
+/** S-05 (novo) e S-07 (edição): RF-LAN-01..08, HU-09, HU-10. */
+export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) {
+  const meios = useMeios(false).data?.itens ?? [];
+  const responsaveis = useResponsaveis(false).data?.itens ?? [];
+  const categorias = useCategorias(false).data?.itens ?? [];
+  const padroes = usePadroes();
+  const criar = useCriarLancamento();
+  const atualizar = useAtualizarLancamento();
+  const chave = useChaveIdempotencia();
+
+  const [buffer, setBuffer] = useState(() => (inicial ? bufferDeCentavos(inicial.valor) : ''));
+  // Em edição, a competência só é enviada se já era manual ou se o usuário a editou.
+  const [competenciaEditada, setCompetenciaEditada] = useState(inicial?.competenciaManual ?? false);
+  const [maisOpcoes, setMaisOpcoes] = useState(
+    Boolean(inicial?.observacao) || (inicial?.pagoComReserva ?? false),
+  );
+  const [digitouEstabelecimento, setDigitouEstabelecimento] = useState(false);
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [mensagem, setMensagem] = useState<string | null>(null);
+  const [duplicidade, setDuplicidade] = useState<{
+    detail: string;
+    duplicados: LancamentoDto[];
+    corpo: CorpoLancamento;
+    novo: boolean;
+  } | null>(null);
+  const [erros, setErros] = useState<Partial<Record<CampoComErro, string>>>({});
+  const refValor = useRef<HTMLInputElement>(null);
+
+  const {
+    register,
+    control,
+    watch,
+    setValue,
+    getValues,
+    reset,
+    setError,
+    clearErrors,
+    formState: { errors: errosDoServidor },
+  } = useForm<Campos>({
+    defaultValues: camposIniciais(inicial),
+  });
+  const campos = watch();
+
+  useEffect(() => {
+    refValor.current?.focus();
+  }, []);
+
+  // Padrões (HU-09): meio, titular e hoje — só preenchem o que estiver vazio.
+  useEffect(() => {
+    const p = padroes.data;
+    if (!p || modo !== 'novo') return;
+    if (getValues('meioPagamentoId') === '' && p.meioPagamentoId !== null) {
+      setValue('meioPagamentoId', String(p.meioPagamentoId));
+    }
+    if (getValues('responsavelId') === '' && p.responsavelId !== null) {
+      setValue('responsavelId', String(p.responsavelId));
+    }
+    if (getValues('data') === '') setValue('data', p.hoje);
+  }, [padroes.data, modo, getValues, setValue]);
+
+  const prefixo =
+    digitouEstabelecimento && campos.estabelecimento !== escolhida ? campos.estabelecimento : '';
+  const sugestoes = useSugestoes(prefixo);
+  const listaSugestoes = prefixo.trim().length >= 2 ? (sugestoes.data?.itens ?? []) : [];
+
+  const valor = valorDoBuffer(buffer);
+  const podeSalvar = valor !== null && valor > 0 && campos.estabelecimento.trim() !== '';
+  const enviando = criar.isPending || atualizar.isPending;
+
+  const meioSelecionado = meios.find((m) => String(m.id) === campos.meioPagamentoId);
+  const competenciaCalculada =
+    meioSelecionado && campos.data ? competenciaDaData(campos.data, meioSelecionado) : null;
+
+  function limparErro(c: CampoComErro) {
+    if (c === 'estabelecimento') clearErrors('estabelecimento');
+    setErros((e) => (e[c] ? { ...e, [c]: undefined } : e));
+  }
+
+  function tecla(t: TeclaValor) {
+    setBuffer((b) => aplicarTeclaValor(b, t));
+    limparErro('valor');
+  }
+
+  function aoTeclarValor(e: KeyboardEvent<HTMLInputElement>) {
+    const t = teclaDe(e.key);
+    if (t) {
+      e.preventDefault();
+      tecla(t);
+    } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+    }
+  }
+
+  /** Teclado virtual do sistema (sem keydown confiável): interpreta a diferença do texto. */
+  function aoMudarValor(novoTexto: string) {
+    const atual = exibirBuffer(buffer);
+    if (novoTexto.length < atual.length) return tecla('⌫');
+    const t = teclaDe(novoTexto.slice(-1));
+    if (t) tecla(t);
+  }
+
+  function escolherSugestao(s: SugestaoEstabelecimentoDto) {
+    setValue('estabelecimento', s.estabelecimento);
+    setEscolhida(s.estabelecimento);
+    setValue('tipo', s.tipo);
+    // Só preenche itens ativos (as listas aqui já são só de ativos).
+    if (s.meioPagamentoId !== null && meios.some((m) => m.id === s.meioPagamentoId)) {
+      setValue('meioPagamentoId', String(s.meioPagamentoId));
+    }
+    if (s.responsavelId !== null && responsaveis.some((r) => r.id === s.responsavelId)) {
+      setValue('responsavelId', String(s.responsavelId));
+    }
+    if (s.categoriaId !== null && categorias.some((c) => c.id === s.categoriaId)) {
+      setValue('categoriaId', String(s.categoriaId));
+    }
+    limparErro('estabelecimento');
+  }
+
+  function montarCorpo(c: Campos): CorpoLancamento {
+    return {
+      tipo: c.tipo,
+      valor: valor ?? 0,
+      estabelecimento: c.estabelecimento.trim(),
+      data: c.data,
+      meioPagamentoId: Number(c.meioPagamentoId),
+      responsavelId: Number(c.responsavelId),
+      categoriaId: idOuNulo(c.categoriaId),
+      observacao: c.observacao.trim() === '' ? null : c.observacao.trim(),
+      pagoComReserva: c.tipo === 'DESPESA' && c.pagoComReserva,
+      competencia: competenciaEditada && c.competencia !== '' ? c.competencia : null,
+      confirmarDuplicidade: false,
+    };
+  }
+
+  function validar(corpo: CorpoLancamento): boolean {
+    const novos: Partial<Record<CampoComErro, string>> = {};
+    if (!(corpo.valor > 0)) novos.valor = T.valorObrigatorio;
+    if (corpo.estabelecimento === '') novos.estabelecimento = T.estabelecimentoObrigatorio;
+    const r = lancamentoEntradaSchema.safeParse(corpo);
+    for (const issue of r.success ? [] : r.error.issues) {
+      const campo = issue.path[0];
+      if ((campo === 'meioPagamentoId' || campo === 'responsavelId' || campo === 'data') && !novos[campo]) {
+        novos[campo] = campo === 'data' ? issue.message : T.escolhaUmaOpcao;
+      }
+    }
+    setErros(novos);
+    if (novos.valor) refValor.current?.focus();
+    return Object.keys(novos).length === 0;
+  }
+
+  function limparParaNovo() {
+    const { meioPagamentoId, responsavelId } = getValues();
+    reset({
+      ...camposIniciais(undefined),
+      meioPagamentoId,
+      responsavelId,
+      data: padroes.data?.hoje ?? getValues('data'),
+    });
+    setBuffer('');
+    setCompetenciaEditada(false);
+    setMaisOpcoes(false);
+    setDigitouEstabelecimento(false);
+    setEscolhida(null);
+    setErros({});
+    refValor.current?.focus();
+  }
+
+  async function enviar(corpo: CorpoLancamento, novo: boolean) {
+    setMensagem(null);
+    setDuplicidade(null);
+    try {
+      let salvo: LancamentoDto;
+      if (modo === 'edicao' && inicial) {
+        salvo = await atualizar.mutateAsync({ id: inicial.id, corpo });
+      } else {
+        // A confirmação de duplicidade não muda a chave (o servidor também a ignora no hash).
+        const { confirmarDuplicidade: _, ...semConfirmacao } = corpo;
+        salvo = await criar.mutateAsync({ corpo, chave: chave.chavePara(semConfirmacao) });
+        chave.renovar();
+      }
+      if (novo) limparParaNovo();
+      onSalvo(salvo, { novo });
+    } catch (e) {
+      if (e instanceof ErroApi && e.code === 'POSSIVEL_DUPLICIDADE') {
+        setDuplicidade({ detail: e.detail, duplicados: e.dados?.duplicados ?? [], corpo, novo });
+        return;
+      }
+      if (!aplicarErrosDosCampos(e, setError, ['estabelecimento'])) setMensagem(mensagemDoErro(e));
+    }
+  }
+
+  function tentarSalvar(novo: boolean) {
+    if (enviando) return;
+    const corpo = montarCorpo(getValues());
+    if (!validar(corpo)) return;
+    void enviar(corpo, novo);
+  }
+
+  const erroEstabelecimento = erros.estabelecimento ?? errosDoServidor.estabelecimento?.message;
+
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        tentarSalvar(false);
+      }}
+      className="flex flex-col gap-3"
+    >
+      <fieldset className="flex gap-1">
+        <legend className="sr-only">{T.tipo}</legend>
+        {TIPOS.map((t) => (
+          <label key={t} className="flex-1">
+            <input type="radio" value={t} className="peer sr-only" {...register('tipo')} />
+            <span className="flex min-h-11 items-center justify-center rounded-md border border-slate-400 px-2 text-sm peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700 dark:peer-checked:bg-teal-400 dark:peer-checked:text-slate-900">
+              {T.tipos[t]}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+
+      <CampoTexto
+        ref={refValor}
+        rotulo={T.valor}
+        inputMode="decimal"
+        autoComplete="off"
+        value={exibirBuffer(buffer)}
+        onKeyDown={aoTeclarValor}
+        onChange={(e) => aoMudarValor(e.target.value)}
+        erro={erros.valor}
+        className="text-center text-3xl font-semibold"
+      />
+
+      {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
+      {duplicidade && (
+        <Aviso tom="info">
+          <p>{duplicidade.detail}</p>
+          <ul className="my-2">
+            {duplicidade.duplicados.map((d) => (
+              <li key={d.id}>{`${d.estabelecimento} · ${ddmm(d.data)} · ${formatarBRL(d.valor)}`}</li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className={BOTAO_PRIMARIO}
+              onClick={() =>
+                void enviar({ ...duplicidade.corpo, confirmarDuplicidade: true }, duplicidade.novo)
+              }
+            >
+              {T.salvarMesmoAssim}
+            </button>
+            <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setDuplicidade(null)}>
+              {T.voltar}
+            </button>
+          </div>
+        </Aviso>
+      )}
+
+      <CampoTexto
+        rotulo={T.estabelecimento}
+        autoComplete="off"
+        erro={erroEstabelecimento}
+        {...register('estabelecimento', {
+          onChange: () => {
+            setDigitouEstabelecimento(true);
+            limparErro('estabelecimento');
+          },
+        })}
+      />
+      <ChipsSugestao sugestoes={listaSugestoes} onEscolher={escolherSugestao} />
+
+      <Controller
+        control={control}
+        name="meioPagamentoId"
+        render={({ field: { ref: _ref, ...field } }) => (
+          <CampoSelect
+            rotulo={T.meio}
+            erro={erros.meioPagamentoId}
+            {...field}
+            onChange={(v) => {
+              field.onChange(v);
+              limparErro('meioPagamentoId');
+            }}
+          >
+            {field.value === '' && <option value="" disabled />}
+            {meios.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.nome}
+              </option>
+            ))}
+            {inicial && !meios.some((m) => m.id === inicial.meioPagamento.id) && (
+              <option value={inicial.meioPagamento.id}>{inicial.meioPagamento.nome}</option>
+            )}
+          </CampoSelect>
+        )}
+      />
+      <Controller
+        control={control}
+        name="responsavelId"
+        render={({ field: { ref: _ref, ...field } }) => (
+          <CampoSelect
+            rotulo={T.quem}
+            erro={erros.responsavelId}
+            {...field}
+            onChange={(v) => {
+              field.onChange(v);
+              limparErro('responsavelId');
+            }}
+          >
+            {field.value === '' && <option value="" disabled />}
+            {responsaveis.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.nome}
+              </option>
+            ))}
+            {inicial && !responsaveis.some((r) => r.id === inicial.responsavel.id) && (
+              <option value={inicial.responsavel.id}>{inicial.responsavel.nome}</option>
+            )}
+          </CampoSelect>
+        )}
+      />
+      <div className="flex flex-col gap-1">
+        <CampoTexto
+          rotulo={T.data}
+          type="date"
+          erro={erros.data}
+          {...register('data', { onChange: () => limparErro('data') })}
+        />
+        {padroes.data && campos.data === padroes.data.hoje && (
+          <p className="text-sm text-slate-600 dark:text-slate-300">{T.hoje(ddmm(campos.data))}</p>
+        )}
+      </div>
+      <Controller
+        control={control}
+        name="categoriaId"
+        render={({ field: { ref: _ref, ...field } }) => (
+          <CampoSelect rotulo={T.categoria} {...field}>
+            <option value="">{T.semCategoria}</option>
+            {/* 50/30/20 desligado ou não: a opção mostra só o nome (D-03, RN-ORC-01). */}
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nome}
+              </option>
+            ))}
+            {inicial?.categoria && !categorias.some((c) => c.id === inicial.categoria?.id) && (
+              <option value={inicial.categoria.id}>{inicial.categoria.nome}</option>
+            )}
+          </CampoSelect>
+        )}
+      />
+
+      {competenciaEditada ? (
+        <div className="flex flex-col gap-1">
+          <CampoTexto rotulo={T.mesCompetencia} type="month" {...register('competencia')} />
+          <p className="text-sm text-slate-600 dark:text-slate-300">{T.competenciaManual}</p>
+        </div>
+      ) : (
+        competenciaCalculada && (
+          <p className="flex items-center gap-2 text-sm">
+            <span>
+              {meioSelecionado?.tipo === 'CREDITO'
+                ? T.faturaDe(formatarCompetenciaCurta(competenciaCalculada))
+                : T.competencia(formatarCompetenciaCurta(competenciaCalculada))}
+            </span>
+            <button
+              type="button"
+              className="min-h-11 px-2 text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:text-blue-300"
+              onClick={() => {
+                setValue('competencia', competenciaCalculada);
+                setCompetenciaEditada(true);
+              }}
+            >
+              {T.editarCompetencia}
+            </button>
+          </p>
+        )
+      )}
+
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          aria-expanded={maisOpcoes}
+          onClick={() => setMaisOpcoes((v) => !v)}
+          className="flex min-h-11 items-center gap-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        >
+          <span aria-hidden="true">{maisOpcoes ? '▾' : '▸'}</span>
+          {T.maisOpcoes}
+        </button>
+        {maisOpcoes && (
+          <div className="flex flex-col gap-3">
+            <CampoTexto rotulo={T.observacao} {...register('observacao')} />
+            {campos.tipo === 'DESPESA' && (
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" className="size-5" {...register('pagoComReserva')} />
+                {T.pagoComReserva}
+              </label>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={`${BOTAO_PRIMARIO} flex-1 ${podeSalvar ? '' : 'opacity-60'}`}
+          aria-disabled={podeSalvar ? undefined : true}
+          aria-busy={enviando || undefined}
+          onClick={() => tentarSalvar(false)}
+        >
+          {T.salvar}
+        </button>
+        {modo === 'novo' && (
+          <button
+            type="button"
+            className={`${BOTAO_SECUNDARIO} flex-1 ${podeSalvar ? '' : 'opacity-60'}`}
+            aria-disabled={podeSalvar ? undefined : true}
+            onClick={() => tentarSalvar(true)}
+          >
+            {T.salvarENovo}
+          </button>
+        )}
+      </div>
+
+      <TecladoValor onTecla={tecla} />
+    </form>
+  );
+}
+
+interface CampoSelectProps {
+  rotulo: string;
+  erro?: string | undefined;
+  value: string;
+  name: string;
+  onChange(v: string): void;
+  onBlur(): void;
+  disabled?: boolean | undefined;
+  children: React.ReactNode;
+}
+
+function CampoSelect({ rotulo, erro, value, name, onChange, onBlur, disabled, children }: CampoSelectProps) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {rotulo}
+      </label>
+      <select
+        id={id}
+        name={name}
+        value={value}
+        disabled={disabled}
+        onBlur={onBlur}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={erro ? true : undefined}
+        aria-describedby={erro ? `${id}-erro` : undefined}
+        className={`${CLASSE_SELECT} ${erro ? 'border-red-700' : ''}`}
+      >
+        {children}
+      </select>
+      {erro && (
+        <p id={`${id}-erro`} className="text-sm text-red-700 dark:text-red-400">
+          {erro}
+        </p>
+      )}
+    </div>
+  );
+}

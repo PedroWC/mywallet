@@ -1,5 +1,15 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import {
+  createContext,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { BrowserRouter } from 'react-router-dom';
 import { ProvedorSessao } from '../features/auth/ProvedorSessao';
 import { criarSessao } from '../features/auth/sessao';
@@ -21,5 +31,55 @@ export function Provedores({ children }: { children: ReactNode }) {
         </BrowserRouter>
       </ProvedorSessao>
     </QueryClientProvider>
+  );
+}
+
+const FolhaLancamento = lazy(() =>
+  import('../features/lancamentos/FolhaLancamento').then((m) => ({ default: m.FolhaLancamento })),
+);
+
+interface ContextoFolha {
+  abrir(): void;
+}
+
+const ContextoFolhaLancamento = createContext<ContextoFolha>({ abrir: () => {} });
+
+/** Abre a folha S-05 de qualquer tela autenticada. */
+export const useFolhaLancamento = () => useContext(ContextoFolhaLancamento);
+
+/**
+ * Estado da folha de lançamento rápido. Ao fechar, devolve o foco a quem a abriu
+ * (ou a `focoAoFechar`, quando a origem não é um elemento focável).
+ */
+export function ProvedorFolhaLancamento({
+  children,
+  focoAoFechar,
+}: {
+  children: ReactNode;
+  focoAoFechar?(): void;
+}) {
+  const [aberta, setAberta] = useState(false);
+  const origem = useRef<HTMLElement | null>(null);
+  const abrir = useCallback(() => {
+    const ativo = document.activeElement;
+    origem.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
+    setAberta(true);
+  }, []);
+  const fechar = useCallback(() => {
+    setAberta(false);
+    const o = origem.current;
+    if (o?.isConnected) o.focus();
+    else focoAoFechar?.();
+  }, [focoAoFechar]);
+  const valor = useMemo(() => ({ abrir }), [abrir]);
+  return (
+    <ContextoFolhaLancamento.Provider value={valor}>
+      {children}
+      {aberta && (
+        <Suspense fallback={null}>
+          <FolhaLancamento onFechar={fechar} />
+        </Suspense>
+      )}
+    </ContextoFolhaLancamento.Provider>
   );
 }

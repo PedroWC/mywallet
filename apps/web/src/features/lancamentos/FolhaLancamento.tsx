@@ -1,0 +1,70 @@
+import { type KeyboardEvent, useId, useRef } from 'react';
+import { useAvisos } from '../../components/Avisos';
+import { textos } from '../../lib/textos';
+import { FormLancamento } from './FormLancamento';
+
+const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** S-05: folha inferior modal de lançamento rápido. */
+export function FolhaLancamento({ onFechar }: { onFechar(): void }) {
+  const idTitulo = useId();
+  const { anunciar } = useAvisos();
+  const ref = useRef<HTMLDivElement>(null);
+
+  function aoTeclar(e: KeyboardEvent<HTMLDivElement>) {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onFechar();
+      return;
+    }
+    if (e.key !== 'Tab' || !ref.current) return;
+    // Mantém o foco dentro do diálogo modal.
+    const itens = [...ref.current.querySelectorAll<HTMLElement>(FOCAVEIS)].filter(
+      (el) => !el.hasAttribute('disabled'),
+    );
+    const primeiro = itens[0];
+    const ultimo = itens[itens.length - 1];
+    if (!primeiro || !ultimo) return;
+    if (e.shiftKey && document.activeElement === primeiro) {
+      e.preventDefault();
+      ultimo.focus();
+    } else if (!e.shiftKey && document.activeElement === ultimo) {
+      e.preventDefault();
+      primeiro.focus();
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/50">
+      <div
+        ref={ref}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={idTitulo}
+        onKeyDown={aoTeclar}
+        className="max-h-dvh w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <h2 id={idTitulo} className="text-lg font-semibold">
+            {textos.lancamento.novo}
+          </h2>
+          <button
+            type="button"
+            aria-label={textos.lancamento.fechar}
+            onClick={onFechar}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          >
+            <span aria-hidden="true">✕</span>
+          </button>
+        </div>
+        <FormLancamento
+          modo="novo"
+          onSalvo={(_l, { novo }) => {
+            anunciar(textos.lancamento.salvo);
+            if (!novo) onFechar();
+          }}
+        />
+      </div>
+    </div>
+  );
+}

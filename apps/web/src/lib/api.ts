@@ -35,6 +35,7 @@ export interface OpcoesRequisicao {
   metodo?: string;
   corpo?: unknown;
   autenticado?: boolean;
+  cabecalhos?: Record<string, string>;
 }
 
 export interface ClienteApi {
@@ -61,7 +62,7 @@ export function criarClienteApi(
   }
 
   async function enviar(caminho: string, opcoes: OpcoesRequisicao, token: string | null) {
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = { ...opcoes.cabecalhos, Accept: 'application/json' };
     if (opcoes.corpo !== undefined) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     try {

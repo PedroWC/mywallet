@@ -1,3 +1,4 @@
+import type { Ref } from 'react';
 import { NavLink } from 'react-router-dom';
 import { textos } from '../../lib/textos';
 
@@ -5,7 +6,13 @@ const alvo = 'flex min-h-11 min-w-11 flex-1 items-center justify-center rounded-
 const classeLink = ({ isActive }: { isActive: boolean }) =>
   `${alvo} ${isActive ? 'font-semibold underline underline-offset-4 text-teal-700 dark:text-teal-300' : 'text-slate-600 dark:text-slate-300'}`;
 
-export function BarraInferior({ onNovo }: { onNovo?: () => void }) {
+export function BarraInferior({
+  onNovo,
+  refNovo,
+}: {
+  onNovo?: () => void;
+  refNovo?: Ref<HTMLButtonElement>;
+}) {
   return (
     <nav
       aria-label={textos.nav.principal}
@@ -18,6 +25,7 @@ export function BarraInferior({ onNovo }: { onNovo?: () => void }) {
         {textos.nav.lancamentos}
       </NavLink>
       <button
+        ref={refNovo}
         type="button"
         aria-label={textos.nav.novo}
         onClick={onNovo}

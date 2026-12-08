@@ -1,13 +1,27 @@
+import { type Ref, useCallback, useRef } from 'react';
 import { Outlet } from 'react-router-dom';
+import { ProvedorAvisos } from '../../components/Avisos';
+import { ProvedorFolhaLancamento, useFolhaLancamento } from '../provedores';
 import { BarraInferior } from './BarraInferior';
 
+function Barra({ refNovo }: { refNovo: Ref<HTMLButtonElement> }) {
+  const { abrir } = useFolhaLancamento();
+  return <BarraInferior onNovo={abrir} refNovo={refNovo} />;
+}
+
 export function AppShell() {
+  const refNovo = useRef<HTMLButtonElement>(null);
+  const focarNovo = useCallback(() => refNovo.current?.focus(), []);
   return (
-    <div className="mx-auto min-h-dvh max-w-3xl pb-20">
-      <main className="p-4">
-        <Outlet />
-      </main>
-      <BarraInferior />
-    </div>
+    <ProvedorAvisos>
+      <ProvedorFolhaLancamento focoAoFechar={focarNovo}>
+        <div className="mx-auto min-h-dvh max-w-3xl pb-20">
+          <main className="p-4">
+            <Outlet />
+          </main>
+          <Barra refNovo={refNovo} />
+        </div>
+      </ProvedorFolhaLancamento>
+    </ProvedorAvisos>
   );
 }
