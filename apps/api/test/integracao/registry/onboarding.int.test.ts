@@ -143,7 +143,41 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
       /Onboarding concluído: \d+ usuário\(s\) atualizado\(s\), \d+ já estavam prontos\./,
     );
     expect(await contagens(pool, u.id)).toEqual({ resp: 1, meio: 1, cat: 12 });
-    expect(await executarGarantirOnboarding({ pool, saida: () => {} })).toBe(0);
+    const saida2: string[] = [];
+    expect(await executarGarantirOnboarding({ pool, saida: (l) => void saida2.push(l) })).toBe(0);
+    expect(saida2.join('\n')).toContain('0 usuário(s) atualizado(s)');
+    expect(await contagens(pool, u.id)).toEqual({ resp: 1, meio: 1, cat: 12 });
+  });
+
+  test('backfill com cadastros manuais promove o responsável e não duplica meio nem categoria', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const u = await criarUsuarioDeTeste(pool, { nome: 'Nova' });
+    const uow = new UnitOfWorkOracle(pool);
+    const r = await uow.executar(async (cx) => {
+      const repos = criarRepositoriosRegistry(cx, u.id);
+      const manual = await repos.responsaveis.criar({ nome: 'nova', titular: false });
+      await repos.meios.criar({
+        nome: 'conta própria (pix/débito)',
+        tipo: 'DEBITO',
+        diaFechamento: null,
+        diaVencimento: null,
+        emissor: null,
+      });
+      await repos.categorias.criar({ nome: 'mercado', grupoOrcamento: 'NECESSIDADES' });
+      const g = await garantirOnboarding(repos, 'Nova');
+      return { ok: true as const, valor: { manual, g } };
+    });
+    if (!r.ok) throw new Error('uow');
+    expect(r.valor.g.criado).toBe(true);
+    const resp = await consultar<{ ID: number; TITULAR: number; ATIVO: number }>(
+      pool,
+      'SELECT id, titular, ativo FROM responsavel WHERE usuario_id = :id',
+      { id: u.id },
+    );
+    expect(resp).toHaveLength(1);
+    expect(resp[0]).toMatchObject({ TITULAR: 1, ATIVO: 1 });
+    if (!r.valor.manual.ok) throw r.valor.manual.erro;
+    expect(resp[0]?.ID).toBe(r.valor.manual.valor);
     expect(await contagens(pool, u.id)).toEqual({ resp: 1, meio: 1, cat: 12 });
   });
 });
