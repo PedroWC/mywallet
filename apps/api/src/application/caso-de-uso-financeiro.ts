@@ -17,7 +17,7 @@ export abstract class CasoDeUsoFinanceiro<Entrada, Saida, Cx> extends BaseUseCas
   }
 
   /** Casos de uso financeiros não auditam (a auditoria cobre só conta/segurança, RN-USR-08). */
-  protected override eventoDeAuditoria(): null {
+  protected override eventoDeAuditoria(_entrada: Entrada, _saida: Saida, _ctx: ContextoExecucao): null {
     return null;
   }
 
