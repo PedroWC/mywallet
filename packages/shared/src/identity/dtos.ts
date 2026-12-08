@@ -1,0 +1,87 @@
+export type Papel = 'ADMIN' | 'USER';
+export type StatusUsuario = 'ATIVO' | 'BLOQUEADO';
+export type StatusConvite = 'PENDENTE' | 'ACEITO' | 'EXPIRADO' | 'REVOGADO';
+
+export interface UsuarioSessaoDto {
+  id: string;
+  nome: string;
+  email: string;
+  papel: Papel;
+}
+
+export interface SessaoDto {
+  accessToken: string;
+  expiraEm: string;
+  usuario: UsuarioSessaoDto;
+}
+
+export interface ConviteDto {
+  id: string;
+  email: string;
+  papel: Papel;
+  status: StatusConvite;
+  expiraEm: string;
+  criadoEm: string;
+}
+
+export interface ConviteCriadoDto {
+  convite: ConviteDto;
+  link: string;
+  emailEnviado: boolean;
+}
+
+export interface ConvitePublicoDto {
+  email: string;
+  papel: Papel;
+}
+
+export interface UsuarioAdminDto {
+  id: string;
+  nome: string;
+  email: string;
+  papel: Papel;
+  status: StatusUsuario;
+  ultimoAcessoEm: string | null;
+}
+
+export interface LinkRedefinicaoDto {
+  link: string;
+  expiraEm: string;
+  emailEnviado: boolean;
+}
+
+export interface EventoAuditoriaDto {
+  id: string;
+  criadoEm: string;
+  acao: string;
+  ator: { id: string; nome: string } | null;
+  alvo: { id: string; nome: string } | null;
+  ip: string | null;
+  detalhe: Record<string, unknown> | null;
+}
+
+export interface ListaDto<T> {
+  itens: T[];
+}
+
+export interface PaginaDto<T> {
+  itens: T[];
+  pagina: number;
+  tamanho: number;
+  total: number;
+}
+
+export interface ProblemaDto {
+  type: string;
+  title: string;
+  status: number;
+  code: string;
+  detail: string;
+  request_id: string;
+  erros?: { campo: string; mensagem: string }[];
+  segundosRestantes?: number;
+}
+
+export interface RespostaGenericaDto {
+  mensagem: string;
+}

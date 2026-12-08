@@ -14,6 +14,7 @@
       "name": "@extrato/api",
       "version": "0.0.0",
       "dependencies": {
+        "@extrato/shared": "workspace:*",
         "@hono/zod-validator": "0.9.1",
         "hono": "4.13.23",
         "oracledb": "26.1.0",
@@ -29,6 +30,7 @@
       "name": "@extrato/web",
       "version": "0.0.0",
       "dependencies": {
+        "@extrato/shared": "workspace:*",
         "@tanstack/react-query": "5.108.6",
         "react": "18.3.1",
         "react-dom": "18.3.1",
@@ -49,6 +51,9 @@
     "packages/shared": {
       "name": "@extrato/shared",
       "version": "0.0.0",
+      "dependencies": {
+        "zod": "4.6.7",
+      },
     },
   },
   "packages": {
