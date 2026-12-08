@@ -40,6 +40,7 @@ A CI (`.github/workflows/ci.yml`) roda tudo isso, mais build do web, `verificar-
    - `oracle` cria o usuário do app na primeira partida (pode levar alguns minutos).
    - `api` espera o Oracle ficar saudável, aplica as migrações e sobe na porta interna 3000.
    - `web` (nginx) serve o PWA e repassa `/api/` e `/health` para a API; fica em `http://servidor:8080`. Coloque um proxy com TLS (Caddy, Traefik, nginx) na frente.
+   - O proxy TLS na frente deve emitir `Strict-Transport-Security` (RNF-06); o nginx do `web` não faz TLS.
    - `backup` roda `expdp` todo dia às 03:00 (`TZ`).
 4. Confira: `curl -fsS http://localhost:8080/health` devolve `{"status":"ok"}`.
 

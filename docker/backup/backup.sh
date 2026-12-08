@@ -10,15 +10,27 @@ HORA_ALVO="${BACKUP_HORA:-03:00}"
 CONEXAO="${APP_USER}/${APP_USER_PASSWORD}@${ORACLE_HOST:-oracle}:1521/FREEPDB1"
 
 executar_backup() {
-  local carimbo base dump
+  local carimbo base dump parfile status=0
   carimbo="$(date +%Y%m%d_%H%M%S)"
   base="extrato_${carimbo}"
   echo "[backup] iniciando ${base}"
-  if ! expdp "${CONEXAO}" schemas="${APP_USER}" directory=DATA_PUMP_DIR \
-      dumpfile="${base}.dmp" logfile="${base}.log" reuse_dumpfiles=yes; then
+  # Senha fora do argv: parfile temporário (600), removido ao sair mesmo em erro.
+  parfile="$(mktemp)"
+  trap 'rm -f "${parfile}"' RETURN
+  chmod 600 "${parfile}"
+  cat > "${parfile}" <<PAR
+userid=${CONEXAO}
+schemas=${APP_USER}
+directory=DATA_PUMP_DIR
+dumpfile=${base}.dmp
+logfile=${base}.log
+reuse_dumpfiles=yes
+PAR
+  if ! expdp parfile="${parfile}"; then
     echo "[backup] ERRO: expdp falhou" >&2
     return 1
   fi
+  rm -f "${parfile}"
   # O DATA_PUMP_DIR do PDB é uma subpasta de DIR_DUMPS; localiza o arquivo gerado.
   dump="$(find "${DIR_DUMPS}" -type f -name "${base}.dmp" | head -n 1)"
   if [ -z "${dump}" ]; then
@@ -30,8 +42,12 @@ executar_backup() {
     -mtime "+${RETENCAO_DIAS}" -print -delete
   if [ -n "${BACKUP_COPIA_CMD:-}" ]; then
     echo "[backup] copiando para fora do servidor"
-    bash -c "${BACKUP_COPIA_CMD}" -- "${dump}" || echo "[backup] ERRO: cópia externa falhou" >&2
+    bash -c "${BACKUP_COPIA_CMD}" -- "${dump}" || {
+      echo "[backup] ERRO: cópia externa falhou" >&2
+      status=1
+    }
   fi
+  return "${status}"
 }
 
 segundos_ate_proxima() {
