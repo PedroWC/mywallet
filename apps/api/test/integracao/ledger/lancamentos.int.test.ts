@@ -329,3 +329,40 @@ describe('Lançamentos: criação, edição, exclusão e listagem (Fase 2)', () 
     expect((await pedir('GET', `/lancamentos/${l.id}`)).status).toBe(200);
   });
 });
+
+describe('Lançamentos: referências alheias e inativas (RN-ISO-02, RN-CAD-05)', () => {
+  test('RN-ISO-02: POST com responsável ou categoria de outro usuário responde 404', async () => {
+    const { pedir, contaPropria, titular, novoUsuario } = await montarLedger();
+    const b = await novoUsuario('Bruno Referências');
+    const base = { valor: 100, estabelecimento: 'X', meioPagamentoId: contaPropria, responsavelId: titular };
+    const resp = await pedir('POST', '/lancamentos', { ...base, responsavelId: b.titular });
+    expect(resp.status).toBe(404);
+    const cat = await pedir('POST', '/lancamentos', { ...base, categoriaId: b.mercado });
+    expect(cat.status).toBe(404);
+  });
+
+  test('RN-CAD-05: PUT trocando para meio, responsável ou categoria inativos responde 422', async () => {
+    const { pedir, contaPropria, credito, titular, restaurantes } = await montarLedger();
+    const mae = await corpo<{ id: number }>(await pedir('POST', '/responsaveis', { nome: 'Mãe' }));
+    const base = {
+      valor: 100,
+      estabelecimento: 'Troca',
+      data: '2026-12-04',
+      meioPagamentoId: contaPropria,
+      responsavelId: titular,
+    };
+    const l = await corpo<LancamentoDto>(await pedir('POST', '/lancamentos', base));
+    await pedir('POST', `/meios-pagamento/${credito}/inativar`);
+    await pedir('POST', `/responsaveis/${mae.id}/inativar`);
+    await pedir('POST', `/categorias/${restaurantes}/inativar`);
+    for (const troca of [
+      { meioPagamentoId: credito },
+      { responsavelId: mae.id },
+      { categoriaId: restaurantes },
+    ]) {
+      const r = await pedir('PUT', `/lancamentos/${l.id}`, { ...base, ...troca });
+      expect(r.status).toBe(422);
+      expect((await corpo<{ code: string }>(r)).code).toBe('CADASTRO_INATIVO');
+    }
+  });
+});

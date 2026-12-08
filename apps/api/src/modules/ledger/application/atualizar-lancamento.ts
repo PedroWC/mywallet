@@ -3,7 +3,7 @@ import type { z } from 'zod';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
-import { aplicarAlteracao } from '../domain/alteracao';
+import { aplicarAlteracao, mudaValorDataOuMeio } from '../domain/alteracao';
 import { faturaFechada, possivelDuplicidade } from '../domain/erros';
 import { type DepsLedger, detalhar, type LancamentoDetalhado } from './deps';
 import { resolverReferencias } from './referencias';
@@ -36,6 +36,15 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     const atual = await repos.lancamentos.buscarParaAtualizar(id);
     if (!atual) return falha(naoEncontrado());
 
+    const { confirmarDuplicidade, confirmarConferido, ...entrada } = dados;
+    // RN-LAN-09 antes das referências e da confirmação de conferido (RN-LAN-08): confirmar não reabre a fatura.
+    if (
+      mudaValorDataOuMeio(atual, entrada) &&
+      (await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id))
+    ) {
+      return falha(faturaFechada());
+    }
+
     const refs = await resolverReferencias(cadastros, dados, {
       exigirAtivos: {
         meio: dados.meioPagamentoId !== atual.meioPagamentoId,
@@ -46,16 +55,6 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     if (!refs.ok) return refs;
 
     const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
-    const { confirmarDuplicidade, confirmarConferido, ...entrada } = dados;
-    // RN-LAN-09 antes da confirmação de conferido (RN-LAN-08): confirmar não reabre a fatura.
-    const mudouValorDataOuMeio =
-      entrada.valor !== atual.valor ||
-      entrada.data !== atual.data ||
-      entrada.meioPagamentoId !== atual.meioPagamentoId;
-    if (mudouValorDataOuMeio && (await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id))) {
-      return falha(faturaFechada());
-    }
-
     const alteracao = aplicarAlteracao(atual, entrada, { hoje, meio: refs.valor.meio, confirmarConferido });
     if (!alteracao.ok) return alteracao;
     const { dados: novos, mudouChaveDuplicidade } = alteracao.valor;

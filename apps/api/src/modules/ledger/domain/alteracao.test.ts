@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Competencia } from '../../../shared-kernel';
-import { aplicarAlteracao } from './alteracao';
+import { aplicarAlteracao, mudaValorDataOuMeio } from './alteracao';
 import type { EntradaLancamento, Lancamento, MeioParaCompetencia } from './lancamento';
 
 const hoje = '2026-12-07';
@@ -88,5 +88,15 @@ describe('aplicarAlteracao (RN-LAN-05/08/10)', () => {
   test('mudouChaveDuplicidade', () => {
     const r = alterar(atual, { estabelecimento: 'Outro' });
     expect(r.ok && r.valor.mudouChaveDuplicidade).toBe(true);
+  });
+});
+
+describe('mudaValorDataOuMeio (RN-LAN-08/09)', () => {
+  test('categoria ou estabelecimento não contam; valor, data e meio sim', () => {
+    const soCategoria: EntradaLancamento = { ...entrada, categoriaId: 9, estabelecimento: 'X' };
+    expect(mudaValorDataOuMeio(atual, soCategoria)).toBe(false);
+    expect(mudaValorDataOuMeio(atual, { ...entrada, valor: 1 })).toBe(true);
+    expect(mudaValorDataOuMeio(atual, { ...entrada, data: '2026-12-13' })).toBe(true);
+    expect(mudaValorDataOuMeio(atual, { ...entrada, meioPagamentoId: 2 })).toBe(true);
   });
 });

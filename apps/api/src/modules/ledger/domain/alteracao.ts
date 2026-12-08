@@ -9,6 +9,14 @@ export interface ResultadoAlteracao {
   mudouChaveDuplicidade: boolean;
 }
 
+/** RN-LAN-08/09: mudanças que desfazem a conferência e que a fatura fechada bloqueia. */
+export function mudaValorDataOuMeio(
+  atual: Pick<Lancamento, 'valor' | 'data' | 'meioPagamentoId'>,
+  e: Pick<EntradaLancamento, 'valor' | 'data' | 'meioPagamentoId'>,
+): boolean {
+  return e.valor !== atual.valor || e.data !== atual.data || e.meioPagamentoId !== atual.meioPagamentoId;
+}
+
 export function aplicarAlteracao(
   atual: Lancamento,
   e: EntradaLancamento,
@@ -21,7 +29,7 @@ export function aplicarAlteracao(
   if (!comp.ok) return falha(comp.erro);
 
   const valorMudou = e.valor !== atual.valor;
-  const mudouValorDataOuMeio = valorMudou || dataMudou || e.meioPagamentoId !== atual.meioPagamentoId;
+  const mudouValorDataOuMeio = mudaValorDataOuMeio(atual, e);
   if (atual.conferido && mudouValorDataOuMeio && !c.confirmarConferido) {
     return falha(confirmacaoConferidoNecessaria());
   }

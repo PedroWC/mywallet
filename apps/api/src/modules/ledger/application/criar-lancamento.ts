@@ -38,20 +38,9 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
 
     const cadastros = this.deps.cadastros(cx, usuarioId);
     const repos = this.deps.repos(cx, usuarioId);
-    const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
-
-    const refs = await resolverReferencias(cadastros, dados, {
-      exigirAtivos: { meio: true, responsavel: true, categoria: true },
-    });
-    if (!refs.ok) return refs;
-
     const { confirmarDuplicidade, ...semConfirmacao } = dados;
-    const novo = LancamentoFactory.criar(
-      { ...semConfirmacao, data: dados.data ?? hoje },
-      { hoje, meio: refs.valor.meio },
-    );
-    if (!novo.ok) return novo;
 
+    // RNF-21: a repetição é atendida antes de qualquer validação, mesmo que os cadastros tenham mudado.
     if (chave !== null) {
       const hash = this.deps.sha256(serializarCanonico(semConfirmacao));
       const reserva = await repos.idempotencia.reservar(chave, hash);
@@ -64,13 +53,25 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
       }
     }
 
+    // Daqui em diante, qualquer falha faz rollback na UoW e libera a chave reservada.
+    const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
+    const refs = await resolverReferencias(cadastros, dados, {
+      exigirAtivos: { meio: true, responsavel: true, categoria: true },
+    });
+    if (!refs.ok) return refs;
+
+    const novo = LancamentoFactory.criar(
+      { ...semConfirmacao, data: dados.data ?? hoje },
+      { hoje, meio: refs.valor.meio },
+    );
+    if (!novo.ok) return novo;
+
     if (!confirmarDuplicidade) {
       const duplicados = await repos.lancamentos.buscarDuplicados({
         data: novo.valor.data,
         valor: novo.valor.valor,
         estabelecimentoNormalizado: novo.valor.estabelecimentoNormalizado,
       });
-      // Falha faz rollback na UoW, liberando a chave reservada.
       if (duplicados.length > 0) return falha(possivelDuplicidade(duplicados));
     }
 

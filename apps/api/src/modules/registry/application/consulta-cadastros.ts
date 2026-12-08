@@ -40,8 +40,10 @@ export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCad
       const t = await repos.responsaveis.titular();
       return t && { id: t.id, nome: t.nome };
     },
+    /** Meio ativo mais antigo (menor id): a "Conta própria" do onboarding, se ativa. */
     async primeiroMeioAtivo() {
-      return (await repos.meios.listar({ incluirInativos: false }))[0]?.id ?? null;
+      const ids = (await repos.meios.listar({ incluirInativos: false })).map((m) => m.id);
+      return ids.length === 0 ? null : Math.min(...ids);
     },
     async fuso() {
       return (await repos.parametros.obter()).fuso;

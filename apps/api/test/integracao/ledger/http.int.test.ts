@@ -37,7 +37,8 @@ describe('HTTP de lançamentos: sugestões, padrões e fatura fechada', () => {
   });
 
   test('padrões do formulário: último meio ativo usado, senão o primeiro ativo; hoje no fuso preferido', async () => {
-    const { pedir, contaPropria, titular } = await montarLedger({ comCredito: false });
+    // Usuário COM "C6 crédito" (que vem antes de "Conta própria" por nome) e sem lançamentos.
+    const { pedir, contaPropria, titular, credito } = await montarLedger();
     const padroes = async () => corpo<PadroesLancamentoDto>(await pedir('GET', '/lancamentos/padroes'));
     expect(await padroes()).toEqual({
       meioPagamentoId: contaPropria,
@@ -45,24 +46,15 @@ describe('HTTP de lançamentos: sugestões, padrões e fatura fechada', () => {
       hoje: '2026-12-07',
     });
 
-    const credito = await corpo<{ id: number }>(
-      await pedir('POST', '/meios-pagamento', {
-        nome: 'C6 crédito',
-        tipo: 'CREDITO',
-        diaFechamento: 10,
-        diaVencimento: 17,
-        emissor: 'C6',
-      }),
-    );
     await pedir('POST', '/lancamentos', {
       valor: 100,
       estabelecimento: 'Comper',
-      meioPagamentoId: credito.id,
+      meioPagamentoId: credito,
       responsavelId: titular,
     });
-    expect((await padroes()).meioPagamentoId).toBe(credito.id);
+    expect((await padroes()).meioPagamentoId).toBe(credito);
 
-    await pedir('POST', `/meios-pagamento/${credito.id}/inativar`);
+    await pedir('POST', `/meios-pagamento/${credito}/inativar`);
     expect((await padroes()).meioPagamentoId).toBe(contaPropria);
 
     const prefs = await corpo<Record<string, unknown>>(await pedir('GET', '/preferencias'));

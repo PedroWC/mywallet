@@ -114,3 +114,64 @@ describe('Idempotency-Key e alerta de duplicidade (HU-09 #6, HU-10, RNF-21, RN-L
     expect(soObs.status).toBe(200);
   });
 });
+
+describe('Idempotency-Key: repetição antes das validações (RNF-21)', () => {
+  test('RNF-21: meio inativado depois do original não impede a repetição', async () => {
+    const { pedir, credito, titular } = await montarLedger();
+    const chave = `k-${crypto.randomUUID()}`;
+    const dados = {
+      valor: 999,
+      estabelecimento: 'Sorveteria',
+      meioPagamentoId: credito,
+      responsavelId: titular,
+    };
+    const r1 = await pedir('POST', '/lancamentos', dados, { 'Idempotency-Key': chave });
+    expect(r1.status).toBe(201);
+    expect((await pedir('POST', `/meios-pagamento/${credito}/inativar`)).status).toBe(200);
+    const r2 = await pedir('POST', '/lancamentos', dados, { 'Idempotency-Key': chave });
+    expect(r2.status).toBe(201);
+    expect(r2.headers.get('Idempotency-Replayed')).toBe('true');
+    expect((await corpo<LancamentoDto>(r2)).id).toBe((await corpo<LancamentoDto>(r1)).id);
+  });
+
+  test('RNF-21: repetição de lançamento já excluído responde 404', async () => {
+    const { pedir, contaPropria, titular } = await montarLedger();
+    const chave = `k-${crypto.randomUUID()}`;
+    const dados = {
+      valor: 321,
+      estabelecimento: 'Banca',
+      meioPagamentoId: contaPropria,
+      responsavelId: titular,
+    };
+    const l = await corpo<LancamentoDto>(
+      await pedir('POST', '/lancamentos', dados, { 'Idempotency-Key': chave }),
+    );
+    expect((await pedir('DELETE', `/lancamentos/${l.id}`)).status).toBe(204);
+    const r = await pedir('POST', '/lancamentos', dados, { 'Idempotency-Key': chave });
+    expect(r.status).toBe(404);
+  });
+
+  test('RNF-21 / RN-LAN-07: sucesso com confirmarDuplicidade e reenvio sem ele é repetição', async () => {
+    const { pedir, contaPropria, titular, contar, u } = await montarLedger();
+    const dados = {
+      valor: 4590,
+      estabelecimento: 'Comper',
+      meioPagamentoId: contaPropria,
+      responsavelId: titular,
+    };
+    await pedir('POST', '/lancamentos', dados);
+    const chave = `k-${crypto.randomUUID()}`;
+    const r1 = await pedir(
+      'POST',
+      '/lancamentos',
+      { ...dados, confirmarDuplicidade: true },
+      { 'Idempotency-Key': chave },
+    );
+    expect(r1.status).toBe(201);
+    const r2 = await pedir('POST', '/lancamentos', dados, { 'Idempotency-Key': chave });
+    expect(r2.status).toBe(201);
+    expect(r2.headers.get('Idempotency-Replayed')).toBe('true');
+    expect((await corpo<LancamentoDto>(r2)).id).toBe((await corpo<LancamentoDto>(r1)).id);
+    expect(await contar('SELECT COUNT(*) AS n FROM lancamento WHERE usuario_id = :u', { u: u.id })).toBe(2);
+  });
+});
