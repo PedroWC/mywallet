@@ -206,6 +206,50 @@ describe('HTTP de sessão', () => {
     expect((await pedir('POST', '/auth/refresh', { cookie })).status).toBe(401);
   });
 
+  test('login de conta BLOQUEADA com senha correta → 403 CONTA_SUSPENSA', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const { pedir } = await montar();
+    const u = await criarUsuarioDeTeste(pool, { status: 'BLOQUEADO' });
+    const res = await pedir('POST', '/auth/login', { corpo: { email: u.email, senha: u.senha } });
+    expect(res.status).toBe(403);
+    const corpo = await res.json();
+    expect(corpo.code).toBe('CONTA_SUSPENSA');
+    expect(corpo.detail).toBe('Acesso suspenso. Fale com o administrador.');
+  });
+
+  test('GET /admin/usuarios sem token → 401 NAO_AUTENTICADO', async () => {
+    const { pedir } = await montar();
+    const res = await pedir('GET', '/admin/usuarios');
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('NAO_AUTENTICADO');
+  });
+
+  test('logout sem cookie → 204 e cookie limpo', async () => {
+    const { pedir } = await montar();
+    const res = await pedir('POST', '/auth/logout');
+    expect(res.status).toBe(204);
+    expect(res.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+
+  test('refresh e logout dividem o limite público por IP (31ª → 429)', async () => {
+    const { pedir } = await montar();
+    for (let i = 0; i < 15; i++) {
+      expect((await pedir('POST', '/auth/refresh')).status).toBe(401);
+      expect((await pedir('POST', '/auth/logout')).status).toBe(204);
+    }
+    expect((await pedir('POST', '/auth/refresh')).status).toBe(429);
+    expect((await pedir('POST', '/auth/logout')).status).toBe(429);
+  });
+
+  test('requisição sem X-Real-IP cai no balde sem-ip e avisa uma única vez, sem dados sensíveis', async () => {
+    const { pedir, linhas } = await montar();
+    for (let i = 0; i < 3; i++) await pedir('POST', '/auth/refresh', { ip: '' });
+    const avisos = linhas.filter((l) => l.includes('requisicao sem X-Real-IP'));
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toContain('"level":40');
+    expect(avisos[0]).not.toContain('extrato_refresh');
+  });
+
   test('Review Focus 2: usuário bloqueado perde o acesso na hora, mesmo com access token válido', async () => {
     const { pool } = await obterOracleDeTeste();
     const { pedir, entrar } = await montar();

@@ -1,9 +1,17 @@
+import { carregarAmbiente } from '../../src/config/ambiente';
+import { type AppHono, criarApp } from '../../src/infra/http/app';
+import { criarLogger } from '../../src/infra/logger';
 import type { Pool } from '../../src/infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
+import { criarModuloIdentity } from '../../src/modules/identity/composicao';
+import type { MailSender } from '../../src/modules/identity/domain/portas';
 import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usuario';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
+import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
 import { UsuarioRepositorioOracle } from '../../src/modules/identity/infra/usuario-repositorio-oracle';
-import { ok } from '../../src/shared-kernel';
+import { ok, type Relogio, relogioDoSistema } from '../../src/shared-kernel';
+import { MailFalso, SEGREDO_JWT_TESTE } from './identity';
+import { obterOracleDeTeste } from './oracle';
 
 export type UsuarioDeTeste = { id: number; email: string; nome: string; senha: string; papel: Papel };
 
@@ -39,3 +47,63 @@ export async function criarUsuarioDeTeste(
   if (!r.ok) throw r.erro;
   return { id: r.valor, email, nome, senha, papel };
 }
+
+export function emitirAccessToken(u: UsuarioDeTeste, relogio: Relogio = relogioDoSistema()): Promise<string> {
+  return new EmissorJwt(SEGREDO_JWT_TESTE, relogio)
+    .emitir({ usuarioId: u.id, papel: u.papel })
+    .then((t) => t.token);
+}
+
+/** Dois usuários comuns (mesmo papel) para provar isolamento entre contas. */
+export async function criarDoisUsuarios(
+  pool: Pool,
+  papel: Papel = 'USER',
+): Promise<{ a: UsuarioDeTeste; b: UsuarioDeTeste }> {
+  const a = await criarUsuarioDeTeste(pool, { papel, nome: 'Usuária A' });
+  const b = await criarUsuarioDeTeste(pool, { papel, nome: 'Usuário B' });
+  return { a, b };
+}
+
+const ambienteDeTeste = carregarAmbiente({
+  DATABASE_URL: 'oracle://nao-usado',
+  JWT_SECRET: SEGREDO_JWT_TESTE,
+  APP_URL: 'http://app.teste',
+});
+
+/** App Hono completo (módulo identity real) sobre o Oracle de teste. */
+export async function criarAppDeTeste(
+  opcoes: { relogio?: Relogio; mail?: MailSender } = {},
+): Promise<AppHono> {
+  const { pool } = await obterOracleDeTeste();
+  const relogio = opcoes.relogio ?? relogioDoSistema();
+  const logger = criarLogger('silent');
+  const identity = criarModuloIdentity({
+    pool,
+    ambiente: ambienteDeTeste,
+    relogio,
+    mail: opcoes.mail ?? new MailFalso(),
+    logger,
+  });
+  return criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: identity.montarRotas });
+}
+
+/**
+ * Usar em todo endpoint novo: B recebe 404 nos recursos de A (RNF-05).
+ * Aqui, as rotas de administração: USER (A) recebe 403 e nada muda em B (RN-USR-08).
+ */
+export const ROTAS_ADMIN: ReadonlyArray<{
+  metodo: string;
+  caminho: (alvoId: number) => string;
+  corpo?: unknown;
+}> = [
+  { metodo: 'GET', caminho: () => '/admin/usuarios' },
+  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/bloquear` },
+  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/desbloquear` },
+  { metodo: 'PUT', caminho: (id) => `/admin/usuarios/${id}/papel`, corpo: { papel: 'ADMIN' } },
+  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/link-redefinicao` },
+  { metodo: 'GET', caminho: () => '/admin/convites' },
+  { metodo: 'POST', caminho: () => '/admin/convites', corpo: { email: 'convite-isolamento@teste.dev' } },
+  { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/revogar` },
+  { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/reemitir`, corpo: { validadeDias: 7 } },
+  { metodo: 'GET', caminho: () => '/admin/auditoria' },
+];

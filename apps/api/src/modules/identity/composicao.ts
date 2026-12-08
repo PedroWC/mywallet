@@ -51,10 +51,6 @@ export type DepsModuloIdentity = {
 
 const QUINZE_MIN_MS = 15 * 60_000;
 
-/** Sem X-Real-IP (proxy mal configurado), todos dividem um balde: falha fechada. */
-const chaveDoIp = (prefixo: string) => (c: Parameters<typeof ipDoCliente>[0]) =>
-  `${prefixo}:${ipDoCliente(c) ?? 'sem-ip'}`;
-
 export function criarModuloIdentity(d: DepsModuloIdentity): { montarRotas(v1: RotasV1): void } {
   const uow = new UnitOfWorkOracle(d.pool);
   const auditor = (cx: Conexao) => new AuditorOracle(cx);
@@ -68,6 +64,17 @@ export function criarModuloIdentity(d: DepsModuloIdentity): { montarRotas(v1: Ro
     mail: d.mail,
     appUrl: d.ambiente.APP_URL,
     log: { aviso: (mensagem, extra) => d.logger.warn(extra ?? {}, mensagem) },
+  };
+
+  /** Sem X-Real-IP (proxy mal configurado), todos dividem um balde: falha fechada; avisa uma vez. */
+  let avisouSemIp = false;
+  const chaveDoIp = (prefixo: string) => (c: Parameters<typeof ipDoCliente>[0]) => {
+    const ip = ipDoCliente(c);
+    if (ip === null && !avisouSemIp) {
+      avisouSemIp = true;
+      d.logger.warn('requisicao sem X-Real-IP; limites por IP usam o balde compartilhado sem-ip');
+    }
+    return `${prefixo}:${ip ?? 'sem-ip'}`;
   };
 
   const limiteLogin = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 10, chave: chaveDoIp('login') });

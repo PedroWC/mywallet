@@ -81,7 +81,7 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
     },
   );
 
-  v1.post('/auth/refresh', async (c) => {
+  v1.post('/auth/refresh', d.limitePublico, async (c) => {
     const cookie = lerCookieRefresh(c);
     if (cookie === null || !tokenSchema.safeParse(cookie).success) return recusarSessao(c);
     const r = await d.renovar.rodar(
@@ -92,12 +92,16 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
     return responderSessao(c, r.valor.valor);
   });
 
-  v1.post('/auth/logout', async (c) => {
-    const r = await d.sair.rodar({ refreshToken: lerCookieRefresh(c) }, contextoDaRequisicao(c));
-    return responderResultado(c, r, () => {
-      limparCookieRefresh(c);
-      return c.body(null, 204);
-    });
+  // Logout idempotente: o cliente sempre sai, mesmo que a revogação no servidor falhe.
+  v1.post('/auth/logout', d.limitePublico, async (c) => {
+    try {
+      const r = await d.sair.rodar({ refreshToken: lerCookieRefresh(c) }, contextoDaRequisicao(c));
+      if (!r.ok) c.get('logger')?.warn({ code: r.erro.code }, 'logout: revogacao falhou');
+    } catch (erro) {
+      c.get('logger')?.warn({ err: erro }, 'logout: revogacao falhou');
+    }
+    limparCookieRefresh(c);
+    return c.body(null, 204);
   });
 
   v1.post(

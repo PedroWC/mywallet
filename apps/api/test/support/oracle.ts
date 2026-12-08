@@ -34,3 +34,18 @@ export function obterOracleDeTeste(): Promise<OracleDeTeste> {
   instancia ??= iniciar();
   return instancia;
 }
+
+/** Consulta avulsa para asserções (autocommit; colunas em MAIÚSCULAS). */
+export async function consultar<T extends object>(
+  pool: Pool,
+  texto: string,
+  binds: Record<string, unknown> = {},
+): Promise<T[]> {
+  const cx = await pool.getConnection();
+  try {
+    const r = await cx.execute<T>(texto, binds as never, { autoCommit: true });
+    return r.rows ?? [];
+  } finally {
+    await cx.close();
+  }
+}

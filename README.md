@@ -21,6 +21,17 @@ bun run dev                   # api em :3000, web em :5173 (proxy de /api)
 
 O Oracle fica exposto apenas em `127.0.0.1:1521`, serviço `FREEPDB1`.
 
+## Primeiro administrador
+
+Depois de `bun run db:migrate`, crie o primeiro ADMIN (a senha vem de `ADMIN_SENHA` ou da primeira linha do stdin e nunca é impressa):
+
+```sh
+ADMIN_SENHA='uma-senha-longa-123' bun run admin:criar -- --email voce@exemplo.com --nome "Seu Nome"
+# ou: printf '%s\n' 'uma-senha-longa-123' | bun run admin:criar -- --email voce@exemplo.com --nome "Seu Nome"
+```
+
+Se já existe um administrador, o comando recusa; use `--forcar` para criar outro. Requer `DATABASE_URL` no ambiente.
+
 ## Testes
 
 ```sh
