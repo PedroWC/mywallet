@@ -1,5 +1,169 @@
+import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Aviso } from '../../components/Aviso';
+import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
+import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { ErroApi } from '../../lib/api';
+import { mensagemDoErro } from '../../lib/erros';
+import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUsuarios } from './api';
+import { LinkCopiavel } from './LinkCopiavel';
+
+const BOTAO_SECUNDARIO =
+  'min-h-11 rounded-md border border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+
+function mensagemDaAcao(e: unknown): string {
+  if (e instanceof ErroApi && e.code === CODIGOS.ULTIMO_ADMIN) return textos.admin.ultimoAdmin;
+  if (e instanceof ErroApi && e.code === CODIGOS.CONTA_SUSPENSA) {
+    return textos.admin.linkRecusadoBloqueado;
+  }
+  return mensagemDoErro(e);
+}
+
+function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
+  const bloquear = useBloquear();
+  const desbloquear = useDesbloquear();
+  const alterarPapel = useAlterarPapel();
+  const linkRedefinicao = useLinkRedefinicao();
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const bloqueado = usuario.status === 'BLOQUEADO';
+  const admin = usuario.papel === 'ADMIN';
+
+  async function executar(acao: () => Promise<unknown>) {
+    setErro(null);
+    setMenuAberto(false);
+    try {
+      await acao();
+    } catch (e) {
+      setErro(mensagemDaAcao(e));
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 rounded-md border border-slate-300 p-3 dark:border-slate-700">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="font-medium">{`${usuario.nome} · ${textos.admin.papeis[usuario.papel]} · ${textos.admin.status[usuario.status]}`}</p>
+          <p className="text-sm">{usuario.email}</p>
+          <p className="text-sm">
+            {usuario.ultimoAcessoEm
+              ? `${textos.admin.ultimoAcesso}: ${formatarDataHora(usuario.ultimoAcessoEm)}`
+              : textos.admin.nunca}
+          </p>
+        </div>
+        <button
+          type="button"
+          className={BOTAO_SECUNDARIO}
+          aria-label={textos.admin.acoesDe(usuario.nome)}
+          aria-expanded={menuAberto}
+          onClick={() => setMenuAberto((a) => !a)}
+        >
+          <span aria-hidden="true">⋯</span>
+        </button>
+      </div>
+      {menuAberto && (
+        <ul className="flex flex-col items-start gap-1">
+          <li>
+            {bloqueado ? (
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                onClick={() => void executar(() => desbloquear.mutateAsync(usuario.id))}
+              >
+                {textos.admin.desbloquear}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                onClick={() => {
+                  setMenuAberto(false);
+                  setConfirmando(true);
+                }}
+              >
+                {textos.admin.bloquear}
+              </button>
+            )}
+          </li>
+          <li>
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              onClick={() =>
+                void executar(() =>
+                  alterarPapel.mutateAsync({ id: usuario.id, papel: admin ? 'USER' : 'ADMIN' }),
+                )
+              }
+            >
+              {admin ? textos.admin.tornarUsuario : textos.admin.tornarAdmin}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              onClick={() => {
+                setLink(null);
+                void executar(async () => {
+                  const r = await linkRedefinicao.mutateAsync(usuario.id);
+                  setLink(r.link);
+                });
+              }}
+            >
+              {textos.admin.linkRedefinicao}
+            </button>
+          </li>
+        </ul>
+      )}
+      {confirmando && (
+        <div className="flex flex-col items-start gap-2">
+          <p>{textos.admin.confirmarBloqueio(usuario.nome)}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={BOTAO_PRIMARIO}
+              onClick={() => {
+                setConfirmando(false);
+                void executar(() => bloquear.mutateAsync(usuario.id));
+              }}
+            >
+              {textos.admin.confirmar}
+            </button>
+            <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setConfirmando(false)}>
+              {textos.admin.cancelar}
+            </button>
+          </div>
+        </div>
+      )}
+      {link && <LinkCopiavel link={link} />}
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+    </li>
+  );
+}
 
 export function PaginaUsuarios() {
-  return <h1 className="text-xl font-semibold">{textos.paginas.usuarios}</h1>;
+  const consulta = useUsuarios();
+  return (
+    <section className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-xl font-semibold">{textos.admin.usuarios}</h1>
+        <Link to="/mais/admin/convites" className={LINK} aria-label={textos.admin.adicionarConvite}>
+          <span aria-hidden="true">[+]</span>
+        </Link>
+      </div>
+      <Aviso tom="info">{textos.admin.avisoPrivacidade}</Aviso>
+      <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.estado.vazio }}>
+        <ul className="flex flex-col gap-3">
+          {consulta.data?.itens.map((u) => (
+            <LinhaUsuario key={u.id} usuario={u} />
+          ))}
+        </ul>
+      </EstadoConsulta>
+    </section>
+  );
 }

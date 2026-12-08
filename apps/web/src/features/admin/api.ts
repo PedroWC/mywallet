@@ -1,0 +1,117 @@
+import type {
+  ConviteCriadoDto,
+  ConviteDto,
+  EventoAuditoriaDto,
+  LinkRedefinicaoDto,
+  ListaDto,
+  PaginaDto,
+  Papel,
+  UsuarioAdminDto,
+} from '@extrato/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useApi } from '../auth/ProvedorSessao';
+
+export const TAMANHO_PAGINA_AUDITORIA = 20;
+
+const CHAVES = {
+  usuarios: ['admin', 'usuarios'],
+  convites: ['admin', 'convites'],
+  auditoria: ['admin', 'auditoria'],
+} as const;
+
+export function useUsuarios() {
+  const api = useApi();
+  return useQuery({
+    queryKey: CHAVES.usuarios,
+    queryFn: () => api.requisitar<ListaDto<UsuarioAdminDto>>('/admin/usuarios'),
+  });
+}
+
+function useAcaoUsuario<V, R>(chave: readonly string[], fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: chave }),
+        qc.invalidateQueries({ queryKey: CHAVES.auditoria }),
+      ]),
+  });
+}
+
+export function useBloquear() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.usuarios, (id: string) =>
+    api.requisitar<UsuarioAdminDto>(`/admin/usuarios/${id}/bloquear`, { metodo: 'POST' }),
+  );
+}
+
+export function useDesbloquear() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.usuarios, (id: string) =>
+    api.requisitar<UsuarioAdminDto>(`/admin/usuarios/${id}/desbloquear`, { metodo: 'POST' }),
+  );
+}
+
+export function useAlterarPapel() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.usuarios, (v: { id: string; papel: Papel }) =>
+    api.requisitar<UsuarioAdminDto>(`/admin/usuarios/${v.id}/papel`, {
+      metodo: 'PUT',
+      corpo: { papel: v.papel },
+    }),
+  );
+}
+
+export function useLinkRedefinicao() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api.requisitar<LinkRedefinicaoDto>(`/admin/usuarios/${id}/link-redefinicao`, { metodo: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVES.auditoria }),
+  });
+}
+
+export function useConvites() {
+  const api = useApi();
+  return useQuery({
+    queryKey: CHAVES.convites,
+    queryFn: () => api.requisitar<ListaDto<ConviteDto>>('/admin/convites'),
+  });
+}
+
+export function useCriarConvite() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.convites, (corpo: { email: string; papel: Papel; validadeDias: number }) =>
+    api.requisitar<ConviteCriadoDto>('/admin/convites', { metodo: 'POST', corpo }),
+  );
+}
+
+export function useRevogarConvite() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.convites, (id: string) =>
+    api.requisitar<ConviteDto>(`/admin/convites/${id}/revogar`, { metodo: 'POST' }),
+  );
+}
+
+export function useReemitirConvite() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.convites, (v: { id: string; validadeDias: number }) =>
+    api.requisitar<ConviteCriadoDto>(`/admin/convites/${v.id}/reemitir`, {
+      metodo: 'POST',
+      corpo: { validadeDias: v.validadeDias },
+    }),
+  );
+}
+
+export function useAuditoria(pagina: number) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...CHAVES.auditoria, pagina],
+    queryFn: () =>
+      api.requisitar<PaginaDto<EventoAuditoriaDto>>(
+        `/admin/auditoria?pagina=${pagina}&tamanho=${TAMANHO_PAGINA_AUDITORIA}`,
+      ),
+  });
+}
