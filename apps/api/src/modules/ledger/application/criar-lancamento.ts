@@ -1,0 +1,83 @@
+import type { lancamentoEntradaSchema } from '@extrato/shared';
+import type { z } from 'zod';
+import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
+import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
+import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { chaveIdempotenciaInvalida, idempotenciaConflito, possivelDuplicidade } from '../domain/erros';
+import { FORMATO_CHAVE_IDEMPOTENCIA, serializarCanonico } from '../domain/idempotencia';
+import { LancamentoFactory } from '../domain/lancamento-factory';
+import { type DepsLedger, detalhar, type LancamentoDetalhado } from './deps';
+import { resolverReferencias } from './referencias';
+
+export type EntradaCriarLancamento = {
+  dados: z.output<typeof lancamentoEntradaSchema>;
+  chaveIdempotencia: string | null;
+};
+export type SaidaCriarLancamento = { lancamento: LancamentoDetalhado; repetido: boolean };
+
+/** RF-LAN-01, RN-LAN-07 (duplicidade), RNF-21 (Idempotency-Key). Só o sucesso fica gravado. */
+export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
+  EntradaCriarLancamento,
+  SaidaCriarLancamento,
+  Cx
+> {
+  constructor(
+    uow: UnidadeDeTrabalho<Cx>,
+    private readonly deps: DepsLedger<Cx>,
+  ) {
+    super(uow);
+  }
+
+  protected async executarPara(
+    entrada: EntradaCriarLancamento,
+    usuarioId: number,
+    cx: Cx,
+  ): Promise<Result<SaidaCriarLancamento>> {
+    const { dados, chaveIdempotencia: chave } = entrada;
+    if (chave !== null && !FORMATO_CHAVE_IDEMPOTENCIA.test(chave)) return falha(chaveIdempotenciaInvalida());
+
+    const cadastros = this.deps.cadastros(cx, usuarioId);
+    const repos = this.deps.repos(cx, usuarioId);
+    const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
+
+    const refs = await resolverReferencias(cadastros, dados, {
+      exigirAtivos: { meio: true, responsavel: true, categoria: true },
+    });
+    if (!refs.ok) return refs;
+
+    const { confirmarDuplicidade, ...semConfirmacao } = dados;
+    const novo = LancamentoFactory.criar(
+      { ...semConfirmacao, data: dados.data ?? hoje },
+      { hoje, meio: refs.valor.meio },
+    );
+    if (!novo.ok) return novo;
+
+    if (chave !== null) {
+      const hash = this.deps.sha256(serializarCanonico(semConfirmacao));
+      const reserva = await repos.idempotencia.reservar(chave, hash);
+      if (!reserva.reservada) {
+        if (reserva.hash !== hash) return falha(idempotenciaConflito());
+        if (reserva.lancamentoId === null) return falha(naoEncontrado());
+        const anterior = await repos.lancamentos.buscar(reserva.lancamentoId);
+        if (!anterior) return falha(naoEncontrado());
+        return ok({ lancamento: await detalhar(this.deps, cx, usuarioId, anterior), repetido: true });
+      }
+    }
+
+    if (!confirmarDuplicidade) {
+      const duplicados = await repos.lancamentos.buscarDuplicados({
+        data: novo.valor.data,
+        valor: novo.valor.valor,
+        estabelecimentoNormalizado: novo.valor.estabelecimentoNormalizado,
+      });
+      // Falha faz rollback na UoW, liberando a chave reservada.
+      if (duplicados.length > 0) return falha(possivelDuplicidade(duplicados));
+    }
+
+    const id = await repos.lancamentos.inserir(novo.valor);
+    if (chave !== null) await repos.idempotencia.vincular(chave, id);
+    const criado = await repos.lancamentos.buscar(id);
+    if (!criado) return falha(naoEncontrado());
+    return ok({ lancamento: await detalhar(this.deps, cx, usuarioId, criado), repetido: false });
+  }
+}

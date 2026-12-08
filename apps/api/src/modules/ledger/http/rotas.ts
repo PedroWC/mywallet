@@ -1,0 +1,134 @@
+import {
+  excluirLancamentoQuerySchema,
+  filtroLancamentosSchema,
+  lancamentoAtualizacaoSchema,
+  lancamentoEntradaSchema,
+  sugestoesQuerySchema,
+} from '@extrato/shared';
+import { zValidator } from '@hono/zod-validator';
+import type { MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import type { ContextoExecucao } from '../../../application/contexto';
+import type { RotasV1 } from '../../../infra/http/app';
+import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { naoEncontrado, type Result } from '../../../shared-kernel';
+import { type ContextoHttp, contextoDaRequisicao } from '../../identity/http/contexto-http';
+import type { EntradaAtualizarLancamento } from '../application/atualizar-lancamento';
+import type { PadroesLancamento } from '../application/consultar-padroes';
+import type { EntradaCriarLancamento, SaidaCriarLancamento } from '../application/criar-lancamento';
+import type { LancamentoDetalhado } from '../application/deps';
+import type { EntradaExcluirLancamento } from '../application/excluir-lancamento';
+import type { EntradaListarLancamentos, SaidaListarLancamentos } from '../application/listar-lancamentos';
+import type { SugestaoEstabelecimento } from '../domain/repositorios';
+import { erroParaHttp, paraLancamentoDto, paraPadroesDto, paraSugestaoDto } from './mapeadores';
+
+type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>> };
+
+export type DepsRotasLedger = {
+  autenticado: MiddlewareHandler;
+  criar: Caso<EntradaCriarLancamento, SaidaCriarLancamento>;
+  atualizar: Caso<EntradaAtualizarLancamento, LancamentoDetalhado>;
+  excluir: Caso<EntradaExcluirLancamento, void>;
+  consultar: Caso<{ id: number }, LancamentoDetalhado>;
+  listar: Caso<EntradaListarLancamentos, SaidaListarLancamentos>;
+  sugerir: Caso<{ prefixo: string }, SugestaoEstabelecimento[]>;
+  padroes: Caso<Record<string, never>, PadroesLancamento>;
+};
+
+/** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
+const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+  r.success ? undefined : responderProblema(c, naoEncontrado()),
+);
+
+function responder<T>(c: ContextoHttp, r: Result<T>, sucesso: (v: T) => Response): Response {
+  return r.ok ? sucesso(r.valor) : responderProblema(c, erroParaHttp(r.erro));
+}
+
+export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
+  const { autenticado } = d;
+
+  v1.post(
+    '/lancamentos',
+    autenticado,
+    zValidator('json', lancamentoEntradaSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.criar.rodar(
+        { dados: c.req.valid('json'), chaveIdempotencia: c.req.header('Idempotency-Key') ?? null },
+        contextoDaRequisicao(c),
+      );
+      return responder(c, r, ({ lancamento, repetido }) => {
+        if (repetido) c.header('Idempotency-Replayed', 'true');
+        return c.json(paraLancamentoDto(lancamento), 201);
+      });
+    },
+  );
+
+  v1.get(
+    '/lancamentos',
+    autenticado,
+    zValidator('query', filtroLancamentosSchema, ganchoValidacao),
+    async (c) => {
+      const { pagina, tamanho, semCategoria, ...resto } = c.req.valid('query');
+      const filtro = { ...resto, ...(semCategoria ? { semCategoria: true } : {}) };
+      const r = await d.listar.rodar({ filtro, pagina, tamanho }, contextoDaRequisicao(c));
+      return responder(c, r, (p) =>
+        c.json({
+          itens: p.itens.map((l) => paraLancamentoDto(l)),
+          pagina,
+          tamanho,
+          total: p.total,
+          totais: { saidas: p.saidas, entradas: p.entradas, liquido: p.saidas - p.entradas },
+        }),
+      );
+    },
+  );
+
+  // Antes de `/:id`.
+  v1.get(
+    '/lancamentos/sugestoes',
+    autenticado,
+    zValidator('query', sugestoesQuerySchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.sugerir.rodar(c.req.valid('query'), contextoDaRequisicao(c));
+      return responder(c, r, (itens) => c.json({ itens: itens.map(paraSugestaoDto) }));
+    },
+  );
+
+  v1.get('/lancamentos/padroes', autenticado, async (c) => {
+    const r = await d.padroes.rodar({}, contextoDaRequisicao(c));
+    return responder(c, r, (p) => c.json(paraPadroesDto(p)));
+  });
+
+  v1.get('/lancamentos/:id', autenticado, idValido, async (c) => {
+    const r = await d.consultar.rodar({ id: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responder(c, r, (l) => c.json(paraLancamentoDto(l)));
+  });
+
+  v1.put(
+    '/lancamentos/:id',
+    autenticado,
+    idValido,
+    zValidator('json', lancamentoAtualizacaoSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.atualizar.rodar(
+        { id: c.req.valid('param').id, dados: c.req.valid('json') },
+        contextoDaRequisicao(c),
+      );
+      return responder(c, r, (l) => c.json(paraLancamentoDto(l)));
+    },
+  );
+
+  v1.delete(
+    '/lancamentos/:id',
+    autenticado,
+    idValido,
+    zValidator('query', excluirLancamentoQuerySchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.excluir.rodar(
+        { id: c.req.valid('param').id, confirmarConferido: c.req.valid('query').confirmarConferido },
+        contextoDaRequisicao(c),
+      );
+      return responder(c, r, () => c.body(null, 204));
+    },
+  );
+}

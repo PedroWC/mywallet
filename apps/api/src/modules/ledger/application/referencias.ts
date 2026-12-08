@@ -1,0 +1,26 @@
+import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { type ConsultaCadastros, cadastroInativo } from '../../registry/application/consulta-cadastros';
+import type { MeioParaCompetencia } from '../domain/lancamento';
+
+/**
+ * RN-ISO-02: id ausente para o usuário responde 404, como o inexistente.
+ * RN-CAD-05: inativo só é recusado onde `exigirAtivos` pede (criação; na edição, o item que mudou).
+ */
+export async function resolverReferencias(
+  c: ConsultaCadastros,
+  e: { meioPagamentoId: number; responsavelId: number; categoriaId: number | null },
+  o: { exigirAtivos: { meio: boolean; responsavel: boolean; categoria: boolean } },
+): Promise<Result<{ meio: MeioParaCompetencia }>> {
+  const [meio, responsavel, categoria] = await Promise.all([
+    c.meio(e.meioPagamentoId),
+    c.responsavel(e.responsavelId),
+    e.categoriaId === null ? Promise.resolve(null) : c.categoria(e.categoriaId),
+  ]);
+  if (!meio || !responsavel || (e.categoriaId !== null && !categoria)) return falha(naoEncontrado());
+  const inativo =
+    (o.exigirAtivos.meio && !meio.ativo) ||
+    (o.exigirAtivos.responsavel && !responsavel.ativo) ||
+    (o.exigirAtivos.categoria && categoria !== null && !categoria.ativo);
+  if (inativo) return falha(cadastroInativo());
+  return ok({ meio: { tipo: meio.tipo, diaFechamento: meio.diaFechamento } });
+}

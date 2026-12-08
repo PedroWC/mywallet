@@ -1,0 +1,31 @@
+import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
+import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
+import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { confirmacaoConferidoNecessaria, faturaFechada } from '../domain/erros';
+import type { DepsLedger } from './deps';
+
+export type EntradaExcluirLancamento = { id: number; confirmarConferido: boolean };
+
+/** HU-11 #2/#3/#4: RN-LAN-08 e RN-LAN-09. */
+export class ExcluirLancamento<Cx> extends CasoDeUsoFinanceiro<EntradaExcluirLancamento, void, Cx> {
+  constructor(
+    uow: UnidadeDeTrabalho<Cx>,
+    private readonly deps: DepsLedger<Cx>,
+  ) {
+    super(uow);
+  }
+
+  protected async executarPara(
+    { id, confirmarConferido }: EntradaExcluirLancamento,
+    usuarioId: number,
+    cx: Cx,
+  ): Promise<Result<void>> {
+    const repos = this.deps.repos(cx, usuarioId);
+    const atual = await repos.lancamentos.buscarParaAtualizar(id);
+    if (!atual) return falha(naoEncontrado());
+    if (await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id)) return falha(faturaFechada());
+    if (atual.conferido && !confirmarConferido) return falha(confirmacaoConferidoNecessaria());
+    await repos.lancamentos.excluir(id);
+    return ok(undefined);
+  }
+}

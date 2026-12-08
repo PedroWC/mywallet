@@ -1,6 +1,9 @@
 import type { GrupoOrcamento, TipoMeio } from '../domain';
 import type { RepositoriosRegistry } from '../domain/repositorios';
 
+/** Erro reexportado para o `ledger` não depender do domínio do `registry`. */
+export { cadastroInativo } from '../domain/erros';
+
 /** Porta de aplicação consumida pelo `ledger` para validar referências (RN-CAD-03, RN-ISO-01). */
 export interface ConsultaCadastros {
   meio(id: number): Promise<{
