@@ -1,0 +1,56 @@
+import { ACOES_AUDITORIA } from '../../../application/auditoria';
+import { permitirAnonimo } from '../../../application/autorizacao';
+import type { ContextoExecucao } from '../../../application/contexto';
+import { ok, type Result } from '../../../shared-kernel';
+import { sessaoInvalida } from '../domain/erros';
+import { CasoDeUsoIdentity } from './deps';
+import { type Desfecho, emitirSessao, recusado, type SessaoEmitida, sucesso } from './sessao';
+
+type Entrada = { refreshToken: string; userAgent: string | null };
+
+/** Rotação do refresh token; reuso revoga a família (RN-USR-11). */
+export class RenovarSessao<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<SessaoEmitida>, Cx> {
+  protected override autorizar(): Result<void> {
+    return permitirAnonimo();
+  }
+
+  protected override async executar(
+    entrada: Entrada,
+    ctx: ContextoExecucao,
+    cx: Cx,
+  ): Promise<Result<Desfecho<SessaoEmitida>>> {
+    const repos = this.deps.repos(cx);
+    const agora = this.deps.relogio.agora();
+    const rt = await repos.refreshTokens.buscarPorHash(this.deps.tokens.hash(entrada.refreshToken));
+    if (!rt || rt.revogadoEm !== null) return ok(recusado(sessaoInvalida()));
+
+    if (rt.usadoEm !== null) {
+      await repos.refreshTokens.revogarFamilia(rt.familiaId, agora);
+      await this.auditar(cx, ctx, {
+        acao: ACOES_AUDITORIA.AUTH_REFRESH_REUSO,
+        atorId: null,
+        alvoId: rt.usuarioId,
+        detalhe: { familiaId: rt.familiaId },
+      });
+      return ok(recusado(sessaoInvalida()));
+    }
+
+    if (agora.getTime() >= rt.expiraEm.getTime()) return ok(recusado(sessaoInvalida()));
+
+    const usuario = await repos.usuarios.buscarPorId(rt.usuarioId);
+    if (!usuario || usuario.status === 'BLOQUEADO') {
+      await repos.refreshTokens.revogarFamilia(rt.familiaId, agora);
+      return ok(recusado(sessaoInvalida()));
+    }
+
+    // Consumo condicional: numa corrida com o mesmo token só uma renovação passa.
+    if (!(await repos.refreshTokens.consumir(rt.id, agora))) return ok(recusado(sessaoInvalida()));
+
+    await repos.usuarios.registrarAcesso(usuario.id, agora);
+    const sessao = await emitirSessao(repos, this.deps, usuario, rt.familiaId, {
+      userAgent: entrada.userAgent,
+      ip: ctx.ip ?? null,
+    });
+    return ok(sucesso(sessao));
+  }
+}

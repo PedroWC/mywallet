@@ -1,0 +1,276 @@
+import { describe, expect, test } from 'bun:test';
+import oracledb, { type BindParameters } from 'oracledb';
+import type { Pool } from '../../../src/infra/oracle/pool';
+import { Entrar } from '../../../src/modules/identity/application/entrar';
+import { RenovarSessao } from '../../../src/modules/identity/application/renovar-sessao';
+import { Sair } from '../../../src/modules/identity/application/sair';
+import type { Desfecho, SessaoEmitida } from '../../../src/modules/identity/application/sessao';
+import type { Result } from '../../../src/shared-kernel';
+import { casoDeUso, ctxAnonimo, montarDepsDeTeste } from '../../support/identity';
+import { obterOracleDeTeste } from '../../support/oracle';
+import { relogioAjustavel } from '../../support/relogio';
+import { criarUsuarioDeTeste, type UsuarioDeTeste } from '../../support/usuarios';
+
+const MIN = 60_000;
+const DIA = 86_400_000;
+
+type LinhaAuditoria = {
+  ACAO: string;
+  ATOR_ID: number | null;
+  ALVO_ID: number | null;
+  DETALHE: string | null;
+};
+
+async function auditoria(pool: Pool, where: string, binds: BindParameters): Promise<LinhaAuditoria[]> {
+  const cx = await pool.getConnection();
+  try {
+    const r = await cx.execute<LinhaAuditoria>(
+      `SELECT acao, ator_id, alvo_id, detalhe FROM auditoria WHERE ${where} ORDER BY id`,
+      binds,
+      { fetchInfo: { DETALHE: { type: oracledb.STRING } } },
+    );
+    return r.rows ?? [];
+  } finally {
+    await cx.close();
+  }
+}
+
+async function consultar<T extends object>(pool: Pool, sql: string, binds: BindParameters): Promise<T[]> {
+  const cx = await pool.getConnection();
+  try {
+    return (await cx.execute<T>(sql, binds)).rows ?? [];
+  } finally {
+    await cx.close();
+  }
+}
+
+const ipAleatorio = () =>
+  `10.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+
+function sessaoDe(r: Result<Desfecho<SessaoEmitida>>): SessaoEmitida {
+  if (!r.ok) throw new Error(`falha inesperada: ${r.erro.code}`);
+  if (r.valor.tipo !== 'SUCESSO') throw new Error(`recusado: ${r.valor.erro.code}`);
+  return r.valor.valor;
+}
+
+function codigoRecusado(r: Result<Desfecho<SessaoEmitida>>): string {
+  if (!r.ok) throw new Error(`falha inesperada: ${r.erro.code}`);
+  if (r.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
+  return r.valor.erro.code;
+}
+
+async function montar() {
+  const { pool } = await obterOracleDeTeste();
+  const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
+  const deps = montarDepsDeTeste(pool, relogio);
+  const entrar = casoDeUso(Entrar, pool, deps);
+  const renovar = casoDeUso(RenovarSessao, pool, deps);
+  const sair = casoDeUso(Sair, pool, deps);
+  const login = (u: Pick<UsuarioDeTeste, 'email'>, senha: string, ip?: string) =>
+    entrar.rodar({ email: u.email, senha, userAgent: 'teste' }, ctxAnonimo(ip));
+  const renovacao = (refreshToken: string) =>
+    renovar.rodar({ refreshToken, userAgent: 'teste' }, ctxAnonimo());
+  return { pool, relogio, deps, entrar, renovar, sair, login, renovacao };
+}
+
+describe('Entrar (HU-01)', () => {
+  test('HU-01 #1: e-mail com espaços e maiúsculas entra; expirações, último login e auditoria', async () => {
+    const { pool, entrar } = await montar();
+    const u = await criarUsuarioDeTeste(pool, { nome: 'Ana' });
+    const r = await entrar.rodar(
+      { email: `  ${u.email.toUpperCase()} `, senha: u.senha, userAgent: 'Mozilla' },
+      ctxAnonimo('10.1.1.1'),
+    );
+    const s = sessaoDe(r);
+    expect(s.refreshExpiraEm.toISOString()).toBe('2027-01-06T12:00:00.000Z');
+    expect(s.accessExpiraEm.toISOString()).toBe('2026-12-07T12:15:00.000Z');
+    expect(s.refreshToken).toHaveLength(43);
+    expect(s.accessToken.split('.')).toHaveLength(3);
+    expect(s.usuario).toEqual({ id: u.id, nome: 'Ana', email: u.email, papel: 'USER' });
+
+    const [linha] = await consultar<{ ULTIMO_LOGIN_EM: Date }>(
+      pool,
+      'SELECT ultimo_login_em FROM usuario WHERE id = :id',
+      { id: u.id },
+    );
+    expect(linha?.ULTIMO_LOGIN_EM.toISOString()).toBe('2026-12-07T12:00:00.000Z');
+
+    const [rt] = await consultar<{ N: number; UA: string; IP: string }>(
+      pool,
+      'SELECT COUNT(*) OVER () AS n, user_agent AS ua, ip FROM refresh_token WHERE usuario_id = :id',
+      { id: u.id },
+    );
+    expect(rt).toEqual({ N: 1, UA: 'Mozilla', IP: '10.1.1.1' });
+
+    const eventos = await auditoria(pool, 'ator_id = :id', { id: u.id });
+    expect(eventos.map((e) => e.ACAO)).toEqual(['AUTH_LOGIN_OK']);
+  });
+
+  test('HU-01 #2: senha errada e e-mail inexistente têm a mesma resposta', async () => {
+    const { pool, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const ip = ipAleatorio();
+    const errada = await login(u, 'senha-errada-123', ip);
+    const inexistente = await login({ email: `Nao-Existe-${crypto.randomUUID()}@teste.dev` }, u.senha, ip);
+    for (const r of [errada, inexistente]) {
+      expect(r.ok).toBe(true);
+      if (r.ok && r.valor.tipo === 'RECUSADO') {
+        expect(r.valor.erro.code).toBe('CREDENCIAIS_INVALIDAS');
+        expect(r.valor.erro.mensagem).toBe('E-mail ou senha inválidos.');
+      } else {
+        throw new Error('esperava RECUSADO');
+      }
+    }
+    const eventos = await auditoria(pool, 'ip = :ip', { ip });
+    expect(eventos.map((e) => [e.ACAO, e.ATOR_ID, e.ALVO_ID])).toEqual([
+      ['AUTH_LOGIN_FALHA', null, u.id],
+      ['AUTH_LOGIN_FALHA', null, null],
+    ]);
+    expect(eventos.map((e) => JSON.parse(e.DETALHE ?? '{}'))).toEqual([
+      { motivo: 'SENHA_INCORRETA' },
+      { motivo: 'EMAIL_DESCONHECIDO' },
+    ]);
+    expect(eventos.some((e) => e.DETALHE?.toLowerCase().includes('nao-existe'))).toBe(false);
+  });
+
+  test('HU-01 #3 / RN-USR-10: 5 falhas bloqueiam por 15 min; depois a senha certa entra', async () => {
+    const { pool, relogio, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    for (let i = 0; i < 5; i++) {
+      expect(codigoRecusado(await login(u, 'senha-errada-123'))).toBe('CREDENCIAIS_INVALIDAS');
+    }
+    const sexta = await login(u, u.senha);
+    if (!sexta.ok || sexta.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
+    expect(sexta.valor.erro.code).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+    expect(sexta.valor.erro.detalhes?.segundosRestantes).toBe(900);
+    expect(sexta.valor.erro.mensagem).toBe('Muitas tentativas. Tente de novo em 15:00.');
+
+    relogio.avancar(15 * MIN);
+    sessaoDe(await login(u, u.senha));
+
+    const bloqueios = await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_LOGIN_BLOQUEIO_TEMPORARIO'", {
+      id: u.id,
+    });
+    expect(bloqueios).toHaveLength(1);
+    expect(bloqueios[0]?.ATOR_ID).toBeNull();
+    const motivoBloqueio = await auditoria(
+      pool,
+      "alvo_id = :id AND acao = 'AUTH_LOGIN_FALHA' AND JSON_VALUE(detalhe, '$.motivo') = 'BLOQUEIO_TEMPORARIO'",
+      { id: u.id },
+    );
+    expect(motivoBloqueio).toHaveLength(1);
+  });
+
+  test('HU-01 #3: login certo no meio zera o contador de falhas', async () => {
+    const { pool, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    for (let i = 0; i < 4; i++) await login(u, 'senha-errada-123');
+    sessaoDe(await login(u, u.senha));
+    for (let i = 0; i < 4; i++) {
+      expect(codigoRecusado(await login(u, 'senha-errada-123'))).toBe('CREDENCIAIS_INVALIDAS');
+    }
+    sessaoDe(await login(u, u.senha));
+    const bloqueios = await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_LOGIN_BLOQUEIO_TEMPORARIO'", {
+      id: u.id,
+    });
+    expect(bloqueios).toHaveLength(0);
+  });
+
+  test('HU-01 #4: usuário BLOQUEADO com senha certa recebe CONTA_SUSPENSA', async () => {
+    const { pool, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool, { status: 'BLOQUEADO' });
+    const r = await login(u, u.senha);
+    if (!r.ok || r.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
+    expect(r.valor.erro.code).toBe('CONTA_SUSPENSA');
+    expect(r.valor.erro.mensagem).toBe('Acesso suspenso. Fale com o administrador.');
+    const eventos = await auditoria(pool, 'alvo_id = :id', { id: u.id });
+    expect(eventos.map((e) => [e.ACAO, JSON.parse(e.DETALHE ?? '{}').motivo])).toEqual([
+      ['AUTH_LOGIN_FALHA', 'CONTA_SUSPENSA'],
+    ]);
+  });
+});
+
+describe('RenovarSessao e Sair', () => {
+  test('RN-USR-11: rotação na mesma família; reuso de R1 revoga a família inteira', async () => {
+    const { pool, login, renovacao } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s1 = sessaoDe(await login(u, u.senha));
+    const s2 = sessaoDe(await renovacao(s1.refreshToken));
+    expect(s2.refreshToken).not.toBe(s1.refreshToken);
+    const familias = await consultar<{ F: string }>(
+      pool,
+      'SELECT DISTINCT familia_id AS f FROM refresh_token WHERE usuario_id = :id',
+      { id: u.id },
+    );
+    expect(familias).toHaveLength(1);
+
+    expect(codigoRecusado(await renovacao(s1.refreshToken))).toBe('SESSAO_INVALIDA');
+    expect(codigoRecusado(await renovacao(s2.refreshToken))).toBe('SESSAO_INVALIDA');
+
+    const reuso = await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_REFRESH_REUSO'", { id: u.id });
+    expect(reuso).toHaveLength(1);
+    expect(JSON.parse(reuso[0]?.DETALHE ?? '{}')).toEqual({ familiaId: familias[0]?.F });
+  });
+
+  test('Review Focus 5: duas renovações simultâneas com R1 emitem um único token novo', async () => {
+    const { pool, login, renovacao } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s1 = sessaoDe(await login(u, u.senha));
+    const resultados = await Promise.all([renovacao(s1.refreshToken), renovacao(s1.refreshToken)]);
+    const sucessos = resultados.filter((r) => r.ok && r.valor.tipo === 'SUCESSO');
+    expect(sucessos).toHaveLength(1);
+    const [contagem] = await consultar<{ N: number }>(
+      pool,
+      'SELECT COUNT(*) AS n FROM refresh_token WHERE usuario_id = :id',
+      { id: u.id },
+    );
+    expect(contagem?.N).toBe(2);
+  });
+
+  test('refresh expirado (30 dias) é SESSAO_INVALIDA', async () => {
+    const { pool, relogio, login, renovacao } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s = sessaoDe(await login(u, u.senha));
+    relogio.avancar(30 * DIA);
+    expect(codigoRecusado(await renovacao(s.refreshToken))).toBe('SESSAO_INVALIDA');
+  });
+
+  test('renovar com token desconhecido é SESSAO_INVALIDA', async () => {
+    const { renovacao } = await montar();
+    expect(codigoRecusado(await renovacao('x'.repeat(43)))).toBe('SESSAO_INVALIDA');
+  });
+
+  test('usuário bloqueado depois do login não renova e a família é revogada', async () => {
+    const { pool, relogio, login, renovacao } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s = sessaoDe(await login(u, u.senha));
+    const cx = await pool.getConnection();
+    try {
+      await cx.execute("UPDATE usuario SET status = 'BLOQUEADO' WHERE id = :id", { id: u.id });
+      await cx.commit();
+    } finally {
+      await cx.close();
+    }
+    expect(codigoRecusado(await renovacao(s.refreshToken))).toBe('SESSAO_INVALIDA');
+    const [rt] = await consultar<{ R: Date | null }>(
+      pool,
+      'SELECT revogado_em AS r FROM refresh_token WHERE usuario_id = :id',
+      { id: u.id },
+    );
+    expect(rt?.R?.toISOString()).toBe(relogio.agora().toISOString());
+  });
+
+  test('Sair revoga a sessão e audita; sem token é ok sem auditoria', async () => {
+    const { pool, login, renovacao, sair } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s = sessaoDe(await login(u, u.senha));
+    expect((await sair.rodar({ refreshToken: s.refreshToken }, ctxAnonimo())).ok).toBe(true);
+    expect(codigoRecusado(await renovacao(s.refreshToken))).toBe('SESSAO_INVALIDA');
+    const logout = await auditoria(pool, "ator_id = :id AND acao = 'AUTH_LOGOUT'", { id: u.id });
+    expect(logout).toHaveLength(1);
+
+    const ip = ipAleatorio();
+    expect((await sair.rodar({ refreshToken: null }, ctxAnonimo(ip))).ok).toBe(true);
+    expect(await auditoria(pool, 'ip = :ip', { ip })).toHaveLength(0);
+  });
+});

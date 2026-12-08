@@ -1,0 +1,77 @@
+import type { Auditor } from '../../src/application/auditoria';
+import type { BaseUseCase, UnidadeDeTrabalho } from '../../src/application/base-use-case';
+import type { ContextoAnonimo, ContextoAutenticado } from '../../src/application/contexto';
+import { AuditorOracle } from '../../src/infra/oracle/auditor-oracle';
+import type { Conexao } from '../../src/infra/oracle/conexao';
+import type { Pool } from '../../src/infra/oracle/pool';
+import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
+import type { DepsIdentity } from '../../src/modules/identity/application/deps';
+import type { MailSender } from '../../src/modules/identity/domain/portas';
+import type { Papel } from '../../src/modules/identity/domain/usuario';
+import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
+import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
+import { criarRepositoriosOracle } from '../../src/modules/identity/infra/repositorios-oracle';
+import { TokensOpacos } from '../../src/modules/identity/infra/tokens-opacos';
+import type { Relogio } from '../../src/shared-kernel';
+
+export const SEGREDO_JWT_TESTE = 'segredo-de-teste-com-mais-de-32-caracteres';
+
+export class MailFalso implements MailSender {
+  disponivel = true;
+  enviados: { para: string; assunto: string; texto: string }[] = [];
+
+  async enviar(m: { para: string; assunto: string; texto: string }): Promise<void> {
+    this.enviados.push(m);
+  }
+}
+
+export function montarDepsDeTeste(
+  _pool: Pool,
+  relogio: Relogio,
+  opcoes: { mail?: MailSender } = {},
+): DepsIdentity<Conexao> {
+  return {
+    repos: criarRepositoriosOracle,
+    relogio,
+    hasher: new HasherArgon2(),
+    tokens: new TokensOpacos(),
+    jwt: new EmissorJwt(SEGREDO_JWT_TESTE, relogio),
+    mail: opcoes.mail ?? new MailFalso(),
+    appUrl: 'http://app.teste',
+  };
+}
+
+type ConstrutorDeCasoDeUso<E, S> = new (
+  uow: UnidadeDeTrabalho<Conexao>,
+  criarAuditor: (cx: Conexao) => Auditor,
+  deps: DepsIdentity<Conexao>,
+) => BaseUseCase<E, S, Conexao>;
+
+/** Instancia o caso de uso com a UoW e o auditor Oracle reais. */
+export function casoDeUso<E, S>(
+  Classe: ConstrutorDeCasoDeUso<E, S>,
+  pool: Pool,
+  deps: DepsIdentity<Conexao>,
+): BaseUseCase<E, S, Conexao> {
+  return new Classe(new UnitOfWorkOracle(pool), (cx) => new AuditorOracle(cx), deps);
+}
+
+export function linkDoUltimoEmail(mail: MailFalso): string {
+  const ultimo = mail.enviados.at(-1);
+  const link = ultimo?.texto.match(/https?:\/\/\S+/)?.[0];
+  if (!link) throw new Error('Nenhum link no último e-mail enviado.');
+  return link;
+}
+
+export function ctxAnonimo(ip?: string): ContextoAnonimo {
+  return { usuarioId: null, papel: null, requestId: crypto.randomUUID(), ...(ip ? { ip } : {}) };
+}
+
+export function ctxDe(usuario: { id: number; papel: Papel }, ip?: string): ContextoAutenticado {
+  return {
+    usuarioId: usuario.id,
+    papel: usuario.papel,
+    requestId: crypto.randomUUID(),
+    ...(ip ? { ip } : {}),
+  };
+}
