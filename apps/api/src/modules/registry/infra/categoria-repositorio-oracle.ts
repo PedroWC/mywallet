@@ -1,10 +1,10 @@
 import oracledb from 'oracledb';
 import type { Conexao } from '../../../infra/oracle/conexao';
+import { ehFilhoExistente, ehViolacaoUnica } from '../../../infra/oracle/erros-oracle';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import type { Categoria, DadosCategoria, GrupoOrcamento } from '../domain/categoria';
 import { cadastroEmUso, nomeDuplicado } from '../domain/erros';
 import type { RepositorioCategorias } from '../domain/repositorios';
-import { ehFilhoExistente, ehViolacaoUnica } from './erros-oracle';
 
 const COLUNAS = 'id, nome, grupo_orcamento, ativa';
 

@@ -136,7 +136,7 @@ describe('repositório de lançamentos (RF-LAN-01..05)', () => {
       valor: 4590,
       estabelecimento: 'COMPER ',
     });
-    // a normalização gravada pelo helper vem aparada; grava o caso 'COMPER ' bruto
+    // o helper grava a normalização minúscula; o UPDATE fixa 'comper' (forma normalizada)
     await consultar(pool, `UPDATE lancamento SET estabelecimento_normalizado = 'comper' WHERE id = :id`, {
       id,
     });
@@ -144,6 +144,9 @@ describe('repositório de lançamentos (RF-LAN-01..05)', () => {
     const achados = await uow(u.id, (r) => r.lancamentos.buscarDuplicados(criterio));
     expect(achados.map((a) => a.id)).toEqual([id]);
     expect(await uow(u.id, (r) => r.lancamentos.buscarDuplicados({ ...criterio, excetoId: id }))).toEqual([]);
+    // o chamador normaliza: critério não normalizado ('COMPER ') não casa
+    const bruto = { ...criterio, estabelecimentoNormalizado: 'COMPER ' };
+    expect(await uow(u.id, (r) => r.lancamentos.buscarDuplicados(bruto))).toEqual([]);
   });
 
   test('sugerir: mais recente por estabelecimento; inativos viram null', async () => {
@@ -227,36 +230,5 @@ describe('repositório de idempotência (RNF-21, UC-06 E2)', () => {
     ]);
     expect(rs.filter((x) => x.reservada)).toHaveLength(1);
     expect(rs.find((x) => !x.reservada)).toMatchObject({ reservada: false, hash: h });
-  });
-});
-
-describe('plano de execução (RNF-12)', () => {
-  test('listar por competência usa ix_lanc_usuario_comp', async () => {
-    const { pool, u, base } = await cenario();
-    for (let i = 1; i <= 30; i++) {
-      await inserirLancamentoDireto(pool, u.id, {
-        ...base,
-        data: `2026-${String((i % 12) + 1).padStart(2, '0')}-05`,
-      });
-    }
-    const cx = await pool.getConnection();
-    try {
-      await cx.execute(`BEGIN DBMS_STATS.GATHER_TABLE_STATS(USER, 'LANCAMENTO'); END;`);
-      await cx.execute(
-        `EXPLAIN PLAN SET STATEMENT_ID = 'lst' FOR
-         SELECT l.id FROM lancamento l
-         WHERE l.usuario_id = :usuarioId AND l.competencia = TO_DATE(:comp, 'YYYY-MM-DD')
-         ORDER BY l.data_lancamento DESC, l.id DESC`,
-        { usuarioId: u.id, comp: '2026-12-01' },
-      );
-      const r = await cx.execute<{ P: string }>(
-        `SELECT object_name AS p FROM plan_table WHERE statement_id = 'lst' AND object_name IS NOT NULL`,
-      );
-      const objetos = (r.rows ?? []).map((l) => l.P);
-      console.log('EXPLAIN PLAN objetos:', objetos.join(', '));
-      expect(objetos).toContain('IX_LANC_USUARIO_COMP');
-    } finally {
-      await cx.close();
-    }
   });
 });

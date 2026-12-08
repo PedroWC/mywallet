@@ -1,5 +1,5 @@
 import type { Conexao } from '../../../infra/oracle/conexao';
-import { ehViolacaoUnica } from '../../registry/infra/erros-oracle';
+import { ehViolacaoUnica } from '../../../infra/oracle/erros-oracle';
 import type { RepositorioIdempotencia } from '../domain/repositorios';
 
 export class IdempotenciaRepositorioOracle implements RepositorioIdempotencia {

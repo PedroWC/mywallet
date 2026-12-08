@@ -1,10 +1,10 @@
 import oracledb from 'oracledb';
 import type { Conexao } from '../../../infra/oracle/conexao';
+import { ehFilhoExistente, ehViolacaoUnica } from '../../../infra/oracle/erros-oracle';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import { cadastroEmUso, nomeDuplicado } from '../domain/erros';
 import type { RepositorioResponsaveis } from '../domain/repositorios';
 import type { DadosResponsavel, Responsavel } from '../domain/responsavel';
-import { ehFilhoExistente, ehViolacaoUnica } from './erros-oracle';
 
 const COLUNAS = 'id, nome, titular, ativo';
 

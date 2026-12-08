@@ -1,10 +1,10 @@
 import oracledb from 'oracledb';
 import type { Conexao } from '../../../infra/oracle/conexao';
+import { ehFilhoExistente, ehViolacaoUnica } from '../../../infra/oracle/erros-oracle';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import { cadastroEmUso, nomeDuplicado } from '../domain/erros';
 import type { DadosMeio, Emissor, MeioPagamento, TipoMeio } from '../domain/meio-pagamento';
 import type { RepositorioMeios } from '../domain/repositorios';
-import { ehFilhoExistente, ehViolacaoUnica } from './erros-oracle';
 
 const COLUNAS = 'id, nome, tipo, dia_fechamento, dia_vencimento, emissor, ativo';
 
