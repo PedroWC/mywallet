@@ -4,10 +4,7 @@ import { VALOR_MAXIMO_CENTAVOS } from '../dinheiro';
 
 export const tipoLancamentoSchema = z.enum(['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA']);
 
-export const dataCivilSchema = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.')
-  .refine(ehDataCivil, 'Data inválida.');
+export const dataCivilSchema = z.string().refine(ehDataCivil, 'Data inválida.');
 
 export const competenciaSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Competência inválida.');
 
@@ -76,7 +73,12 @@ export const filtroLancamentosSchema = z
     categoriaId: z.coerce.number().int().positive().optional(),
     semCategoria: z.literal('true').optional(),
     tipo: tipoLancamentoSchema.optional(),
-    texto: z.string().trim().max(100).optional(),
+    texto: z
+      .string()
+      .trim()
+      .max(100)
+      .transform((v) => (v === '' ? undefined : v))
+      .optional(),
     conferido: booleanoTexto.optional(),
     pagina: z.coerce.number().int().min(1).default(1),
     tamanho: z.coerce.number().int().min(1).max(100).default(50),

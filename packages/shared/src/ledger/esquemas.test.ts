@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { filtroLancamentosSchema, lancamentoEntradaSchema } from './esquemas';
+import { dataCivilSchema, filtroLancamentosSchema, lancamentoEntradaSchema } from './esquemas';
 
 const base = { valor: 4590, estabelecimento: ' Comper ', meioPagamentoId: 1, responsavelId: 2 };
 
@@ -45,5 +45,18 @@ describe('filtroLancamentosSchema', () => {
   test('rejeições', () => {
     expect(filtroLancamentosSchema.safeParse({ categoriaId: '1', semCategoria: 'true' }).success).toBe(false);
     expect(filtroLancamentosSchema.safeParse({ tamanho: '101' }).success).toBe(false);
+  });
+});
+
+describe('correções da revisão', () => {
+  test('dataCivilSchema gera uma única issue para entrada malformada', () => {
+    const r = dataCivilSchema.safeParse('abc');
+    expect(r.error?.issues.length).toBe(1);
+    expect(dataCivilSchema.safeParse('2026-02-28').success).toBe(true);
+  });
+  test('filtro: texto vazio ou só espaços vira ausente', () => {
+    expect(filtroLancamentosSchema.parse({ texto: '   ' }).texto).toBeUndefined();
+    expect(filtroLancamentosSchema.parse({ texto: '' }).texto).toBeUndefined();
+    expect(filtroLancamentosSchema.parse({ texto: ' pão ' }).texto).toBe('pão');
   });
 });
