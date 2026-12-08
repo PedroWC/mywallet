@@ -1,0 +1,59 @@
+import { useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Aviso } from '../../components/Aviso';
+import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { ErroApi } from '../../lib/api';
+import { textos } from '../../lib/textos';
+import { BOTAO_SECUNDARIO } from '../cadastros/ListaCadastro';
+import { useLancamento } from './api';
+import { ConfirmarExclusao } from './ConfirmarExclusao';
+import { FormLancamento } from './FormLancamento';
+
+const T = textos.lista;
+
+/** S-07: detalhe com edição e exclusão (HU-11). */
+export function PaginaDetalheLancamento() {
+  const { id } = useParams();
+  const numero = Number(id);
+  const navegar = useNavigate();
+  const consulta = useLancamento(Number.isInteger(numero) && numero > 0 ? numero : null);
+  const [excluindo, setExcluindo] = useState(false);
+  const voltar = () => navegar('/lancamentos');
+
+  if (
+    !Number.isInteger(numero) ||
+    numero <= 0 ||
+    (consulta.error instanceof ErroApi && consulta.error.status === 404)
+  ) {
+    return (
+      <section className="flex flex-col gap-3">
+        <h1 className="text-xl font-semibold">{T.detalhe}</h1>
+        <Aviso tom="erro">{T.naoEncontrado}</Aviso>
+      </section>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-4">
+      <h1 className="text-xl font-semibold">{T.detalhe}</h1>
+      <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.naoEncontrado }}>
+        {consulta.data && (
+          <>
+            <FormLancamento modo="edicao" inicial={consulta.data} onSalvo={voltar} />
+            {excluindo ? (
+              <ConfirmarExclusao
+                id={consulta.data.id}
+                onExcluido={voltar}
+                onCancelar={() => setExcluindo(false)}
+              />
+            ) : (
+              <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setExcluindo(true)}>
+                {T.excluir}
+              </button>
+            )}
+          </>
+        )}
+      </EstadoConsulta>
+    </section>
+  );
+}

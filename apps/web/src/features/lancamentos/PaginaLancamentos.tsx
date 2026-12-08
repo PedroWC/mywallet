@@ -1,10 +1,222 @@
+import { formatarBRL } from '@extrato/shared';
+import { useEffect, useRef, useState } from 'react';
+import { useFolhaLancamento } from '../../app/provedores';
+import { Aviso } from '../../components/Aviso';
+import { BOTAO_PRIMARIO } from '../../components/classes';
+import { formatarCompetencia } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
+import { BOTAO_SECUNDARIO } from '../cadastros/ListaCadastro';
+import { usePreferencias } from '../configuracoes/api';
+import { type FiltroLancamentos, useLancamentos, usePadroes } from './api';
+import { FiltrosLancamentos } from './FiltrosLancamentos';
+import { ItemLancamento } from './ItemLancamento';
 
+const T = textos.lista;
+
+function deslocar(competencia: string, delta: number): string {
+  const [a, m] = competencia.split('-').map(Number) as [number, number];
+  const d = new Date(Date.UTC(a, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** S-06: lista de lançamentos do mês com filtros, total do filtro e paginação infinita (HU-12). */
 export function PaginaLancamentos() {
+  const padroes = usePadroes();
+  const { abrir } = useFolhaLancamento();
+  const modoOrcamento = usePreferencias().data?.modoOrcamento ?? false;
+  const meios = useMeios(true).data?.itens ?? [];
+  const responsaveis = useResponsaveis(true).data?.itens ?? [];
+  const categorias = useCategorias(true).data?.itens ?? [];
+
+  const [competencia, setCompetencia] = useState<string | null>(null);
+  const [filtros, setFiltros] = useState<Omit<FiltroLancamentos, 'competencia'>>({});
+  const [painel, setPainel] = useState(false);
+  const [busca, setBusca] = useState('');
+
+  const mes = competencia ?? padroes.data?.hoje.slice(0, 7) ?? '';
+
+  // Busca com debounce de 300 ms.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const texto = busca.trim() === '' ? undefined : busca.trim();
+      setFiltros((f) => (f.texto === texto ? f : { ...f, texto }));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [busca]);
+
+  const filtro: FiltroLancamentos = { competencia: mes, ...limpar(filtros) };
+  const consulta = useLancamentos(filtro, mes !== '');
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = consulta;
+
+  const sentinela = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = sentinela.current;
+    if (!el || !hasNextPage || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver((entradas) => {
+      if (entradas.some((e) => e.isIntersecting) && !isFetchingNextPage) void fetchNextPage();
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+
+  const chips: { rotulo: string; remover(): void }[] = [];
+  const meio = meios.find((m) => m.id === filtros.meioId);
+  if (meio) chips.push({ rotulo: meio.nome, remover: () => mudar({ meioId: undefined }) });
+  const resp = responsaveis.find((r) => r.id === filtros.responsavelId);
+  if (resp) chips.push({ rotulo: resp.nome, remover: () => mudar({ responsavelId: undefined }) });
+  if (filtros.semCategoria)
+    chips.push({ rotulo: T.semCategoria, remover: () => mudar({ semCategoria: undefined }) });
+  const cat = categorias.find((c) => c.id === filtros.categoriaId);
+  if (cat) chips.push({ rotulo: cat.nome, remover: () => mudar({ categoriaId: undefined }) });
+  if (filtros.tipo)
+    chips.push({ rotulo: textos.lancamento.tipos[filtros.tipo], remover: () => mudar({ tipo: undefined }) });
+  if (filtros.conferido !== undefined) {
+    chips.push({
+      rotulo: filtros.conferido ? T.conferido : T.naoConferido,
+      remover: () => mudar({ conferido: undefined }),
+    });
+  }
+  if (filtros.texto) {
+    chips.push({
+      rotulo: filtros.texto,
+      remover: () => {
+        setBusca('');
+        mudar({ texto: undefined });
+      },
+    });
+  }
+
+  function mudar(p: Omit<FiltroLancamentos, 'competencia'>) {
+    setFiltros((f) => ({ ...f, ...p }));
+  }
+
+  const itens = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
+  const liquido = consulta.data?.pages[0]?.totais.liquido;
+  const novo = (
+    <button type="button" className={BOTAO_PRIMARIO} onClick={abrir}>
+      {textos.nav.novo}
+    </button>
+  );
+
   return (
-    <section>
-      <h1 className="text-xl font-semibold">Lançamentos</h1>
-      <p>{textos.estado.emConstrucao}</p>
+    <section className="flex flex-col gap-3">
+      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          aria-label={T.mesAnterior}
+          disabled={mes === ''}
+          onClick={() => setCompetencia(deslocar(mes, -1))}
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        >
+          <span aria-hidden="true">‹</span>
+        </button>
+        <span className="font-medium">{mes && formatarCompetencia(mes)}</span>
+        <button
+          type="button"
+          aria-label={T.proximoMes}
+          disabled={mes === ''}
+          onClick={() => setCompetencia(deslocar(mes, 1))}
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        >
+          <span aria-hidden="true">›</span>
+        </button>
+      </div>
+
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={BOTAO_SECUNDARIO}
+          aria-expanded={painel}
+          onClick={() => setPainel((v) => !v)}
+        >
+          {T.filtros}
+        </button>
+        <div className="flex flex-1 flex-col">
+          <label htmlFor="busca-lancamentos" className="sr-only">
+            {T.buscar}
+          </label>
+          <input
+            id="busca-lancamentos"
+            type="search"
+            placeholder={T.buscar}
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            className="min-h-11 rounded-md border border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+      </div>
+      {painel && <FiltrosLancamentos filtro={filtro} onMudar={mudar} />}
+
+      {chips.length > 0 && (
+        <ul className="flex flex-wrap gap-2">
+          {chips.map((c) => (
+            <li key={c.rotulo}>
+              <button
+                type="button"
+                aria-label={T.removerFiltro(c.rotulo)}
+                onClick={c.remover}
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-500 px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              >
+                <span>{c.rotulo}</span>
+                <span aria-hidden="true">✕</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {liquido !== undefined && (
+        <p className="flex items-baseline justify-between rounded-md bg-slate-100 p-3 dark:bg-slate-800">
+          <span className="text-sm">{T.totalDoFiltro}</span>
+          <span className="text-lg font-semibold tabular-nums">{formatarBRL(liquido)}</span>
+        </p>
+      )}
+
+      {consulta.isPending ? (
+        <div aria-busy="true" className="flex flex-col gap-2">
+          <span className="sr-only">{textos.estado.carregando}</span>
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+        </div>
+      ) : consulta.isError ? (
+        <div className="flex flex-col items-start gap-3">
+          <Aviso tom="erro">{textos.estado.erro}</Aviso>
+          <button type="button" className={BOTAO_PRIMARIO} onClick={() => void consulta.refetch()}>
+            {textos.estado.tentarDeNovo}
+          </button>
+        </div>
+      ) : itens.length === 0 ? (
+        <div className="flex flex-col items-start gap-3">
+          <p>{T.vazio}</p>
+          {novo}
+        </div>
+      ) : (
+        <>
+          <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+            {itens.map((l) => (
+              <ItemLancamento key={l.id} l={l} mostrarGrupo={modoOrcamento} />
+            ))}
+          </ul>
+          <div ref={sentinela} />
+          {hasNextPage && (
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              disabled={isFetchingNextPage}
+              onClick={() => void fetchNextPage()}
+            >
+              {T.carregarMais}
+            </button>
+          )}
+        </>
+      )}
     </section>
   );
+}
+
+function limpar<T extends object>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }

@@ -93,7 +93,9 @@ async function ocioso() {
 }
 
 async function abrirFolha() {
-  const mais = await screen.findByRole('button', { name: 'Novo lançamento' });
+  const mais = (await screen.findAllByRole('button', { name: 'Novo lançamento' })).find((b) =>
+    b.closest('nav'),
+  ) as HTMLElement;
   // A folha é lazy: a montagem após o carregamento do módulo acontece dentro de `act`.
   await act(async () => {
     fireEvent.click(mais);
@@ -452,7 +454,9 @@ describe('FolhaLancamento (S-05)', () => {
     await abrirFolha();
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Novo lançamento' }));
+    expect(document.activeElement).toBe(
+      screen.getAllByRole('button', { name: 'Novo lançamento' }).find((b) => b.closest('nav')) ?? null,
+    );
   });
 });
 

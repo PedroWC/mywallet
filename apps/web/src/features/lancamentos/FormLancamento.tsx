@@ -109,6 +109,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
     corpo: CorpoLancamento;
     novo: boolean;
   } | null>(null);
+  const [conferido, setConferido] = useState<{ detail: string; corpo: CorpoLancamento } | null>(null);
   const [erros, setErros] = useState<Partial<Record<CampoComErro, string>>>({});
   const refValor = useRef<HTMLInputElement>(null);
 
@@ -130,7 +131,10 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
 
   // O aviso de duplicidade guarda o corpo enviado: qualquer alteração o invalida.
   useEffect(() => {
-    const assinatura = watch(() => setDuplicidade(null));
+    const assinatura = watch(() => {
+      setDuplicidade(null);
+      setConferido(null);
+    });
     return () => assinatura.unsubscribe();
   }, [watch]);
 
@@ -172,6 +176,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
   function tecla(t: TeclaValor) {
     setBuffer((b) => aplicarTeclaValor(b, t));
     setDuplicidade(null);
+    setConferido(null);
     limparErro('valor');
   }
 
@@ -265,6 +270,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
     enviandoRef.current = true;
     setMensagem(null);
     setDuplicidade(null);
+    setConferido(null);
     try {
       let salvo: LancamentoDto;
       if (modo === 'edicao' && inicial) {
@@ -280,6 +286,10 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
     } catch (e) {
       if (e instanceof ErroApi && e.code === 'POSSIVEL_DUPLICIDADE') {
         setDuplicidade({ detail: e.detail, duplicados: e.dados?.duplicados ?? [], corpo, novo });
+        return;
+      }
+      if (e instanceof ErroApi && e.code === 'CONFIRMACAO_CONFERIDO_NECESSARIA') {
+        setConferido({ detail: e.detail, corpo });
         return;
       }
       if (!aplicarErrosDosCampos(e, setError, ['estabelecimento'])) setMensagem(mensagemDoErro(e));
@@ -332,6 +342,21 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
       />
 
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
+      {conferido && (
+        <Aviso tom="info">
+          <p>{conferido.detail}</p>
+          <div className="mt-2">
+            <button
+              type="button"
+              className={BOTAO_PRIMARIO}
+              aria-busy={enviando || undefined}
+              onClick={() => void enviar({ ...conferido.corpo, confirmarConferido: true }, false)}
+            >
+              {textos.lista.confirmarConferido}
+            </button>
+          </div>
+        </Aviso>
+      )}
       {duplicidade && (
         <Aviso tom="info">
           <p>{duplicidade.detail}</p>

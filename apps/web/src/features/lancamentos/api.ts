@@ -2,10 +2,11 @@ import type {
   LancamentoDto,
   ListaDto,
   PadroesLancamentoDto,
+  PaginaLancamentosDto,
   SugestaoEstabelecimentoDto,
   TipoLancamento,
 } from '@extrato/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useApi } from '../auth/ProvedorSessao';
 
@@ -107,5 +108,46 @@ export function useExcluirLancamento() {
         metodo: 'DELETE',
       }),
     onSuccess: invalidar,
+  });
+}
+
+export const TAMANHO_PAGINA = 50;
+
+export interface FiltroLancamentos {
+  competencia: string;
+  meioId?: number | undefined;
+  responsavelId?: number | undefined;
+  categoriaId?: number | undefined;
+  semCategoria?: boolean | undefined;
+  tipo?: TipoLancamento | undefined;
+  texto?: string | undefined;
+  conferido?: boolean | undefined;
+}
+
+function consulta(f: FiltroLancamentos, pagina: number): string {
+  const p = new URLSearchParams({ competencia: f.competencia });
+  if (f.meioId !== undefined) p.set('meioId', String(f.meioId));
+  if (f.responsavelId !== undefined) p.set('responsavelId', String(f.responsavelId));
+  if (f.categoriaId !== undefined) p.set('categoriaId', String(f.categoriaId));
+  if (f.semCategoria) p.set('semCategoria', 'true');
+  if (f.tipo !== undefined) p.set('tipo', f.tipo);
+  if (f.texto) p.set('texto', f.texto);
+  if (f.conferido !== undefined) p.set('conferido', String(f.conferido));
+  p.set('pagina', String(pagina));
+  p.set('tamanho', String(TAMANHO_PAGINA));
+  return p.toString();
+}
+
+/** HU-12: lista paginada (50 por página); a próxima página existe enquanto `pagina * tamanho < total`. */
+export function useLancamentos(filtro: FiltroLancamentos, habilitado = true) {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: [...CHAVE_LANCAMENTOS, filtro],
+    queryFn: ({ pageParam }) =>
+      api.requisitar<PaginaLancamentosDto>(`/lancamentos?${consulta(filtro, pageParam)}`),
+    initialPageParam: 1,
+    getNextPageParam: (ultima) =>
+      ultima.pagina * ultima.tamanho < ultima.total ? ultima.pagina + 1 : undefined,
+    enabled: habilitado,
   });
 }

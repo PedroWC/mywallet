@@ -1,0 +1,139 @@
+import { describe, expect, test } from 'bun:test';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { respostaJson, respostaProblema } from '../../../test/utilitarios';
+import { abrirApp, lancamento, listagens, ocioso, pagina } from './testes-lancamentos';
+
+const LISTA = () =>
+  respostaJson(
+    200,
+    pagina(
+      [lancamento({ conferido: true }), lancamento({ id: 8, estabelecimento: 'Padaria', aConfirmar: true })],
+      {
+        totais: { saidas: 124050, entradas: 0, liquido: 124050 },
+      },
+    ),
+  );
+
+describe('PaginaLancamentos (S-06)', () => {
+  test('HU-12 #1: total do filtro, filtro por meio com chip removível e busca', async () => {
+    const f = abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    expect(await screen.findByText('R$ 1.240,50')).toBeTruthy();
+    expect(screen.getByText('Total do filtro')).toBeTruthy();
+    expect(listagens(f)[0]?.toString()).toBe('competencia=2026-12&pagina=1&tamanho=50');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    fireEvent.change(await screen.findByLabelText('Meio'), { target: { value: '3' } });
+    const remover = await screen.findByRole('button', { name: 'Remover filtro C6 crédito' });
+    await waitFor(() => expect(listagens(f).some((p) => p.get('meioId') === '3')).toBe(true));
+    await ocioso();
+
+    const antes = listagens(f).length;
+    fireEvent.click(remover);
+    await waitFor(() => expect(listagens(f).length).toBeGreaterThan(antes));
+    expect(listagens(f).at(-1)?.has('meioId')).toBe(false);
+    await ocioso();
+
+    fireEvent.change(screen.getByLabelText('Buscar'), { target: { value: 'pizza' } });
+    await waitFor(() => expect(listagens(f).some((p) => p.get('texto') === 'pizza')).toBe(true));
+    await ocioso();
+  });
+
+  test('HU-12 #2: Sem categoria envia semCategoria=true', async () => {
+    const f = abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    await screen.findByText('Comper');
+    fireEvent.click(screen.getByRole('button', { name: 'Filtros' }));
+    fireEvent.change(await screen.findByLabelText('Categoria'), { target: { value: 'sem' } });
+    await waitFor(() => expect(listagens(f).some((p) => p.get('semCategoria') === 'true')).toBe(true));
+    await ocioso();
+  });
+
+  test('indicadores: Conferido e A confirmar', async () => {
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    const comper = (await screen.findByText('Comper')).closest('li') as HTMLElement;
+    const padaria = screen.getByText('Padaria').closest('li') as HTMLElement;
+    expect(within(comper).getByText('Conferido')).toBeTruthy();
+    expect(within(padaria).getByText('A confirmar')).toBeTruthy();
+    expect(within(comper).getByText('07/12')).toBeTruthy();
+    expect(within(comper).getByText(/Conta própria \(Pix\/débito\) · Eu/)).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-12 #3: Carregar mais busca a página 2 e mostra as duas', async () => {
+    const f = abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': (req) => {
+        const p = new URL(req.url).searchParams.get('pagina');
+        return respostaJson(
+          200,
+          p === '2'
+            ? pagina([lancamento({ id: 99, estabelecimento: 'Outra' })], { total: 120, pagina: 2 })
+            : pagina([lancamento()], { total: 120 }),
+        );
+      },
+    });
+    await screen.findByText('Comper');
+    fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    expect(await screen.findByText('Outra')).toBeTruthy();
+    expect(screen.getByText('Comper')).toBeTruthy();
+    expect(listagens(f).some((p) => p.get('pagina') === '2')).toBe(true);
+    await ocioso();
+  });
+
+  test('HU-12 #4 / HU-11 #4: menu Ações → Editar (link) e Excluir com confirmação', async () => {
+    let excluido = false;
+    const f = abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': () => respostaJson(200, pagina(excluido ? [] : [lancamento()])),
+      'DELETE /api/v1/lancamentos/7': () => {
+        excluido = true;
+        return respostaJson(204);
+      },
+    });
+    await screen.findByText('Comper');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Comper' }));
+    expect(screen.getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe('/lancamentos/7');
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(screen.getByText('Excluir este lançamento?')).toBeTruthy();
+    const antes = listagens(f).length;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() =>
+      expect(f.chamadas.some((c) => c.method === 'DELETE' && c.url.endsWith('/api/v1/lancamentos/7'))).toBe(
+        true,
+      ),
+    );
+    await waitFor(() => expect(listagens(f).length).toBeGreaterThan(antes));
+    expect(await screen.findByText('Nenhum lançamento neste mês.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('deslizar ≥ 60 px para a esquerda revela o menu', async () => {
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    const item = (await screen.findByText('Comper')).closest('li') as HTMLElement;
+    fireEvent.touchStart(item, { touches: [{ clientX: 200, clientY: 10 }] });
+    fireEvent.touchEnd(item, { changedTouches: [{ clientX: 120, clientY: 12 }] });
+    expect(within(item).getByRole('link', { name: 'Editar' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('mês anterior refaz a consulta', async () => {
+    const f = abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    await screen.findByText('Comper');
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await waitFor(() => expect(listagens(f).some((p) => p.get('competencia') === '2026-11')).toBe(true));
+    await ocioso();
+  });
+
+  test('estado vazio com Novo lançamento', async () => {
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': () => respostaJson(200, pagina([])) });
+    expect(await screen.findByText('Nenhum lançamento neste mês.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Novo lançamento' }).length).toBeGreaterThan(1);
+    await ocioso();
+  });
+
+  test('estado de erro com Tentar de novo', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': () => respostaProblema(500, 'ERRO_INTERNO', 'falhou'),
+    });
+    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    await ocioso();
+  });
+});
