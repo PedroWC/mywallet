@@ -22,4 +22,9 @@ describe('PaginaMais', () => {
     renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
     expect(screen.getByRole('link', { name: 'Cadastros' }).getAttribute('href')).toBe('/mais/cadastros');
   });
+
+  test('mostra o link Fixos', () => {
+    renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
+    expect(screen.getByRole('link', { name: 'Fixos' }).getAttribute('href')).toBe('/mais/fixos');
+  });
 });

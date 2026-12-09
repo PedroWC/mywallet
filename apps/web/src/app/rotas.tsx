@@ -36,6 +36,10 @@ const PaginaCadastros = lazy(() =>
   import('../features/cadastros/PaginaCadastros').then((m) => ({ default: m.PaginaCadastros })),
 );
 
+const PaginaFixos = lazy(() =>
+  import('../features/fixos/PaginaFixos').then((m) => ({ default: m.PaginaFixos })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -90,6 +94,14 @@ export function Rotas() {
           element={
             <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
               <PaginaCadastros />
+            </Suspense>
+          }
+        />
+        <Route
+          path="mais/fixos"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaFixos />
             </Suspense>
           }
         />
