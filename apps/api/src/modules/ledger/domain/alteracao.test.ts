@@ -86,6 +86,10 @@ describe('aplicarAlteracao (RN-LAN-05/08/10)', () => {
     const r = alterar({ ...atual, aConfirmar: true }, { valor: 2000 });
     expect(r.ok && r.valor.dados.aConfirmar).toBe(false);
   });
+  test('RN-REC-03/HU-13 #4: salvar com o mesmo valor confirma (limpa aConfirmar)', () => {
+    const r = alterar({ ...atual, aConfirmar: true }, {});
+    expect(r.ok && r.valor.dados.aConfirmar).toBe(false);
+  });
   test('mudouChaveDuplicidade', () => {
     const r = alterar(atual, { estabelecimento: 'Outro' });
     expect(r.ok && r.valor.mudouChaveDuplicidade).toBe(true);

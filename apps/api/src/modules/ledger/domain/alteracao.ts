@@ -77,7 +77,8 @@ export function aplicarAlteracao(
       responsavelId: e.responsavelId,
       categoriaId: e.categoriaId,
       pagoComReserva: e.pagoComReserva,
-      aConfirmar: valorMudou ? false : atual.aConfirmar,
+      // RN-REC-03/HU-13 #4: salvar a edição confirma o valor, mesmo sem mudá-lo.
+      aConfirmar: false,
       conferido: desfazConferencia ? false : atual.conferido,
       conferidoEm: desfazConferencia ? null : atual.conferidoEm,
       parcelamentoId: atual.parcelamentoId,
