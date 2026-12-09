@@ -86,11 +86,16 @@ describe('PaginaPendentes (RF-LAN-14)', () => {
     });
     await screen.findByLabelText('Categoria de Padaria');
     fireEvent.change(screen.getByLabelText('Categoria de Comper'), { target: { value: '7' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Classificar' })[0] as HTMLElement);
+    // Em `act`: a mutação começa antes do waitFor (sem ele o PUT podia atrasar segundos na suíte cheia).
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Classificar' })[0] as HTMLElement);
+    });
     await waitFor(() => expect(screen.queryByLabelText('Categoria de Comper')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Categoria de Padaria')));
     fireEvent.change(await screen.findByLabelText('Categoria de Padaria'), { target: { value: '7' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Classificar' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Classificar' }));
+    });
     await screen.findByText('Nenhum lançamento sem categoria.');
     await waitFor(() =>
       expect(document.activeElement).toBe(
