@@ -38,6 +38,12 @@ Para garantir titular, "Conta própria (Pix/débito)" e as 12 categorias sugerid
 bun run onboarding:garantir
 ```
 
+## Importar a planilha antiga
+
+Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
+
+Limites: 5 MB, 5.000 linhas por aba e 20.000 linhas no total; arquivos com conteúdo descompactado grande demais também são recusados (`413 PLANILHA_MUITO_GRANDE`). A Fase 3 não adicionou comandos novos; a migração `005_fixos_parcelas_importacao.sql` roda sozinha em `bun run db:migrate` (e ao subir a API).
+
 ## Testes
 
 ```sh
