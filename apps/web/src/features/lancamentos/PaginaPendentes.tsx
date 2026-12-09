@@ -78,22 +78,25 @@ export function PaginaPendentes() {
   const categorias = (cats.data?.itens ?? []).filter((c) => c.ativo);
   const itens = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
   const titulo = useRef<HTMLHeadingElement>(null);
-  const [foco, setFoco] = useState<number | null>(null);
+  // `alvo` -1 = título; `removido` = item classificado, que sai da lista no próximo refetch.
+  const [foco, setFoco] = useState<{ alvo: number; removido: number } | null>(null);
 
   // Ao classificar, o item sai da lista: o foco vai ao próximo (ou anterior) ou ao título.
   function aoClassificar(id: number) {
     const i = itens.findIndex((x) => x.id === id);
     const vizinho = itens[i + 1] ?? itens[i - 1];
-    setFoco(vizinho?.id ?? -1);
+    setFoco({ alvo: vizinho?.id ?? -1, removido: id });
   }
   useEffect(() => {
     if (foco === null) return;
-    if (foco === -1) {
+    // A lista ainda não refletiu a classificação: espera o próximo render.
+    if (itens.some((x) => x.id === foco.removido)) return;
+    if (foco.alvo === -1) {
       // Lista vazia: foco no título. Ainda com itens (outro apareceu): descarta o pedido.
       if (itens.length === 0) titulo.current?.focus();
-    } else if (itens.some((x) => x.id === foco)) {
-      document.getElementById(`pend-cat-${foco}`)?.focus();
-    } else return;
+    } else if (itens.some((x) => x.id === foco.alvo)) {
+      document.getElementById(`pend-cat-${foco.alvo}`)?.focus();
+    }
     setFoco(null);
   }, [foco, itens]);
 
