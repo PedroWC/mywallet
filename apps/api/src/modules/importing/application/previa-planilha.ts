@@ -1,7 +1,7 @@
 import type { MapeamentoPlanilha } from '@extrato/shared';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
-import { falha, ok, type Result } from '../../../shared-kernel';
+import { falha, normalizarEstabelecimento, ok, type Result } from '../../../shared-kernel';
 import type { LancamentoImportado } from '../../ledger/application/importacao-lancamentos';
 import {
   interpretarPlanilha,
@@ -66,7 +66,8 @@ export async function prepararImportacao<Cx>(
   const problemas = [...p.problemas];
   const completas: LinhaInterpretada[] = [];
   for (const l of p.linhas) {
-    if (l.estabelecimento === '')
+    // "-", "?", "***" normalizam para vazio: não identificam o estabelecimento (coluna normalizada NOT NULL).
+    if (normalizarEstabelecimento(l.estabelecimento) === '')
       problemas.push({ aba: l.aba, linha: l.linha, motivo: 'ESTABELECIMENTO_VAZIO' });
     else if (l.proprietario === '')
       problemas.push({ aba: l.aba, linha: l.linha, motivo: 'PROPRIETARIO_VAZIO' });

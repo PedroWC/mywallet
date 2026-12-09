@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ehDataCivil } from '../competencia';
 import { VALOR_MAXIMO_CENTAVOS } from '../dinheiro';
+import { normalizarEstabelecimento } from '../texto';
 
 export const tipoLancamentoSchema = z.enum(['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA']);
 
@@ -16,11 +17,17 @@ export const valorCentavosSchema = z
 
 export const idSchema = z.number().int().positive();
 
-const estabelecimentoSchema = z
+export const MENSAGEM_ESTABELECIMENTO = 'Informe o estabelecimento.';
+
+/** Texto que normaliza para vazio ("-", "?", "***") não identifica o estabelecimento (coluna normalizada NOT NULL). */
+export const temEstabelecimento = (v: string) => normalizarEstabelecimento(v) !== '';
+
+export const estabelecimentoSchema = z
   .string()
   .trim()
-  .min(1, 'Informe o estabelecimento.')
-  .max(200, 'O estabelecimento pode ter no máximo 200 caracteres.');
+  .min(1, MENSAGEM_ESTABELECIMENTO)
+  .max(200, 'O estabelecimento pode ter no máximo 200 caracteres.')
+  .refine(temEstabelecimento, MENSAGEM_ESTABELECIMENTO);
 
 const observacaoSchema = z
   .string()

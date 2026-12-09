@@ -105,4 +105,79 @@ describe('HTTP de lançamentos: sugestões, padrões e fatura fechada', () => {
     expect(ruim.status).toBe(400);
     expect((await corpo<{ code: string }>(ruim)).code).toBe('ENTRADA_INVALIDA');
   });
+  test('estabelecimento que normaliza para vazio ("-", "?", "***") → 400 no campo estabelecimento (lançamento, parcelamento, fixo)', async () => {
+    const l = await montarLedger();
+    const criado = await l.pedir('POST', '/lancamentos', {
+      valor: 100,
+      estabelecimento: 'Válido',
+      meioPagamentoId: l.contaPropria,
+      responsavelId: l.titular,
+    });
+    expect(criado.status).toBe(201);
+    const { id } = (await criado.json()) as { id: number };
+    const lanc = (estabelecimento: string) => ({
+      valor: 100,
+      estabelecimento,
+      data: '2026-12-01',
+      meioPagamentoId: l.contaPropria,
+      responsavelId: l.titular,
+    });
+    for (const estab of ['-', '?', '***']) {
+      const pedidos: [string, string, unknown][] = [
+        ['POST', '/lancamentos', lanc(estab)],
+        ['PUT', `/lancamentos/${id}`, lanc(estab)],
+        [
+          'POST',
+          '/parcelamentos',
+          {
+            estabelecimento: estab,
+            valorParcela: 100,
+            totalParcelas: 2,
+            dataCompra: '2026-12-01',
+            meioPagamentoId: l.contaPropria,
+            responsavelId: l.titular,
+          },
+        ],
+        [
+          'POST',
+          '/recorrencias',
+          {
+            descricao: 'Fixo',
+            estabelecimento: estab,
+            valorPadrao: 100,
+            diaMes: 5,
+            meioPagamentoId: l.contaPropria,
+            responsavelId: l.titular,
+            inicioCompetencia: '2026-12',
+          },
+        ],
+        [
+          'POST',
+          '/recorrencias',
+          {
+            descricao: estab,
+            valorPadrao: 100,
+            diaMes: 5,
+            meioPagamentoId: l.contaPropria,
+            responsavelId: l.titular,
+            inicioCompetencia: '2026-12',
+          },
+        ],
+      ];
+      for (const [metodo, caminho, corpo] of pedidos) {
+        const res = await l.pedir(metodo, caminho, corpo);
+        const rotulo = `${metodo} ${caminho} ${estab}`;
+        expect(res.status, rotulo).toBe(400);
+        const p = (await res.json()) as { code: string; erros: { campo: string; mensagem: string }[] };
+        expect(p.code, rotulo).toBe('ENTRADA_INVALIDA');
+        expect(p.erros, rotulo).toContainEqual({
+          campo: 'estabelecimento',
+          mensagem: 'Informe o estabelecimento.',
+        });
+      }
+    }
+    expect(await l.contar('SELECT COUNT(*) AS n FROM lancamento WHERE usuario_id = :u', { u: l.u.id })).toBe(
+      1,
+    );
+  });
 });

@@ -37,6 +37,15 @@ describe('LancamentoFactory (RN-LAN-01/04/10, HU-09)', () => {
     const r = criar({ data: '2027-12-09' });
     expect(!r.ok && r.erro.code).toBe('DATA_MUITO_FUTURA');
   });
+  test('estabelecimento que normaliza para vazio ("-", "?", "***") → erro no campo estabelecimento', () => {
+    for (const estabelecimento of ['-', '?', '***']) {
+      const r = criar({ estabelecimento });
+      expect(!r.ok && r.erro.code).toBe('ENTRADA_INVALIDA');
+      expect(!r.ok && r.erro.detalhes).toEqual({
+        erros: [{ campo: 'estabelecimento', mensagem: 'Informe o estabelecimento.' }],
+      });
+    }
+  });
   test('RN-LAN-01: efeito por tipo', () => {
     expect(efeito('RECEITA')).toBe('ENTRADA');
     expect(efeito('ESTORNO')).toBe('ENTRADA');

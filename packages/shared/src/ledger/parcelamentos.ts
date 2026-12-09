@@ -2,14 +2,16 @@ import { z } from 'zod';
 import type { Centavos } from '../dinheiro';
 import type { GrupoOrcamento } from '../registry/dtos';
 import type { LancamentoDto } from './dtos';
-import { competenciaSchema, dataCivilSchema, idSchema, valorCentavosSchema } from './esquemas';
+import {
+  competenciaSchema,
+  dataCivilSchema,
+  estabelecimentoSchema,
+  idSchema,
+  valorCentavosSchema,
+} from './esquemas';
 
 export const parcelamentoEntradaSchema = z.object({
-  estabelecimento: z
-    .string()
-    .trim()
-    .min(1, 'Informe o estabelecimento.')
-    .max(200, 'O estabelecimento pode ter no máximo 200 caracteres.'),
+  estabelecimento: estabelecimentoSchema,
   valorParcela: valorCentavosSchema,
   totalParcelas: z
     .number('Use de 2 a 120 parcelas.')

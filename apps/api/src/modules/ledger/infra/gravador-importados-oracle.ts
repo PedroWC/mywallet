@@ -10,9 +10,18 @@ import type { MeioParaCompetencia } from '../domain/lancamento';
 const LOTE_BINDS = 500;
 const INDICE_CHAVE = 'UX_LANC_CHAVE_IMPORTACAO';
 
-/** Limites das colunas (em caracteres, migração 004). */
+/**
+ * Limites das colunas (em caracteres, migração 004). Texto da planilha acima disso é CORTADO no limite
+ * (decisão da Task 9: a linha entra; a chave RN-IMP-06 usa o texto completo, então reimportar não duplica).
+ */
 const MAX_ESTAB = 200;
 const MAX_OBS = 500;
+
+/** Corta por ponto de código (o Oracle conta caracteres; `slice` partiria pares substitutos). */
+const cortar = (s: string, max: number) => {
+  const cps = Array.from(s);
+  return cps.length <= max ? s : cps.slice(0, max).join('');
+};
 
 const INSERT = `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, competencia_manual,
     estabelecimento, estabelecimento_normalizado, observacao, valor, meio_pagamento_id, responsavel_id,
@@ -92,7 +101,7 @@ export class GravadorDeImportadosOracle implements GravadorDeImportados {
         meios.get(l.meioPagamentoId) as MeioParaCompetencia,
         alvo.valor,
       );
-      const estab = l.estabelecimento.slice(0, MAX_ESTAB);
+      const estab = cortar(l.estabelecimento, MAX_ESTAB);
       return {
         usuarioId: this.usuarioId,
         tipo: l.tipo,
@@ -100,8 +109,8 @@ export class GravadorDeImportadosOracle implements GravadorDeImportados {
         comp: competencia.primeiroDia(),
         compManual: competenciaManual ? 1 : 0,
         estab,
-        estabNorm: normalizarEstabelecimento(estab).slice(0, MAX_ESTAB),
-        obs: l.observacao === null ? null : l.observacao.slice(0, MAX_OBS),
+        estabNorm: normalizarEstabelecimento(estab),
+        obs: l.observacao === null ? null : cortar(l.observacao, MAX_OBS),
         valor: l.valor,
         meioId: l.meioPagamentoId,
         responsavelId: l.responsavelId,

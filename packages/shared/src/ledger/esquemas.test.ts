@@ -74,3 +74,14 @@ describe('correções da revisão', () => {
     expect(filtroLancamentosSchema.parse({ texto: ' pão ' }).texto).toBe('pão');
   });
 });
+
+test('estabelecimento que normaliza para vazio é recusado com "Informe o estabelecimento."', () => {
+  for (const estabelecimento of ['-', '?', '***', ' - ']) {
+    const r = lancamentoEntradaSchema.safeParse({ ...base, estabelecimento });
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
+      ['estabelecimento', 'Informe o estabelecimento.'],
+    ]);
+  }
+  expect(lancamentoEntradaSchema.safeParse({ ...base, estabelecimento: 'C&A' }).success).toBe(true);
+});

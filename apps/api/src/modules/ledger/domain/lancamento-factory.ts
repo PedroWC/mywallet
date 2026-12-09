@@ -9,7 +9,7 @@ import {
   VALOR_MAXIMO_CENTAVOS,
 } from '../../../shared-kernel';
 import { CompetenciaCalculator } from './competencia-calculator';
-import { dataMuitoFutura, reservaSoDespesa, valorInvalido } from './erros';
+import { dataMuitoFutura, estabelecimentoVazio, reservaSoDespesa, valorInvalido } from './erros';
 import type { DadosLancamento, EntradaLancamento, MeioParaCompetencia } from './lancamento';
 
 export const LIMITE_DIAS_FUTURO = 366;
@@ -19,6 +19,7 @@ export function validarEntrada(e: EntradaLancamento, hoje: DataCivil, validarDat
   if (!Number.isSafeInteger(e.valor) || e.valor < 1 || e.valor > VALOR_MAXIMO_CENTAVOS) {
     return falha(valorInvalido());
   }
+  if (normalizarEstabelecimento(e.estabelecimento) === '') return falha(estabelecimentoVazio());
   if (validarData && e.data > adicionarDias(hoje, LIMITE_DIAS_FUTURO)) return falha(dataMuitoFutura());
   if (e.pagoComReserva && e.tipo !== 'DESPESA') return falha(reservaSoDespesa());
   return ok(undefined);

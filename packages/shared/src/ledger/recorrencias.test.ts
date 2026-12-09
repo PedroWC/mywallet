@@ -33,3 +33,23 @@ describe('recorrenciaEntradaSchema (RF-FIX)', () => {
     if (!r.success) expect(r.error.issues[0]?.message).toBe('Informe a descrição.');
   });
 });
+
+test('fixo: estabelecimento "-", ou descrição "-" sem estabelecimento, é recusado no campo estabelecimento', () => {
+  const fixo = {
+    descricao: 'Internet',
+    valorPadrao: 100,
+    diaMes: 5,
+    meioPagamentoId: 1,
+    responsavelId: 1,
+    inicioCompetencia: '2026-12',
+  };
+  for (const entrada of [
+    { ...fixo, estabelecimento: '-' },
+    { ...fixo, descricao: '?' },
+  ]) {
+    const r = recorrenciaEntradaSchema.safeParse(entrada);
+    expect(r.error?.issues.map((i) => [i.path.join('.'), i.message])).toEqual([
+      ['estabelecimento', 'Informe o estabelecimento.'],
+    ]);
+  }
+});

@@ -2,7 +2,14 @@ import { z } from 'zod';
 import type { Centavos } from '../dinheiro';
 import type { GrupoOrcamento } from '../registry/dtos';
 import { diaSchema } from '../registry/esquemas';
-import { competenciaSchema, idSchema, valorCentavosSchema } from './esquemas';
+import {
+  competenciaSchema,
+  estabelecimentoSchema,
+  idSchema,
+  MENSAGEM_ESTABELECIMENTO,
+  temEstabelecimento,
+  valorCentavosSchema,
+} from './esquemas';
 
 export const tipoRecorrenciaSchema = z.enum(['DESPESA', 'RECEITA', 'APORTE_RESERVA']);
 
@@ -13,12 +20,7 @@ export const recorrenciaEntradaSchema = z
       .trim()
       .min(1, 'Informe a descrição.')
       .max(120, 'A descrição pode ter no máximo 120 caracteres.'),
-    estabelecimento: z
-      .string()
-      .trim()
-      .min(1, 'Informe o estabelecimento.')
-      .max(200, 'O estabelecimento pode ter no máximo 200 caracteres.')
-      .optional(),
+    estabelecimento: estabelecimentoSchema.optional(),
     tipo: tipoRecorrenciaSchema.default('DESPESA'),
     valorPadrao: valorCentavosSchema,
     valorVariavel: z.boolean().default(false),
@@ -27,6 +29,12 @@ export const recorrenciaEntradaSchema = z
     responsavelId: idSchema,
     categoriaId: idSchema.nullable().default(null),
     inicioCompetencia: competenciaSchema,
+  })
+  .superRefine((v, ctx) => {
+    // Sem estabelecimento, a descrição vira o estabelecimento: precisa identificar algo também.
+    if (v.estabelecimento === undefined && !temEstabelecimento(v.descricao)) {
+      ctx.addIssue({ code: 'custom', path: ['estabelecimento'], message: MENSAGEM_ESTABELECIMENTO });
+    }
   })
   .transform((v) => ({ ...v, estabelecimento: v.estabelecimento ?? v.descricao }));
 

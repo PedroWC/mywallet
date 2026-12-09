@@ -6,6 +6,12 @@ export const valorInvalido = () =>
     erros: [{ campo: 'valor', mensagem: 'Informe um valor maior que zero.' }],
   });
 
+/** Estabelecimento que normaliza para vazio ("-", "?"): a coluna normalizada é NOT NULL. */
+export const estabelecimentoVazio = () =>
+  new ErroDeNegocio('VALIDACAO', 'ENTRADA_INVALIDA', 'Dados inválidos.', {
+    erros: [{ campo: 'estabelecimento', mensagem: 'Informe o estabelecimento.' }],
+  });
+
 export const dataMuitoFutura = () =>
   new ErroDeNegocio(
     'VALIDACAO',

@@ -8,9 +8,12 @@ import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
 import type { DepsImporting } from '../../../src/modules/importing/application/deps';
 import { ImportarPlanilha } from '../../../src/modules/importing/application/importar-planilha';
 import { criarDepsImporting } from '../../../src/modules/importing/composicao';
+import { ImportacaoRepositorioOracle } from '../../../src/modules/importing/infra/importacao-repositorio-oracle';
+import type { LancamentoImportado } from '../../../src/modules/ledger/application/importacao-lancamentos';
 import { GravadorDeImportadosOracle } from '../../../src/modules/ledger/infra/gravador-importados-oracle';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { ok } from '../../../src/shared-kernel';
 import {
   abasDaFixture,
   CABECALHO,
@@ -335,6 +338,92 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
     const r = await importar(l, bytes, mapa);
     expect(r).toMatchObject({ importados: 1, pendencias: 2 });
     expect((await lancamentos(l)).map((i) => i.estabelecimento)).toEqual(['Boa']);
+  });
+
+  test('estabelecimento que normaliza para vazio ("-") vai ao relatório na prévia e na importação; as outras entram', async () => {
+    const l = await montarLedger();
+    const bytes = await gerarPlanilhaSintetica([
+      {
+        nome: 'Novembro26',
+        linhas: [
+          CABECALHO,
+          ['06/11/2026', '-', 10, 'C6'],
+          ['06/11/2026', '***', 10, 'C6'],
+          ['06/11/2026', 'Boa', 10, 'C6'],
+        ],
+      },
+    ]);
+    const mapa: ItemMapa[] = [{ valor: 'C6', meioPagamentoId: l.contaPropria, responsavelId: l.titular }];
+    const esperados: PreviaPlanilhaDto['problemas'] = [
+      { aba: 'Novembro26', linha: 2, motivo: 'ESTABELECIMENTO_VAZIO' },
+      { aba: 'Novembro26', linha: 3, motivo: 'ESTABELECIMENTO_VAZIO' },
+    ];
+    const p = await corpo<PreviaPlanilhaDto>(
+      await l.pedir('POST', '/importacoes/planilha/previa', formularioDaPlanilha(bytes, mapa)),
+    );
+    expect(p.problemas).toEqual(esperados);
+    expect(p.contagem).toMatchObject({ lidas: 3, aImportar: 1, pendencias: 2 });
+    expect(await importar(l, bytes, mapa)).toMatchObject({ importados: 1, pendencias: 2 });
+    expect((await lancamentos(l)).map((i) => i.estabelecimento)).toEqual(['Boa']);
+  });
+
+  test('estabelecimento > 200 e observação > 500 caracteres são cortados no limite da coluna (documentado)', async () => {
+    const l = await montarLedger();
+    const longo = `${'Ã'.repeat(250)}`;
+    const bytes = await gerarPlanilhaSintetica([
+      {
+        nome: 'Novembro26',
+        linhas: [CABECALHO, ['06/11/2026', longo, 10, 'C6', null, null, 'ó'.repeat(600)]],
+      },
+    ]);
+    const mapa: ItemMapa[] = [{ valor: 'C6', meioPagamentoId: l.contaPropria, responsavelId: l.titular }];
+    expect(await importar(l, bytes, mapa)).toMatchObject({ importados: 1 });
+    const [linha] = await consultar<{ E: number; O: number }>(
+      l.pool,
+      'SELECT LENGTH(estabelecimento) AS e, LENGTH(observacao) AS o FROM lancamento WHERE usuario_id = :u',
+      { u: l.u.id },
+    );
+    expect(linha).toEqual({ E: 200, O: 500 });
+  });
+
+  test('gravador: erro de lote que não é a chave de importação lança e a UoW desfaz tudo', async () => {
+    const l = await montarLedger();
+    const cc = (cx: Conexao, u: number) => criarConsultaCadastros(criarRepositoriosRegistry(cx, u));
+    const linha = (estabelecimento: string, chave: string): LancamentoImportado => ({
+      tipo: 'DESPESA',
+      data: '2026-11-06',
+      competencia: '2026-11',
+      estabelecimento,
+      observacao: null,
+      valor: 1000,
+      meioPagamentoId: l.contaPropria,
+      responsavelId: l.titular,
+      categoriaId: null,
+      pagoComReserva: false,
+      conferido: false,
+      chaveImportacao: chave.padEnd(64, '0'),
+    });
+    await expect(
+      new UnitOfWorkOracle(l.pool).executar(async (cx) => {
+        const importacaoId = await new ImportacaoRepositorioOracle(cx, l.u.id).registrar({
+          arquivoNome: 'x.xlsx',
+          hashArquivo: 'f'.repeat(64),
+          linhasLidas: 2,
+          linhasImportadas: 0,
+          linhasIgnoradas: 0,
+          mapeamento: '{}',
+          relatorio: '{}',
+        });
+        // Sem estabelecimento normalizado: ORA-01400 em estabelecimento_normalizado (não é a chave).
+        await new GravadorDeImportadosOracle(cx, l.u.id, cc(cx, l.u.id)).gravar(
+          [linha('Boa', 'a'), linha('-', 'b')],
+          importacaoId,
+        );
+        return ok(undefined);
+      }),
+    ).rejects.toThrow('ORA-01400');
+    expect(await contarLanc(l)).toBe(0);
+    expect(await contarImportacoes(l)).toBe(0);
   });
 
   test('mapeamento inválido → 400 ENTRADA_INVALIDA; importar sem mapeamento → 400', async () => {
