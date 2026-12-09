@@ -1,3 +1,4 @@
+import { competenciaSchema } from '@extrato/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -24,19 +25,36 @@ function deslocar(competencia: string, delta: number): string {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+/** RN-REC: fixos só podem ser gerados até 12 meses à frente da competência atual. */
+const LIMITE_MESES_GERACAO = 12;
+
+function mesesEntre(de: string, ate: string): number {
+  const [a1, m1] = de.split('-').map(Number) as [number, number];
+  const [a2, m2] = ate.split('-').map(Number) as [number, number];
+  return (a2 - a1) * 12 + (m2 - m1);
+}
+
 /** S-04: resumo do mês (HU-16, HU-14 #1). */
 export function PaginaMes() {
   const { abrir } = useFolhaLancamento();
   const padroes = usePadroes();
   const [params, setParams] = useSearchParams();
-  const competencia = params.get('competencia') ?? padroes.data?.hoje.slice(0, 7);
+  const daUrl = params.get('competencia');
+  const mesDeHoje = padroes.data?.hoje.slice(0, 7);
+  // Competência inválida na URL (ex.: 2026-13) vale o mês de hoje.
+  const competencia = daUrl && competenciaSchema.safeParse(daUrl).success ? daUrl : mesDeHoje;
   const resumo = useResumoMes(competencia);
   const qc = useQueryClient();
   const { anunciar } = useAvisos();
   const [gerando, setGerando] = useState(false);
 
   const r = resumo.data;
-  const vazio = r !== undefined && r.receitas === 0 && r.despesas === 0 && r.porMeio.length === 0;
+  const vazio =
+    r !== undefined && r.receitas === 0 && r.despesas === 0 && r.aportes === 0 && r.porMeio.length === 0;
+  const podeGerar =
+    competencia !== undefined &&
+    mesDeHoje !== undefined &&
+    mesesEntre(mesDeHoje, competencia) <= LIMITE_MESES_GERACAO;
   const q = competencia ? `competencia=${competencia}` : '';
   const irPara = (delta: number) => {
     if (competencia) setParams({ competencia: deslocar(competencia, delta) });
@@ -49,7 +67,7 @@ export function PaginaMes() {
   );
 
   const fixos =
-    r && r.fixosPendentes > 0 && competencia ? (
+    r && r.fixosPendentes > 0 && competencia && podeGerar ? (
       <div className="flex flex-col gap-2 rounded-md border border-amber-700 p-3">
         <p className="flex gap-2 text-sm font-medium">
           <span aria-hidden="true">⚠</span>

@@ -159,6 +159,7 @@ describe('PaginaMes (S-04)', () => {
           porMeio: [],
           porResponsavel: [],
           porCategoria: [],
+          aportes: 0,
           fixosPendentes: 1,
         }),
       ),
@@ -268,6 +269,58 @@ describe('PaginaMes (S-04)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(resumos(f).length).toBeGreaterThan(antes));
     expect(await screen.findByText('Lançamento salvo.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('revisão final #13: ?competencia= inválida cai no mês de hoje', async () => {
+    const f = abrirApp('/mes?competencia=2026-13', RESUMO());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dezembro 2026' })).toBeTruthy();
+    await ocioso();
+    const pedidas = resumos(f).map((c) => new URL(c.url).searchParams.get('competencia'));
+    expect(pedidas).toEqual(['2026-12']);
+  });
+
+  test('revisão final #13: além de 12 meses à frente não oferece Gerar fixos', async () => {
+    abrirApp(
+      '/mes?competencia=2028-01',
+      RESUMO(resumoMes({ competencia: '2028-01', periodo: 'FUTURO', projecao: null, fixosPendentes: 2 })),
+    );
+    expect(await screen.findByRole('heading', { level: 1, name: 'Janeiro 2028' })).toBeTruthy();
+    await screen.findByText('Saldo do mês');
+    expect(screen.queryByText('Fixos ainda não gerados')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Gerar fixos' })).toBeNull();
+    await ocioso();
+  });
+
+  test('revisão final #13: 12 meses à frente ainda oferece Gerar fixos', async () => {
+    abrirApp(
+      '/mes?competencia=2027-12',
+      RESUMO(resumoMes({ competencia: '2027-12', periodo: 'FUTURO', projecao: null, fixosPendentes: 2 })),
+    );
+    expect(await screen.findByText('Fixos ainda não gerados')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Gerar fixos' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('revisão final #13: mês só com aporte não é vazio', async () => {
+    abrirApp(
+      '/mes',
+      RESUMO(
+        resumoMes({
+          receitas: 0,
+          despesas: 0,
+          fixos: 0,
+          variaveis: 0,
+          aportes: 50000,
+          saldo: -50000,
+          porMeio: [],
+          porResponsavel: [],
+          porCategoria: [],
+        }),
+      ),
+    );
+    expect(await screen.findByText('Saldo do mês')).toBeTruthy();
+    expect(screen.queryByText('Nenhum lançamento neste mês.')).toBeNull();
     await ocioso();
   });
 
