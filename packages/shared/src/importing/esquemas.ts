@@ -20,7 +20,10 @@ export const mapeamentoPlanilhaSchema = z.object({
       }),
     )
     .max(200)
-    .default([]),
+    .default([])
+    .refine((itens) => new Set(itens.map((i) => i.valor.trim())).size === itens.length, {
+      message: 'Proprietário repetido no mapeamento.',
+    }),
   palavrasReceita: z.array(palavraSchema).max(50).default(PALAVRAS_RECEITA_PADRAO),
   palavrasEstorno: z.array(palavraSchema).max(50).default(PALAVRAS_ESTORNO_PADRAO),
 });

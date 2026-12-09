@@ -3,7 +3,11 @@ import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import type { ContextoExecucao } from '../../../application/contexto';
 import { falha, normalizarEstabelecimento, ok, type Result } from '../../../shared-kernel';
-import type { LancamentoImportado } from '../../ledger/application/importacao-lancamentos';
+import {
+  cortarPorPontoDeCodigo,
+  type LancamentoImportado,
+  MAX_ESTABELECIMENTO_IMPORTADO,
+} from '../../ledger/application/importacao-lancamentos';
 import {
   interpretarPlanilha,
   type LinhaInterpretada,
@@ -41,6 +45,10 @@ export interface ImportacaoPreparada {
 
 const INVALIDAS = new Set(['DATA_INVALIDA', 'VALOR_INVALIDO']);
 
+/** O mapa aceita `valor` de até 80 caracteres: o proprietário volta cortado para o mapa poder voltar. */
+const MAX_PROPRIETARIO = 80;
+const cortarProprietario = (s: string) => cortarPorPontoDeCodigo(s, MAX_PROPRIETARIO).trimEnd();
+
 /**
  * Revisão final #9: o `.xlsx` é lido ANTES de abrir a UoW (o parse não segura conexão do pool).
  * Só em memória; nada é gravado nem logado.
@@ -72,13 +80,25 @@ export async function prepararImportacao<Cx>(
     palavras: { receita: m.palavrasReceita, estorno: m.palavrasEstorno },
   });
   if (!interp.ok) return interp;
-  const p = interp.valor;
+  const p = {
+    ...interp.valor,
+    linhas: interp.valor.linhas.map((l) => ({ ...l, proprietario: cortarProprietario(l.proprietario) })),
+  };
+  const porProprietario = new Map<string, number>();
+  for (const x of interp.valor.proprietarios) {
+    const valor = cortarProprietario(x.valor);
+    porProprietario.set(valor, (porProprietario.get(valor) ?? 0) + x.linhas);
+  }
 
   const problemas = [...p.problemas];
   const completas: LinhaInterpretada[] = [];
   for (const l of p.linhas) {
     // "-", "?", "***" normalizam para vazio: não identificam o estabelecimento (coluna normalizada NOT NULL).
-    if (normalizarEstabelecimento(l.estabelecimento) === '')
+    // Normaliza o texto já cortado como será gravado (evita coluna normalizada vazia no banco).
+    if (
+      normalizarEstabelecimento(cortarPorPontoDeCodigo(l.estabelecimento, MAX_ESTABELECIMENTO_IMPORTADO)) ===
+      ''
+    )
       problemas.push({ aba: l.aba, linha: l.linha, motivo: 'ESTABELECIMENTO_VAZIO' });
     else if (l.proprietario === '')
       problemas.push({ aba: l.aba, linha: l.linha, motivo: 'PROPRIETARIO_VAZIO' });
@@ -88,6 +108,7 @@ export async function prepararImportacao<Cx>(
   const invalidas = p.problemas.filter((x) => INVALIDAS.has(x.motivo)).length;
 
   const { aImportar, ignoradasPorMapa, pendencias } = aplicarMapeamento(completas, m);
+  const importaveis = new Set(aImportar.map((l) => `${l.aba}|${l.linha}`));
   for (const l of pendencias) problemas.push({ aba: l.aba, linha: l.linha, motivo: 'SEM_MAPEAMENTO' });
 
   const ordemAba = new Map(p.abas.map((a, i) => [a.nome, i]));
@@ -95,7 +116,9 @@ export async function prepararImportacao<Cx>(
 
   return ok({
     abas: p.abas,
-    proprietarios: p.proprietarios.filter((x) => x.valor !== ''),
+    proprietarios: [...porProprietario]
+      .map(([valor, linhas]) => ({ valor, linhas }))
+      .filter((x) => x.valor !== ''),
     linhas: aImportar.map((l) => ({
       tipo: l.tipo,
       data: l.data,
@@ -114,7 +137,10 @@ export async function prepararImportacao<Cx>(
       lidas: p.linhas.length + p.ignoradas + invalidas,
       ignoradas: p.ignoradas + ignoradasPorMapa,
       pendencias: pendencias.length + incompletas + invalidas,
-      ambiguas: p.problemas.filter((x) => x.motivo === 'NEGATIVO_AMBIGUO').length,
+      // Só as linhas que seriam importadas (as ignoradas e pendentes não pedem revisão do tipo).
+      ambiguas: p.problemas.filter(
+        (x) => x.motivo === 'NEGATIVO_AMBIGUO' && importaveis.has(`${x.aba}|${x.linha}`),
+      ).length,
     },
     problemas,
   });

@@ -3,7 +3,12 @@ import type { Conexao } from '../../../infra/oracle/conexao';
 import { ehViolacaoDoIndice } from '../../../infra/oracle/erros-oracle';
 import { Competencia, normalizarEstabelecimento } from '../../../shared-kernel';
 import type { ConsultaCadastros } from '../../registry/application/consulta-cadastros';
-import type { GravadorDeImportados, LancamentoImportado } from '../application/importacao-lancamentos';
+import {
+  cortarPorPontoDeCodigo,
+  type GravadorDeImportados,
+  type LancamentoImportado,
+  MAX_ESTABELECIMENTO_IMPORTADO,
+} from '../application/importacao-lancamentos';
 import { CompetenciaCalculator } from '../domain/competencia-calculator';
 import type { MeioParaCompetencia } from '../domain/lancamento';
 
@@ -14,14 +19,9 @@ const INDICE_CHAVE = 'UX_LANC_CHAVE_IMPORTACAO';
  * Limites das colunas (em caracteres, migração 004). Texto da planilha acima disso é CORTADO no limite
  * (decisão da Task 9: a linha entra; a chave RN-IMP-06 usa o texto completo, então reimportar não duplica).
  */
-const MAX_ESTAB = 200;
+const MAX_ESTAB = MAX_ESTABELECIMENTO_IMPORTADO;
 const MAX_OBS = 500;
-
-/** Corta por ponto de código (o Oracle conta caracteres; `slice` partiria pares substitutos). */
-const cortar = (s: string, max: number) => {
-  const cps = Array.from(s);
-  return cps.length <= max ? s : cps.slice(0, max).join('');
-};
+const cortar = cortarPorPontoDeCodigo;
 
 const INSERT = `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, competencia_manual,
     estabelecimento, estabelecimento_normalizado, observacao, valor, meio_pagamento_id, responsavel_id,

@@ -113,10 +113,23 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
       jaImportadas: 0,
       ignoradas: 1,
       pendencias: 9,
-      ambiguas: 1,
+      // Revisão final #11: ambíguas contam só linhas que seriam importadas (sem mapa, nenhuma).
+      ambiguas: 0,
     });
     expect(p.problemas.filter((x) => x.motivo === 'SEM_MAPEAMENTO')).toHaveLength(9);
     expect(await contarLanc(l)).toBe(0);
+  });
+
+  test('revisão final #11: proprietário repetido no mapeamento (após trim) responde 400', async () => {
+    const l = await montarLedger();
+    const item = (valor: string) => ({ valor, meioPagamentoId: l.credito, responsavelId: l.titular });
+    const res = await l.pedir(
+      'POST',
+      '/importacoes/planilha/previa',
+      formularioDaPlanilha(await planilhaDaFixture(), [item('C6'), item(' C6 ')]),
+    );
+    expect(res.status).toBe(400);
+    expect((await corpo<{ code: string }>(res)).code).toBe('ENTRADA_INVALIDA');
   });
 
   test('HU-25 #2: prévia com mapeamento conta sem gravar nada', async () => {
