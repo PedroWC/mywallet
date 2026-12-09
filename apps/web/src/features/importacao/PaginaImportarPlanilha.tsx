@@ -5,16 +5,27 @@ import {
   type ResultadoImportacaoDto,
   TAMANHO_MAXIMO_PLANILHA,
 } from '@extrato/shared';
-import { useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useImportarPlanilha, usePreviaPlanilha } from './api';
 import { type EstadoMapeamento, MapeamentoProprietarios, paraMapeamento } from './MapeamentoProprietarios';
 
 const T = textos.importacao;
+
+/** Título de passo: recebe o foco ao aparecer, para leitores de tela e teclado seguirem o fluxo. */
+function TituloDoPasso({ id, children }: { id: string; children: ReactNode }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <h2 id={id} ref={ref} tabIndex={-1} className="text-lg font-semibold">
+      {children}
+    </h2>
+  );
+}
 
 function validarArquivo(f: File): string | null {
   if (!f.name.toLowerCase().endsWith('.xlsx')) return T.extensaoInvalida;
@@ -31,11 +42,17 @@ export function PaginaImportarPlanilha() {
   const [lida, setLida] = useState<PreviaPlanilhaDto | null>(null);
   const [previa, setPrevia] = useState<PreviaPlanilhaDto | null>(null);
   const [resultado, setResultado] = useState<ResultadoImportacaoDto | null>(null);
-  const [mapa, setMapa] = useState<EstadoMapeamento>({
+  const mapaInicial = (): EstadoMapeamento => ({
     escolhas: {},
     palavrasReceita: PALAVRAS_RECEITA_PADRAO.join(', '),
     palavrasEstorno: PALAVRAS_ESTORNO_PADRAO.join(', '),
   });
+  const [mapa, setMapa] = useState<EstadoMapeamento>(mapaInicial);
+
+  function recomecar() {
+    escolher(undefined);
+    setMapa(mapaInicial());
+  }
   const enviando = useRef(false);
 
   function escolher(f: File | undefined) {
@@ -101,12 +118,18 @@ export function PaginaImportarPlanilha() {
       {erro && <Aviso tom="erro">{erro}</Aviso>}
 
       {resultado ? (
-        <div className="flex flex-col gap-3">
-          <Aviso tom="sucesso">{T.concluida(resultado.importados, resultado.jaImportados)}</Aviso>
+        <section aria-labelledby="titulo-relatorio" className="flex flex-col gap-3">
+          <TituloDoPasso id="titulo-relatorio">{T.relatorio}</TituloDoPasso>
+          <div role="status">
+            <Aviso tom="sucesso">{T.concluida(resultado.importados, resultado.jaImportados)}</Aviso>
+          </div>
           <Link to="/lancamentos/pendentes" className={LINK}>
             {textos.pendentes.titulo}
           </Link>
-        </div>
+          <button type="button" className={BOTAO_SECUNDARIO} onClick={recomecar}>
+            {T.voltar}
+          </button>
+        </section>
       ) : (
         <>
           <div className="flex flex-col gap-2">
@@ -147,9 +170,7 @@ export function PaginaImportarPlanilha() {
 
           {previa && (
             <section aria-labelledby="titulo-previa" className="flex flex-col gap-4">
-              <h2 id="titulo-previa" className="text-lg font-semibold">
-                {T.previa}
-              </h2>
+              <TituloDoPasso id="titulo-previa">{T.previa}</TituloDoPasso>
               <dl className="grid grid-cols-2 gap-2">
                 {(
                   [

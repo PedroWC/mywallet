@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
-import { abrirApp, ocioso } from '../lancamentos/testes-lancamentos';
+import { abrirApp, C6, ocioso } from '../lancamentos/testes-lancamentos';
 
 const PREVIA_LIDA = {
   abas: [{ nome: 'Novembro26', competencia: '2026-11', linhas: 128 }],
@@ -82,6 +82,84 @@ describe('PaginaImportarPlanilha (S-21)', () => {
     for (const r of ['Linhas lidas', 'A importar', 'Já importadas', 'Ignoradas', 'Pendências', 'Ambíguas'])
       expect(screen.getByText(r)).toBeTruthy();
     expect(screen.getByText('100')).toBeTruthy();
+  });
+
+  test('foco acompanha os passos: proprietários, prévia e relatório', async () => {
+    let n = 0;
+    await abrirComSequencia(() => respostaJson(200, n++ === 0 ? PREVIA_LIDA : PREVIA), {
+      'POST /api/v1/importacoes/planilha': () =>
+        respostaJson(201, {
+          importacaoId: 9,
+          importados: 100,
+          jaImportados: 20,
+          ignorados: 0,
+          pendencias: 0,
+        }),
+    });
+    await ler();
+    const t1 = await screen.findByRole('heading', { name: 'Proprietários encontrados' });
+    await waitFor(() => expect(document.activeElement).toBe(t1));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
+    });
+    const t2 = await screen.findByRole('heading', { name: 'Prévia' });
+    await waitFor(() => expect(document.activeElement).toBe(t2));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
+    });
+    const t3 = await screen.findByRole('heading', { name: 'Relatório da importação' });
+    await waitFor(() => expect(document.activeElement).toBe(t3));
+    await ocioso();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Escolher outra planilha' }));
+    });
+    expect(screen.getByLabelText('Planilha (.xlsx)')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Relatório da importação' })).toBeNull();
+  });
+
+  test('proprietário sem meio ou quem, e não ignorado, ganha aviso ligado aos selects', async () => {
+    await abrirComSequencia(() => respostaJson(200, PREVIA_LIDA));
+    await ler();
+    await screen.findByText('C6 · 120 linhas');
+    const aviso = screen.getAllByText('Escolha o meio e quem, ou marque para ignorar.')[0] as HTMLElement;
+    expect(screen.getByLabelText('Meio de C6').getAttribute('aria-describedby')).toBe(aviso.id);
+    fireEvent.click(screen.getByLabelText('Ignorar C6'));
+    expect(screen.getByLabelText('Meio de C6').getAttribute('aria-describedby')).toBeNull();
+  });
+
+  test('cadastros: carregando bloqueia Ver prévia; erro oferece Tentar de novo', async () => {
+    let falhar = true;
+    await abrirComSequencia(() => respostaJson(200, PREVIA_LIDA), {
+      'GET /api/v1/meios-pagamento': () =>
+        falhar ? respostaProblema(500, 'ERRO_INTERNO', 'x') : respostaJson(200, { itens: [C6] }),
+    });
+    await ler();
+    await screen.findByText('Algo deu errado.');
+    expect(screen.getByRole('button', { name: 'Ver prévia' }).hasAttribute('disabled')).toBe(true);
+    falhar = false;
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    });
+    await screen.findByLabelText('Meio de C6');
+    await ocioso();
+    expect(screen.getByRole('button', { name: 'Ver prévia' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  test('sem meio ativo: aviso e Ver prévia desabilitado', async () => {
+    await abrirComSequencia(() => respostaJson(200, PREVIA_LIDA), {
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+    });
+    await ler();
+    expect(await screen.findByText(/Não há meio de pagamento ativo/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver prévia' }).hasAttribute('disabled')).toBe(true);
+  });
+
+  test('413 PLANILHA_MUITO_GRANDE vira alerta com o detail', async () => {
+    await abrirComSequencia(() =>
+      respostaProblema(413, 'PLANILHA_MUITO_GRANDE', 'A planilha excede o limite permitido.'),
+    );
+    await ler();
+    expect((await screen.findByRole('alert')).textContent).toContain('A planilha excede o limite permitido.');
   });
 
   test('HU-25 #5: importar mostra o relatório e não duplica o envio', async () => {

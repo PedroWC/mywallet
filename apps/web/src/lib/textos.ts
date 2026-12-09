@@ -311,6 +311,10 @@ export const textos = {
     importar: 'Importar',
     importando: 'Importando…',
     voltar: 'Escolher outra planilha',
+    relatorio: 'Relatório da importação',
+    semMeio: 'Não há meio de pagamento ativo. Cadastre um para mapear os proprietários.',
+    semResponsavel: 'Não há responsável ativo. Cadastre um para mapear os proprietários.',
+    faltaMapear: 'Escolha o meio e quem, ou marque para ignorar.',
     concluida: (n: number, m: number) =>
       `Importação concluída: ${n} ${n === 1 ? 'lançamento importado' : 'lançamentos importados'}, ${m} ${m === 1 ? 'já existia' : 'já existiam'}.`,
   },
