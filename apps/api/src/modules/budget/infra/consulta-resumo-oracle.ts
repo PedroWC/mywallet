@@ -32,7 +32,8 @@ const cent = (v: Decimal | undefined): Centavos => deDecimalOracle(v ?? 0);
 /**
  * Linhas da competência com as marcas usadas nas somas:
  * - `conta`: entra no saldo e no 50/30/20 (titular, ou terceiros com `incluir_terceiros_no_saldo`, RN-ARE-04);
- * - `fixo`: recorrência ou parcela (RN-MES-02); `consumo`: DESPESA − ESTORNO (RN-LAN-01).
+ * - `fixo`: recorrência ou parcela (RN-MES-02); `consumo`: DESPESA − ESTORNO (RN-LAN-01);
+ * - `ate_hoje`: data entre o 1º dia do mês civil de hoje e hoje (gasto por dia, RN-MES-05).
  */
 const SQL_TOTAIS = `
   SELECT
@@ -59,7 +60,8 @@ const SQL_TOTAIS = `
     SELECT l.tipo, l.valor, l.pago_com_reserva, r.titular, c.grupo_orcamento AS grupo,
            CASE WHEN r.titular = 1 OR :incluirTerceiros = 1 THEN 1 ELSE 0 END AS conta,
            CASE WHEN l.recorrencia_id IS NOT NULL OR l.parcelamento_id IS NOT NULL THEN 1 ELSE 0 END AS fixo,
-           CASE WHEN l.data_lancamento <= TO_DATE(:hoje, 'YYYY-MM-DD') THEN 1 ELSE 0 END AS ate_hoje,
+           CASE WHEN l.data_lancamento BETWEEN TO_DATE(:inicioMes, 'YYYY-MM-DD') AND TO_DATE(:hoje, 'YYYY-MM-DD')
+                THEN 1 ELSE 0 END AS ate_hoje,
            CASE l.tipo WHEN 'DESPESA' THEN l.valor WHEN 'ESTORNO' THEN -l.valor END AS consumo
     FROM lancamento l
     JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = :usuarioId
@@ -115,11 +117,17 @@ export class ConsultaResumoOracle implements ConsultaResumoMes {
     private readonly usuarioId: number,
   ) {}
 
+  /** Primeira instrução da transação na UoW: preferências e as 5 consultas leem o mesmo retrato. */
+  async iniciarRetrato(): Promise<void> {
+    await this.cx.execute('SET TRANSACTION READ ONLY');
+  }
+
   async agregar(c: Competencia, o: { hoje: DataCivil; incluirTerceiros: boolean }): Promise<AgregadosDoMes> {
     const base = { usuarioId: this.usuarioId, comp: c.primeiroDia() };
     const totais = await this.cx.execute<LinhaTotais>(SQL_TOTAIS, {
       ...base,
       hoje: o.hoje,
+      inicioMes: `${o.hoje.slice(0, 8)}01`,
       incluirTerceiros: o.incluirTerceiros ? 1 : 0,
     });
     const meios = await this.cx.execute<{ ID: number; NOME: string; TIPO: TipoMeio; TOTAL: Decimal }>(

@@ -118,9 +118,9 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
       fixos: 19990,
       variaveis: 10000,
       despesas: 29990,
-      // hoje = 2026-12-07: (5000 − 2000) ÷ 7 = 428,57 → 429; 19990 + 429 × 31
+      // hoje = 2026-12-07: (5000 − 2000) ÷ 7 = 428,57 → 429; 19990 + round(3000 × 31 ÷ 7) = 19990 + 13286
       gastoPorDia: 429,
-      projecao: 33289,
+      projecao: 33276,
       aReceberTerceiros: 7000,
     });
     expect(r.porMeio).toEqual([
@@ -204,6 +204,41 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
     expect(passado).toMatchObject({ periodo: 'PASSADO', despesas: 0, gastoPorDia: 0, projecao: null });
     const futuro = await resumo(l, '?competencia=2027-01');
     expect(futuro).toMatchObject({ periodo: 'FUTURO', gastoPorDia: null, projecao: null });
+  });
+
+  test('revisão final #5 / RN-MES-05: compra de antes do 1º dia (fechamento 25) fica fora do gasto por dia', async () => {
+    const l = await montarLedger();
+    l.relogio.definir('2026-12-03T15:00:00Z');
+    const cartao = await l.pedir('POST', '/meios-pagamento', {
+      nome: 'Nubank',
+      tipo: 'CREDITO',
+      diaFechamento: 25,
+      diaVencimento: 5,
+      emissor: 'GENERICO',
+    });
+    expect(cartao.status).toBe(201);
+    const nubank = (await corpo<Item>(cartao)).id;
+    const comprar = async (data: string, valor: number) => {
+      seq += 1;
+      const res = await l.pedir('POST', '/lancamentos', {
+        estabelecimento: `Fechamento ${seq}`,
+        data,
+        valor,
+        meioPagamentoId: nubank,
+        responsavelId: l.titular,
+      });
+      expect(res.status).toBe(201);
+      expect((await corpo<{ competencia: string }>(res)).competencia).toBe('2026-12');
+    };
+    await comprar('2026-11-26', 10000);
+    await comprar('2026-12-02', 5000);
+
+    const r = await resumo(l);
+    expect(r.periodo).toBe('ATUAL');
+    expect(r.variaveis).toBe(15000);
+    expect(r.despesas).toBe(15000);
+    expect(r.gastoPorDia).toBe(1667);
+    expect(r.projecao).toBe(51667);
   });
 
   test('competência inválida responde 400', async () => {

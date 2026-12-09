@@ -50,6 +50,29 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
     });
   });
 
+  test('revisão final #5 / RN-MES-05: cartão com fechamento — só o mês civil de hoje entra no gasto por dia', () => {
+    // Fechamento 25: compra de 26/11 (10000) entra na competência 12, mas fica fora do gasto por dia;
+    // compra de 02/12 (5000) entra. Hoje 03/12.
+    const r = calcularResumo(
+      { ...vazio, despesasFixas: 40000, despesasVariaveis: 15000, variaveisAteHoje: 5000 },
+      { competencia: dez, hoje: '2026-12-03' },
+    );
+    expect(r.variaveis).toBe(15000);
+    expect(r.despesas).toBe(55000);
+    expect(r.gastoPorDia).toBe(1667);
+    // Arredonda só no fim: 40000 + round(5000 × 31 ÷ 3) = 40000 + 51667.
+    expect(r.projecao).toBe(91667);
+  });
+
+  test('revisão final #5: projeção arredonda só no fim (não multiplica o gasto por dia arredondado)', () => {
+    const r = calcularResumo(
+      { ...vazio, despesasVariaveis: 10000, variaveisAteHoje: 10000 },
+      { competencia: dez, hoje: '2026-12-03' },
+    );
+    expect(r.gastoPorDia).toBe(3333);
+    expect(r.projecao).toBe(103333);
+  });
+
   test('HU-16 #5: mês passado usa o total real e oculta a projeção', () => {
     const r = calcularResumo(agregados, { competencia: dez, hoje: '2027-01-05' });
     expect(r.periodo).toBe('PASSADO');

@@ -30,5 +30,7 @@ export interface AgregadosDoMes {
 
 /** Porta de leitura do `budget`, construída com `(cx, usuarioId)` (RN-ISO-01). */
 export interface ConsultaResumoMes {
+  /** Abre o retrato único da transação (somente leitura): as consultas seguintes veem o mesmo instante. */
+  iniciarRetrato(): Promise<void>;
   agregar(c: Competencia, o: { hoje: DataCivil; incluirTerceiros: boolean }): Promise<AgregadosDoMes>;
 }

@@ -30,8 +30,10 @@ function periodoDe(c: Competencia, hoje: DataCivil): Periodo {
 
 /**
  * RN-MES-03..05 / HU-16: despesas = fixos + (variáveis − estornos); saldo = receitas − despesas − aportes.
- * Gasto por dia: no mês atual, variáveis até hoje ÷ dia de hoje (com projeção); no passado, total real ÷ dias
- * do mês (sem projeção, HU-16 #5); no futuro, nenhum dos dois.
+ * Gasto por dia: no mês atual, (variáveis − estornos) com data entre o 1º dia do mês civil de hoje e hoje,
+ * ÷ dia de hoje — compras de antes do 1º dia que entram na competência pelo fechamento do cartão ficam fora
+ * do gasto por dia, mas seguem nos totais; projeção = fixos + líquido × dias do mês ÷ dia de hoje,
+ * arredondada só no fim. No passado, total real ÷ dias do mês (sem projeção, HU-16 #5); no futuro, nenhum.
  */
 export function calcularResumo(
   a: AgregadosDoMes,
@@ -46,8 +48,9 @@ export function calcularResumo(
   let projecao: Centavos | null = null;
   if (periodo === 'ATUAL') {
     const diaDeHoje = Number(c.hoje.slice(8, 10));
-    gastoPorDia = Math.round((a.variaveisAteHoje - a.estornosAteHoje) / diaDeHoje);
-    projecao = fixos + gastoPorDia * diasDoMes;
+    const liquidoAteHoje = a.variaveisAteHoje - a.estornosAteHoje;
+    gastoPorDia = Math.round(liquidoAteHoje / diaDeHoje);
+    projecao = fixos + Math.round((liquidoAteHoje * diasDoMes) / diaDeHoje);
   } else if (periodo === 'PASSADO') {
     gastoPorDia = Math.round(variaveis / diasDoMes);
   }

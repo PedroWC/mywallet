@@ -30,6 +30,8 @@ export class ConsultarResumoMes<Cx> extends CasoDeUsoFinanceiro<EntradaResumoMes
     usuarioId: number,
     cx: Cx,
   ): Promise<Result<SaidaResumoMes>> {
+    const consulta = this.deps.consulta(cx, usuarioId);
+    await consulta.iniciarRetrato();
     const prefs = await this.deps.cadastros(cx, usuarioId).preferencias();
     const hoje = dataNoFuso(this.deps.relogio.agora(), prefs.fuso);
     let c = Competencia.daData(hoje);
@@ -38,9 +40,7 @@ export class ConsultarResumoMes<Cx> extends CasoDeUsoFinanceiro<EntradaResumoMes
       if (!p.ok) return p;
       c = p.valor;
     }
-    const a = await this.deps
-      .consulta(cx, usuarioId)
-      .agregar(c, { hoje, incluirTerceiros: prefs.incluirTerceirosNoSaldo });
+    const a = await consulta.agregar(c, { hoje, incluirTerceiros: prefs.incluirTerceirosNoSaldo });
     const resumo = calcularResumo(a, { competencia: c, hoje });
     const orcamento = avaliarOrcamento(politicaPara(prefs), a.receitas, a.consumoPorGrupo, a.naoClassificado);
     return ok({ ...resumo, orcamento });
