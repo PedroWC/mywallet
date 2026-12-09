@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { LIMITE_LINHAS_PLANILHA } from '@extrato/shared';
 import { zipMinimo, zipSintetico } from '../../../../test/support/importacao';
 import { gerarPlanilhaSintetica } from '../../../../test/support/planilha-sintetica';
 import { interpretarPlanilha } from '../domain';
@@ -104,6 +105,26 @@ describe('LeitorExcelJs (RF-IMP, Review Focus 3)', () => {
         mensagem: 'A planilha pode ter no máximo 5 MB e 5.000 linhas por aba.',
       });
   });
+
+  test('revisão final #7: mais de 20.000 linhas no arquivo inteiro → PLANILHA_MUITO_GRANDE', async () => {
+    expect(LIMITE_LINHAS_PLANILHA).toBe(20_000);
+    const aba = (nome: string, n: number) => ({ nome, linhas: Array.from({ length: n }, (_, i) => [i + 1]) });
+    const r = await leitor.ler(
+      await gerarPlanilhaSintetica([
+        aba('A', 5000),
+        aba('B', 5000),
+        aba('C', 5000),
+        aba('D', 5000),
+        aba('E', 1),
+      ]),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erro.code).toBe('PLANILHA_MUITO_GRANDE');
+    const limite = await leitor.ler(
+      await gerarPlanilhaSintetica([aba('A', 5000), aba('B', 5000), aba('C', 5000), aba('D', 5000)]),
+    );
+    expect(limite.ok).toBe(true);
+  }, 30_000);
 
   test('aba com exatamente 5.000 linhas é aceita', async () => {
     const linhas = Array.from({ length: 5000 }, (_, i) => [i + 1]);

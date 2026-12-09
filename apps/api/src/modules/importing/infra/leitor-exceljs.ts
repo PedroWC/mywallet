@@ -1,4 +1,4 @@
-import { TAMANHO_MAXIMO_PLANILHA } from '@extrato/shared';
+import { LIMITE_LINHAS_PLANILHA, TAMANHO_MAXIMO_PLANILHA } from '@extrato/shared';
 import ExcelJS from 'exceljs';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import {
@@ -72,6 +72,8 @@ export class LeitorExcelJs implements LeitorDePlanilha {
     if (wb.worksheets.some((ws) => ws.actualRowCount > LIMITE_LINHAS_POR_ABA)) {
       return falha(planilhaGrandeDemais());
     }
+    const totalDeLinhas = wb.worksheets.reduce((s, ws) => s + ws.actualRowCount, 0);
+    if (totalDeLinhas > LIMITE_LINHAS_PLANILHA) return falha(planilhaGrandeDemais());
     try {
       return ok({ abas: wb.worksheets.map(lerAba) });
     } catch {

@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { idSchema } from '../ledger/esquemas';
 
 export const TAMANHO_MAXIMO_PLANILHA = 5 * 1024 * 1024;
+/** Teto de linhas lidas no arquivo inteiro (todas as abas), além das 5.000 por aba. */
+export const LIMITE_LINHAS_PLANILHA = 20_000;
 export const PALAVRAS_RECEITA_PADRAO = ['salario', 'bolsa', 'ferias', 'restituicao', 'rendimento'];
 export const PALAVRAS_ESTORNO_PADRAO = ['reembolso', 'cashback', 'estorno', 'devolucao'];
 
