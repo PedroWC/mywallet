@@ -3,6 +3,7 @@ import type { RotasV1 } from '../../infra/http/app';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import { sha256Hex } from '../../infra/sha256';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import { AlterarSituacaoRecorrencia } from './application/alterar-situacao-recorrencia';
@@ -36,7 +37,6 @@ import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
 import { GravadorDeImportadosOracle } from './infra/gravador-importados-oracle';
 import { criarRepositoriosLedger } from './infra/repositorios-oracle';
-import { sha256Hex } from './infra/sha256';
 
 export type ModuloLedger = {
   montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;

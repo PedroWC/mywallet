@@ -7,13 +7,13 @@ import type {
   PreviaParcelamentoDto,
 } from '@extrato/shared';
 import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { sha256Hex } from '../../../src/infra/sha256';
 import { AtualizarParcelamento } from '../../../src/modules/ledger/application/atualizar-parcelamento';
 import { CancelarParcelamento } from '../../../src/modules/ledger/application/cancelar-parcelamento';
 import { CriarParcelamento } from '../../../src/modules/ledger/application/criar-parcelamento';
 import type { DepsLedger } from '../../../src/modules/ledger/application/deps';
 import { FaturaFechadaSempreAberta } from '../../../src/modules/ledger/domain/portas';
 import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
-import { sha256Hex } from '../../../src/modules/ledger/infra/sha256';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
