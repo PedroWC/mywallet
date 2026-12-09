@@ -1,10 +1,16 @@
 import { describe, expect, test } from 'bun:test';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { respostaJson } from '../../../test/utilitarios';
 import { abrirApp, ocioso } from '../lancamentos/testes-lancamentos';
+import { resumoMes } from './testes-mes';
+
+const RESUMO = (r = resumoMes()) => ({ 'GET /api/v1/mes/resumo': () => respostaJson(200, r) });
+const resumos = (f: { chamadas: Request[] }) =>
+  f.chamadas.filter((c) => c.method === 'GET' && new URL(c.url).pathname === '/api/v1/mes/resumo');
 
 describe('PaginaMes (S-04)', () => {
   test('atalhos: Ver lançamentos e Novo lançamento', async () => {
-    abrirApp('/mes');
+    abrirApp('/mes', RESUMO());
     const link = await screen.findByRole('link', { name: 'Ver lançamentos' });
     expect(link.getAttribute('href')).toBe('/lancamentos');
     const botoes = screen.getAllByRole('button', { name: 'Novo lançamento' });
@@ -15,6 +21,166 @@ describe('PaginaMes (S-04)', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(await screen.findByRole('dialog', { name: 'Novo lançamento' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-16 #1: título, saldo, receitas/despesas, gasto por dia e projeção', async () => {
+    abrirApp('/mes', RESUMO());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Dezembro 2026' })).toBeTruthy();
+    expect(await screen.findByText('R$ 3.802,50')).toBeTruthy();
+    expect(screen.getByText('Saldo do mês')).toBeTruthy();
+    expect(screen.getByText('Receitas R$ 6.802,50 · Despesas R$ 2.500,00')).toBeTruthy();
+    expect(screen.getByText('Gasto por dia').nextElementSibling?.textContent).toBe('R$ 94,40');
+    expect(screen.getByText('Projeção').nextElementSibling?.textContent).toBe('R$ 4.426,40');
+    expect(screen.getByRole('link', { name: 'Configurações' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-16 #2/#3: totais por cartão, responsável e categoria são links para a lista filtrada', async () => {
+    abrirApp('/mes', RESUMO());
+    const cartao = await screen.findByRole('link', { name: 'C6 crédito R$ 949,06' });
+    expect(cartao.getAttribute('href')).toBe('/lancamentos?competencia=2026-12&meioId=3');
+    expect(screen.getByRole('link', { name: /^Mãe/ }).getAttribute('href')).toBe(
+      '/lancamentos?competencia=2026-12&responsavelId=4',
+    );
+    expect(screen.getByRole('link', { name: /^Mercado/ }).getAttribute('href')).toBe(
+      '/lancamentos?competencia=2026-12&categoriaId=7',
+    );
+    expect(screen.getByRole('link', { name: /^Sem categoria/ }).getAttribute('href')).toBe(
+      '/lancamentos?competencia=2026-12&semCategoria=true',
+    );
+    await ocioso();
+  });
+
+  test('HU-16 #2: o link abre S-06 com o filtro da URL e o chip', async () => {
+    const f = abrirApp('/lancamentos?competencia=2026-12&meioId=3', {
+      'GET /api/v1/lancamentos': () =>
+        respostaJson(200, {
+          itens: [],
+          total: 0,
+          pagina: 1,
+          tamanho: 50,
+          totais: { saidas: 0, entradas: 0, liquido: 0 },
+        }),
+    });
+    expect(await screen.findByRole('button', { name: 'Remover filtro C6 crédito' })).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        f.chamadas.some((c) => {
+          const u = new URL(c.url);
+          return u.pathname === '/api/v1/lancamentos' && u.searchParams.get('meioId') === '3';
+        }),
+      ).toBe(true),
+    );
+    await ocioso();
+  });
+
+  test('HU-16 #4: a receber de terceiros', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ aReceberTerceiros: 8290 })));
+    expect(await screen.findByText('A receber de terceiros')).toBeTruthy();
+    expect(screen.getByText('R$ 82,90')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-16 #5/RF-MES-06: Mês anterior troca a competência e esconde a projeção nula', async () => {
+    const f = abrirApp('/mes', {
+      'GET /api/v1/mes/resumo': (req) =>
+        respostaJson(
+          200,
+          new URL(req.url).searchParams.get('competencia') === '2026-11'
+            ? resumoMes({ competencia: '2026-11', periodo: 'PASSADO', projecao: null })
+            : resumoMes(),
+        ),
+    });
+    await screen.findByText('Projeção');
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Novembro 2026' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Projeção')).toBeNull());
+    expect(resumos(f).some((c) => new URL(c.url).searchParams.get('competencia') === '2026-11')).toBe(true);
+    await ocioso();
+  });
+
+  test('HU-14 #1: aviso de fixos pendentes gera e recarrega o resumo', async () => {
+    let gerado = false;
+    const f = abrirApp('/mes', {
+      'GET /api/v1/mes/resumo': () => respostaJson(200, resumoMes({ fixosPendentes: gerado ? 0 : 2 })),
+      'GET /api/v1/recorrencias/geracao': () =>
+        respostaJson(200, {
+          competencia: '2026-12',
+          itens: [
+            {
+              recorrenciaId: 1,
+              descricao: 'Aluguel',
+              data: '2026-12-05',
+              valor: 100000,
+              valorVariavel: false,
+              jaGerado: false,
+            },
+          ],
+        }),
+      'POST /api/v1/recorrencias/geracao': () => {
+        gerado = true;
+        return respostaJson(200, { criados: 1, lancamentos: [] });
+      },
+    });
+    expect(await screen.findByText('Fixos ainda não gerados')).toBeTruthy();
+    expect(screen.getByText('A projeção não inclui os fixos ainda não gerados.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Gerar fixos' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(screen.queryByText('Fixos ainda não gerados')).toBeNull());
+    expect(f.chamadas.some((c) => c.method === 'POST' && c.url.endsWith('/recorrencias/geracao'))).toBe(true);
+    expect(resumos(f).length).toBeGreaterThanOrEqual(2);
+    await ocioso();
+  });
+
+  test('HU-14 #1: sem fixos pendentes não há aviso', async () => {
+    abrirApp('/mes', RESUMO());
+    await screen.findByText('Saldo do mês');
+    expect(screen.queryByText('Fixos ainda não gerados')).toBeNull();
+    expect(screen.queryByText('A projeção não inclui os fixos ainda não gerados.')).toBeNull();
+    await ocioso();
+  });
+
+  test('lançamentos sem categoria: link para pendentes', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ pendentesClassificacao: 3 })));
+    const link = await screen.findByRole('link', { name: '3 lançamentos sem categoria' });
+    expect(link.getAttribute('href')).toBe('/lancamentos/pendentes');
+    await ocioso();
+  });
+
+  test('estado vazio mantém o aviso de fixos e oferece Novo lançamento', async () => {
+    abrirApp(
+      '/mes',
+      RESUMO(
+        resumoMes({
+          receitas: 0,
+          despesas: 0,
+          saldo: 0,
+          porMeio: [],
+          porResponsavel: [],
+          porCategoria: [],
+          fixosPendentes: 1,
+        }),
+      ),
+    );
+    expect(await screen.findByText('Nenhum lançamento neste mês.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Novo lançamento' }).length).toBeGreaterThan(0);
+    expect(screen.getByText('Fixos ainda não gerados')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('estado de erro: mensagem e Tentar de novo', async () => {
+    abrirApp('/mes', { 'GET /api/v1/mes/resumo': () => respostaJson(500, { code: 'x' }) });
+    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-17 #1: modo desligado não menciona 50/30/20', async () => {
+    abrirApp('/mes', RESUMO());
+    await screen.findByText('Saldo do mês');
+    const pagina = within(screen.getByRole('main')).getByRole('heading', { level: 1 }).closest('section');
+    expect(pagina?.textContent).not.toMatch(/50\/30\/20|Necessidades|Desejos|Poupança/);
     await ocioso();
   });
 });

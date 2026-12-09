@@ -1,20 +1,179 @@
-import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
-import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
+import { useAvisos } from '../../components/Avisos';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { formatarCompetencia } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { GerarFixos } from '../fixos/GerarFixos';
+import { usePadroes } from '../lancamentos/api';
+import { CHAVE_RESUMO_MES, useResumoMes } from './api';
+import { CartaoSaldo } from './CartaoSaldo';
+import { ListaTotais } from './ListaTotais';
 
+const T = textos.mes;
+const BOTAO_MES =
+  'flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+
+function deslocar(competencia: string, delta: number): string {
+  const [a, m] = competencia.split('-').map(Number) as [number, number];
+  const d = new Date(Date.UTC(a, m - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** S-04: resumo do mês (HU-16, HU-14 #1). */
 export function PaginaMes() {
   const { abrir } = useFolhaLancamento();
+  const padroes = usePadroes();
+  const [params, setParams] = useSearchParams();
+  const competencia = params.get('competencia') ?? padroes.data?.hoje.slice(0, 7);
+  const resumo = useResumoMes(competencia);
+  const qc = useQueryClient();
+  const { anunciar } = useAvisos();
+  const [gerando, setGerando] = useState(false);
+
+  const r = resumo.data;
+  const vazio = r !== undefined && r.receitas === 0 && r.despesas === 0 && r.porMeio.length === 0;
+  const q = competencia ? `competencia=${competencia}` : '';
+  const irPara = (delta: number) => {
+    if (competencia) setParams({ competencia: deslocar(competencia, delta) });
+  };
+
+  const novo = (
+    <button type="button" className={BOTAO_PRIMARIO} onClick={abrir}>
+      {textos.nav.novo}
+    </button>
+  );
+
+  const fixos =
+    r && r.fixosPendentes > 0 && competencia ? (
+      <div className="flex flex-col gap-2 rounded-md border border-amber-700 p-3">
+        <p className="flex gap-2 text-sm font-medium">
+          <span aria-hidden="true">⚠</span>
+          <span>{T.fixosPendentes}</span>
+        </p>
+        {gerando ? (
+          <GerarFixos
+            competencia={competencia}
+            onCancelar={() => setGerando(false)}
+            onConcluido={(res) => {
+              setGerando(false);
+              anunciar(textos.fixos.gerados(res.criados));
+              void qc.invalidateQueries({ queryKey: CHAVE_RESUMO_MES });
+            }}
+          />
+        ) : (
+          <div>
+            <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setGerando(true)}>
+              {T.gerarFixos}
+            </button>
+          </div>
+        )}
+      </div>
+    ) : null;
+
   return (
-    <section className="flex flex-col items-start gap-3">
-      <h1 className="text-xl font-semibold">{textos.paginas.mes}</h1>
-      <p>{textos.estado.emConstrucao}</p>
-      <Link to="/lancamentos" className={LINK}>
-        {textos.mes.verLancamentos}
-      </Link>
-      <button type="button" className={BOTAO_PRIMARIO} onClick={abrir}>
-        {textos.nav.novo}
-      </button>
+    <section className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          aria-label={T.mesAnterior}
+          disabled={!competencia}
+          onClick={() => irPara(-1)}
+          className={BOTAO_MES}
+        >
+          <span aria-hidden="true">‹</span>
+        </button>
+        <h1 className="text-xl font-semibold">
+          {competencia ? formatarCompetencia(competencia) : textos.paginas.mes}
+        </h1>
+        <button
+          type="button"
+          aria-label={T.proximoMes}
+          disabled={!competencia}
+          onClick={() => irPara(1)}
+          className={BOTAO_MES}
+        >
+          <span aria-hidden="true">›</span>
+        </button>
+        <Link to="/mais/configuracoes" className={`${BOTAO_MES} ml-2`}>
+          <span aria-hidden="true">⚙</span>
+          <span className="sr-only">{T.configuracoes}</span>
+        </Link>
+      </div>
+
+      <EstadoConsulta consulta={padroes.isError ? padroes : resumo} vazio={{ mensagem: '' }}>
+        {r &&
+          (vazio ? (
+            <>
+              {fixos}
+              <div className="flex flex-col items-start gap-3">
+                <p>{T.vazio}</p>
+                {novo}
+              </div>
+            </>
+          ) : (
+            <>
+              <CartaoSaldo
+                saldo={r.saldo}
+                receitas={r.receitas}
+                despesas={r.despesas}
+                gastoPorDia={r.gastoPorDia}
+                projecao={r.projecao}
+                fixosPendentes={r.fixosPendentes}
+              />
+              {fixos}
+              {r.pendentesClassificacao > 0 && (
+                <Link to="/lancamentos/pendentes" className={LINK}>
+                  {T.pendentes(r.pendentesClassificacao)}
+                </Link>
+              )}
+              <ListaTotais
+                titulo={T.porCartao}
+                linhas={r.porMeio.map((m) => ({
+                  chave: String(m.id),
+                  rotulo: m.nome,
+                  total: m.total,
+                  para: `/lancamentos?${q}&meioId=${m.id}`,
+                }))}
+              />
+              <ListaTotais
+                titulo={T.porResponsavel}
+                linhas={[
+                  ...r.porResponsavel.map((p) => ({
+                    chave: String(p.id),
+                    rotulo: p.nome,
+                    total: p.total,
+                    para: `/lancamentos?${q}&responsavelId=${p.id}`,
+                  })),
+                  ...(r.aReceberTerceiros > 0
+                    ? [{ chave: 'a-receber', rotulo: T.aReceber, total: r.aReceberTerceiros }]
+                    : []),
+                ]}
+              />
+              <ListaTotais
+                titulo={T.porCategoria}
+                linhas={r.porCategoria.map((c) => ({
+                  chave: String(c.id),
+                  rotulo: c.nome ?? T.semCategoria,
+                  total: c.total,
+                  para:
+                    c.id === null
+                      ? `/lancamentos?${q}&semCategoria=true`
+                      : `/lancamentos?${q}&categoriaId=${c.id}`,
+                }))}
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Link to="/lancamentos" className={LINK}>
+                  {T.verLancamentos}
+                </Link>
+                {novo}
+              </div>
+            </>
+          ))}
+      </EstadoConsulta>
     </section>
   );
 }

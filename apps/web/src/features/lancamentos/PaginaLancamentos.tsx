@@ -1,5 +1,6 @@
 import { formatarBRL } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
@@ -28,8 +29,9 @@ export function PaginaLancamentos() {
   const responsaveis = useResponsaveis(true).data?.itens ?? [];
   const categorias = useCategorias(true).data?.itens ?? [];
 
-  const [competencia, setCompetencia] = useState<string | null>(null);
-  const [filtros, setFiltros] = useState<Omit<FiltroLancamentos, 'competencia'>>({});
+  const [params] = useSearchParams();
+  const [competencia, setCompetencia] = useState<string | null>(() => params.get('competencia'));
+  const [filtros, setFiltros] = useState<Omit<FiltroLancamentos, 'competencia'>>(() => filtrosDaUrl(params));
   const [painel, setPainel] = useState(false);
   const [busca, setBusca] = useState('');
 
@@ -237,6 +239,22 @@ export function PaginaLancamentos() {
       )}
     </section>
   );
+}
+
+function inteiro(v: string | null): number | undefined {
+  const n = v === null ? Number.NaN : Number(v);
+  return Number.isInteger(n) ? n : undefined;
+}
+
+/** Filtros iniciais vindos da URL (links do S-04, HU-16). */
+function filtrosDaUrl(p: URLSearchParams): Omit<FiltroLancamentos, 'competencia'> {
+  const semCategoria = p.get('semCategoria') === 'true';
+  return limpar({
+    meioId: inteiro(p.get('meioId')),
+    responsavelId: inteiro(p.get('responsavelId')),
+    categoriaId: semCategoria ? undefined : inteiro(p.get('categoriaId')),
+    semCategoria: semCategoria ? true : undefined,
+  });
 }
 
 function limpar<T extends object>(o: T): T {
