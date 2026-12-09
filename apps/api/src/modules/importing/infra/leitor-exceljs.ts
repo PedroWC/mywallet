@@ -12,6 +12,7 @@ import {
   planilhaInvalida,
   type ValorCelula,
 } from '../domain';
+import { inspecionarZip } from './inspecao-zip';
 
 const dois = (n: number) => String(n).padStart(2, '0');
 
@@ -57,6 +58,8 @@ function lerAba(ws: ExcelJS.Worksheet): AbaBruta {
 export class LeitorExcelJs implements LeitorDePlanilha {
   async ler(bytes: Uint8Array): Promise<Result<PlanilhaLida>> {
     if (bytes.byteLength > TAMANHO_MAXIMO_PLANILHA) return falha(planilhaGrandeDemais());
+    const zip = inspecionarZip(bytes);
+    if (!zip.ok) return zip;
     const wb = new ExcelJS.Workbook();
     try {
       await wb.xlsx.load(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) as never);

@@ -102,3 +102,55 @@ export function zipMinimo(nome: string, conteudo: string): Uint8Array {
   }
   return total;
 }
+
+/**
+ * ZIP sintético (método "stored") com várias entradas; `tamanhoDeclarado` falsifica o tamanho
+ * descompactado no diretório central (zip-bomb, revisão final #4) sem gerar os bytes.
+ */
+export function zipSintetico(
+  entradas: { nome: string; conteudo?: string; tamanhoDeclarado?: number }[],
+): Uint8Array {
+  const enc = new TextEncoder();
+  const locais: Uint8Array[] = [];
+  const centrais: Uint8Array[] = [];
+  let deslocamento = 0;
+  for (const e of entradas) {
+    const n = enc.encode(e.nome);
+    const d = enc.encode(e.conteudo ?? '');
+    const crc = Bun.hash.crc32(d);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, d.length, true);
+    local.setUint32(22, d.length, true);
+    local.setUint16(26, n.length, true);
+    locais.push(new Uint8Array(local.buffer), n, d);
+    const central = new DataView(new ArrayBuffer(46));
+    central.setUint32(0, 0x02014b50, true);
+    central.setUint16(4, 20, true);
+    central.setUint16(6, 20, true);
+    central.setUint32(16, crc, true);
+    central.setUint32(20, d.length, true);
+    central.setUint32(24, e.tamanhoDeclarado ?? d.length, true);
+    central.setUint16(28, n.length, true);
+    central.setUint32(42, deslocamento, true);
+    centrais.push(new Uint8Array(central.buffer), n);
+    deslocamento += 30 + n.length + d.length;
+  }
+  const tamanhoCentral = centrais.reduce((s, p) => s + p.length, 0);
+  const fim = new DataView(new ArrayBuffer(22));
+  fim.setUint32(0, 0x06054b50, true);
+  fim.setUint16(8, Math.min(entradas.length, 0xffff), true);
+  fim.setUint16(10, Math.min(entradas.length, 0xffff), true);
+  fim.setUint32(12, tamanhoCentral, true);
+  fim.setUint32(16, deslocamento, true);
+  const partes = [...locais, ...centrais, new Uint8Array(fim.buffer)];
+  const total = new Uint8Array(partes.reduce((s, p) => s + p.length, 0));
+  let i = 0;
+  for (const p of partes) {
+    total.set(p, i);
+    i += p.length;
+  }
+  return total;
+}

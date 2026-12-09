@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { zipMinimo } from '../../../../test/support/importacao';
+import { zipMinimo, zipSintetico } from '../../../../test/support/importacao';
 import { gerarPlanilhaSintetica } from '../../../../test/support/planilha-sintetica';
 import { interpretarPlanilha } from '../domain';
 import { LeitorExcelJs } from './leitor-exceljs';
@@ -72,6 +72,14 @@ describe('LeitorExcelJs (RF-IMP, Review Focus 3)', () => {
     const r = await leitor.ler(zipMinimo('notas.txt', 'qualquer coisa'));
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.erro.code).toBe('PLANILHA_INVALIDA');
+  });
+
+  test('revisão final #4: zip-bomb (60 MB declarados) é recusado antes de descompactar', async () => {
+    const r = await leitor.ler(
+      zipSintetico([{ nome: 'xl/workbook.xml', conteudo: '<w/>', tamanhoDeclarado: 60 * 1024 * 1024 }]),
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erro.code).toBe('PLANILHA_MUITO_GRANDE');
   });
 
   test('bytes que não são zip → PLANILHA_INVALIDA', async () => {
