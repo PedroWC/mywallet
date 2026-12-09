@@ -69,4 +69,43 @@ describe('PaginaPendentes (RF-LAN-14)', () => {
     expect(screen.getByLabelText('Categoria de Comper')).toBeTruthy();
     await ocioso();
   });
+
+  test('foco: após classificar vai ao próximo item e, esvaziando, ao título', async () => {
+    let restantes = [lancamento({ id: 7 }), lancamento({ id: 8, estabelecimento: 'Padaria' })];
+    abrirApp('/lancamentos/pendentes', {
+      'GET /api/v1/lancamentos': () => respostaJson(200, pagina(restantes)),
+      'PUT /api/v1/lancamentos/:id/categoria': () => respostaJson(200, lancamento()),
+      'PUT /api/v1/lancamentos/7/categoria': () => {
+        restantes = restantes.filter((x) => x.id !== 7);
+        return respostaJson(200, lancamento());
+      },
+      'PUT /api/v1/lancamentos/8/categoria': () => {
+        restantes = [];
+        return respostaJson(200, lancamento());
+      },
+    });
+    await screen.findByLabelText('Categoria de Padaria');
+    fireEvent.change(screen.getByLabelText('Categoria de Comper'), { target: { value: '7' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Classificar' })[0] as HTMLElement);
+    await waitFor(() => expect(screen.queryByLabelText('Categoria de Comper')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Categoria de Padaria')));
+    fireEvent.change(screen.getByLabelText('Categoria de Padaria'), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar' }));
+    await screen.findByText('Nenhum lançamento sem categoria.');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Pendentes de classificação' }),
+      ),
+    );
+    await ocioso();
+  });
+
+  test('falha ao carregar categorias mostra aviso', async () => {
+    abrirApp('/lancamentos/pendentes', {
+      'GET /api/v1/lancamentos': () => respostaJson(200, pagina([lancamento()])),
+      'GET /api/v1/categorias': () => respostaJson(500, { code: 'x' }),
+    });
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await ocioso();
+  });
 });

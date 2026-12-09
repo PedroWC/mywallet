@@ -19,7 +19,9 @@ function Grupo({ g }: { g: GrupoOrcamentoAvaliadoDto }) {
         <span className="font-medium">{rotulo}</span>
         <span className="tabular-nums">{g.uso === null ? '' : `${g.uso}%`}</span>
       </div>
-      <meter aria-label={T.usoDoLimite(rotulo, uso)} value={uso} min={0} max={100} className="sr-only" />
+      {g.uso !== null && (
+        <meter aria-label={T.usoDoLimite(rotulo, uso)} value={uso} min={0} max={100} className="sr-only" />
+      )}
       <div aria-hidden="true" className="h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
         <div className={`h-full ${COR_BARRA[g.situacao]}`} style={{ width: `${Math.min(uso, 100)}%` }} />
       </div>

@@ -301,6 +301,25 @@ describe('PaginaConfiguracoes', () => {
         expect(link.getAttribute('href')).toBe('/mais/cadastros?aba=categorias');
       });
 
+      test('RN-ORC-07: ligar, editar percentuais e desligar restaura os gravados', async () => {
+        const f = criarFetchFalso({
+          'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+          'PUT /api/v1/preferencias': () => respostaJson(200, PREFS),
+        });
+        renderizarComApp(undefined, {
+          rota: '/mais/configuracoes',
+          fetch: f.fetch,
+          sessaoInicial: sessaoDto('USER'),
+        });
+        fireEvent.click(await screen.findByLabelText('Modo 50/30/20'));
+        fireEvent.change(await screen.findByLabelText('Desejos (%)'), { target: { value: '45' } });
+        fireEvent.click(screen.getByLabelText('Modo 50/30/20'));
+        await salvar();
+        expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
+        const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
+        expect(JSON.parse(await put.text())).toEqual(PREFS);
+      });
+
       test('HU-17 #6: desligar esconde os campos e o PUT mantém os percentuais', async () => {
         const f = abrir();
         fireEvent.click(await screen.findByLabelText('Modo 50/30/20'));

@@ -1,5 +1,5 @@
 import { formatarBRL, type LancamentoDto } from '@extrato/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
@@ -11,7 +11,15 @@ import { useClassificarLancamento, useLancamentos } from './api';
 
 const T = textos.pendentes;
 
-function Item({ l, categorias }: { l: LancamentoDto; categorias: { id: number; nome: string }[] }) {
+function Item({
+  l,
+  categorias,
+  aoClassificar,
+}: {
+  l: LancamentoDto;
+  categorias: { id: number; nome: string }[];
+  aoClassificar(id: number): void;
+}) {
   const classificar = useClassificarLancamento();
   const { anunciar } = useAvisos();
   const [categoriaId, setCategoriaId] = useState('');
@@ -22,6 +30,7 @@ function Item({ l, categorias }: { l: LancamentoDto; categorias: { id: number; n
     setErro(null);
     try {
       await classificar.mutateAsync({ id: l.id, categoriaId: Number(categoriaId) });
+      aoClassificar(l.id);
       anunciar(T.classificado);
     } catch (e) {
       setErro(mensagemDoErro(e));
@@ -65,12 +74,35 @@ function Item({ l, categorias }: { l: LancamentoDto; categorias: { id: number; n
 /** RF-LAN-14: todos os lançamentos sem categoria, de qualquer mês, para classificar um a um. */
 export function PaginaPendentes() {
   const consulta = useLancamentos({ semCategoria: true });
-  const categorias = (useCategorias(false).data?.itens ?? []).filter((c) => c.ativo);
+  const cats = useCategorias(false);
+  const categorias = (cats.data?.itens ?? []).filter((c) => c.ativo);
   const itens = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const [foco, setFoco] = useState<number | null>(null);
+
+  // Ao classificar, o item sai da lista: o foco vai ao próximo (ou anterior) ou ao título.
+  function aoClassificar(id: number) {
+    const i = itens.findIndex((x) => x.id === id);
+    const vizinho = itens[i + 1] ?? itens[i - 1];
+    setFoco(vizinho?.id ?? -1);
+  }
+  useEffect(() => {
+    if (foco === null) return;
+    if (foco === -1) {
+      if (itens.length === 0) titulo.current?.focus();
+      else return;
+    } else if (itens.some((x) => x.id === foco)) {
+      document.getElementById(`pend-cat-${foco}`)?.focus();
+    } else return;
+    setFoco(null);
+  }, [foco, itens]);
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      <h1 ref={titulo} tabIndex={-1} className="text-xl font-semibold">
+        {T.titulo}
+      </h1>
+      {cats.isError && <Aviso tom="erro">{textos.estado.erro}</Aviso>}
       {consulta.isPending ? (
         <div aria-busy="true" className="flex flex-col gap-2">
           <span className="sr-only">{textos.estado.carregando}</span>
@@ -90,7 +122,7 @@ export function PaginaPendentes() {
         <>
           <ul className="divide-y divide-slate-300 dark:divide-slate-700">
             {itens.map((l) => (
-              <Item key={l.id} l={l} categorias={categorias} />
+              <Item key={l.id} l={l} categorias={categorias} aoClassificar={aoClassificar} />
             ))}
           </ul>
           {consulta.hasNextPage && (

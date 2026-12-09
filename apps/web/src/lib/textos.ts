@@ -268,7 +268,6 @@ export const textos = {
     consumoDeLimite: (c: string, l: string) => `${c} de ${l}`,
     percentual: (g: string) => `${g} (%)`,
     soma: (n: number) => `Soma: ${n}%`,
-    somaInvalida: 'Os percentuais precisam somar 100.',
     classificarCategorias: 'Classificar categorias',
   },
   pendentes: {

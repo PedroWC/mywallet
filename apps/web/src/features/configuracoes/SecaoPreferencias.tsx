@@ -24,6 +24,8 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
     handleSubmit,
     setError,
     watch,
+    setValue,
+    clearErrors,
     formState: { errors },
   } = useForm<PreferenciasEntrada>({ resolver: zodResolver(preferenciasSchema), defaultValues: atuais });
   const ligado = watch('modoOrcamento');
@@ -32,6 +34,14 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
     0,
   );
   const pct = { setValueAs: (v: unknown) => (v === '' ? Number.NaN : Number(v)) };
+  const modo = register('modoOrcamento');
+  // RN-ORC-07: desligar o modo descarta edições de percentuais (voltam aos gravados).
+  function restaurarPercentuais() {
+    setValue('pctNecessidades', atuais.pctNecessidades);
+    setValue('pctDesejos', atuais.pctDesejos);
+    setValue('pctPoupanca', atuais.pctPoupanca);
+    clearErrors(['pctNecessidades', 'pctDesejos', 'pctPoupanca']);
+  }
   const fusos = FUSOS.includes(atuais.fuso) ? FUSOS : [...FUSOS, atuais.fuso];
 
   async function enviar(dados: PreferenciasEntrada) {
@@ -55,7 +65,15 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
           {textos.preferencias.orcamento}
         </h2>
         <label className={`${CAIXA} mt-2`}>
-          <input type="checkbox" className="size-5" {...register('modoOrcamento')} />
+          <input
+            type="checkbox"
+            className="size-5"
+            {...modo}
+            onChange={(e) => {
+              if (!e.target.checked) restaurarPercentuais();
+              return modo.onChange(e);
+            }}
+          />
           {textos.preferencias.modo503020}
         </label>
         {ligado && (
