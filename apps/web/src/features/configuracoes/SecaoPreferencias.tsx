@@ -2,9 +2,10 @@ import { type PreferenciasDto, type PreferenciasEntrada, preferenciasSchema } fr
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -22,8 +23,15 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
     register,
     handleSubmit,
     setError,
+    watch,
     formState: { errors },
   } = useForm<PreferenciasEntrada>({ resolver: zodResolver(preferenciasSchema), defaultValues: atuais });
+  const ligado = watch('modoOrcamento');
+  const soma = (['pctNecessidades', 'pctDesejos', 'pctPoupanca'] as const).reduce(
+    (a, c) => a + (Number(watch(c)) || 0),
+    0,
+  );
+  const pct = { setValueAs: (v: unknown) => (v === '' ? Number.NaN : Number(v)) };
   const fusos = FUSOS.includes(atuais.fuso) ? FUSOS : [...FUSOS, atuais.fuso];
 
   async function enviar(dados: PreferenciasEntrada) {
@@ -33,7 +41,8 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
       await salvar.mutateAsync(dados);
       setSalvas(true);
     } catch (e) {
-      if (!aplicarErrosDosCampos(e, setError, ['toleranciaDias', 'fuso'])) setMensagem(mensagemDoErro(e));
+      if (!aplicarErrosDosCampos(e, setError, ['toleranciaDias', 'fuso', 'pctNecessidades']))
+        setMensagem(mensagemDoErro(e));
     }
   }
 
@@ -49,6 +58,35 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
           <input type="checkbox" className="size-5" {...register('modoOrcamento')} />
           {textos.preferencias.modo503020}
         </label>
+        {ligado && (
+          <div className="mt-3 flex flex-col gap-3">
+            <CampoTexto
+              rotulo={textos.orcamento.percentual(textos.orcamento.grupos.NECESSIDADES)}
+              type="number"
+              inputMode="numeric"
+              erro={errors.pctNecessidades?.message}
+              {...register('pctNecessidades', pct)}
+            />
+            <CampoTexto
+              rotulo={textos.orcamento.percentual(textos.orcamento.grupos.DESEJOS)}
+              type="number"
+              inputMode="numeric"
+              erro={errors.pctDesejos?.message}
+              {...register('pctDesejos', pct)}
+            />
+            <CampoTexto
+              rotulo={textos.orcamento.percentual(textos.orcamento.grupos.POUPANCA_DIVIDAS)}
+              type="number"
+              inputMode="numeric"
+              erro={errors.pctPoupanca?.message}
+              {...register('pctPoupanca', pct)}
+            />
+            <p className="text-sm">{textos.orcamento.soma(soma)}</p>
+            <Link to="/mais/cadastros?aba=categorias" className={LINK}>
+              {textos.orcamento.classificarCategorias}
+            </Link>
+          </div>
+        )}
       </section>
       <section aria-labelledby="titulo-preferencias" className="flex flex-col gap-4">
         <h2 id="titulo-preferencias" className="text-lg font-semibold">

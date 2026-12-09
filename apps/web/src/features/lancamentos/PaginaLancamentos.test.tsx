@@ -288,4 +288,18 @@ describe('PaginaLancamentos (S-06)', () => {
     expect(await screen.findByText('gta6 2/4')).toBeTruthy();
     await ocioso();
   });
+
+  test('ajuste Task 12: competencia inválida na URL cai no mês atual', async () => {
+    const f = abrirApp('/lancamentos?competencia=2026-13', { 'GET /api/v1/lancamentos': LISTA });
+    await screen.findByText('Comper');
+    expect(listagens(f)[0]?.get('competencia')).toBe('2026-12');
+    await ocioso();
+  });
+
+  test('competencia válida na URL é usada', async () => {
+    const f = abrirApp('/lancamentos?competencia=2026-10', { 'GET /api/v1/lancamentos': LISTA });
+    await screen.findByText('Comper');
+    expect(listagens(f)[0]?.get('competencia')).toBe('2026-10');
+    await ocioso();
+  });
 });

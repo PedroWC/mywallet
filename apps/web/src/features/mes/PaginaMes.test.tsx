@@ -12,7 +12,7 @@ describe('PaginaMes (S-04)', () => {
   test('atalhos: Ver lançamentos e Novo lançamento', async () => {
     abrirApp('/mes', RESUMO());
     const link = await screen.findByRole('link', { name: 'Ver lançamentos' });
-    expect(link.getAttribute('href')).toBe('/lancamentos');
+    expect(link.getAttribute('href')).toBe('/lancamentos?competencia=2026-12');
     const botoes = screen.getAllByRole('button', { name: 'Novo lançamento' });
     const principal = botoes.find((b) => b.closest('main')) as HTMLElement;
     await act(async () => {
@@ -181,6 +181,76 @@ describe('PaginaMes (S-04)', () => {
     await screen.findByText('Saldo do mês');
     const pagina = within(screen.getByRole('main')).getByRole('heading', { level: 1 }).closest('section');
     expect(pagina?.textContent).not.toMatch(/50\/30\/20|Necessidades|Desejos|Poupança/);
+    await ocioso();
+  });
+
+  test('HU-17 #2/#3/#4: barras role=meter com situação em texto e Não classificado', async () => {
+    abrirApp(
+      '/mes',
+      RESUMO(
+        resumoMes({
+          orcamento: {
+            naoClassificado: 12000,
+            grupos: [
+              {
+                grupo: 'NECESSIDADES',
+                percentual: 50,
+                limite: 200000,
+                consumo: 164000,
+                uso: 82,
+                situacao: 'ATENCAO',
+              },
+              {
+                grupo: 'DESEJOS',
+                percentual: 30,
+                limite: 100000,
+                consumo: 120000,
+                uso: 120,
+                situacao: 'EXCEDIDO',
+              },
+              {
+                grupo: 'POUPANCA_DIVIDAS',
+                percentual: 20,
+                limite: 80000,
+                consumo: 8000,
+                uso: 10,
+                situacao: 'NEUTRO',
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    const necessidades = await screen.findByRole('meter', { name: 'Necessidades: 82% do limite' });
+    // <meter> nativo: o papel `meter` é implícito e value/min/max são os atributos nativos.
+    expect(necessidades.tagName).toBe('METER');
+    expect(necessidades.getAttribute('value')).toBe('82');
+    expect(necessidades.getAttribute('min')).toBe('0');
+    expect(necessidades.getAttribute('max')).toBe('100');
+    expect(screen.getAllByRole('meter')).toHaveLength(3);
+    expect(screen.getByRole('heading', { name: '50/30/20' })).toBeTruthy();
+    const grupo = (nome: string) =>
+      screen.getByRole('meter', { name: new RegExp(`^${nome}`) }).closest('li') as HTMLElement;
+    expect(within(grupo('Necessidades')).getByText(/Atenção/)).toBeTruthy();
+    expect(within(grupo('Necessidades')).getByText('82%')).toBeTruthy();
+    expect(within(grupo('Necessidades')).getByText('R$ 1.640,00 de R$ 2.000,00')).toBeTruthy();
+    expect(within(grupo('Desejos')).getByText(/Excedido/)).toBeTruthy();
+    expect(within(grupo('Poupança e dívidas')).queryByText(/Atenção|Excedido/)).toBeNull();
+    expect(screen.getByText('Não classificado R$ 120,00')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-17 #1: modo desligado não renderiza barras', async () => {
+    abrirApp('/mes', RESUMO());
+    await screen.findByText('Saldo do mês');
+    expect(screen.queryByRole('meter')).toBeNull();
+    await ocioso();
+  });
+
+  test('ajuste Task 12: Ver lançamentos propaga a competência exibida', async () => {
+    abrirApp('/mes?competencia=2026-10', RESUMO());
+    const link = await screen.findByRole('link', { name: 'Ver lançamentos' });
+    expect(link.getAttribute('href')).toBe('/lancamentos?competencia=2026-10');
     await ocioso();
   });
 });

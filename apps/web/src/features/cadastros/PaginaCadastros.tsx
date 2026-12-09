@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from './api';
 import { FormCategoria } from './FormCategoria';
@@ -56,7 +57,9 @@ function Categorias() {
 }
 
 export function PaginaCadastros() {
-  const [aba, setAba] = useState<Aba>('meios');
+  const [params] = useSearchParams();
+  const inicial = ABAS.find((a) => a === params.get('aba')) ?? 'meios';
+  const [aba, setAba] = useState<Aba>(inicial);
   function teclado(e: KeyboardEvent<HTMLDivElement>) {
     const passo = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (passo === 0) return;

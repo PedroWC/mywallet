@@ -32,6 +32,10 @@ const PaginaDetalheLancamento = lazy(() =>
   })),
 );
 
+const PaginaPendentes = lazy(() =>
+  import('../features/lancamentos/PaginaPendentes').then((m) => ({ default: m.PaginaPendentes })),
+);
+
 const PaginaCadastros = lazy(() =>
   import('../features/cadastros/PaginaCadastros').then((m) => ({ default: m.PaginaCadastros })),
 );
@@ -83,6 +87,14 @@ export function Rotas() {
         <Route index element={<Navigate to="/mes" replace />} />
         <Route path="mes" element={<PaginaMes />} />
         <Route path="lancamentos" element={<PaginaLancamentos />} />
+        <Route
+          path="lancamentos/pendentes"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaPendentes />
+            </Suspense>
+          }
+        />
         <Route
           path="lancamentos/:id"
           element={

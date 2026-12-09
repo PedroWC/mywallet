@@ -30,7 +30,7 @@ export function PaginaLancamentos() {
   const categorias = useCategorias(true).data?.itens ?? [];
 
   const [params] = useSearchParams();
-  const [competencia, setCompetencia] = useState<string | null>(() => params.get('competencia'));
+  const [competencia, setCompetencia] = useState<string | null>(() => competenciaDaUrl(params));
   const [filtros, setFiltros] = useState<Omit<FiltroLancamentos, 'competencia'>>(() => filtrosDaUrl(params));
   const [painel, setPainel] = useState(false);
   const [busca, setBusca] = useState('');
@@ -239,6 +239,14 @@ export function PaginaLancamentos() {
       )}
     </section>
   );
+}
+
+const COMPETENCIA_VALIDA = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** `competencia` da URL só vale no formato AAAA-MM; senão, mês atual. */
+function competenciaDaUrl(p: URLSearchParams): string | null {
+  const c = p.get('competencia');
+  return c !== null && COMPETENCIA_VALIDA.test(c) ? c : null;
 }
 
 function inteiro(v: string | null): number | undefined {

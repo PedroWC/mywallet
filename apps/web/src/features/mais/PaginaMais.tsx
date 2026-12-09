@@ -19,6 +19,9 @@ export function PaginaMais() {
           <Link to="/mais/parcelas">{textos.parcelas.titulo}</Link>
         </li>
         <li>
+          <Link to="/lancamentos/pendentes">{textos.pendentes.titulo}</Link>
+        </li>
+        <li>
           <Link to="/mais/configuracoes">{textos.paginas.configuracoes}</Link>
         </li>
         {admin && (

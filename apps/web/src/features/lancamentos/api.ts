@@ -112,10 +112,25 @@ export function useExcluirLancamento() {
   });
 }
 
+/** RF-LAN-14: classifica um lançamento sem categoria (sem confirmação de conferido). */
+export function useClassificarLancamento() {
+  const api = useApi();
+  const invalidar = useInvalidar();
+  return useMutation({
+    mutationFn: (v: { id: number; categoriaId: number }) =>
+      api.requisitar<LancamentoDto>(`/lancamentos/${v.id}/categoria`, {
+        metodo: 'PUT',
+        corpo: { categoriaId: v.categoriaId },
+      }),
+    onSuccess: invalidar,
+  });
+}
+
 export const TAMANHO_PAGINA = 50;
 
 export interface FiltroLancamentos {
-  competencia: string;
+  /** Ausente = todas as competências (tela de pendentes). */
+  competencia?: string | undefined;
   meioId?: number | undefined;
   responsavelId?: number | undefined;
   categoriaId?: number | undefined;
@@ -126,7 +141,8 @@ export interface FiltroLancamentos {
 }
 
 function consulta(f: FiltroLancamentos, pagina: number): string {
-  const p = new URLSearchParams({ competencia: f.competencia });
+  const p = new URLSearchParams();
+  if (f.competencia) p.set('competencia', f.competencia);
   if (f.meioId !== undefined) p.set('meioId', String(f.meioId));
   if (f.responsavelId !== undefined) p.set('responsavelId', String(f.responsavelId));
   if (f.categoriaId !== undefined) p.set('categoriaId', String(f.categoriaId));

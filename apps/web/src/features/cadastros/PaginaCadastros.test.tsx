@@ -27,14 +27,14 @@ const C6 = {
   ativo: true,
 };
 
-function abrir(rotas: RotasFalsas) {
+function abrir(rotas: RotasFalsas, rota = '/mais/cadastros') {
   const f = criarFetchFalso({
     'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
     'GET /api/v1/responsaveis': () => respostaJson(200, { itens: [] }),
     'GET /api/v1/categorias': () => respostaJson(200, { itens: [] }),
     ...rotas,
   });
-  renderizarComApp(undefined, { rota: '/mais/cadastros', fetch: f.fetch, sessaoInicial: sessaoDto('USER') });
+  renderizarComApp(undefined, { rota, fetch: f.fetch, sessaoInicial: sessaoDto('USER') });
   return f;
 }
 
@@ -256,5 +256,21 @@ describe('PaginaCadastros', () => {
     const excluir = await screen.findByRole('button', { name: 'Excluir' });
     const ref = excluir.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(ref)?.textContent).toBe('C6 crédito');
+  });
+});
+
+describe('PaginaCadastros ?aba=', () => {
+  test('S-19: ?aba=categorias abre a aba Categorias', async () => {
+    abrir({}, '/mais/cadastros?aba=categorias');
+    const aba = await screen.findByRole('tab', { name: 'Categorias' });
+    expect(aba.getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('Nenhuma categoria ainda.')).toBeTruthy();
+  });
+
+  test('?aba= inválida cai em Meios de pagamento', async () => {
+    abrir({ 'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }) }, '/mais/cadastros?aba=x');
+    const aba = await screen.findByRole('tab', { name: 'Meios de pagamento' });
+    expect(aba.getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByText('Nenhum meio de pagamento ainda.')).toBeTruthy();
   });
 });

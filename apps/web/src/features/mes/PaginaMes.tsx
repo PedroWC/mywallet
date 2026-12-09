@@ -10,6 +10,7 @@ import { textos } from '../../lib/textos';
 import { GerarFixos } from '../fixos/GerarFixos';
 import { usePadroes } from '../lancamentos/api';
 import { CHAVE_RESUMO_MES, useResumoMes } from './api';
+import { BarrasOrcamento } from './BarrasOrcamento';
 import { CartaoSaldo } from './CartaoSaldo';
 import { ListaTotais } from './ListaTotais';
 
@@ -130,6 +131,7 @@ export function PaginaMes() {
                   {T.pendentes(r.pendentesClassificacao)}
                 </Link>
               )}
+              {r.orcamento && <BarrasOrcamento orcamento={r.orcamento} />}
               <ListaTotais
                 titulo={T.porCartao}
                 linhas={r.porMeio.map((m) => ({
@@ -166,7 +168,7 @@ export function PaginaMes() {
                 }))}
               />
               <div className="flex flex-wrap items-center gap-3">
-                <Link to="/lancamentos" className={LINK}>
+                <Link to={`/lancamentos${q ? `?${q}` : ''}`} className={LINK}>
                   {T.verLancamentos}
                 </Link>
                 {novo}

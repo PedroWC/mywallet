@@ -14,6 +14,9 @@ const PREFS = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: true,
   usarLlm: false,
+  pctNecessidades: 50,
+  pctDesejos: 30,
+  pctPoupanca: 20,
 };
 const prefsFalsas = { 'GET /api/v1/preferencias': () => respostaJson(200, PREFS) };
 
@@ -247,6 +250,67 @@ describe('PaginaConfiguracoes', () => {
       expect(orcamento.querySelectorAll('input')).toHaveLength(1);
       expect(orcamento.querySelector('input')?.getAttribute('type')).toBe('checkbox');
       expect(screen.getByLabelText('Modo 50/30/20')).toBeTruthy();
+    });
+
+    describe('Percentuais 50/30/20', () => {
+      const LIGADO = { ...PREFS, modoOrcamento: true };
+      const abrir = () => {
+        const f = criarFetchFalso({
+          'GET /api/v1/preferencias': () => respostaJson(200, LIGADO),
+          'PUT /api/v1/preferencias': () => respostaJson(200, LIGADO),
+        });
+        renderizarComApp(undefined, {
+          rota: '/mais/configuracoes',
+          fetch: f.fetch,
+          sessaoInicial: sessaoDto('USER'),
+        });
+        return f;
+      };
+      const salvar = async () => {
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+        });
+      };
+
+      test('HU-17 #5: soma 110 mostra erro ligado a Necessidades (%) e não envia; 30 envia', async () => {
+        const f = abrir();
+        const desejos = await screen.findByLabelText('Desejos (%)');
+        expect(screen.getByText('Soma: 100%')).toBeTruthy();
+        fireEvent.change(desejos, { target: { value: '40' } });
+        expect(screen.getByText('Soma: 110%')).toBeTruthy();
+        await salvar();
+        const msg = await screen.findByText('Os percentuais precisam somar 100.');
+        expect(screen.getByLabelText('Necessidades (%)').getAttribute('aria-describedby')).toBe(msg.id);
+        expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+        fireEvent.change(desejos, { target: { value: '30' } });
+        await salvar();
+        expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
+        const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
+        expect(JSON.parse(await put.text())).toEqual({
+          ...PREFS,
+          modoOrcamento: true,
+          pctNecessidades: 50,
+          pctDesejos: 30,
+          pctPoupanca: 20,
+        });
+      });
+
+      test('link Classificar categorias aponta para a aba Categorias', async () => {
+        abrir();
+        const link = await screen.findByRole('link', { name: 'Classificar categorias' });
+        expect(link.getAttribute('href')).toBe('/mais/cadastros?aba=categorias');
+      });
+
+      test('HU-17 #6: desligar esconde os campos e o PUT mantém os percentuais', async () => {
+        const f = abrir();
+        fireEvent.click(await screen.findByLabelText('Modo 50/30/20'));
+        expect(screen.queryByLabelText('Desejos (%)')).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Classificar categorias' })).toBeNull();
+        await salvar();
+        expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
+        const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
+        expect(JSON.parse(await put.text())).toEqual({ ...PREFS, modoOrcamento: false });
+      });
     });
   });
 });

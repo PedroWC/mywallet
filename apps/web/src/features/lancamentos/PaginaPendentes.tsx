@@ -1,0 +1,110 @@
+import { formatarBRL, type LancamentoDto } from '@extrato/shared';
+import { useState } from 'react';
+import { Aviso } from '../../components/Aviso';
+import { useAvisos } from '../../components/Avisos';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
+import { mensagemDoErro } from '../../lib/erros';
+import { formatarData } from '../../lib/formatadores';
+import { textos } from '../../lib/textos';
+import { useCategorias } from '../cadastros/api';
+import { useClassificarLancamento, useLancamentos } from './api';
+
+const T = textos.pendentes;
+
+function Item({ l, categorias }: { l: LancamentoDto; categorias: { id: number; nome: string }[] }) {
+  const classificar = useClassificarLancamento();
+  const { anunciar } = useAvisos();
+  const [categoriaId, setCategoriaId] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const idSelect = `pend-cat-${l.id}`;
+
+  async function enviar() {
+    setErro(null);
+    try {
+      await classificar.mutateAsync({ id: l.id, categoriaId: Number(categoriaId) });
+      anunciar(T.classificado);
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    }
+  }
+
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <span>{`${formatarData(l.data)} · ${l.estabelecimento} · ${formatarBRL(l.valor)}`}</span>
+      <div className="flex items-center gap-2">
+        <label htmlFor={idSelect} className="sr-only">
+          {T.categoriaDe(l.estabelecimento)}
+        </label>
+        <select
+          id={idSelect}
+          className={`${CLASSE_SELECT} flex-1`}
+          value={categoriaId}
+          onChange={(e) => setCategoriaId(e.target.value)}
+        >
+          <option value="">{T.escolha}</option>
+          {categorias.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className={BOTAO_PRIMARIO}
+          disabled={categoriaId === '' || classificar.isPending}
+          onClick={() => void enviar()}
+        >
+          {T.classificar}
+        </button>
+      </div>
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
+    </li>
+  );
+}
+
+/** RF-LAN-14: todos os lançamentos sem categoria, de qualquer mês, para classificar um a um. */
+export function PaginaPendentes() {
+  const consulta = useLancamentos({ semCategoria: true });
+  const categorias = (useCategorias(false).data?.itens ?? []).filter((c) => c.ativo);
+  const itens = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
+
+  return (
+    <section className="flex flex-col gap-3">
+      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      {consulta.isPending ? (
+        <div aria-busy="true" className="flex flex-col gap-2">
+          <span className="sr-only">{textos.estado.carregando}</span>
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+        </div>
+      ) : consulta.isError ? (
+        <div className="flex flex-col items-start gap-3">
+          <Aviso tom="erro">{textos.estado.erro}</Aviso>
+          <button type="button" className={BOTAO_PRIMARIO} onClick={() => void consulta.refetch()}>
+            {textos.estado.tentarDeNovo}
+          </button>
+        </div>
+      ) : itens.length === 0 ? (
+        <p>{T.vazio}</p>
+      ) : (
+        <>
+          <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+            {itens.map((l) => (
+              <Item key={l.id} l={l} categorias={categorias} />
+            ))}
+          </ul>
+          {consulta.hasNextPage && (
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              disabled={consulta.isFetchingNextPage}
+              onClick={() => void consulta.fetchNextPage()}
+            >
+              {textos.lista.carregarMais}
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
