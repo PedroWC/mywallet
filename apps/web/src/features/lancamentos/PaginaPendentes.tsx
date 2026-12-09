@@ -89,8 +89,8 @@ export function PaginaPendentes() {
   useEffect(() => {
     if (foco === null) return;
     if (foco === -1) {
+      // Lista vazia: foco no título. Ainda com itens (outro apareceu): descarta o pedido.
       if (itens.length === 0) titulo.current?.focus();
-      else return;
     } else if (itens.some((x) => x.id === foco)) {
       document.getElementById(`pend-cat-${foco}`)?.focus();
     } else return;

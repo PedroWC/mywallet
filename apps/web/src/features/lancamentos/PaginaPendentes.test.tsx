@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
 import { abrirApp, corpoDe, lancamento, listagens, ocioso, pagina } from './testes-lancamentos';
 
@@ -89,7 +89,7 @@ describe('PaginaPendentes (RF-LAN-14)', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Classificar' })[0] as HTMLElement);
     await waitFor(() => expect(screen.queryByLabelText('Categoria de Comper')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Categoria de Padaria')));
-    fireEvent.change(screen.getByLabelText('Categoria de Padaria'), { target: { value: '7' } });
+    fireEvent.change(await screen.findByLabelText('Categoria de Padaria'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Classificar' }));
     await screen.findByText('Nenhum lançamento sem categoria.');
     await waitFor(() =>
@@ -97,6 +97,31 @@ describe('PaginaPendentes (RF-LAN-14)', () => {
         screen.getByRole('heading', { name: 'Pendentes de classificação' }),
       ),
     );
+    await ocioso();
+  });
+
+  test('revisão final #14: foco -1 com a lista ainda cheia é descartado (não rouba o foco depois)', async () => {
+    let restantes = [lancamento({ id: 7 })];
+    const { queryClient } = abrirApp('/lancamentos/pendentes', {
+      'GET /api/v1/lancamentos': () => respostaJson(200, pagina(restantes)),
+      'PUT /api/v1/lancamentos/7/categoria': () => {
+        // Outro lançamento sem categoria apareceu entre a leitura e a classificação.
+        restantes = [lancamento({ id: 9, estabelecimento: 'Feira' })];
+        return respostaJson(200, lancamento());
+      },
+    });
+    fireEvent.change(await screen.findByLabelText('Categoria de Comper'), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Classificar' }));
+    const feira = await screen.findByLabelText('Categoria de Feira');
+    await ocioso();
+    feira.focus();
+    restantes = [];
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['lancamentos'] });
+    });
+    await screen.findByText('Nenhum lançamento sem categoria.');
+    const titulo = screen.getByRole('heading', { name: 'Pendentes de classificação' });
+    expect(document.activeElement).not.toBe(titulo);
     await ocioso();
   });
 
