@@ -7,6 +7,9 @@ import {
   formatarCompetenciaCurta,
   type LancamentoDto,
   lancamentoEntradaSchema,
+  type ParcelamentoForm,
+  type PreviaParcelamentoDto,
+  parcelamentoEntradaSchema,
   parseValorBRL,
   type SugestaoEstabelecimentoDto,
   type TeclaValor,
@@ -22,6 +25,8 @@ import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
+import { useCriarParcelamento, usePreviaParcelamento } from '../parcelas/api';
+import { PreviaParcelamento } from '../parcelas/PreviaParcelamento';
 import {
   type CorpoLancamento,
   useAtualizarLancamento,
@@ -34,6 +39,7 @@ import { TecladoValor } from './TecladoValor';
 import { useChaveIdempotencia } from './useChaveIdempotencia';
 
 const T = textos.lancamento;
+const TP = textos.parcelas;
 const TIPOS: TipoLancamento[] = ['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA'];
 
 interface Campos {
@@ -46,6 +52,8 @@ interface Campos {
   observacao: string;
   pagoComReserva: boolean;
   competencia: string;
+  parcelar: boolean;
+  numeroParcelas: string;
 }
 
 type CampoComErro = 'valor' | 'estabelecimento' | 'meioPagamentoId' | 'responsavelId' | 'data';
@@ -54,6 +62,8 @@ export interface FormLancamentoProps {
   inicial?: LancamentoDto | undefined;
   modo: 'novo' | 'edicao';
   onSalvo(l: LancamentoDto, opcoes: { novo: boolean }): void;
+  /** Compra parcelada gravada (só no modo `novo`). */
+  onParcelado?(): void;
 }
 
 function camposIniciais(l: LancamentoDto | undefined): Campos {
@@ -67,6 +77,8 @@ function camposIniciais(l: LancamentoDto | undefined): Campos {
     observacao: l?.observacao ?? '',
     pagoComReserva: l?.pagoComReserva ?? false,
     competencia: l?.competenciaManual ? l.competencia : '',
+    parcelar: false,
+    numeroParcelas: '',
   };
 }
 
@@ -89,13 +101,15 @@ const idOuNulo = (v: string) => (v === '' ? null : Number(v));
 const ddmm = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 
 /** S-05 (novo) e S-07 (edição): RF-LAN-01..08, HU-09, HU-10. */
-export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) {
+export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLancamentoProps) {
   const meios = useMeios(false).data?.itens ?? [];
   const responsaveis = useResponsaveis(false).data?.itens ?? [];
   const categorias = useCategorias(false).data?.itens ?? [];
   const padroes = usePadroes();
   const criar = useCriarLancamento();
   const atualizar = useAtualizarLancamento();
+  const previaParcelas = usePreviaParcelamento();
+  const criarParcelamento = useCriarParcelamento();
   const chave = useChaveIdempotencia();
 
   const [buffer, setBuffer] = useState(() => (inicial ? bufferDeCentavos(inicial.valor) : ''));
@@ -116,6 +130,9 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
     novo: boolean;
   } | null>(null);
   const [conferido, setConferido] = useState<{ detail: string; corpo: CorpoLancamento } | null>(null);
+  const [previa, setPrevia] = useState<{ dados: PreviaParcelamentoDto; corpo: ParcelamentoForm } | null>(
+    null,
+  );
   const [erros, setErros] = useState<Partial<Record<CampoComErro, string>>>({});
   const refValor = useRef<HTMLInputElement>(null);
 
@@ -168,7 +185,9 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
 
   const valor = valorDoBuffer(buffer);
   const podeSalvar = valor !== null && valor > 0 && campos.estabelecimento.trim() !== '';
-  const enviando = criar.isPending || atualizar.isPending;
+  const enviando = criar.isPending || atualizar.isPending || previaParcelas.isPending;
+  // Parcelar só vale para despesa nova (HU-15).
+  const parcelando = modo === 'novo' && campos.tipo === 'DESPESA' && campos.parcelar;
 
   const meioSelecionado = meios.find((m) => String(m.id) === campos.meioPagamentoId);
   const competenciaCalculada =
@@ -323,12 +342,76 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
 
   function tentarSalvar(novo: boolean) {
     if (enviandoRef.current) return;
-    const corpo = montarCorpo(getValues());
-    if (!validar(corpo)) return;
+    const campos = getValues();
+    const corpo = montarCorpo(campos);
+    const valido = validar(corpo);
+    if (parcelando) {
+      void pedirPrevia(campos, valido);
+      return;
+    }
+    if (!valido) return;
     void enviar(corpo, novo);
   }
 
+  async function pedirPrevia(c: Campos, valido: boolean) {
+    const total = c.numeroParcelas.trim() === '' ? Number.NaN : Number(c.numeroParcelas);
+    const form: ParcelamentoForm = {
+      estabelecimento: c.estabelecimento.trim(),
+      valorParcela: valor ?? 0,
+      totalParcelas: total,
+      dataCompra: c.data,
+      meioPagamentoId: Number(c.meioPagamentoId),
+      responsavelId: Number(c.responsavelId),
+      categoriaId: idOuNulo(c.categoriaId),
+      primeiraCompetencia: competenciaEditada && c.competencia !== '' ? c.competencia : null,
+    };
+    const r = parcelamentoEntradaSchema.safeParse(form);
+    const erroParcelas = r.success ? undefined : r.error.issues.find((i) => i.path[0] === 'totalParcelas');
+    if (erroParcelas) setError('numeroParcelas', { type: 'validate', message: erroParcelas.message });
+    if (!valido || erroParcelas) return;
+    enviandoRef.current = true;
+    setMensagem(null);
+    try {
+      setPrevia({ dados: await previaParcelas.mutateAsync(form), corpo: form });
+    } catch (e) {
+      if (!aplicarErrosDosCampos(e, setError, ['estabelecimento'])) setMensagem(mensagemDoErro(e));
+    } finally {
+      enviandoRef.current = false;
+    }
+  }
+
+  async function confirmarParcelamento() {
+    if (!previa || enviandoRef.current) return;
+    enviandoRef.current = true;
+    setMensagem(null);
+    try {
+      await criarParcelamento.mutateAsync(previa.corpo);
+      onParcelado?.();
+    } catch (e) {
+      setMensagem(mensagemDoErro(e));
+    } finally {
+      enviandoRef.current = false;
+    }
+  }
+
   const erroEstabelecimento = erros.estabelecimento ?? errosDoServidor.estabelecimento?.message;
+
+  if (previa) {
+    return (
+      <div className="flex flex-col gap-3">
+        {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
+        <PreviaParcelamento
+          previa={previa.dados}
+          enviando={criarParcelamento.isPending}
+          onConfirmar={() => void confirmarParcelamento()}
+          onVoltar={() => {
+            setMensagem(null);
+            setPrevia(null);
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <form
@@ -353,7 +436,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
 
       <CampoTexto
         ref={refValor}
-        rotulo={T.valor}
+        rotulo={parcelando ? TP.valorParcela : T.valor}
         // Sem teclado nativo: o valor entra pelo TecladoValor; teclas físicas seguem via aplicarTeclaValor.
         inputMode="none"
         autoComplete="off"
@@ -364,6 +447,16 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
         erro={erros.valor}
         className="text-center text-3xl font-semibold"
       />
+
+      {parcelando && (
+        <CampoTexto
+          rotulo={TP.numeroParcelas}
+          type="number"
+          inputMode="numeric"
+          erro={errosDoServidor.numeroParcelas?.message}
+          {...register('numeroParcelas', { onChange: () => clearErrors('numeroParcelas') })}
+        />
+      )}
 
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       {conferido && (
@@ -551,6 +644,12 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
                 {T.pagoComReserva}
               </label>
             )}
+            {modo === 'novo' && campos.tipo === 'DESPESA' && (
+              <label className="flex min-h-11 items-center gap-2">
+                <input type="checkbox" className="size-5" {...register('parcelar')} />
+                {TP.parcelar}
+              </label>
+            )}
           </div>
         )}
       </div>
@@ -565,7 +664,7 @@ export function FormLancamento({ inicial, modo, onSalvo }: FormLancamentoProps) 
         >
           {T.salvar}
         </button>
-        {modo === 'novo' && (
+        {modo === 'novo' && !parcelando && (
           <button
             type="button"
             className={`${BOTAO_SECUNDARIO} flex-1 ${podeSalvar ? '' : 'opacity-60'}`}

@@ -271,4 +271,21 @@ describe('PaginaLancamentos (S-06)', () => {
     expect(screen.getByText('R$ 1,00')).toBeTruthy();
     await ocioso();
   });
+
+  test('RF-PAR-02: parcela aparece como "n/N" na lista', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': () =>
+        respostaJson(
+          200,
+          pagina([
+            lancamento({
+              estabelecimento: 'gta6',
+              parcela: { parcelamentoId: 9, numero: 2, total: 4 },
+            }),
+          ]),
+        ),
+    });
+    expect(await screen.findByText('gta6 2/4')).toBeTruthy();
+    await ocioso();
+  });
 });

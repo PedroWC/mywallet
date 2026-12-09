@@ -9,6 +9,17 @@ function Barra({ refNovo }: { refNovo: Ref<HTMLButtonElement> }) {
   return <BarraInferior onNovo={abrir} refNovo={refNovo} />;
 }
 
+/** Com a folha aberta o conteúdo atrás dela fica inerte (sem foco nem leitura por tecnologia assistiva). */
+function Conteudo() {
+  const { aberta } = useFolhaLancamento();
+  const inerte = aberta ? { inert: '' } : {};
+  return (
+    <main className="p-4" {...inerte}>
+      <Outlet />
+    </main>
+  );
+}
+
 export function AppShell() {
   const refNovo = useRef<HTMLButtonElement>(null);
   const focarNovo = useCallback(() => refNovo.current?.focus(), []);
@@ -16,9 +27,7 @@ export function AppShell() {
     <ProvedorAvisos>
       <ProvedorFolhaLancamento focoAoFechar={focarNovo}>
         <div className="mx-auto min-h-dvh max-w-3xl pb-20">
-          <main className="p-4">
-            <Outlet />
-          </main>
+          <Conteudo />
           <Barra refNovo={refNovo} />
         </div>
       </ProvedorFolhaLancamento>

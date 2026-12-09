@@ -1,7 +1,8 @@
+import { descricaoComParcela } from '@extrato/shared';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { textos } from '../../lib/textos';
@@ -39,6 +40,16 @@ export function PaginaDetalheLancamento() {
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.naoEncontrado }}>
         {consulta.data && (
           <>
+            {consulta.data.parcela && (
+              <div className="flex flex-col items-start">
+                <p className="font-medium">
+                  {descricaoComParcela(consulta.data.estabelecimento, consulta.data.parcela)}
+                </p>
+                <Link to={`/mais/parcelas?id=${consulta.data.parcela.parcelamentoId}`} className={LINK}>
+                  {textos.parcelas.verParcelamento}
+                </Link>
+              </div>
+            )}
             <FormLancamento modo="edicao" inicial={consulta.data} onSalvo={voltar} />
             {excluindo ? (
               <ConfirmarExclusao

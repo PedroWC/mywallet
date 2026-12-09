@@ -59,6 +59,10 @@ export function FolhaLancamento({ onFechar }: { onFechar(): void }) {
         </div>
         <FormLancamento
           modo="novo"
+          onParcelado={() => {
+            anunciar(textos.parcelas.salvo);
+            onFechar();
+          }}
           onSalvo={(_l, { novo }) => {
             anunciar(textos.lancamento.salvo);
             if (!novo) onFechar();

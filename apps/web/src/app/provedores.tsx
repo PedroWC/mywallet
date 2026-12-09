@@ -6,6 +6,7 @@ import {
   Suspense,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -40,9 +41,11 @@ const FolhaLancamento = lazy(() =>
 
 interface ContextoFolha {
   abrir(): void;
+  /** A folha está aberta: o conteúdo atrás dela fica inerte. */
+  aberta: boolean;
 }
 
-const ContextoFolhaLancamento = createContext<ContextoFolha>({ abrir: () => {} });
+const ContextoFolhaLancamento = createContext<ContextoFolha>({ abrir: () => {}, aberta: false });
 
 /** Abre a folha S-05 de qualquer tela autenticada. */
 export const useFolhaLancamento = () => useContext(ContextoFolhaLancamento);
@@ -65,13 +68,20 @@ export function ProvedorFolhaLancamento({
     origem.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
     setAberta(true);
   }, []);
+  const devolverFoco = useRef(false);
   const fechar = useCallback(() => {
+    devolverFoco.current = true;
     setAberta(false);
+  }, []);
+  // O foco só volta depois que o fundo deixou de ser inerte (um elemento `inert` não recebe foco).
+  useEffect(() => {
+    if (aberta || !devolverFoco.current) return;
+    devolverFoco.current = false;
     const o = origem.current;
     if (o?.isConnected) o.focus();
     else focoAoFechar?.();
-  }, [focoAoFechar]);
-  const valor = useMemo(() => ({ abrir }), [abrir]);
+  }, [aberta, focoAoFechar]);
+  const valor = useMemo(() => ({ abrir, aberta }), [abrir, aberta]);
   return (
     <ContextoFolhaLancamento.Provider value={valor}>
       {children}

@@ -1,4 +1,4 @@
-import { formatarBRL, type LancamentoDto } from '@extrato/shared';
+import { descricaoComParcela, formatarBRL, type LancamentoDto } from '@extrato/shared';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BOTAO_SECUNDARIO } from '../../components/classes';
@@ -51,7 +51,7 @@ export function ItemLancamento({ l, mostrarGrupo }: { l: LancamentoDto; mostrarG
         <Link to={`/lancamentos/${l.id}`} className="flex min-h-11 flex-1 items-center gap-3 py-2">
           <span className="w-11 text-sm text-slate-600 dark:text-slate-300">{ddmm(l.data)}</span>
           <span className="flex flex-1 flex-col">
-            <span className="font-medium">{l.estabelecimento}</span>
+            <span className="font-medium">{descricaoComParcela(l.estabelecimento, l.parcela)}</span>
             <span className="text-sm text-slate-600 dark:text-slate-300">{detalhe}</span>
           </span>
           <span className="flex flex-col items-end">

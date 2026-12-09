@@ -570,3 +570,138 @@ describe('FormLancamento em edição (S-07)', () => {
     await ocioso();
   });
 });
+
+describe('FolhaLancamento: Parcelar (HU-15, S-05)', () => {
+  const PREVIA = {
+    primeiraCompetencia: '2026-12',
+    valorTotal: 44988,
+    parcelas: [
+      { numero: 1, total: 4, competencia: '2026-12', data: '2026-12-07', valor: 11247 },
+      { numero: 2, total: 4, competencia: '2027-01', data: '2027-01-07', valor: 11247 },
+      { numero: 3, total: 4, competencia: '2027-02', data: '2027-02-07', valor: 11247 },
+      { numero: 4, total: 4, competencia: '2027-03', data: '2027-03-07', valor: 11247 },
+    ],
+  };
+  const ESPERADO = {
+    estabelecimento: 'Capacete',
+    valorParcela: 11247,
+    totalParcelas: 4,
+    dataCompra: '2026-12-07',
+    meioPagamentoId: 2,
+    responsavelId: 1,
+    categoriaId: null,
+    primeiraCompetencia: null,
+  };
+  const chamadasEm = (f: { chamadas: Request[] }, caminho: string) =>
+    f.chamadas.filter((c) => c.method === 'POST' && new URL(c.url).pathname === caminho);
+
+  async function prepararParcelamento(rotas: RotasFalsas = {}) {
+    const f = abrirApp({
+      'POST /api/v1/parcelamentos/previa': () => respostaJson(200, PREVIA),
+      'POST /api/v1/parcelamentos': () => respostaJson(201, { id: 9 }),
+      ...rotas,
+    });
+    await abrirFolha();
+    teclar('1', '1', '2', 'Vírgula', '4', '7');
+    fireEvent.change(screen.getByLabelText('Estabelecimento'), { target: { value: 'Capacete' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    fireEvent.click(screen.getByLabelText('Parcelar'));
+    return f;
+  }
+
+  test('HU-15 #1: prévia, confirmação e criação do parcelamento', async () => {
+    const f = await prepararParcelamento();
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '4' } });
+    expect(screen.getByLabelText('Valor da parcela')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Salvar e novo' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText('1/4 · 12/2026 · R$ 112,47')).toBeTruthy();
+    expect(screen.getByText('4/4 · 03/2027 · R$ 112,47')).toBeTruthy();
+    expect(screen.getByText('Total R$ 449,88')).toBeTruthy();
+    expect(await corpo(chamadasEm(f, '/api/v1/parcelamentos/previa')[0])).toEqual(ESPERADO);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar parcelamento' }));
+    await waitFor(() => expect(chamadasEm(f, '/api/v1/parcelamentos')).toHaveLength(1));
+    expect(await corpo(chamadasEm(f, '/api/v1/parcelamentos')[0])).toEqual(ESPERADO);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await screen.findByRole('status')).textContent).toContain('Parcelamento salvo.');
+    expect(posts(f)).toHaveLength(0);
+    await ocioso();
+  });
+
+  test('HU-15: competência manual vira primeiraCompetencia; Voltar retorna ao formulário', async () => {
+    const f = await prepararParcelamento();
+    fireEvent.click(screen.getByRole('button', { name: 'editar' }));
+    fireEvent.change(screen.getByLabelText('Mês da competência'), { target: { value: '2027-02' } });
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByText('Total R$ 449,88');
+    expect((await corpo(chamadasEm(f, '/api/v1/parcelamentos/previa')[0])).primeiraCompetencia).toBe(
+      '2027-02',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(screen.getByLabelText('Número de parcelas')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-15: 1 parcela liga o erro ao campo e não envia', async () => {
+    const f = await prepararParcelamento();
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    const erro = await screen.findByText('Use de 2 a 120 parcelas.');
+    expect(screen.getByLabelText('Número de parcelas').getAttribute('aria-describedby')).toContain(erro.id);
+    expect(chamadasEm(f, '/api/v1/parcelamentos/previa')).toHaveLength(0);
+    await ocioso();
+  });
+
+  test('HU-15: Receita não oferece Parcelar', async () => {
+    abrirApp();
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('button', { name: 'Mais opções' }));
+    expect(screen.getByLabelText('Parcelar')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Receita'));
+    expect(screen.queryByLabelText('Parcelar')).toBeNull();
+    await ocioso();
+  });
+
+  test('S-07 (edição) não oferece Parcelar', async () => {
+    const f = criarFetchFalso({
+      'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+      'GET /api/v1/lancamentos/padroes': () =>
+        respostaJson(200, { meioPagamentoId: 2, responsavelId: 1, hoje: '2026-12-07' }),
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [CONTA, C6] }),
+      'GET /api/v1/responsaveis': () =>
+        respostaJson(200, { itens: [{ id: 1, nome: 'Eu', titular: true, ativo: true }] }),
+      'GET /api/v1/categorias': () => respostaJson(200, { itens: [] }),
+    });
+    const { queryClient } = renderizarComApp(
+      <FormLancamento
+        modo="edicao"
+        inicial={{ ...(LANCAMENTO as LancamentoDto), observacao: 'x' }}
+        onSalvo={() => {}}
+      />,
+      { fetch: f.fetch, sessaoInicial: sessaoDto('USER') },
+    );
+    qcAtual = queryClient;
+    await waitFor(() => expect((screen.getByLabelText('Meio') as HTMLSelectElement).value).toBe('2'));
+    await ocioso();
+    expect(screen.getByLabelText('Observação')).toBeTruthy();
+    expect(screen.queryByLabelText('Parcelar')).toBeNull();
+  });
+});
+
+describe('FolhaLancamento: fundo inerte e foco (resíduos da Fase 2)', () => {
+  test('com a folha aberta o <main> fica inert; ao fechar, o foco volta ao (+)', async () => {
+    abrirApp();
+    expect(document.querySelector('main')?.hasAttribute('inert')).toBe(false);
+    await abrirFolha();
+    expect(document.querySelector('main')?.hasAttribute('inert')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.querySelector('main')?.hasAttribute('inert')).toBe(false);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getAllByRole('button', { name: 'Novo lançamento' }).find((b) => b.closest('nav')) ?? null,
+      ),
+    );
+  });
+});
