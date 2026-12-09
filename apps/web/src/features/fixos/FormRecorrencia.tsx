@@ -1,7 +1,11 @@
 import {
   bufferDeCentavos,
+  type CategoriaDto,
+  type MeioPagamentoDto,
+  type PadroesLancamentoDto,
   parseValorBRL,
   type RecorrenciaDto,
+  type ResponsavelDto,
   recorrenciaEntradaSchema,
   type TipoRecorrencia,
 } from '@extrato/shared';
@@ -50,11 +54,39 @@ export interface FormRecorrenciaProps {
 }
 
 /** S-08: formulário inline de fixo (HU-13). */
-export function FormRecorrencia({ item, mesAtual, aoConcluir }: FormRecorrenciaProps) {
-  const meios = useMeios(false).data?.itens ?? [];
-  const responsaveis = useResponsaveis(false).data?.itens ?? [];
-  const categorias = useCategorias(false).data?.itens ?? [];
-  const padroes = usePadroes().data;
+export function FormRecorrencia(props: FormRecorrenciaProps) {
+  const meios = useMeios(false);
+  const responsaveis = useResponsaveis(false);
+  const categorias = useCategorias(false);
+  const padroes = usePadroes();
+  // As opções chegam de forma assíncrona: só monta o formulário com as listas carregadas,
+  // para que os selects já nasçam com o valor do registro (e não mostrem outro item).
+  if (meios.isPending || responsaveis.isPending || categorias.isPending || padroes.isPending) {
+    return (
+      <p role="status" className="py-2">
+        {textos.estado.carregando}
+      </p>
+    );
+  }
+  return (
+    <CorpoForm
+      {...props}
+      meios={meios.data?.itens ?? []}
+      responsaveis={responsaveis.data?.itens ?? []}
+      categorias={categorias.data?.itens ?? []}
+      padroes={padroes.data}
+    />
+  );
+}
+
+interface CorpoProps extends FormRecorrenciaProps {
+  meios: MeioPagamentoDto[];
+  responsaveis: ResponsavelDto[];
+  categorias: CategoriaDto[];
+  padroes: PadroesLancamentoDto | undefined;
+}
+
+function CorpoForm({ item, mesAtual, aoConcluir, meios, responsaveis, categorias, padroes }: CorpoProps) {
   const modoOrcamento = usePreferencias().data?.modoOrcamento === true;
   const criar = useCriarRecorrencia();
   const atualizar = useAtualizarRecorrencia();
@@ -79,6 +111,16 @@ export function FormRecorrencia({ item, mesAtual, aoConcluir }: FormRecorrenciaP
       inicioCompetencia: item?.inicioCompetencia ?? mesAtual ?? '',
     },
   });
+
+  // Reaplica os valores do registro depois que as opções estão no DOM: o select exibe o mesmo
+  // item que o formulário vai enviar.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só na montagem
+  useEffect(() => {
+    if (!item) return;
+    setValue('meioPagamentoId', String(item.meioPagamento.id));
+    setValue('responsavelId', String(item.responsavel.id));
+    setValue('categoriaId', item.categoria ? String(item.categoria.id) : '');
+  }, []);
 
   // Selects só têm itens ativos; sem escolha prévia, usa o padrão do usuário (ou o primeiro).
   useEffect(() => {
@@ -140,6 +182,22 @@ export function FormRecorrencia({ item, mesAtual, aoConcluir }: FormRecorrenciaP
     }
   }
 
+  // O registro pode apontar para itens hoje inativos: entram como opção extra, marcados.
+  const extra = <T extends { id: number; nome: string }>(
+    ativos: (T & { ativo: boolean })[],
+    atual: { id: number; nome: string } | null | undefined,
+    completar: (a: { id: number; nome: string }) => T & { ativo: boolean },
+  ) => (atual && !ativos.some((x) => x.id === atual.id) ? [...ativos, completar(atual)] : ativos);
+  const opcoesMeio = extra(meios, item?.meioPagamento, (a) => ({ ...(a as MeioPagamentoDto), ativo: false }));
+  const opcoesResponsavel = extra(responsaveis, item?.responsavel, (a) => ({
+    ...(a as ResponsavelDto),
+    ativo: false,
+  }));
+  const opcoesCategoria = extra(categorias, item?.categoria, (a) => ({
+    ...(a as CategoriaDto),
+    ativo: false,
+  }));
+
   const ocupado = criar.isPending || atualizar.isPending;
   return (
     <form noValidate onSubmit={handleSubmit(enviar)} className="flex flex-col gap-3 py-2">
@@ -186,9 +244,9 @@ export function FormRecorrencia({ item, mesAtual, aoConcluir }: FormRecorrenciaP
           {textos.lancamento.meio}
         </label>
         <select id="fixo-meio" className={CLASSE_SELECT} {...register('meioPagamentoId')}>
-          {meios.map((m) => (
+          {opcoesMeio.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.nome}
+              {m.ativo ? m.nome : textos.lista.opcaoInativa(m.nome)}
             </option>
           ))}
         </select>
@@ -198,9 +256,9 @@ export function FormRecorrencia({ item, mesAtual, aoConcluir }: FormRecorrenciaP
           {textos.lancamento.quem}
         </label>
         <select id="fixo-quem" className={CLASSE_SELECT} {...register('responsavelId')}>
-          {responsaveis.map((r) => (
+          {opcoesResponsavel.map((r) => (
             <option key={r.id} value={r.id}>
-              {r.nome}
+              {r.ativo ? r.nome : textos.lista.opcaoInativa(r.nome)}
             </option>
           ))}
         </select>
@@ -211,11 +269,13 @@ export function FormRecorrencia({ item, mesAtual, aoConcluir }: FormRecorrenciaP
         </label>
         <select id="fixo-categoria" className={CLASSE_SELECT} {...register('categoriaId')}>
           <option value="">{textos.lancamento.semCategoria}</option>
-          {categorias.map((c) => (
+          {opcoesCategoria.map((c) => (
             <option key={c.id} value={c.id}>
-              {modoOrcamento && c.grupoOrcamento
-                ? `${c.nome} · ${textos.cadastros.grupos[c.grupoOrcamento]}`
-                : c.nome}
+              {c.ativo
+                ? modoOrcamento && c.grupoOrcamento
+                  ? `${c.nome} · ${textos.cadastros.grupos[c.grupoOrcamento]}`
+                  : c.nome
+                : textos.lista.opcaoInativa(c.nome)}
             </option>
           ))}
         </select>

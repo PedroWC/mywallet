@@ -207,6 +207,76 @@ describe('PaginaFixos', () => {
     expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull();
   });
 
+  test('HU-13: editar sem mudar nada reenvia os mesmos ids, inclusive meio e categoria inativos', async () => {
+    const f = await abrir(
+      [
+        fixo({
+          meioPagamento: { id: 9, nome: 'Cartão velho' },
+          responsavel: { id: 4, nome: 'Mãe' },
+          categoria: { id: 99, nome: 'Antiga', grupoOrcamento: null },
+        }),
+      ],
+      { 'PUT /api/v1/recorrencias/5': () => respostaJson(200, fixo()) },
+    );
+    fireEvent.click(await acoes('Internet'));
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    const meio = (await screen.findByLabelText('Meio')) as HTMLSelectElement;
+    expect(meio.selectedOptions[0]?.textContent).toBe('Cartão velho (inativo)');
+    expect((screen.getByLabelText('Categoria') as HTMLSelectElement).selectedOptions[0]?.textContent).toBe(
+      'Antiga (inativo)',
+    );
+    expect((screen.getByLabelText('Quem') as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Mãe');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(posts(f)).toHaveLength(1));
+    await ocioso();
+    const corpo = await corpoDe(posts(f)[0]);
+    expect(corpo.meioPagamentoId).toBe(9);
+    expect(corpo.responsavelId).toBe(4);
+    expect(corpo.categoriaId).toBe(99);
+  });
+
+  test('HU-14: 422 COMPETENCIA_MUITO_FUTURA mostra o alerta e mantém a prévia', async () => {
+    await abrir([fixo()], {
+      'GET /api/v1/recorrencias/geracao': () =>
+        respostaJson(200, {
+          competencia: '2026-12',
+          itens: [
+            {
+              recorrenciaId: 5,
+              descricao: 'Internet',
+              data: '2026-12-10',
+              valor: 9990,
+              valorVariavel: false,
+              jaGerado: false,
+            },
+          ],
+        }),
+      'POST /api/v1/recorrencias/geracao': () =>
+        respostaProblema(422, 'COMPETENCIA_MUITO_FUTURA', 'Só é possível gerar até o próximo mês.'),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Gerar fixos de 12/2026' }));
+    await screen.findByText('Internet · 10/12 · R$ 99,90');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Só é possível gerar até o próximo mês.',
+    );
+    await ocioso();
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeTruthy();
+  });
+
+  test('excluir com sucesso foca Adicionar fixo', async () => {
+    await abrir([fixo()], {
+      'DELETE /api/v1/recorrencias/5': () => respostaJson(204),
+    });
+    fireEvent.click(await acoes('Internet'));
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await ocioso();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Adicionar fixo' })),
+    );
+  });
+
   test('vazio: mensagem e Adicionar fixo; Cancelar devolve o foco ao botão', async () => {
     await abrir([]);
     expect(await screen.findByText('Nenhum fixo ainda.')).toBeTruthy();

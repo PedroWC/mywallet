@@ -97,6 +97,7 @@ function ItemFixo({
     setMensagem(null);
     try {
       await excluir.mutateAsync(fixo.id);
+      focar(ID_ADICIONAR);
     } catch (e) {
       setMensagem(mensagemDoErro(e));
       setComLancamentos(e instanceof ErroApi && e.code === 'RECORRENCIA_COM_LANCAMENTOS');
