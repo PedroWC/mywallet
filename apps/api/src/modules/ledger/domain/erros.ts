@@ -74,5 +74,13 @@ export const competenciaMuitoFutura = () =>
 export const fixoJaGeradoNaCompetencia = () =>
   new ErroDeNegocio('CONFLITO', 'FIXO_JA_GERADO_NA_COMPETENCIA', 'Este fixo já foi gerado nesse mês.');
 
+/** Parcelamento: a primeira competência informada vai até 12 meses à frente da atual. */
+export const primeiraCompetenciaMuitoFutura = () => {
+  const mensagem = 'A primeira parcela pode ser no máximo 12 meses à frente.';
+  return new ErroDeNegocio('REGRA', 'COMPETENCIA_MUITO_FUTURA', mensagem, {
+    erros: [{ campo: 'primeiraCompetencia', mensagem }],
+  });
+};
+
 export const parcelamentoCancelado = () =>
   new ErroDeNegocio('CONFLITO', 'PARCELAMENTO_CANCELADO', 'Este parcelamento já foi cancelado.');

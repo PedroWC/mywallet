@@ -12,7 +12,13 @@ import {
   VALOR_MAXIMO_CENTAVOS,
 } from '../../../shared-kernel';
 import { CompetenciaCalculator } from './competencia-calculator';
-import { dataMuitoFutura, valorInvalido } from './erros';
+import {
+  dataMuitoFutura,
+  estabelecimentoVazio,
+  primeiraCompetenciaMuitoFutura,
+  valorInvalido,
+} from './erros';
+import { LIMITE_MESES_GERACAO } from './geracao-fixos';
 import type { DadosLancamento, MeioParaCompetencia } from './lancamento';
 import { LIMITE_DIAS_FUTURO } from './lancamento-factory';
 
@@ -83,12 +89,15 @@ export class ParcelamentoFactory {
     if (!Number.isInteger(e.totalParcelas) || e.totalParcelas < 2 || e.totalParcelas > 120) {
       return falha(totalInvalido());
     }
+    if (normalizarEstabelecimento(e.estabelecimento) === '') return falha(estabelecimentoVazio());
     // RN-LAN-10 vale só para a compra; parcelas futuras são isentas.
     if (e.dataCompra > adicionarDias(c.hoje, LIMITE_DIAS_FUTURO)) return falha(dataMuitoFutura());
     let primeira: Competencia;
     if (e.primeiraCompetencia !== null) {
       const p = Competencia.parse(e.primeiraCompetencia);
       if (!p.ok) return falha(p.erro);
+      const limite = Competencia.daData(c.hoje).adicionarMeses(LIMITE_MESES_GERACAO);
+      if (p.valor.compare(limite) > 0) return falha(primeiraCompetenciaMuitoFutura());
       primeira = p.valor;
     } else {
       primeira = CompetenciaCalculator.calcular(e.dataCompra, c.meio);
@@ -123,7 +132,8 @@ export class ParcelamentoFactory {
     }
     return ok({
       parcelamento: {
-        descricao: estabelecimento.slice(0, 120),
+        // Por ponto de código: não parte um emoji (par substituto) ao meio.
+        descricao: Array.from(estabelecimento).slice(0, 120).join(''),
         estabelecimento,
         valorParcela: e.valorParcela,
         totalParcelas: e.totalParcelas,

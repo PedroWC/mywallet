@@ -89,6 +89,32 @@ describe('ParcelamentoFactory (RN-PAR-01/02, HU-15 #1)', () => {
     const { parcelamento } = criar({ estabelecimento: 'x'.repeat(150) });
     expect(parcelamento.descricao).toHaveLength(120);
   });
+  test('revisão final #10: descrição cortada por ponto de código (sem partir emoji)', () => {
+    const { parcelamento } = criar({ estabelecimento: `${'x'.repeat(119)}🛒🛒` });
+    expect(Array.from(parcelamento.descricao)).toHaveLength(120);
+    expect(parcelamento.descricao.endsWith('🛒')).toBe(true);
+  });
+  test('revisão final #10: estabelecimento que normaliza para vazio é recusado', () => {
+    for (const estabelecimento of ['-', ' ? ']) {
+      const r = ParcelamentoFactory.criar({ ...entrada, estabelecimento }, { hoje, meio: pix });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.erro.code).toBe('ENTRADA_INVALIDA');
+        expect(JSON.stringify(r.erro.detalhes)).toContain('estabelecimento');
+      }
+    }
+  });
+  test('revisão final #10: primeira competência até 12 meses à frente; 13 é COMPETENCIA_MUITO_FUTURA', () => {
+    expect(criar({ primeiraCompetencia: '2027-12' }).parcelamento.primeiraCompetencia.toString()).toBe(
+      '2027-12',
+    );
+    const r = ParcelamentoFactory.criar({ ...entrada, primeiraCompetencia: '2028-01' }, { hoje, meio: pix });
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.erro.code).toBe('COMPETENCIA_MUITO_FUTURA');
+      expect(r.erro.tipo).toBe('REGRA');
+    }
+  });
 });
 
 describe('adicionarMesesData', () => {

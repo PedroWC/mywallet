@@ -291,6 +291,19 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
     ).toBe(0);
   });
 
+  test('revisão final #10: primeira competência 13 meses à frente é 422; estabelecimento "-" é 400', async () => {
+    const l = await montar();
+    const longe = await l.pedir('POST', '/parcelamentos', entrada(l, { primeiraCompetencia: '2027-09' }));
+    expect(longe.status).toBe(422);
+    expect((await corpo<{ code: string }>(longe)).code).toBe('COMPETENCIA_MUITO_FUTURA');
+    expect(
+      (await l.pedir('POST', '/parcelamentos', entrada(l, { primeiraCompetencia: '2027-08' }))).status,
+    ).toBe(201);
+    const vazio = await l.pedir('POST', '/parcelamentos/previa', entrada(l, { estabelecimento: '-' }));
+    expect(vazio.status).toBe(400);
+    expect((await corpo<{ code: string }>(vazio)).code).toBe('ENTRADA_INVALIDA');
+  });
+
   test('RNF-20: falha na 2ª parcela ao editar desfaz tudo', async () => {
     const l = await montar();
     const d = await criar(l);
