@@ -109,12 +109,20 @@ describe('PaginaImportarPlanilha (S-21)', () => {
     });
     const t3 = await screen.findByRole('heading', { name: 'Relatório da importação' });
     await waitFor(() => expect(document.activeElement).toBe(t3));
+    // Revisão final #15: sem `role="status"` aninhado no relatório.
+    const relatorio = t3.closest('section') as HTMLElement;
+    const status = relatorio.querySelectorAll('[role="status"]');
+    expect(status).toHaveLength(1);
+    expect(status[0]?.querySelector('[role="status"]')).toBeNull();
+    expect(status[0]?.parentElement?.closest('[role="status"]')).toBeNull();
     await ocioso();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Escolher outra planilha' }));
     });
     expect(screen.getByLabelText('Planilha (.xlsx)')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Relatório da importação' })).toBeNull();
+    // Revisão final #15: o foco volta ao campo do arquivo.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Planilha (.xlsx)')));
   });
 
   test('proprietário sem meio ou quem, e não ignorado, ganha aviso ligado aos selects', async () => {

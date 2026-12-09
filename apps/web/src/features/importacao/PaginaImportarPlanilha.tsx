@@ -49,10 +49,18 @@ export function PaginaImportarPlanilha() {
   });
   const [mapa, setMapa] = useState<EstadoMapeamento>(mapaInicial);
 
+  // Após "Escolher outra planilha", o foco volta ao campo do arquivo (o relatório some).
+  const [focarArquivo, setFocarArquivo] = useState(false);
   function recomecar() {
     escolher(undefined);
     setMapa(mapaInicial());
+    setFocarArquivo(true);
   }
+  useEffect(() => {
+    if (!focarArquivo) return;
+    document.getElementById('imp-arquivo')?.focus();
+    setFocarArquivo(false);
+  }, [focarArquivo]);
   const enviando = useRef(false);
 
   function escolher(f: File | undefined) {
@@ -120,9 +128,7 @@ export function PaginaImportarPlanilha() {
       {resultado ? (
         <section aria-labelledby="titulo-relatorio" className="flex flex-col gap-3">
           <TituloDoPasso id="titulo-relatorio">{T.relatorio}</TituloDoPasso>
-          <div role="status">
-            <Aviso tom="sucesso">{T.concluida(resultado.importados, resultado.jaImportados)}</Aviso>
-          </div>
+          <Aviso tom="sucesso">{T.concluida(resultado.importados, resultado.jaImportados)}</Aviso>
           <Link to="/lancamentos/pendentes" className={LINK}>
             {textos.pendentes.titulo}
           </Link>
