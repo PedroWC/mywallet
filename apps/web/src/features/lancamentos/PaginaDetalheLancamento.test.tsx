@@ -90,4 +90,17 @@ describe('PaginaDetalheLancamento (S-07)', () => {
     expect(await screen.findByText('Lançamento não encontrado.')).toBeTruthy();
     await ocioso();
   });
+  test('revisão final #16: parcela mostra o link Ver parcelamento para o parcelamento', async () => {
+    const parcela = lancamento({ parcela: { parcelamentoId: 42, numero: 2, total: 10 } });
+    await abrirDetalhe({ 'GET /api/v1/lancamentos/7': () => respostaJson(200, parcela) });
+    const link = screen.getByRole('link', { name: 'Ver parcelamento' });
+    expect(link.getAttribute('href')).toBe('/mais/parcelas?id=42');
+    await ocioso();
+  });
+
+  test('revisão final #16: lançamento avulso não mostra Ver parcelamento', async () => {
+    await abrirDetalhe();
+    expect(screen.queryByRole('link', { name: 'Ver parcelamento' })).toBeNull();
+    await ocioso();
+  });
 });
