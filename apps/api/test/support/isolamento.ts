@@ -10,6 +10,8 @@ export type RequisicaoDeTeste = {
   metodo: 'GET' | 'POST' | 'PUT' | 'DELETE';
   caminho: string;
   corpo?: unknown;
+  /** Multipart (ex.: upload da planilha); excludente com `corpo`. */
+  formulario?: () => FormData;
 };
 
 /** Faz a requisição em `/api/v1` autenticada com o token dado. */
@@ -29,6 +31,7 @@ export function pedirComo(
         ...cabecalhos,
       },
       ...(r.corpo === undefined ? {} : { body: JSON.stringify(r.corpo) }),
+      ...(r.formulario ? { body: r.formulario() } : {}),
     }),
   );
 }

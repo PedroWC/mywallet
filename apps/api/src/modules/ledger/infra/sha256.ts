@@ -1,4 +1,4 @@
-/** SHA-256 em hexadecimal (64 caracteres). */
-export function sha256Hex(texto: string): string {
-  return new Bun.CryptoHasher('sha256').update(texto).digest('hex');
+/** SHA-256 em hexadecimal (64 caracteres), de texto (UTF-8) ou de bytes. */
+export function sha256Hex(entrada: string | Uint8Array): string {
+  return new Bun.CryptoHasher('sha256').update(entrada).digest('hex');
 }

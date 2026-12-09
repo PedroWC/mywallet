@@ -22,6 +22,7 @@ import { EncerrarRecorrencia } from './application/encerrar-recorrencia';
 import { ExcluirLancamento } from './application/excluir-lancamento';
 import { ExcluirRecorrencia } from './application/excluir-recorrencia';
 import { GerarFixos } from './application/gerar-fixos';
+import type { GravadorDeImportados } from './application/importacao-lancamentos';
 import { ListarLancamentos } from './application/listar-lancamentos';
 import { ListarParcelamentos } from './application/listar-parcelamentos';
 import { ListarRecorrencias } from './application/listar-recorrencias';
@@ -33,10 +34,15 @@ import { type FaturaFechadaGateway, FaturaFechadaSempreAberta } from './domain/p
 import { rotasLedger } from './http/rotas';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
+import { GravadorDeImportadosOracle } from './infra/gravador-importados-oracle';
 import { criarRepositoriosLedger } from './infra/repositorios-oracle';
 import { sha256Hex } from './infra/sha256';
 
-export type ModuloLedger = { montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void };
+export type ModuloLedger = {
+  montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;
+  /** Porta de aplicação para o `importing` gravar lançamentos importados (RN-IMP-06). */
+  gravadorDeImportados: (cx: Conexao, usuarioId: number) => GravadorDeImportados;
+};
 
 const sempreAberta = new FaturaFechadaSempreAberta();
 
@@ -55,6 +61,8 @@ export function criarModuloLedger(d: {
     sha256: sha256Hex,
   };
   return {
+    gravadorDeImportados: (cx, usuarioId) =>
+      new GravadorDeImportadosOracle(cx, usuarioId, d.consultaCadastros(cx, usuarioId)),
     montarRotas(v1, autenticado) {
       rotasLedger(v1, {
         autenticado,

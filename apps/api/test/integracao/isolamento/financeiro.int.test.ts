@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { formularioDaPlanilha, planilhaDaFixture } from '../../support/importacao';
 import {
   corpoDoProblema,
   esperarNaoEncontradoIndistinguivel,
@@ -281,5 +282,56 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     expect(await json(await pedirComo(app, a.token, ler))).toEqual(antes);
     const deB = await json<{ toleranciaDias: number }>(await pedirComo(app, b.token, ler));
     expect(deB.toleranciaDias).toBe(7);
+  });
+  test('importação da planilha (HU-25): mapear meio ou responsável de A responde 404 indistinguível para B e ADMIN C', async () => {
+    const { app, a, b, adminC } = await montar();
+    const bytes = await planilhaDaFixture();
+    for (const u of [b, adminC]) {
+      for (const campo of ['meioPagamentoId', 'responsavelId'] as const) {
+        const rotas = (id: number): RequisicaoDeTeste[] =>
+          ['/importacoes/planilha/previa', '/importacoes/planilha'].map((caminho) => ({
+            metodo: 'POST' as const,
+            caminho,
+            formulario: () =>
+              formularioDaPlanilha(bytes, [
+                { valor: 'C6', meioPagamentoId: u.meio, responsavelId: u.titular, [campo]: id },
+              ]),
+          }));
+        await esperarNaoEncontradoIndistinguivel(
+          app,
+          u.token,
+          rotas,
+          campo === 'meioPagamentoId' ? a.meio : a.titular,
+        );
+      }
+    }
+    expect((await listar(app, a, '/lancamentos')).itens).toEqual([]);
+  });
+
+  test('importação da planilha: a mesma planilha grava para A e para B, e cada um vê só a sua', async () => {
+    const { app, a, b, adminC } = await montar();
+    const bytes = await planilhaDaFixture();
+    const importar = async (u: UsuarioComToken) => {
+      const r = await pedirComo(app, u.token, {
+        metodo: 'POST',
+        caminho: '/importacoes/planilha',
+        formulario: () =>
+          formularioDaPlanilha(bytes, [
+            { valor: 'C6', meioPagamentoId: u.meio, responsavelId: u.titular },
+            { valor: 'Mãe', meioPagamentoId: u.meio, responsavelId: u.titular },
+          ]),
+      });
+      expect(r.status).toBe(201);
+      return json<{ importados: number; jaImportados: number }>(r);
+    };
+    expect(await importar(a)).toMatchObject({ importados: 8, jaImportados: 0 });
+    const idsA = ids((await listar(app, a, '/lancamentos?tamanho=100')).itens);
+    expect(await importar(b)).toMatchObject({ importados: 8, jaImportados: 0 });
+    const idsB = ids((await listar(app, b, '/lancamentos?tamanho=100')).itens);
+    expect(idsA).toHaveLength(8);
+    expect(idsB).toHaveLength(8);
+    expect(idsA.some((id) => idsB.includes(id))).toBe(false);
+    expect(ids((await listar(app, a, '/lancamentos?tamanho=100')).itens)).toEqual(idsA);
+    expect((await listar(app, adminC, '/lancamentos')).itens).toEqual([]);
   });
 });

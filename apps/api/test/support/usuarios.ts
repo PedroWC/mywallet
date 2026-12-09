@@ -1,3 +1,4 @@
+import type { Logger } from 'pino';
 import type { MailSender } from '../../src/application/mail';
 import { criarModulos } from '../../src/composicao';
 import { carregarAmbiente } from '../../src/config/ambiente';
@@ -78,11 +79,13 @@ export async function criarAppDeTeste(
     relogio?: Relogio;
     mail?: MailSender;
     faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
+    /** Logger próprio (ex.: capturando a saída para provar o que vai ao log). */
+    logger?: Logger;
   } = {},
 ): Promise<AppHono> {
   const { pool } = await obterOracleDeTeste();
   const relogio = opcoes.relogio ?? relogioDoSistema();
-  const logger = criarLogger('silent');
+  const logger = opcoes.logger ?? criarLogger('silent');
   const modulos = criarModulos({
     pool,
     ambiente: ambienteDeTeste,

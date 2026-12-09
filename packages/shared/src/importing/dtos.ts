@@ -3,7 +3,9 @@ export type MotivoProblemaPlanilha =
   | 'VALOR_INVALIDO'
   | 'SEM_MAPEAMENTO'
   | 'NEGATIVO_AMBIGUO'
-  | 'CATEGORIA_NAO_ENCONTRADA';
+  | 'CATEGORIA_NAO_ENCONTRADA'
+  | 'ESTABELECIMENTO_VAZIO'
+  | 'PROPRIETARIO_VAZIO';
 
 export interface PreviaPlanilhaDto {
   abas: { nome: string; competencia: string; linhas: number }[];

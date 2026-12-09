@@ -1,0 +1,157 @@
+import type { MapeamentoPlanilha } from '@extrato/shared';
+import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
+import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
+import { falha, ok, type Result } from '../../../shared-kernel';
+import type { LancamentoImportado } from '../../ledger/application/importacao-lancamentos';
+import {
+  interpretarPlanilha,
+  type LinhaInterpretada,
+  type PlanilhaInterpretada,
+  type ProblemaPlanilha,
+  planilhaInvalida,
+} from '../domain';
+import type { DepsImporting } from './deps';
+import { aplicarMapeamento, validarMapeamento } from './mapeamento';
+
+/** Todo `.xlsx` é um ZIP: começa por `PK\x03\x04`. Recusa cedo o que não é (Review Focus 4). */
+const ASSINATURA_ZIP = [0x50, 0x4b, 0x03, 0x04];
+export const temAssinaturaZip = (b: Uint8Array) => ASSINATURA_ZIP.every((x, i) => b[i] === x);
+
+export interface ContagemImportacao {
+  /** Linhas de dados vistas: aImportar + jaImportadas + ignoradas + pendencias. */
+  lidas: number;
+  aImportar: number;
+  jaImportadas: number;
+  ignoradas: number;
+  /** Sem mapeamento ou com dado inválido (data, valor, estabelecimento ou proprietário vazio). */
+  pendencias: number;
+  ambiguas: number;
+}
+
+export interface ImportacaoPreparada {
+  abas: PlanilhaInterpretada['abas'];
+  proprietarios: PlanilhaInterpretada['proprietarios'];
+  /** Linhas a gravar (inclui as que já existem; a gravação as conta como já importadas). */
+  linhas: LancamentoImportado[];
+  contagemBase: Omit<ContagemImportacao, 'aImportar' | 'jaImportadas'>;
+  problemas: ProblemaPlanilha[];
+}
+
+const INVALIDAS = new Set(['DATA_INVALIDA', 'VALOR_INVALIDO']);
+
+/** Lê, interpreta e aplica o mapa (UC-14 passos 2–4); nada é gravado nem logado. */
+export async function prepararImportacao<Cx>(
+  deps: DepsImporting<Cx>,
+  cx: Cx,
+  usuarioId: number,
+  bytes: Uint8Array,
+  m: MapeamentoPlanilha,
+): Promise<Result<ImportacaoPreparada>> {
+  if (!temAssinaturaZip(bytes)) return falha(planilhaInvalida());
+  const cadastros = deps.cadastros(cx, usuarioId);
+  const mapaValido = await validarMapeamento(cadastros, m);
+  if (!mapaValido.ok) return mapaValido;
+  const lida = await deps.leitor.ler(bytes);
+  if (!lida.ok) return lida;
+
+  // Categoria inativa ou inexistente: linha fica sem categoria (pendente de classificação).
+  const categorias = (await cadastros.categorias()).filter((c) => c.ativo);
+  const interp = interpretarPlanilha(lida.valor, {
+    categorias,
+    palavras: { receita: m.palavrasReceita, estorno: m.palavrasEstorno },
+  });
+  if (!interp.ok) return interp;
+  const p = interp.valor;
+
+  const problemas = [...p.problemas];
+  const completas: LinhaInterpretada[] = [];
+  for (const l of p.linhas) {
+    if (l.estabelecimento === '')
+      problemas.push({ aba: l.aba, linha: l.linha, motivo: 'ESTABELECIMENTO_VAZIO' });
+    else if (l.proprietario === '')
+      problemas.push({ aba: l.aba, linha: l.linha, motivo: 'PROPRIETARIO_VAZIO' });
+    else completas.push(l);
+  }
+  const incompletas = p.linhas.length - completas.length;
+  const invalidas = p.problemas.filter((x) => INVALIDAS.has(x.motivo)).length;
+
+  const { aImportar, ignoradasPorMapa, pendencias } = aplicarMapeamento(completas, m);
+  for (const l of pendencias) problemas.push({ aba: l.aba, linha: l.linha, motivo: 'SEM_MAPEAMENTO' });
+
+  const ordemAba = new Map(p.abas.map((a, i) => [a.nome, i]));
+  problemas.sort((a, b) => (ordemAba.get(a.aba) ?? 0) - (ordemAba.get(b.aba) ?? 0) || a.linha - b.linha);
+
+  return ok({
+    abas: p.abas,
+    proprietarios: p.proprietarios.filter((x) => x.valor !== ''),
+    linhas: aImportar.map((l) => ({
+      tipo: l.tipo,
+      data: l.data,
+      competencia: l.competencia.toString(),
+      estabelecimento: l.estabelecimento,
+      observacao: l.observacao,
+      valor: l.valor,
+      meioPagamentoId: l.meioPagamentoId,
+      responsavelId: l.responsavelId,
+      categoriaId: l.categoriaId,
+      pagoComReserva: l.pagoComReserva,
+      conferido: l.conferido,
+      chaveImportacao: deps.sha256(l.textoChave),
+    })),
+    contagemBase: {
+      lidas: p.linhas.length + p.ignoradas + invalidas,
+      ignoradas: p.ignoradas + ignoradasPorMapa,
+      pendencias: pendencias.length + incompletas + invalidas,
+      ambiguas: p.problemas.filter((x) => x.motivo === 'NEGATIVO_AMBIGUO').length,
+    },
+    problemas,
+  });
+}
+
+export interface PreviaPlanilhaResultado {
+  abas: { nome: string; competencia: string; linhas: number }[];
+  proprietarios: { valor: string; linhas: number }[];
+  contagem: ContagemImportacao;
+  problemas: ProblemaPlanilha[];
+}
+
+/** HU-25 #1/#2, UC-14 passo 4: prévia sem gravar nada; `jaImportadas` = chaves já gravadas (RN-IMP-06). */
+export class PreviaPlanilha<Cx> extends CasoDeUsoFinanceiro<
+  { bytes: Uint8Array; mapeamento: MapeamentoPlanilha },
+  PreviaPlanilhaResultado,
+  Cx
+> {
+  constructor(
+    uow: UnidadeDeTrabalho<Cx>,
+    private readonly deps: DepsImporting<Cx>,
+  ) {
+    super(uow);
+  }
+
+  protected async executarPara(
+    e: { bytes: Uint8Array; mapeamento: MapeamentoPlanilha },
+    usuarioId: number,
+    cx: Cx,
+  ): Promise<Result<PreviaPlanilhaResultado>> {
+    const prep = await prepararImportacao(this.deps, cx, usuarioId, e.bytes, e.mapeamento);
+    if (!prep.ok) return prep;
+    const { abas, proprietarios, linhas, contagemBase, problemas } = prep.valor;
+    const existentes = await this.deps
+      .gravador(cx, usuarioId)
+      .existentes(linhas.map((l) => l.chaveImportacao));
+    const jaImportadas = linhas.filter((l) => existentes.has(l.chaveImportacao)).length;
+    return ok({
+      abas: abas.map((a) => ({ nome: a.nome, competencia: a.competencia.toString(), linhas: a.linhas })),
+      proprietarios,
+      contagem: {
+        lidas: contagemBase.lidas,
+        aImportar: linhas.length - jaImportadas,
+        jaImportadas,
+        ignoradas: contagemBase.ignoradas,
+        pendencias: contagemBase.pendencias,
+        ambiguas: contagemBase.ambiguas,
+      },
+      problemas,
+    });
+  }
+}

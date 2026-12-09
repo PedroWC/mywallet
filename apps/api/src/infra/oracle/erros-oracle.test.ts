@@ -13,4 +13,11 @@ describe('ehViolacaoDoIndice', () => {
     expect(ehViolacaoDoIndice(erro(2292, 'UX_LANC_PARCELA'), 'UX_LANC_PARCELA')).toBe(false);
     expect(ehViolacaoDoIndice(null, 'X')).toBe(false);
   });
+  test('erro de lote (batchErrors no modo Thin) sem errorNum: reconhece pelo prefixo ORA-00001', () => {
+    const lote = new Error('ORA-00001: unique constraint (EXTRATO.UX_LANC_CHAVE_IMPORTACAO) violated');
+    expect(ehViolacaoDoIndice(lote, 'UX_LANC_CHAVE_IMPORTACAO')).toBe(true);
+    expect(
+      ehViolacaoDoIndice(new Error('ORA-12899: UX_LANC_CHAVE_IMPORTACAO'), 'UX_LANC_CHAVE_IMPORTACAO'),
+    ).toBe(false);
+  });
 });

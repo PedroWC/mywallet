@@ -1,3 +1,4 @@
+import type { Logger } from 'pino';
 import type { Conexao } from '../../src/infra/oracle/conexao';
 import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
 import type { FaturaFechadaGateway } from '../../src/modules/ledger/domain/portas';
@@ -19,6 +20,7 @@ export async function montarLedger(
   opcoes: {
     comCredito?: boolean;
     faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
+    logger?: Logger;
   } = {},
 ) {
   const { pool } = await obterOracleDeTeste();
@@ -26,6 +28,7 @@ export async function montarLedger(
   const app = await criarAppDeTeste({
     relogio,
     ...(opcoes.faturaFechada ? { faturaFechada: opcoes.faturaFechada } : {}),
+    ...(opcoes.logger ? { logger: opcoes.logger } : {}),
   });
 
   async function novoUsuario(nome: string) {
@@ -41,17 +44,20 @@ export async function montarLedger(
       caminho: string,
       corpo?: unknown,
       cabecalhos: Record<string, string> = {},
-    ) =>
-      app.request(`/api/v1${caminho}`, {
+    ) => {
+      // FormData vai como multipart (o fetch monta o content-type com o boundary).
+      const formulario = corpo instanceof FormData;
+      return app.request(`/api/v1${caminho}`, {
         method: metodo,
         headers: {
           'X-Real-IP': '198.51.100.88',
           Authorization: `Bearer ${token}`,
-          ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(corpo === undefined || formulario ? {} : { 'content-type': 'application/json' }),
           ...cabecalhos,
         },
-        ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+        ...(corpo === undefined ? {} : { body: formulario ? corpo : JSON.stringify(corpo) }),
       });
+    };
     const itens = async (caminho: string) =>
       ((await (await pedir('GET', caminho)).json()) as { itens: Item[] }).itens;
     const meios = await itens('/meios-pagamento');
@@ -61,7 +67,7 @@ export async function montarLedger(
     const titular = (responsaveis[0] as Item).id;
     const mercado = (categorias.find((c) => c.nome === 'Mercado') as Item).id;
     const restaurantes = (categorias.find((c) => c.nome === 'Restaurantes') as Item).id;
-    return { u, pedir, contaPropria, titular, mercado, restaurantes };
+    return { u, token, pedir, contaPropria, titular, mercado, restaurantes };
   }
 
   const a = await novoUsuario('Ana Ledger');

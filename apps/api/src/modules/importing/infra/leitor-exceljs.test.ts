@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { zipMinimo } from '../../../../test/support/importacao';
 import { gerarPlanilhaSintetica } from '../../../../test/support/planilha-sintetica';
 import { interpretarPlanilha } from '../domain';
 import { LeitorExcelJs } from './leitor-exceljs';
@@ -65,6 +66,12 @@ describe('LeitorExcelJs (RF-IMP, Review Focus 3)', () => {
       { numero: 1, valores: ['x'] },
       { numero: 3, valores: [null, null, 'z'] },
     ]);
+  });
+
+  test('ZIP válido que não é planilha → PLANILHA_INVALIDA (Review Focus 4)', async () => {
+    const r = await leitor.ler(zipMinimo('notas.txt', 'qualquer coisa'));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.erro.code).toBe('PLANILHA_INVALIDA');
   });
 
   test('bytes que não são zip → PLANILHA_INVALIDA', async () => {

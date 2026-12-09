@@ -63,6 +63,8 @@ export class LeitorExcelJs implements LeitorDePlanilha {
     } catch {
       return falha(planilhaInvalida());
     }
+    // ZIP válido que não é pasta de trabalho: o exceljs carrega sem nenhuma planilha.
+    if (wb.worksheets.length === 0) return falha(planilhaInvalida());
     if (wb.worksheets.length > LIMITE_ABAS) return falha(planilhaGrandeDemais());
     if (wb.worksheets.some((ws) => ws.actualRowCount > LIMITE_LINHAS_POR_ABA)) {
       return falha(planilhaGrandeDemais());
