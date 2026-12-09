@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson } from '../../../test/utilitarios';
-import { abrirApp, ocioso } from '../lancamentos/testes-lancamentos';
+import { abrirApp, lancamento, ocioso } from '../lancamentos/testes-lancamentos';
 import { resumoMes } from './testes-mes';
 
 const RESUMO = (r = resumoMes()) => ({ 'GET /api/v1/mes/resumo': () => respostaJson(200, r) });
@@ -244,6 +244,30 @@ describe('PaginaMes (S-04)', () => {
     abrirApp('/mes', RESUMO());
     await screen.findByText('Saldo do mês');
     expect(screen.queryByRole('meter')).toBeNull();
+    await ocioso();
+  });
+
+  test('revisão final #1: salvar pela folha recarrega o resumo do mês (S-04)', async () => {
+    const f = abrirApp('/mes', {
+      ...RESUMO(),
+      'POST /api/v1/lancamentos': () => respostaJson(201, lancamento()),
+    });
+    await screen.findByText('Saldo do mês');
+    const antes = resumos(f).length;
+    const mais = screen.getAllByRole('button', { name: 'Novo lançamento' }).find((b) => b.closest('nav'));
+    await act(async () => {
+      fireEvent.click(mais as HTMLElement);
+      await import('../lancamentos/FolhaLancamento');
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    await screen.findByRole('dialog', { name: 'Novo lançamento' });
+    await waitFor(() => expect((screen.getByLabelText('Meio') as HTMLSelectElement).value).toBe('2'));
+    await ocioso();
+    for (const t of ['4', '5']) fireEvent.click(screen.getByRole('button', { name: t }));
+    fireEvent.change(screen.getByLabelText('Estabelecimento'), { target: { value: 'Comper' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(resumos(f).length).toBeGreaterThan(antes));
+    expect(await screen.findByText('Lançamento salvo.')).toBeTruthy();
     await ocioso();
   });
 
