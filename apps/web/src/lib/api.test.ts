@@ -143,6 +143,15 @@ describe('cliente api', () => {
     expect(erro).toMatchObject({ status: 409, code: 'EMAIL_JA_CADASTRADO', detail: 'E-mail já cadastrado.' });
   });
 
+  test('FormData vai direto no body, sem Content-Type JSON', async () => {
+    const { api, chamadas } = montar({ 'POST /api/v1/x': () => respostaJson(200, { ok: 1 }) });
+    const form = new FormData();
+    form.append('arquivo', new File(['abc'], 'a.xlsx'));
+    await api.requisitar('/x', { metodo: 'POST', corpo: form });
+    expect(chamadas[0]?.headers.get('Content-Type')).toContain('multipart/form-data; boundary=');
+    expect((await chamadas[0]?.clone().formData())?.get('arquivo')).toBeInstanceOf(File);
+  });
+
   test('204 devolve undefined', async () => {
     const { api } = montar({ 'DELETE /api/v1/x': () => respostaJson(204) });
     expect(await api.requisitar('/x', { metodo: 'DELETE' })).toBeUndefined();

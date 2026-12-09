@@ -48,6 +48,12 @@ const PaginaParcelas = lazy(() =>
   import('../features/parcelas/PaginaParcelas').then((m) => ({ default: m.PaginaParcelas })),
 );
 
+const PaginaImportarPlanilha = lazy(() =>
+  import('../features/importacao/PaginaImportarPlanilha').then((m) => ({
+    default: m.PaginaImportarPlanilha,
+  })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -130,6 +136,14 @@ export function Rotas() {
           }
         />
         <Route path="mais/configuracoes" element={<PaginaConfiguracoes />} />
+        <Route
+          path="mais/configuracoes/importar"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaImportarPlanilha />
+            </Suspense>
+          }
+        />
         <Route
           path="mais/admin"
           element={

@@ -63,14 +63,18 @@ export function criarClienteApi(
 
   async function enviar(caminho: string, opcoes: OpcoesRequisicao, token: string | null) {
     const headers: Record<string, string> = { ...opcoes.cabecalhos, Accept: 'application/json' };
-    if (opcoes.corpo !== undefined) headers['Content-Type'] = 'application/json';
+    const multipart = opcoes.corpo instanceof FormData;
+    // Em FormData o navegador define o Content-Type com o boundary.
+    if (opcoes.corpo !== undefined && !multipart) headers['Content-Type'] = 'application/json';
     if (token) headers.Authorization = `Bearer ${token}`;
     try {
       return await fetcher(`${base}${caminho}`, {
         method: opcoes.metodo ?? 'GET',
         headers,
         credentials: 'same-origin',
-        ...(opcoes.corpo !== undefined ? { body: JSON.stringify(opcoes.corpo) } : {}),
+        ...(opcoes.corpo === undefined
+          ? {}
+          : { body: opcoes.corpo instanceof FormData ? opcoes.corpo : JSON.stringify(opcoes.corpo) }),
       });
     } catch {
       throw erroDeRede();
