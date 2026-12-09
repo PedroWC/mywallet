@@ -53,3 +53,10 @@ test('fixo: estabelecimento "-", ou descrição "-" sem estabelecimento, é recu
     ]);
   }
 });
+
+describe('LIMITE_MESES_GERACAO (revisão final)', () => {
+  test('constante única compartilhada por API e web vale 12', async () => {
+    const { LIMITE_MESES_GERACAO } = await import('../index');
+    expect(LIMITE_MESES_GERACAO).toBe(12);
+  });
+});

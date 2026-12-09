@@ -102,7 +102,8 @@ describe('LeitorExcelJs (RF-IMP, Review Focus 3)', () => {
       expect(r.erro).toMatchObject({
         tipo: 'MUITO_GRANDE',
         code: 'PLANILHA_MUITO_GRANDE',
-        mensagem: 'A planilha pode ter no máximo 5 MB e 5.000 linhas por aba.',
+        mensagem:
+          'A planilha pode ter no máximo 5 MB, 5.000 linhas por aba e 20.000 linhas no total, e o conteúdo descompactado não pode ser grande demais.',
       });
   });
 

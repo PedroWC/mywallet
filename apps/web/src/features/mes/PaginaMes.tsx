@@ -1,4 +1,4 @@
-import { competenciaSchema } from '@extrato/shared';
+import { competenciaSchema, LIMITE_MESES_GERACAO } from '@extrato/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -24,9 +24,6 @@ function deslocar(competencia: string, delta: number): string {
   const d = new Date(Date.UTC(a, m - 1 + delta, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }
-
-/** RN-REC: fixos só podem ser gerados até 12 meses à frente da competência atual. */
-const LIMITE_MESES_GERACAO = 12;
 
 function mesesEntre(de: string, ate: string): number {
   const [a1, m1] = de.split('-').map(Number) as [number, number];

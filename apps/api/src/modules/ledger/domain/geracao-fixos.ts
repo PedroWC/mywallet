@@ -1,3 +1,4 @@
+import { LIMITE_MESES_GERACAO } from '@extrato/shared';
 import {
   type Centavos,
   type Competencia,
@@ -11,8 +12,6 @@ import { CompetenciaCalculator } from './competencia-calculator';
 import { competenciaMuitoFutura } from './erros';
 import type { DadosLancamento, MeioParaCompetencia } from './lancamento';
 import { cobre, type Recorrencia } from './recorrencia';
-
-export const LIMITE_MESES_GERACAO = 12;
 
 /** RN-REC-02: dia limitado ao último do mês. */
 export function diaNaCompetencia(c: Competencia, dia: number): DataCivil {

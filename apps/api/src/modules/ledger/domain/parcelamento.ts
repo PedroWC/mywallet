@@ -1,3 +1,4 @@
+import { LIMITE_MESES_GERACAO } from '@extrato/shared';
 import {
   adicionarDias,
   type Centavos,
@@ -18,7 +19,6 @@ import {
   primeiraCompetenciaMuitoFutura,
   valorInvalido,
 } from './erros';
-import { LIMITE_MESES_GERACAO } from './geracao-fixos';
 import type { DadosLancamento, MeioParaCompetencia } from './lancamento';
 import { LIMITE_DIAS_FUTURO } from './lancamento-factory';
 

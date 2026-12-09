@@ -10,5 +10,5 @@ export const planilhaGrandeDemais = () =>
   new ErroDeNegocio(
     'MUITO_GRANDE',
     'PLANILHA_MUITO_GRANDE',
-    'A planilha pode ter no máximo 5 MB e 5.000 linhas por aba.',
+    'A planilha pode ter no máximo 5 MB, 5.000 linhas por aba e 20.000 linhas no total, e o conteúdo descompactado não pode ser grande demais.',
   );

@@ -81,3 +81,6 @@ export interface ResultadoGeracaoDto {
   criados: number;
   jaExistentes: number;
 }
+
+/** RN-REC: fixos e parcelas só são gerados até 12 meses à frente da competência atual (API e web). */
+export const LIMITE_MESES_GERACAO = 12;
