@@ -1,12 +1,14 @@
 import type { MapeamentoPlanilha } from '@extrato/shared';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
+import type { ContextoExecucao } from '../../../application/contexto';
 import { falha, normalizarEstabelecimento, ok, type Result } from '../../../shared-kernel';
 import type { LancamentoImportado } from '../../ledger/application/importacao-lancamentos';
 import {
   interpretarPlanilha,
   type LinhaInterpretada,
   type PlanilhaInterpretada,
+  type PlanilhaLida,
   type ProblemaPlanilha,
   planilhaInvalida,
 } from '../domain';
@@ -39,24 +41,33 @@ export interface ImportacaoPreparada {
 
 const INVALIDAS = new Set(['DATA_INVALIDA', 'VALOR_INVALIDO']);
 
-/** Lê, interpreta e aplica o mapa (UC-14 passos 2–4); nada é gravado nem logado. */
+/**
+ * Revisão final #9: o `.xlsx` é lido ANTES de abrir a UoW (o parse não segura conexão do pool).
+ * Só em memória; nada é gravado nem logado.
+ */
+export async function lerPlanilha(
+  leitor: DepsImporting<unknown>['leitor'],
+  bytes: Uint8Array,
+): Promise<Result<PlanilhaLida>> {
+  if (!temAssinaturaZip(bytes)) return falha(planilhaInvalida());
+  return leitor.ler(bytes);
+}
+
+/** Interpreta a planilha já lida e aplica o mapa (UC-14 passos 2–4); nada é gravado nem logado. */
 export async function prepararImportacao<Cx>(
   deps: DepsImporting<Cx>,
   cx: Cx,
   usuarioId: number,
-  bytes: Uint8Array,
+  planilha: PlanilhaLida,
   m: MapeamentoPlanilha,
 ): Promise<Result<ImportacaoPreparada>> {
-  if (!temAssinaturaZip(bytes)) return falha(planilhaInvalida());
   const cadastros = deps.cadastros(cx, usuarioId);
   const mapaValido = await validarMapeamento(cadastros, m);
   if (!mapaValido.ok) return mapaValido;
-  const lida = await deps.leitor.ler(bytes);
-  if (!lida.ok) return lida;
 
   // Categoria inativa ou inexistente: linha fica sem categoria (pendente de classificação).
   const categorias = (await cadastros.categorias()).filter((c) => c.ativo);
-  const interp = interpretarPlanilha(lida.valor, {
+  const interp = interpretarPlanilha(planilha, {
     categorias,
     palavras: { receita: m.palavrasReceita, estorno: m.palavrasEstorno },
   });
@@ -117,8 +128,10 @@ export interface PreviaPlanilhaResultado {
 }
 
 /** HU-25 #1/#2, UC-14 passo 4: prévia sem gravar nada; `jaImportadas` = chaves já gravadas (RN-IMP-06). */
+type EntradaPrevia = { bytes: Uint8Array; mapeamento: MapeamentoPlanilha };
+
 export class PreviaPlanilha<Cx> extends CasoDeUsoFinanceiro<
-  { bytes: Uint8Array; mapeamento: MapeamentoPlanilha },
+  EntradaPrevia & { planilha: PlanilhaLida },
   PreviaPlanilhaResultado,
   Cx
 > {
@@ -129,12 +142,21 @@ export class PreviaPlanilha<Cx> extends CasoDeUsoFinanceiro<
     super(uow);
   }
 
+  /** Autoriza, lê o arquivo fora da transação e só então abre a UoW. */
+  override async rodar(e: EntradaPrevia, ctx: ContextoExecucao): Promise<Result<PreviaPlanilhaResultado>> {
+    const autorizado = this.autorizar({ ...e, planilha: { abas: [] } }, ctx);
+    if (!autorizado.ok) return autorizado;
+    const lida = await lerPlanilha(this.deps.leitor, e.bytes);
+    if (!lida.ok) return lida;
+    return super.rodar({ ...e, planilha: lida.valor }, ctx);
+  }
+
   protected async executarPara(
-    e: { bytes: Uint8Array; mapeamento: MapeamentoPlanilha },
+    e: EntradaPrevia & { planilha: PlanilhaLida },
     usuarioId: number,
     cx: Cx,
   ): Promise<Result<PreviaPlanilhaResultado>> {
-    const prep = await prepararImportacao(this.deps, cx, usuarioId, e.bytes, e.mapeamento);
+    const prep = await prepararImportacao(this.deps, cx, usuarioId, e.planilha, e.mapeamento);
     if (!prep.ok) return prep;
     const { abas, proprietarios, linhas, contagemBase, problemas } = prep.valor;
     const existentes = await this.deps

@@ -1,9 +1,11 @@
 import type { MapeamentoPlanilha } from '@extrato/shared';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
+import type { ContextoExecucao } from '../../../application/contexto';
 import { ok, type Result } from '../../../shared-kernel';
+import type { PlanilhaLida } from '../domain';
 import type { DepsImporting } from './deps';
-import { prepararImportacao } from './previa-planilha';
+import { lerPlanilha, prepararImportacao } from './previa-planilha';
 
 export interface EntradaImportarPlanilha {
   bytes: Uint8Array;
@@ -27,7 +29,7 @@ const MAX_PROBLEMAS_RELATORIO = 1000;
  * `chave_importacao` (RN-IMP-06). Nenhum estado entre prévia e confirmação: o arquivo é reenviado.
  */
 export class ImportarPlanilha<Cx> extends CasoDeUsoFinanceiro<
-  EntradaImportarPlanilha,
+  EntradaImportarPlanilha & { planilha: PlanilhaLida },
   ResultadoImportacao,
   Cx
 > {
@@ -38,12 +40,24 @@ export class ImportarPlanilha<Cx> extends CasoDeUsoFinanceiro<
     super(uow);
   }
 
-  protected async executarPara(
+  /** Revisão final #9: autoriza, lê o arquivo fora da transação e só então abre a UoW. */
+  override async rodar(
     e: EntradaImportarPlanilha,
+    ctx: ContextoExecucao,
+  ): Promise<Result<ResultadoImportacao>> {
+    const autorizado = this.autorizar({ ...e, planilha: { abas: [] } }, ctx);
+    if (!autorizado.ok) return autorizado;
+    const lida = await lerPlanilha(this.deps.leitor, e.bytes);
+    if (!lida.ok) return lida;
+    return super.rodar({ ...e, planilha: lida.valor }, ctx);
+  }
+
+  protected async executarPara(
+    e: EntradaImportarPlanilha & { planilha: PlanilhaLida },
     usuarioId: number,
     cx: Cx,
   ): Promise<Result<ResultadoImportacao>> {
-    const prep = await prepararImportacao(this.deps, cx, usuarioId, e.bytes, e.mapeamento);
+    const prep = await prepararImportacao(this.deps, cx, usuarioId, e.planilha, e.mapeamento);
     if (!prep.ok) return prep;
     const { linhas, contagemBase, problemas } = prep.valor;
     const relatorio = (importados: number, jaImportados: number) =>
