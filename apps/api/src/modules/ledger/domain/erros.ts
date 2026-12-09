@@ -70,5 +70,9 @@ export const encerramentoInvalido = () =>
 export const competenciaMuitoFutura = () =>
   new ErroDeNegocio('REGRA', 'COMPETENCIA_MUITO_FUTURA', 'Só é possível gerar fixos até 12 meses à frente.');
 
+/** UX_LANC_RECORRENCIA_COMP: um lançamento por fixo e competência (RN-REC-04). */
+export const fixoJaGeradoNaCompetencia = () =>
+  new ErroDeNegocio('CONFLITO', 'FIXO_JA_GERADO_NA_COMPETENCIA', 'Este fixo já foi gerado nesse mês.');
+
 export const parcelamentoCancelado = () =>
   new ErroDeNegocio('CONFLITO', 'PARCELAMENTO_CANCELADO', 'Este parcelamento já foi cancelado.');

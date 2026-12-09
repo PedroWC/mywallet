@@ -1,7 +1,16 @@
 import oracledb from 'oracledb';
 import type { Conexao } from '../../../infra/oracle/conexao';
 import { ehViolacaoDoIndice } from '../../../infra/oracle/erros-oracle';
-import { type Centavos, Competencia, type DataCivil, deDecimalOracle } from '../../../shared-kernel';
+import {
+  type Centavos,
+  Competencia,
+  type DataCivil,
+  deDecimalOracle,
+  falha,
+  ok,
+  type Result,
+} from '../../../shared-kernel';
+import { fixoJaGeradoNaCompetencia } from '../domain/erros';
 import type { FiltroLancamentos } from '../domain/filtro';
 import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from '../domain/lancamento';
 import type { RepositorioLancamentos, SugestaoEstabelecimento } from '../domain/repositorios';
@@ -169,7 +178,18 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
     return l ? paraLancamento(l) : null;
   }
 
-  async atualizar(id: number, d: DadosLancamento): Promise<void> {
+  async atualizar(id: number, d: DadosLancamento): Promise<Result<void>> {
+    try {
+      await this.atualizarLinha(id, d);
+      return ok(undefined);
+    } catch (e) {
+      // Mover um fixo gerado para uma competência em que ele já foi gerado (RN-REC-04).
+      if (ehViolacaoDoIndice(e, 'UX_LANC_RECORRENCIA_COMP')) return falha(fixoJaGeradoNaCompetencia());
+      throw e;
+    }
+  }
+
+  private async atualizarLinha(id: number, d: DadosLancamento): Promise<void> {
     await this.cx.execute(
       `UPDATE lancamento SET tipo = :tipo, data_lancamento = TO_DATE(:data, 'YYYY-MM-DD'),
          competencia = TO_DATE(:comp, 'YYYY-MM-DD'), competencia_manual = :compManual,

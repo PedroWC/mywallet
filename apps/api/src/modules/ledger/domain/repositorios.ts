@@ -19,7 +19,8 @@ export interface RepositorioLancamentos {
   buscar(id: number): Promise<LancamentoVisao | null>;
   /** `SELECT ... FOR UPDATE`. */
   buscarParaAtualizar(id: number): Promise<Lancamento | null>;
-  atualizar(id: number, d: DadosLancamento): Promise<void>;
+  /** Falha com `FIXO_JA_GERADO_NA_COMPETENCIA` se o fixo já tem lançamento na nova competência. */
+  atualizar(id: number, d: DadosLancamento): Promise<Result<void>>;
   excluir(id: number): Promise<void>;
   /** Até 3, mais recentes. */
   buscarDuplicados(c: {

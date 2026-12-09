@@ -69,7 +69,8 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
       if (duplicados.length > 0) return falha(possivelDuplicidade(duplicados));
     }
 
-    await repos.lancamentos.atualizar(id, novos);
+    const gravado = await repos.lancamentos.atualizar(id, novos);
+    if (!gravado.ok) return gravado;
     const salvo = await repos.lancamentos.buscar(id);
     if (!salvo) return falha(naoEncontrado());
     return ok(await detalhar(this.deps, cx, usuarioId, salvo));

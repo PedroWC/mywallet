@@ -146,6 +146,65 @@ describe('HTTP de fixos (HU-13, HU-14)', () => {
     expect((dez as LancamentoDto).aConfirmar).toBe(true);
   });
 
+  test('revisão final #6 / RN-REC-03: salvar o variável sem mudar o valor confirma', async () => {
+    const l = await montarLedger();
+    await criarFixo(l, { descricao: 'Água', valorPadrao: 6000, valorVariavel: true });
+    await gerar(l, '2026-12');
+    const [n] = (await doMes(l, '2026-12')) as LancamentoDto[];
+    expect(n?.aConfirmar).toBe(true);
+    const put = await l.pedir('PUT', `/lancamentos/${n?.id}`, {
+      valor: 6000,
+      estabelecimento: n?.estabelecimento,
+      data: n?.data,
+      meioPagamentoId: l.contaPropria,
+      responsavelId: l.titular,
+    });
+    expect(put.status).toBe(200);
+    expect((await corpo<LancamentoDto>(put)).aConfirmar).toBe(false);
+  });
+
+  test('revisão final #2: mover fixo gerado para mês em que já foi gerado é 409; mês livre libera a origem', async () => {
+    const l = await montarLedger();
+    await criarFixo(l, { inicioCompetencia: '2026-11' });
+    await gerar(l, '2026-11');
+    await gerar(l, '2026-12');
+    const [nov] = (await doMes(l, '2026-11')) as LancamentoDto[];
+    const mover = (competencia: string) =>
+      l.pedir('PUT', `/lancamentos/${nov?.id}`, {
+        valor: nov?.valor,
+        estabelecimento: nov?.estabelecimento,
+        data: nov?.data,
+        meioPagamentoId: l.contaPropria,
+        responsavelId: l.titular,
+        competencia,
+      });
+    const res = await mover('2026-12');
+    expect(res.status).toBe(409);
+    const p = await corpo<{ code: string; detail: string }>(res);
+    expect(p.code).toBe('FIXO_JA_GERADO_NA_COMPETENCIA');
+    expect(p.detail).toBe('Este fixo já foi gerado nesse mês.');
+    expect(await doMes(l, '2026-11')).toHaveLength(1);
+    // Semântica decidida: mover para um mês ainda não gerado libera o mês de origem.
+    expect((await mover('2027-01')).status).toBe(200);
+    expect((await corpo<ResultadoGeracaoDto>(await gerar(l, '2026-11'))).criados).toBe(1);
+  });
+
+  test('revisão final #16: PUT de fixo com meio inativo inalterado passa', async () => {
+    const l = await montarLedger();
+    const r = await corpo<RecorrenciaDto>(await criarFixo(l, { meioPagamentoId: l.credito }));
+    await l.pedir('POST', `/meios-pagamento/${l.credito}/inativar`);
+    const put = await l.pedir('PUT', `/recorrencias/${r.id}`, {
+      descricao: 'Internet Fibra',
+      valorPadrao: 11990,
+      diaMes: 10,
+      meioPagamentoId: l.credito,
+      responsavelId: l.titular,
+      inicioCompetencia: '2026-12',
+    });
+    expect(put.status).toBe(200);
+    expect((await corpo<RecorrenciaDto>(put)).estabelecimento).toBe('Internet Fibra');
+  });
+
   test('HU-14 #5 / RN-REC-02: dia 31 em novembro vira 30', async () => {
     const l = await montarLedger();
     await criarFixo(l, { diaMes: 31, inicioCompetencia: '2026-11' });
@@ -169,6 +228,8 @@ describe('HTTP de fixos (HU-13, HU-14)', () => {
     const a = await corpo<ResultadoGeracaoDto>(r1);
     const b = await corpo<ResultadoGeracaoDto>(r2);
     expect(a.criados + b.criados).toBe(3);
+    // Revisão final #16: cada fixo é criado por um e visto como já existente pelo outro.
+    expect(a.jaExistentes + b.jaExistentes).toBe(3);
     expect(await doMes(l, '2026-12')).toHaveLength(3);
   });
 
