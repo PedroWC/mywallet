@@ -145,6 +145,8 @@ export const textos = {
     vazio: 'Nenhuma compra parcelada.',
     confirmarAcao: 'Confirmar',
     voltar: 'Voltar',
+    aVencerVazio: 'Nenhuma parcela a vencer.',
+    semParcelas: 'Nenhuma parcela.',
     detalheDe: (e: string) => `Parcelas de ${e}`,
   },
   preferencias: {

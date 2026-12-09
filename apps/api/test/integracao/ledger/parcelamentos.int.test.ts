@@ -234,14 +234,17 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
     await expect(
       new CriarParcelamento(uow, deps).rodar(
         {
-          estabelecimento: 'Geladeira',
-          valorParcela: 11247,
-          totalParcelas: 4,
-          dataCompra: '2026-06-25',
-          meioPagamentoId: l.credito,
-          responsavelId: l.titular,
-          categoriaId: null,
-          primeiraCompetencia: null,
+          dados: {
+            estabelecimento: 'Geladeira',
+            valorParcela: 11247,
+            totalParcelas: 4,
+            dataCompra: '2026-06-25',
+            meioPagamentoId: l.credito,
+            responsavelId: l.titular,
+            categoriaId: null,
+            primeiraCompetencia: null,
+          },
+          chaveIdempotencia: null,
         },
         { usuarioId: l.u.id, papel: 'USER', requestId: 'teste' },
       ),
@@ -279,5 +282,50 @@ describe('PUT /lancamentos/:id/categoria (RF-LAN-14)', () => {
     const { request_id: _a, ...ca } = await corpo<Record<string, unknown>>(alheia);
     const { request_id: _b, ...cn } = await corpo<Record<string, unknown>>(nada);
     expect(ca).toEqual(cn);
+  });
+
+  test('RNF-21: Idempotency-Key repetida devolve o mesmo parcelamento e cria uma vez só', async () => {
+    const l = await montar();
+    const h = { 'Idempotency-Key': 'chave-parcelas-0001' };
+    const r1 = await l.pedir('POST', '/parcelamentos', entrada(l), h);
+    expect(r1.status).toBe(201);
+    expect(r1.headers.get('Idempotency-Replayed')).toBeNull();
+    const d1 = await corpo<ParcelamentoDetalheDto>(r1);
+    const r2 = await l.pedir('POST', '/parcelamentos', entrada(l), h);
+    expect(r2.status).toBe(201);
+    expect(r2.headers.get('Idempotency-Replayed')).toBe('true');
+    expect((await corpo<ParcelamentoDetalheDto>(r2)).id).toBe(d1.id);
+    expect(await contarParcelas(l)).toBe(4);
+    expect(
+      await l.contar('SELECT COUNT(*) AS n FROM parcelamento WHERE usuario_id = :u', { u: l.u.id }),
+    ).toBe(1);
+  });
+
+  test('RNF-21: dois POST simultâneos com a mesma chave criam um parcelamento só', async () => {
+    const l = await montar();
+    const h = { 'Idempotency-Key': 'chave-parcelas-0002' };
+    const [a, b] = await Promise.all([
+      l.pedir('POST', '/parcelamentos', entrada(l), h),
+      l.pedir('POST', '/parcelamentos', entrada(l), h),
+    ]);
+    expect([a.status, b.status]).toEqual([201, 201]);
+    expect((await corpo<ParcelamentoDetalheDto>(a)).id).toBe((await corpo<ParcelamentoDetalheDto>(b)).id);
+    expect(
+      await l.contar('SELECT COUNT(*) AS n FROM parcelamento WHERE usuario_id = :u', { u: l.u.id }),
+    ).toBe(1);
+    expect(await contarParcelas(l)).toBe(4);
+  });
+
+  test('RNF-21: mesma chave com corpo diferente responde 409 IDEMPOTENCIA_CONFLITO; chave malformada 400/422', async () => {
+    const l = await montar();
+    const h = { 'Idempotency-Key': 'chave-parcelas-0003' };
+    await l.pedir('POST', '/parcelamentos', entrada(l), h);
+    const r = await l.pedir('POST', '/parcelamentos', entrada(l, { valorParcela: 5000 }), h);
+    expect(r.status).toBe(409);
+    expect((await corpo<{ code: string }>(r)).code).toBe('IDEMPOTENCIA_CONFLITO');
+    expect(await contarParcelas(l)).toBe(4);
+    const ruim = await l.pedir('POST', '/parcelamentos', entrada(l), { 'Idempotency-Key': 'x' });
+    expect(ruim.status).toBeGreaterThanOrEqual(400);
+    expect(ruim.status).toBeLessThan(500);
   });
 });

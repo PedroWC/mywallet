@@ -9,6 +9,7 @@ import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
 import type { EntradaAtualizarParcelamento } from '../application/atualizar-parcelamento';
 import type { DetalheParcelamento } from '../application/consultar-parcelamento';
+import type { EntradaCriarParcelamento, SaidaCriarParcelamento } from '../application/criar-parcelamento';
 import type { ParcelasPorCompetencia } from '../application/parcelas-a-vencer';
 import type { PlanoParcelamento } from '../application/previa-parcelamento';
 import type { ParcelamentoVisao } from '../domain/parcelamento';
@@ -25,7 +26,7 @@ type Entrada = z.output<typeof parcelamentoEntradaSchema>;
 export type DepsRotasParcelamentos = {
   autenticado: MiddlewareHandler;
   previa: Caso<Entrada, PlanoParcelamento>;
-  criar: Caso<Entrada, DetalheParcelamento>;
+  criar: Caso<EntradaCriarParcelamento, SaidaCriarParcelamento>;
   listar: Caso<Record<string, never>, ParcelamentoVisao[]>;
   aVencer: Caso<Record<string, never>, ParcelasPorCompetencia>;
   consultar: Caso<{ id: number }, DetalheParcelamento>;
@@ -67,8 +68,14 @@ export function rotasParcelamentos(v1: RotasV1, d: DepsRotasParcelamentos): void
     autenticado,
     zValidator('json', parcelamentoEntradaSchema, ganchoValidacao),
     async (c) => {
-      const r = await d.criar.rodar(c.req.valid('json'), contextoDaRequisicao(c));
-      return responderResultado(c, r, (v) => c.json(paraParcelamentoDetalheDto(v), 201));
+      const r = await d.criar.rodar(
+        { dados: c.req.valid('json'), chaveIdempotencia: c.req.header('Idempotency-Key') ?? null },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, ({ detalhe, repetido }) => {
+        if (repetido) c.header('Idempotency-Replayed', 'true');
+        return c.json(paraParcelamentoDetalheDto(detalhe), 201);
+      });
     },
   );
 

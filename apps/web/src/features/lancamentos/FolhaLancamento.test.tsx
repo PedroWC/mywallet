@@ -653,6 +653,45 @@ describe('FolhaLancamento: Parcelar (HU-15, S-05)', () => {
     await ocioso();
   });
 
+  test('RNF-21: falha de rede na confirmação mantém a prévia; Confirmar reenvia a MESMA Idempotency-Key', async () => {
+    let falhar = true;
+    const f = await prepararParcelamento({
+      'POST /api/v1/parcelamentos': () => {
+        if (falhar) throw new TypeError('rede');
+        return respostaJson(201, { id: 9 });
+      },
+    });
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByText('Total R$ 449,88');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar parcelamento' }));
+    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    expect(screen.getByText('Total R$ 449,88')).toBeTruthy();
+    falhar = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar parcelamento' }));
+    await waitFor(() => expect(chamadasEm(f, '/api/v1/parcelamentos')).toHaveLength(2));
+    const [a, b] = chamadasEm(f, '/api/v1/parcelamentos');
+    const chave = a?.headers.get('Idempotency-Key') ?? '';
+    expect(chave).toMatch(/^[A-Za-z0-9_-]{8,80}$/);
+    expect(b?.headers.get('Idempotency-Key')).toBe(chave);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await ocioso();
+  });
+
+  test('HU-15: 422 da prévia liga totalParcelas ao campo Número de parcelas', async () => {
+    await prepararParcelamento({
+      'POST /api/v1/parcelamentos/previa': () =>
+        respostaProblema(422, 'VALIDACAO', 'Dados inválidos.', {
+          erros: [{ campo: 'totalParcelas', mensagem: 'Use de 2 a 120 parcelas.' }],
+        }),
+    });
+    fireEvent.change(screen.getByLabelText('Número de parcelas'), { target: { value: '4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    const erro = await screen.findByText('Use de 2 a 120 parcelas.');
+    expect(screen.getByLabelText('Número de parcelas').getAttribute('aria-describedby')).toContain(erro.id);
+    await ocioso();
+  });
+
   test('HU-15: Receita não oferece Parcelar', async () => {
     abrirApp();
     await abrirFolha();

@@ -165,17 +165,24 @@ function CorpoEdicao({
   );
 }
 
+const idBotao = (id: number) => `parcelamento-${id}-botao`;
+
 function Detalhe({ resumo }: { resumo: ParcelamentoDto }) {
   const consulta = useParcelamento(resumo.id);
   const cancelar = useCancelarParcelamento();
   const [painel, setPainel] = useState<'editar' | 'cancelar' | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
 
+  function fechar() {
+    setPainel(null);
+    document.getElementById(idBotao(resumo.id))?.focus();
+  }
+
   async function confirmarCancelamento() {
     setMensagem(null);
     try {
       await cancelar.mutateAsync(resumo.id);
-      setPainel(null);
+      fechar();
     } catch (e) {
       setMensagem(mensagemDoErro(e));
     }
@@ -183,7 +190,15 @@ function Detalhe({ resumo }: { resumo: ParcelamentoDto }) {
 
   return (
     <div className="flex flex-col gap-2 pb-3">
-      <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.vazio }}>
+      <EstadoConsulta
+        consulta={{
+          isPending: consulta.isPending,
+          isError: consulta.isError,
+          refetch: consulta.refetch,
+          data: consulta.data?.parcelas,
+        }}
+        vazio={{ mensagem: T.semParcelas }}
+      >
         <ul aria-label={T.detalheDe(resumo.estabelecimento)} className="tabular-nums">
           {consulta.data?.parcelas.map((p) => (
             <li key={p.id} className="min-h-11 py-2">
@@ -203,7 +218,7 @@ function Detalhe({ resumo }: { resumo: ParcelamentoDto }) {
           </button>
         </div>
       )}
-      {painel === 'editar' && <FormEdicao item={resumo} aoConcluir={() => setPainel(null)} />}
+      {painel === 'editar' && <FormEdicao item={resumo} aoConcluir={fechar} />}
       {painel === 'cancelar' && (
         <div className="flex flex-col gap-2">
           <p>{T.confirmarCancelamento}</p>
@@ -216,7 +231,7 @@ function Detalhe({ resumo }: { resumo: ParcelamentoDto }) {
             >
               {T.confirmarAcao}
             </button>
-            <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setPainel(null)}>
+            <button type="button" className={BOTAO_SECUNDARIO} onClick={fechar}>
               {T.voltar}
             </button>
           </div>
@@ -240,6 +255,7 @@ function ItemParcelamento({
     <li>
       <button
         type="button"
+        id={idBotao(p.id)}
         aria-expanded={aberto}
         aria-controls={idDetalhe}
         onClick={alternar}
@@ -258,11 +274,9 @@ function ItemParcelamento({
           </span>
         )}
       </button>
-      {aberto && (
-        <div id={idDetalhe}>
-          <Detalhe resumo={p} />
-        </div>
-      )}
+      <div id={idDetalhe} hidden={!aberto}>
+        {aberto && <Detalhe resumo={p} />}
+      </div>
     </li>
   );
 }
@@ -289,11 +303,11 @@ export function PaginaParcelas() {
   return (
     <section className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">{T.titulo}</h1>
-      {meses.length > 0 && (
-        <section aria-labelledby="parcelas-a-vencer" className="flex flex-col gap-1">
-          <h2 id="parcelas-a-vencer" className="font-semibold">
-            {T.aVencer}
-          </h2>
+      <section aria-labelledby="parcelas-a-vencer" className="flex flex-col gap-1">
+        <h2 id="parcelas-a-vencer" className="font-semibold">
+          {T.aVencer}
+        </h2>
+        <EstadoConsulta consulta={aVencer} vazio={{ mensagem: T.aVencerVazio }}>
           <ul>
             {meses.map((m) => (
               <li key={m.competencia} className="min-h-11 py-2 tabular-nums">
@@ -301,8 +315,8 @@ export function PaginaParcelas() {
               </li>
             ))}
           </ul>
-        </section>
-      )}
+        </EstadoConsulta>
+      </section>
       <EstadoConsulta consulta={lista} vazio={{ mensagem: T.vazio }}>
         <ul className="divide-y divide-slate-300 dark:divide-slate-700">
           {lista.data?.itens.map((p) => (

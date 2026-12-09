@@ -45,8 +45,13 @@ export function usePreviaParcelamento() {
 
 export function useCriarParcelamento() {
   const api = useApi();
-  return useMutacao((corpo: ParcelamentoForm) =>
-    api.requisitar<ParcelamentoDetalheDto>('/parcelamentos', { metodo: 'POST', corpo }),
+  // RNF-21: a chave evita um segundo parcelamento quando a resposta se perde e o envio é repetido.
+  return useMutacao((v: { corpo: ParcelamentoForm; chave: string }) =>
+    api.requisitar<ParcelamentoDetalheDto>('/parcelamentos', {
+      metodo: 'POST',
+      corpo: v.corpo,
+      cabecalhos: { 'Idempotency-Key': v.chave },
+    }),
   );
 }
 

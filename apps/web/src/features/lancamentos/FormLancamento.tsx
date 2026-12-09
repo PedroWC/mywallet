@@ -111,6 +111,7 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
   const previaParcelas = usePreviaParcelamento();
   const criarParcelamento = useCriarParcelamento();
   const chave = useChaveIdempotencia();
+  const chaveParcelamento = useChaveIdempotencia();
 
   const [buffer, setBuffer] = useState(() => (inicial ? bufferDeCentavos(inicial.valor) : ''));
   // Campo de mês visível: competência já manual ou o usuário tocou em "editar".
@@ -374,10 +375,27 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
     try {
       setPrevia({ dados: await previaParcelas.mutateAsync(form), corpo: form });
     } catch (e) {
-      if (!aplicarErrosDosCampos(e, setError, ['estabelecimento'])) setMensagem(mensagemDoErro(e));
+      if (!aplicarErrosDoParcelamento(e)) setMensagem(mensagemDoErro(e));
     } finally {
       enviandoRef.current = false;
     }
+  }
+
+  /** 422 da prévia/confirmação: liga `totalParcelas`, `valorParcela` e `estabelecimento` aos campos. */
+  function aplicarErrosDoParcelamento(e: unknown): boolean {
+    if (!(e instanceof ErroApi)) return false;
+    let aplicou = false;
+    for (const item of e.erros) {
+      if (item.campo === 'totalParcelas')
+        setError('numeroParcelas', { type: 'server', message: item.mensagem });
+      else if (item.campo === 'valorParcela') setErros((atual) => ({ ...atual, valor: item.mensagem }));
+      else if (item.campo === 'estabelecimento')
+        setError('estabelecimento', { type: 'server', message: item.mensagem });
+      else continue;
+      aplicou = true;
+    }
+    if (aplicou) setPrevia(null);
+    return aplicou;
   }
 
   async function confirmarParcelamento() {
@@ -385,10 +403,14 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
     enviandoRef.current = true;
     setMensagem(null);
     try {
-      await criarParcelamento.mutateAsync(previa.corpo);
+      await criarParcelamento.mutateAsync({
+        corpo: previa.corpo,
+        chave: chaveParcelamento.chavePara(previa.corpo),
+      });
+      chaveParcelamento.renovar();
       onParcelado?.();
     } catch (e) {
-      setMensagem(mensagemDoErro(e));
+      if (!aplicarErrosDoParcelamento(e)) setMensagem(mensagemDoErro(e));
     } finally {
       enviandoRef.current = false;
     }

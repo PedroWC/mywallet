@@ -159,4 +159,50 @@ describe('PaginaParcelas (S-09)', () => {
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
     await ocioso();
   });
+
+  test('A vencer: erro com Tentar de novo e vazio próprio', async () => {
+    abrirApp('/mais/parcelas', {
+      'GET /api/v1/parcelamentos': () => respostaJson(200, { itens: [parcelamento()] }),
+      'GET /api/v1/parcelamentos/a-vencer': () => respostaProblema(500, 'ERRO_INTERNO', 'falhou'),
+    });
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('A vencer vazio mostra mensagem própria', async () => {
+    await abrir('/mais/parcelas', [parcelamento()], {
+      'GET /api/v1/parcelamentos/a-vencer': () => respostaJson(200, { itens: [] }),
+    });
+    expect(await screen.findByText('Nenhuma parcela a vencer.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('detalhe sem parcelas mostra "Nenhuma parcela."', async () => {
+    await abrir('/mais/parcelas?id=9', [parcelamento()], {
+      'GET /api/v1/parcelamentos/9': () => respostaJson(200, { ...detalhe(), parcelas: [] }),
+    });
+    expect(await screen.findByText('Nenhuma parcela.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('painel sempre existe (aria-controls válido) e fica hidden quando fechado', async () => {
+    await abrir();
+    const botao = await screen.findByRole('button', { name: /gta6/ });
+    const painel = document.getElementById(botao.getAttribute('aria-controls') ?? '');
+    expect(painel?.hasAttribute('hidden')).toBe(true);
+    fireEvent.click(botao);
+    expect(painel?.hasAttribute('hidden')).toBe(false);
+    await ocioso();
+  });
+
+  test('depois de editar, o foco volta ao botão do item', async () => {
+    await abrir('/mais/parcelas?id=9', [parcelamento()], {
+      'PUT /api/v1/parcelamentos/9': () => respostaJson(200, detalhe()),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Editar' }));
+    await screen.findByLabelText('Valor da parcela');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(document.activeElement?.id).toBe('parcelamento-9-botao'));
+    await ocioso();
+  });
 });
