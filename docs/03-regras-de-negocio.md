@@ -47,7 +47,7 @@
 - **RN-RES-01** `APORTE_RESERVA` aumenta o saldo da reserva.
 - **RN-RES-02** Despesa com `pago_com_reserva = 1` diminui o saldo da reserva.
 - **RN-RES-03** Despesa paga com a reserva entra nos totais por categoria e por responsável, e sai do saldo do mês, pois não consome a renda do mês.
-- **RN-RES-04** Aporte é saída de caixa do mês, mas não entra como despesa nos totais de consumo nem no 50/30/20.
+- **RN-RES-04** Aporte é saída de caixa do mês, mas não entra como despesa nos totais de consumo. No 50/30/20 o aporte conta em Poupança/Dívidas, conforme RN-ORC-04.
 - **RN-RES-05** Saldo da reserva = soma dos aportes − soma das despesas pagas com a reserva, até a data de consulta.
 
 ## Fixos e parcelas (RN-REC, RN-PAR)
