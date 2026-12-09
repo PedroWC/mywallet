@@ -7,6 +7,8 @@ import type {
   PreviaParcelamentoDto,
 } from '@extrato/shared';
 import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { AtualizarParcelamento } from '../../../src/modules/ledger/application/atualizar-parcelamento';
+import { CancelarParcelamento } from '../../../src/modules/ledger/application/cancelar-parcelamento';
 import { CriarParcelamento } from '../../../src/modules/ledger/application/criar-parcelamento';
 import type { DepsLedger } from '../../../src/modules/ledger/application/deps';
 import { FaturaFechadaSempreAberta } from '../../../src/modules/ledger/domain/portas';
@@ -45,6 +47,40 @@ const contarParcelas = (l: Ledger) =>
   l.contar('SELECT COUNT(*) AS n FROM lancamento WHERE usuario_id = :u AND parcelamento_id IS NOT NULL', {
     u: l.u.id,
   });
+
+type Repos = ReturnType<typeof criarRepositoriosLedger>;
+
+/** Deps reais com um ajuste nos repositórios (falha injetada) para os testes de rollback (RNF-20). */
+function depsCom(
+  l: Ledger,
+  ajustar: (repos: Repos) => void,
+): DepsLedger<Parameters<typeof criarRepositoriosLedger>[0]> {
+  return {
+    repos: (cx, usuarioId) => {
+      const repos = criarRepositoriosLedger(cx, usuarioId);
+      ajustar(repos);
+      return repos;
+    },
+    cadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
+    faturaFechada: () => new FaturaFechadaSempreAberta(),
+    relogio: l.relogio,
+    sha256: sha256Hex,
+  };
+}
+
+const fotografia = async (l: Ledger, id: number) => ({
+  parcelamento: await consultar(
+    l.pool,
+    'SELECT valor_parcela, responsavel_id, categoria_id, cancelado_em FROM parcelamento WHERE id = :id',
+    { id },
+  ),
+  parcelas: await consultar(
+    l.pool,
+    `SELECT id, parcela_numero, valor, categoria_id FROM lancamento
+     WHERE parcelamento_id = :id ORDER BY parcela_numero`,
+    { id },
+  ),
+});
 
 describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
   test('HU-15 #1: prévia (11247 x 4) não grava; POST cria 4 parcelas numeradas', async () => {
@@ -253,6 +289,82 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
     expect(
       await l.contar('SELECT COUNT(*) AS n FROM parcelamento WHERE usuario_id = :u', { u: l.u.id }),
     ).toBe(0);
+  });
+
+  test('RNF-20: falha na 2ª parcela ao editar desfaz tudo', async () => {
+    const l = await montar();
+    const d = await criar(l);
+    const antes = await fotografia(l, d.id);
+    const deps = depsCom(l, (repos) => {
+      let chamadas = 0;
+      const original = repos.lancamentos.atualizarParcela.bind(repos.lancamentos);
+      repos.lancamentos.atualizarParcela = async (id, v) => {
+        if (++chamadas === 2) throw new Error('falha simulada');
+        return original(id, v);
+      };
+    });
+    await expect(
+      new AtualizarParcelamento(new UnitOfWorkOracle(l.pool), deps).rodar(
+        { id: d.id, dados: { valorParcela: 12000, responsavelId: l.titular, categoriaId: l.mercado } },
+        { usuarioId: l.u.id, papel: 'USER', requestId: 'teste' },
+      ),
+    ).rejects.toThrow('falha simulada');
+    expect(await fotografia(l, d.id)).toEqual(antes);
+  });
+
+  test('RNF-20: falha ao marcar o cancelamento desfaz a remoção das parcelas', async () => {
+    const l = await montar();
+    const d = await criar(l);
+    const antes = await fotografia(l, d.id);
+    const deps = depsCom(l, (repos) => {
+      repos.parcelamentos.marcarCancelado = async () => {
+        throw new Error('falha simulada');
+      };
+    });
+    await expect(
+      new CancelarParcelamento(new UnitOfWorkOracle(l.pool), deps).rodar(
+        { id: d.id },
+        { usuarioId: l.u.id, papel: 'USER', requestId: 'teste' },
+      ),
+    ).rejects.toThrow('falha simulada');
+    expect(await fotografia(l, d.id)).toEqual(antes);
+    expect(await contarParcelas(l)).toBe(4);
+  });
+
+  test('revisão final #16 / RN-ISO: mesma Idempotency-Key em dois usuários cria dois parcelamentos', async () => {
+    const l = await montar();
+    const b = await l.novoUsuario('Bruno Chave');
+    const h = { 'Idempotency-Key': 'chave-parcelas-iso-0001' };
+    const ra = await l.pedir('POST', '/parcelamentos', entrada(l), h);
+    const rb = await b.pedir(
+      'POST',
+      '/parcelamentos',
+      { ...entrada(l), meioPagamentoId: b.contaPropria, responsavelId: b.titular },
+      h,
+    );
+    expect([ra.status, rb.status]).toEqual([201, 201]);
+    expect(rb.headers.get('Idempotency-Replayed')).toBeNull();
+    const da = await corpo<ParcelamentoDetalheDto>(ra);
+    const db = await corpo<ParcelamentoDetalheDto>(rb);
+    expect(da.id).not.toBe(db.id);
+    expect(
+      await l.contar('SELECT COUNT(*) AS n FROM parcelamento WHERE usuario_id = :u', { u: b.u.id }),
+    ).toBe(1);
+  });
+
+  test('revisão final #16: replay depois de cancelar (1ª parcela removida) é 404', async () => {
+    const l = await montar();
+    const h = { 'Idempotency-Key': 'chave-parcelas-cancel-0001' };
+    // Compra depois do fechamento (10): todas as parcelas são futuras e o cancelamento remove a 1ª.
+    const futura = entrada(l, { dataCompra: '2026-08-20' });
+    const r1 = await l.pedir('POST', '/parcelamentos', futura, h);
+    expect(r1.status).toBe(201);
+    const d = await corpo<ParcelamentoDetalheDto>(r1);
+    const c = await corpo<ParcelamentoDetalheDto>(await l.pedir('POST', `/parcelamentos/${d.id}/cancelar`));
+    expect(c.parcelas).toHaveLength(0);
+    const r2 = await l.pedir('POST', '/parcelamentos', futura, h);
+    expect(r2.status).toBe(404);
+    expect((await corpo<{ code: string }>(r2)).code).toBe('RECURSO_NAO_ENCONTRADO');
   });
 });
 
