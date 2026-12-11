@@ -69,6 +69,9 @@ async function removerUsuarioE2e(pool: PoolDeTeste, email: string): Promise<void
     const r = await cx.execute<{ ID: number }>('SELECT id FROM usuario WHERE email = :email', { email });
     const id = r.rows?.[0]?.ID;
     if (id === undefined) return;
+    // acerto e fatura (com fatura_item em cascata) referenciam lançamentos e meios do usuário.
+    await cx.execute('DELETE FROM acerto WHERE usuario_id = :id', { id });
+    await cx.execute('DELETE FROM fatura WHERE usuario_id = :id', { id });
     await cx.execute('DELETE FROM lancamento WHERE usuario_id = :id', { id });
     await cx.execute('DELETE FROM convite WHERE criado_por = :id', { id });
     await cx.execute('DELETE FROM usuario WHERE id = :id', { id });

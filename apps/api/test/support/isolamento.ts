@@ -4,10 +4,11 @@ import type { Pool } from '../../src/infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
 import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
 import { ok } from '../../src/shared-kernel';
+import { formularioDaFatura, pdfDeFatura } from './fatura';
 import { criarUsuarioDeTeste, emitirAccessToken, type UsuarioDeTeste } from './usuarios';
 
 export type RequisicaoDeTeste = {
-  metodo: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   caminho: string;
   corpo?: unknown;
   /** Multipart (ex.: upload da planilha); excludente com `corpo`. */
@@ -229,6 +230,31 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       { metodo: 'POST', caminho: `/recorrencias/${id}/encerrar`, corpo: { fimCompetencia: '2027-01' } },
       { metodo: 'DELETE', caminho: `/recorrencias/${id}` },
     ],
+  },
+  {
+    nome: 'fatura',
+    /** Meio crédito novo (fechamento 31) e um PDF sintético único (hash novo a cada chamada). */
+    async criar(app, token) {
+      const meio = await criarVia(app, token, {
+        metodo: 'POST',
+        caminho: '/meios-pagamento',
+        corpo: { nome: `Crédito ${sufixo()}`, tipo: 'CREDITO', diaFechamento: 31, diaVencimento: 7 },
+      });
+      const res = await pedirComo(app, token, {
+        metodo: 'POST',
+        caminho: '/faturas/importar',
+        formulario: () =>
+          formularioDaFatura(pdfDeFatura(['05/12 ISOLAMENTO LOJA 12,34'], '12,34'), {
+            meioPagamentoId: meio,
+            competencia: '2026-12',
+          }),
+      });
+      expect(res.status, 'POST /faturas/importar').toBe(201);
+      return ((await res.json()) as { fatura: { id: number } }).fatura.id;
+    },
+    ler: (id) => ({ metodo: 'GET', caminho: `/faturas/${id}` }),
+    // Cresce nas Tasks 8 e 9 (ações nos itens, fechar, reabrir).
+    rotas: (id) => [{ metodo: 'GET', caminho: `/faturas/${id}` }],
   },
 ];
 

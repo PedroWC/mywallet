@@ -19,8 +19,9 @@ server {
   root /usr/share/nginx/html;
   index index.html;
 
-  # RNF-08: uploads de até 10 MB
-  client_max_body_size 10m;
+  # RNF-08: uploads de até 10 MB (PDF da fatura) + folga para os cabeçalhos do multipart;
+  # o limite exato (413 PDF_MUITO_GRANDE) é da API.
+  client_max_body_size 11m;
 
   add_header X-Content-Type-Options "nosniff" always;
   add_header X-Frame-Options "DENY" always;
@@ -34,6 +35,9 @@ server {
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $esquema_encaminhado;
+    # A importação da fatura lê o PDF (até 50 páginas) antes de responder.
+    proxy_read_timeout 120s;
+    proxy_send_timeout 120s;
   }
 
   location = /health {

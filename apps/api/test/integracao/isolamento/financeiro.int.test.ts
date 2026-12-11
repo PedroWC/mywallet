@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
 import { formularioDaPlanilha, planilhaDaFixture } from '../../support/importacao';
 import {
   corpoDoProblema,
@@ -333,5 +334,58 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     expect(idsA.some((id) => idsB.includes(id))).toBe(false);
     expect(ids((await listar(app, a, '/lancamentos?tamanho=100')).itens)).toEqual(idsA);
     expect((await listar(app, adminC, '/lancamentos')).itens).toEqual([]);
+  });
+
+  test('importação da fatura (HU-18): meio de A responde 404 indistinguível para B e ADMIN C; listas separadas', async () => {
+    const { app, a, b, adminC } = await montar();
+    const recurso = RECURSOS_FINANCEIROS.find(
+      (r) => r.nome === 'fatura',
+    ) as (typeof RECURSOS_FINANCEIROS)[number];
+    const idA = await recurso.criar(app, a.token);
+    const { itens: meiosA } = await listar(app, a, '/meios-pagamento');
+    const creditoA = (meiosA.find((m) => (m as unknown as { tipo: string }).tipo === 'CREDITO') as Item).id;
+    const bytes = pdfDeFatura(['06/12 OUTRA LOJA 10,00'], '10,00');
+    for (const u of [b, adminC]) {
+      await esperarNaoEncontradoIndistinguivel(
+        app,
+        u.token,
+        (id) => [
+          {
+            metodo: 'POST',
+            caminho: '/faturas/importar',
+            formulario: () => formularioDaFatura(bytes, { meioPagamentoId: id }),
+          },
+        ],
+        creditoA,
+      );
+      expect(ids((await listar(app, u, '/faturas')).itens)).not.toContain(idA);
+    }
+    expect(ids((await listar(app, a, '/faturas')).itens)).toEqual([idA]);
+  });
+
+  test('importação da fatura: o mesmo PDF importado por A e por B cria uma fatura para cada', async () => {
+    const { app, a, b } = await montar();
+    const bytes = pdfDeFatura(['06/12 MESMO PDF 10,00'], '10,00', { idArquivo: crypto.randomUUID() });
+    const importar = async (u: UsuarioComToken) => {
+      const meio = await json<{ id: number }>(
+        await pedirComo(app, u.token, {
+          metodo: 'POST',
+          caminho: '/meios-pagamento',
+          corpo: { nome: 'Crédito igual', tipo: 'CREDITO', diaFechamento: 31, diaVencimento: 7 },
+        }),
+      );
+      const r = await pedirComo(app, u.token, {
+        metodo: 'POST',
+        caminho: '/faturas/importar',
+        formulario: () => formularioDaFatura(bytes, { meioPagamentoId: meio.id }),
+      });
+      expect(r.status).toBe(201);
+      return (await json<{ fatura: { id: number } }>(r)).fatura.id;
+    };
+    const deA = await importar(a);
+    const deB = await importar(b);
+    expect(deA).not.toBe(deB);
+    expect(ids((await listar(app, a, '/faturas')).itens)).toEqual([deA]);
+    expect(ids((await listar(app, b, '/faturas')).itens)).toEqual([deB]);
   });
 });

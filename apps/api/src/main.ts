@@ -29,7 +29,8 @@ const modulos = criarModulos({
   logger,
 });
 const app = criarApp({ logger, prontidao, relogio, montarRotasV1: modulos.montarRotasV1 });
-const servidor = Bun.serve({ port: ambiente.PORT, fetch: app.fetch });
+// idleTimeout (s): a importação da fatura extrai o PDF antes de responder (padrão do Bun: 10 s).
+const servidor = Bun.serve({ port: ambiente.PORT, fetch: app.fetch, idleTimeout: 60 });
 logger.info({ port: servidor.port }, 'api no ar');
 
 let encerrando = false;
