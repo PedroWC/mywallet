@@ -9,8 +9,8 @@ import {
   type Result,
 } from '../../../shared-kernel';
 import type { FiltroLancamentos } from '../domain/filtro';
-import type { LancamentoVisao, TipoLancamento } from '../domain/lancamento';
-import type { DepsLedger } from './deps';
+import type { TipoLancamento } from '../domain/lancamento';
+import { type DepsLedger, detalharVarios, type LancamentoDetalhado } from './deps';
 
 export type FiltroListagem = {
   competencia?: string;
@@ -24,13 +24,13 @@ export type FiltroListagem = {
 };
 export type EntradaListarLancamentos = { filtro: FiltroListagem; pagina: number; tamanho: number };
 export type SaidaListarLancamentos = {
-  itens: LancamentoVisao[];
+  itens: LancamentoDetalhado[];
   total: number;
   saidas: Centavos;
   entradas: Centavos;
 };
 
-/** HU-12 / RF-LAN-09: filtros combinados, paginação e totais por efeito (RN-LAN-01). */
+/** HU-12 / RF-LAN-09: filtros combinados, paginação e totais por efeito (RN-LAN-01); marca de fatura fechada. */
 export class ListarLancamentos<Cx> extends CasoDeUsoFinanceiro<
   EntradaListarLancamentos,
   SaidaListarLancamentos,
@@ -59,6 +59,8 @@ export class ListarLancamentos<Cx> extends CasoDeUsoFinanceiro<
       const n = normalizarEstabelecimento(texto);
       if (n !== '') f.texto = n;
     }
-    return ok(await this.deps.repos(cx, usuarioId).lancamentos.listar(f, { pagina, tamanho }));
+    const lista = await this.deps.repos(cx, usuarioId).lancamentos.listar(f, { pagina, tamanho });
+    // RN-LAN-09: uma consulta para os ids da página (sem N+1).
+    return ok({ ...lista, itens: await detalharVarios(this.deps, cx, usuarioId, lista.itens) });
   }
 }

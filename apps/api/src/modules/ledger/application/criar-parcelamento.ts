@@ -43,7 +43,13 @@ export class CriarParcelamento<Cx> extends CasoDeUsoFinanceiro<
         if (reserva.lancamentoId === null) return falha(naoEncontrado());
         const parcela = await repos.lancamentos.buscar(reserva.lancamentoId);
         if (!parcela || parcela.parcelamentoId === null) return falha(naoEncontrado());
-        const anterior = await detalharParcelamento(repos, parcela.parcelamentoId, await atualDe());
+        const anterior = await detalharParcelamento(
+          this.deps,
+          cx,
+          usuarioId,
+          parcela.parcelamentoId,
+          await atualDe(),
+        );
         return anterior ? ok({ detalhe: anterior, repetido: true }) : falha(naoEncontrado());
       }
     }
@@ -58,7 +64,7 @@ export class CriarParcelamento<Cx> extends CasoDeUsoFinanceiro<
     }
     if (chave !== null && primeira !== null) await repos.idempotencia.vincular(chave, primeira);
     const atual = Competencia.daData(plano.valor.hoje);
-    const detalhe = await detalharParcelamento(repos, id, atual);
+    const detalhe = await detalharParcelamento(this.deps, cx, usuarioId, id, atual);
     return detalhe ? ok({ detalhe, repetido: false }) : falha(naoEncontrado());
   }
 }

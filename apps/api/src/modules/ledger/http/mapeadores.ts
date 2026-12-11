@@ -13,16 +13,16 @@ import type {
 import { ErroDeNegocio } from '../../../shared-kernel';
 import type { PadroesLancamento } from '../application/consultar-padroes';
 import type { DetalheParcelamento } from '../application/consultar-parcelamento';
+import type { LancamentoDetalhado } from '../application/deps';
 import type { ParcelasPorCompetencia } from '../application/parcelas-a-vencer';
 import type { SaidaPrevia } from '../application/previa-geracao-fixos';
 import type { PlanoParcelamento } from '../application/previa-parcelamento';
-import type { LancamentoVisao } from '../domain/lancamento';
 import type { ParcelamentoVisao } from '../domain/parcelamento';
 import { type RecorrenciaVisao, situacao } from '../domain/recorrencia';
 import type { SugestaoEstabelecimento } from '../domain/repositorios';
 
-/** `emFaturaFechada` vem do gateway; onde não foi consultado (listagem, alerta), `false`. */
-export const paraLancamentoDto = (l: LancamentoVisao & { emFaturaFechada?: boolean }): LancamentoDto => ({
+/** `emFaturaFechada` vem sempre do gateway de fatura fechada (RN-LAN-09). */
+export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
   id: l.id,
   tipo: l.tipo,
   data: l.data,
@@ -44,7 +44,7 @@ export const paraLancamentoDto = (l: LancamentoVisao & { emFaturaFechada?: boole
   pagoComReserva: l.pagoComReserva,
   aConfirmar: l.aConfirmar,
   conferido: l.conferido,
-  emFaturaFechada: l.emFaturaFechada ?? false,
+  emFaturaFechada: l.emFaturaFechada,
   recorrenciaId: l.recorrenciaId,
   parcela:
     l.parcelamentoId !== null && l.parcelaNumero !== null && l.parcelaTotal !== null
@@ -73,7 +73,7 @@ export function erroParaHttp(erro: ErroDeNegocio): ErroDeNegocio {
   if (!Array.isArray(duplicados)) return erro;
   return new ErroDeNegocio(erro.tipo, erro.code, erro.mensagem, {
     ...erro.detalhes,
-    duplicados: (duplicados as LancamentoVisao[]).map(paraLancamentoDto),
+    duplicados: (duplicados as LancamentoDetalhado[]).map(paraLancamentoDto),
   });
 }
 

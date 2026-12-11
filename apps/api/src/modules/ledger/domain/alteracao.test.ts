@@ -1,7 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import { Competencia } from '../../../shared-kernel';
-import { aplicarAlteracao, mudaValorDataOuMeio } from './alteracao';
-import type { EntradaAlteracao, EntradaLancamento, Lancamento, MeioParaCompetencia } from './lancamento';
+import { aplicarAlteracao, mudaValorDataMeioOuCompetencia } from './alteracao';
+import type {
+  DadosLancamento,
+  EntradaAlteracao,
+  EntradaLancamento,
+  Lancamento,
+  MeioParaCompetencia,
+} from './lancamento';
 
 const hoje = '2026-12-07';
 const credito: MeioParaCompetencia = { tipo: 'CREDITO', diaFechamento: 10 };
@@ -133,13 +139,29 @@ describe('competência omitida, nula ou informada no PUT (RN-LAN-04/05)', () => 
   });
 });
 
-describe('mudaValorDataOuMeio (RN-LAN-08/09)', () => {
-  test('categoria ou estabelecimento não contam; valor, data e meio sim', () => {
-    const soCategoria: EntradaLancamento = { ...entrada, categoriaId: 9, estabelecimento: 'X' };
-    expect(mudaValorDataOuMeio(atual, soCategoria)).toBe(false);
-    expect(mudaValorDataOuMeio(atual, { ...entrada, valor: 1 })).toBe(true);
-    expect(mudaValorDataOuMeio(atual, { ...entrada, data: '2026-12-13' })).toBe(true);
-    expect(mudaValorDataOuMeio(atual, { ...entrada, meioPagamentoId: 2 })).toBe(true);
+describe('mudaValorDataMeioOuCompetencia (RN-LAN-08/09)', () => {
+  test('RN-LAN-08/09: valor, data, meio e competência contam; estabelecimento e categoria não', () => {
+    const { id: _id, criadoEm: _c, ...dados } = atual;
+    const muda = (extra: Partial<DadosLancamento>) =>
+      mudaValorDataMeioOuCompetencia(atual, { ...dados, ...extra });
+    expect(muda({ categoriaId: 9, estabelecimento: 'X', estabelecimentoNormalizado: 'x' })).toBe(false);
+    expect(muda({ valor: 1 })).toBe(true);
+    expect(muda({ data: '2026-12-13' })).toBe(true);
+    expect(muda({ meioPagamentoId: 2 })).toBe(true);
+    expect(muda({ competencia: Competencia.de(2027, 2) })).toBe(true);
+    expect(muda({ competencia: Competencia.de(2027, 1) })).toBe(false);
+  });
+  test('aplicarAlteracao informa a mudança e exige confirmação de conferido também para a competência', () => {
+    expect(alterar(atual, { categoriaId: 3 }).ok && alterar(atual, { categoriaId: 3 })).toMatchObject({
+      valor: { mudouValorDataMeioOuCompetencia: false },
+    });
+    const r = alterar(atual, { competencia: '2027-04' });
+    expect(r.ok && r.valor.mudouValorDataMeioOuCompetencia).toBe(true);
+    const conferido: Lancamento = { ...atual, conferido: true, conferidoEm: new Date() };
+    const sem = alterar(conferido, { competencia: '2027-04' });
+    expect(!sem.ok && sem.erro.code).toBe('CONFIRMACAO_CONFERIDO_NECESSARIA');
+    const com = alterar(conferido, { competencia: '2027-04' }, credito, true);
+    expect(com.ok && com.valor.dados.conferido).toBe(false);
   });
 });
 

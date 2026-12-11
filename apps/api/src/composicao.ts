@@ -3,25 +3,28 @@ import type { Conexao } from './infra/oracle/conexao';
 import { criarModuloBudget } from './modules/budget/composicao';
 import { criarModuloIdentity, type DepsModuloIdentity } from './modules/identity/composicao';
 import { criarModuloImporting } from './modules/importing/composicao';
+import type { FaturaFechadaGateway } from './modules/ledger/application/fatura-gateways';
 import { criarModuloLedger } from './modules/ledger/composicao';
-import type { FaturaFechadaGateway } from './modules/ledger/domain/portas';
 import { criarModuloRegistry } from './modules/registry/composicao';
-import { criarModuloStatement } from './modules/statement/composicao';
+import { criarGatewaysFatura, criarModuloStatement } from './modules/statement/composicao';
 
 export type DepsModulos = Omit<DepsModuloIdentity, 'onboarding'> & {
+  /** Substitui o gateway real de fatura fechada (testes). */
   faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
 };
 
-/** Raiz de composição: liga os módulos entre si (identity recebe o onboarding do registry; ledger, budget e importing, a consulta de cadastros; importing, o gravador do ledger; statement, o gateway de lançamentos do ledger). */
+/** Raiz de composição: liga os módulos entre si (identity recebe o onboarding do registry; ledger, budget e importing, a consulta de cadastros; importing, o gravador do ledger; statement, o gateway de lançamentos do ledger; ledger, os gateways de fatura do statement). */
 export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void } {
   const registry = criarModuloRegistry({ pool: d.pool });
   const { faturaFechada, ...depsIdentity } = d;
   const identity = criarModuloIdentity({ ...depsIdentity, onboarding: registry.onboarding });
+  const gatewaysFatura = criarGatewaysFatura();
   const ledger = criarModuloLedger({
     pool: d.pool,
     relogio: d.relogio,
     consultaCadastros: registry.consultaCadastros,
-    ...(faturaFechada ? { faturaFechada } : {}),
+    faturaFechada: faturaFechada ?? gatewaysFatura.faturaFechada,
+    vinculoFatura: gatewaysFatura.vinculoFatura,
   });
   const budget = criarModuloBudget({
     pool: d.pool,

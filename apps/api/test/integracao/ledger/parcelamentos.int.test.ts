@@ -12,7 +12,10 @@ import { AtualizarParcelamento } from '../../../src/modules/ledger/application/a
 import { CancelarParcelamento } from '../../../src/modules/ledger/application/cancelar-parcelamento';
 import { CriarParcelamento } from '../../../src/modules/ledger/application/criar-parcelamento';
 import type { DepsLedger } from '../../../src/modules/ledger/application/deps';
-import { FaturaFechadaSempreAberta } from '../../../src/modules/ledger/domain/portas';
+import {
+  FaturaFechadaSempreAberta,
+  SemVinculoFatura,
+} from '../../../src/modules/ledger/application/fatura-gateways';
 import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
@@ -63,6 +66,7 @@ function depsCom(
     },
     cadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
     faturaFechada: () => new FaturaFechadaSempreAberta(),
+    vinculoFatura: () => new SemVinculoFatura(),
     relogio: l.relogio,
     sha256: sha256Hex,
   };
@@ -176,15 +180,23 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
 
   test('fatura fechada: PUT e cancelar não tocam parcela em fatura fechada (RN-LAN-09)', async () => {
     const l = await montarLedger({
-      faturaFechada: (cx, usuarioId) => ({
-        emFaturaFechada: async (id: number) => {
+      faturaFechada: (cx, usuarioId) => {
+        const ehTerceira = async (id: number) => {
           const r = await cx.execute<{ N: number }>(
             `SELECT COUNT(*) AS n FROM lancamento WHERE id = :id AND usuario_id = :u AND parcela_numero = 3`,
             { id, u: usuarioId },
           );
           return (r.rows?.[0]?.N ?? 0) > 0;
-        },
-      }),
+        };
+        return {
+          emFaturaFechada: ehTerceira,
+          emFaturaFechadaVarios: async (ids: number[]) => {
+            const fechados = new Set<number>();
+            for (const id of ids) if (await ehTerceira(id)) fechados.add(id);
+            return fechados;
+          },
+        };
+      },
     });
     l.relogio.definir('2026-08-15T15:00:00Z');
     const d = await criar(l);
@@ -264,6 +276,7 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
       },
       cadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
       faturaFechada: () => new FaturaFechadaSempreAberta(),
+      vinculoFatura: () => new SemVinculoFatura(),
       relogio: l.relogio,
       sha256: sha256Hex,
     };

@@ -3,9 +3,9 @@ import type { z } from 'zod';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
-import { aplicarAlteracao, mudaValorDataOuMeio } from '../domain/alteracao';
+import { aplicarAlteracao } from '../domain/alteracao';
 import { faturaFechada, possivelDuplicidade } from '../domain/erros';
-import { type DepsLedger, detalhar, type LancamentoDetalhado } from './deps';
+import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
 import { resolverReferencias } from './referencias';
 
 export type EntradaAtualizarLancamento = {
@@ -13,7 +13,7 @@ export type EntradaAtualizarLancamento = {
   dados: z.output<typeof lancamentoAtualizacaoSchema>;
 };
 
-/** HU-11 #1/#2/#3: RN-LAN-05, RN-LAN-07, RN-LAN-08, RN-LAN-09, RN-CAD-05. */
+/** HU-11 #1/#2/#3, HU-22 #1: RN-LAN-05, RN-LAN-07, RN-LAN-08, RN-LAN-09, RN-CAD-05. */
 export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
   EntradaAtualizarLancamento,
   LancamentoDetalhado,
@@ -37,14 +37,6 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     if (!atual) return falha(naoEncontrado());
 
     const { confirmarDuplicidade, confirmarConferido, ...entrada } = dados;
-    // RN-LAN-09 antes das referências e da confirmação de conferido (RN-LAN-08): confirmar não reabre a fatura.
-    if (
-      mudaValorDataOuMeio(atual, entrada) &&
-      (await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id))
-    ) {
-      return falha(faturaFechada());
-    }
-
     const refs = await resolverReferencias(cadastros, dados, {
       exigirAtivos: {
         meio: dados.meioPagamentoId !== atual.meioPagamentoId,
@@ -55,9 +47,17 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     if (!refs.ok) return refs;
 
     const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
-    const alteracao = aplicarAlteracao(atual, entrada, { hoje, meio: refs.valor.meio, confirmarConferido });
+    // RN-LAN-09 vence a confirmação de conferido (RN-LAN-08): confirmar não reabre a fatura. Com a
+    // fatura fechada a confirmação é dispensada só para saber se algo travado mudou.
+    const fechada = await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id);
+    const alteracao = aplicarAlteracao(atual, entrada, {
+      hoje,
+      meio: refs.valor.meio,
+      confirmarConferido: confirmarConferido || fechada,
+    });
     if (!alteracao.ok) return alteracao;
-    const { dados: novos, mudouChaveDuplicidade } = alteracao.valor;
+    const { dados: novos, mudouChaveDuplicidade, mudouValorDataMeioOuCompetencia } = alteracao.valor;
+    if (fechada && mudouValorDataMeioOuCompetencia) return falha(faturaFechada());
 
     if (mudouChaveDuplicidade && !confirmarDuplicidade) {
       const duplicados = await repos.lancamentos.buscarDuplicados({
@@ -66,11 +66,15 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
         estabelecimentoNormalizado: novos.estabelecimentoNormalizado,
         excetoId: id,
       });
-      if (duplicados.length > 0) return falha(possivelDuplicidade(duplicados));
+      if (duplicados.length > 0) {
+        return falha(possivelDuplicidade(await detalharVarios(this.deps, cx, usuarioId, duplicados)));
+      }
     }
 
     const gravado = await repos.lancamentos.atualizar(id, novos);
     if (!gravado.ok) return gravado;
+    // RN-LAN-08: o item da fatura em conferência volta a SO_NA_FATURA, na mesma transação.
+    if (mudouValorDataMeioOuCompetencia) await this.deps.vinculoFatura(cx, usuarioId).desvincular([id]);
     const salvo = await repos.lancamentos.buscar(id);
     if (!salvo) return falha(naoEncontrado());
     return ok(await detalhar(this.deps, cx, usuarioId, salvo));

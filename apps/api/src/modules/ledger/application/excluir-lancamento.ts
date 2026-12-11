@@ -25,6 +25,8 @@ export class ExcluirLancamento<Cx> extends CasoDeUsoFinanceiro<EntradaExcluirLan
     if (!atual) return falha(naoEncontrado());
     if (await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id)) return falha(faturaFechada());
     if (atual.conferido && !confirmarConferido) return falha(confirmacaoConferidoNecessaria());
+    // RN-LAN-08: sem isto o FK (ON DELETE SET NULL) deixaria o item CONFERIDO sem lançamento.
+    await this.deps.vinculoFatura(cx, usuarioId).desvincular([id]);
     await repos.lancamentos.excluir(id);
     return ok(undefined);
   }

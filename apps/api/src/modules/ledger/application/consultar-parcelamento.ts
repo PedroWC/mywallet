@@ -1,21 +1,24 @@
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { Competencia, dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
-import type { LancamentoVisao } from '../domain/lancamento';
 import type { ParcelamentoVisao } from '../domain/parcelamento';
-import type { RepositoriosLedger } from '../domain/repositorios';
-import type { DepsLedger } from './deps';
+import { type DepsLedger, detalharVarios, type LancamentoDetalhado } from './deps';
 
-export type DetalheParcelamento = { parcelamento: ParcelamentoVisao; parcelas: LancamentoVisao[] };
+export type DetalheParcelamento = { parcelamento: ParcelamentoVisao; parcelas: LancamentoDetalhado[] };
 
-export async function detalharParcelamento(
-  repos: RepositoriosLedger,
+/** Parcelas com a marca de fatura fechada (RN-LAN-09) numa consulta só. */
+export async function detalharParcelamento<Cx>(
+  deps: DepsLedger<Cx>,
+  cx: Cx,
+  usuarioId: number,
   id: number,
   atual: Competencia,
 ): Promise<DetalheParcelamento | null> {
+  const repos = deps.repos(cx, usuarioId);
   const parcelamento = await repos.parcelamentos.buscar(id, atual);
   if (!parcelamento) return null;
-  return { parcelamento, parcelas: await repos.lancamentos.daParcelamento(id) };
+  const parcelas = await repos.lancamentos.daParcelamento(id);
+  return { parcelamento, parcelas: await detalharVarios(deps, cx, usuarioId, parcelas) };
 }
 
 /** Competência de hoje no fuso do usuário. */
@@ -39,7 +42,7 @@ export class ConsultarParcelamento<Cx> extends CasoDeUsoFinanceiro<{ id: number 
     cx: Cx,
   ): Promise<Result<DetalheParcelamento>> {
     const atual = await competenciaAtual(this.deps, cx, usuarioId);
-    const d = await detalharParcelamento(this.deps.repos(cx, usuarioId), id, atual);
+    const d = await detalharParcelamento(this.deps, cx, usuarioId, id, atual);
     return d ? ok(d) : falha(naoEncontrado());
   }
 }

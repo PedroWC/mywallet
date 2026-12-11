@@ -11,7 +11,7 @@ import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usu
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
 import { UsuarioRepositorioOracle } from '../../src/modules/identity/infra/usuario-repositorio-oracle';
-import type { FaturaFechadaGateway } from '../../src/modules/ledger/domain/portas';
+import type { FaturaFechadaGateway } from '../../src/modules/ledger/application/fatura-gateways';
 import { ok, type Relogio, relogioDoSistema } from '../../src/shared-kernel';
 import { MailFalso, SEGREDO_JWT_TESTE } from './identity';
 import { obterOracleDeTeste } from './oracle';

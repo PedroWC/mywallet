@@ -27,13 +27,14 @@ export class CancelarParcelamento<Cx> extends CasoDeUsoFinanceiro<{ id: number }
 
     const hoje = await competenciaAtual(this.deps, cx, usuarioId);
     const gateway = this.deps.faturaFechada(cx, usuarioId);
-    const remover: number[] = [];
-    for (const p of parcelasAfetadas(await repos.lancamentos.daParcelamento(id), hoje)) {
-      if (!(await gateway.emFaturaFechada(p.id))) remover.push(p.id);
-    }
+    const afetadas = parcelasAfetadas(await repos.lancamentos.daParcelamento(id), hoje);
+    const fechadas = await gateway.emFaturaFechadaVarios(afetadas.map((p) => p.id));
+    const remover = afetadas.filter((p) => !fechadas.has(p.id)).map((p) => p.id);
+    // RN-LAN-08: os itens ligados às parcelas removidas voltam a SO_NA_FATURA (não ficam órfãos).
+    if (remover.length > 0) await this.deps.vinculoFatura(cx, usuarioId).desvincular(remover);
     await repos.lancamentos.excluirVarios(remover);
     await repos.parcelamentos.marcarCancelado(id);
-    const d = await detalharParcelamento(repos, id, hoje);
+    const d = await detalharParcelamento(this.deps, cx, usuarioId, id, hoje);
     return d ? ok(d) : falha(naoEncontrado());
   }
 }

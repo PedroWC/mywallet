@@ -161,6 +161,7 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
         },
       },
       { metodo: 'PUT', caminho: `/lancamentos/${id}/categoria`, corpo: { categoriaId: ctx.categoria } },
+      { metodo: 'PUT', caminho: `/lancamentos/${id}/competencia`, corpo: { competencia: '2027-01' } },
       { metodo: 'DELETE', caminho: `/lancamentos/${id}` },
     ],
   },
@@ -254,12 +255,14 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
     },
     ler: (id) => ({ metodo: 'GET', caminho: `/faturas/${id}` }),
     // O laço genérico só prova a rota da fatura (o item `1` não existe): o isolamento das rotas de
-    // item com fatura e item reais está no teste dedicado de `financeiro.int.test.ts`. Cresce na Task 9.
+    // item com fatura e item reais está no teste dedicado de `financeiro.int.test.ts`.
     rotas: (id) => [
       { metodo: 'GET', caminho: `/faturas/${id}` },
       { metodo: 'GET', caminho: `/faturas/${id}/itens/1/candidatos` },
       { metodo: 'PATCH', caminho: `/faturas/${id}/itens/1`, corpo: { acao: 'IGNORAR' } },
       { metodo: 'POST', caminho: `/faturas/${id}/reprocessar` },
+      { metodo: 'POST', caminho: `/faturas/${id}/fechar`, corpo: { nota: 'x' } },
+      { metodo: 'POST', caminho: `/faturas/${id}/reabrir` },
     ],
   },
 ];

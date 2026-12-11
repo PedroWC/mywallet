@@ -52,17 +52,22 @@ export class AtualizarParcelamento<Cx> extends CasoDeUsoFinanceiro<
 
     const hoje = await competenciaAtual(this.deps, cx, usuarioId);
     const gateway = this.deps.faturaFechada(cx, usuarioId);
-    const parcelas = await repos.lancamentos.daParcelamento(id);
-    for (const p of parcelasAfetadas(parcelas, hoje)) {
-      if (await gateway.emFaturaFechada(p.id)) continue;
+    const afetadas = parcelasAfetadas(await repos.lancamentos.daParcelamento(id), hoje);
+    const fechadas = await gateway.emFaturaFechadaVarios(afetadas.map((p) => p.id));
+    const valorMudou: number[] = [];
+    for (const p of afetadas) {
+      if (fechadas.has(p.id)) continue;
       await repos.lancamentos.atualizarParcela(p.id, {
         valor: dados.valorParcela,
         responsavelId: dados.responsavelId,
         categoriaId: dados.categoriaId,
       });
+      if (p.valor !== dados.valorParcela) valorMudou.push(p.id);
     }
+    // RN-LAN-08: parcela com valor novo deixa de casar com o item da fatura em conferência.
+    if (valorMudou.length > 0) await this.deps.vinculoFatura(cx, usuarioId).desvincular(valorMudou);
     await repos.parcelamentos.atualizar(id, dados);
-    const d = await detalharParcelamento(repos, id, hoje);
+    const d = await detalharParcelamento(this.deps, cx, usuarioId, id, hoje);
     return d ? ok(d) : falha(naoEncontrado());
   }
 }

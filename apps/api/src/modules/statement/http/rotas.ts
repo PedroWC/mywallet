@@ -1,4 +1,9 @@
-import { acaoItemSchema, camposImportacaoFaturaSchema, TAMANHO_MAXIMO_PDF } from '@extrato/shared';
+import {
+  acaoItemSchema,
+  camposImportacaoFaturaSchema,
+  fecharFaturaSchema,
+  TAMANHO_MAXIMO_PDF,
+} from '@extrato/shared';
 import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -12,6 +17,7 @@ import {
   contextoDaRequisicao,
   responderResultado,
 } from '../../identity/http/contexto-http';
+import type { EntradaFecharFatura } from '../application/fechar-fatura';
 import type { EntradaImportarFatura } from '../application/importar-fatura';
 import type { CandidatoItem } from '../application/listar-candidatos';
 import type { FaturaResumo } from '../application/listar-faturas';
@@ -30,6 +36,8 @@ export type DepsRotasStatement = {
   candidatos: Caso<{ faturaId: number; itemId: number }, CandidatoItem[]>;
   resolver: Caso<EntradaResolverItem, ConferenciaVisao>;
   reprocessar: Caso<{ faturaId: number }, ConferenciaVisao>;
+  fechar: Caso<EntradaFecharFatura, ConferenciaVisao>;
+  reabrir: Caso<{ faturaId: number }, ConferenciaVisao>;
 };
 
 const entradaInvalida = () => new ErroDeNegocio('VALIDACAO', 'ENTRADA_INVALIDA', 'Dados inválidos.');
@@ -90,7 +98,7 @@ async function lerUpload(c: ContextoHttp): Promise<Result<EntradaImportarFatura>
   });
 }
 
-/** HU-18/19, UC-10: importar o PDF da fatura, listar as faturas e abrir a conferência. */
+/** HU-18/19/22, UC-10/12: importar o PDF da fatura, listar as faturas e abrir a conferência. */
 export function rotasStatement(v1: RotasV1, d: DepsRotasStatement): void {
   const { autenticado } = d;
 
@@ -152,6 +160,31 @@ export function rotasStatement(v1: RotasV1, d: DepsRotasStatement): void {
     const r = await d.reprocessar.rodar({ faturaId: c.req.valid('param').id }, contextoDaRequisicao(c));
     return responderResultado(c, r, (v) => {
       logarConferencia(c, v, 'fatura reprocessada');
+      return c.json(paraConferenciaDto(v));
+    });
+  });
+
+  v1.post(
+    '/faturas/:id/fechar',
+    autenticado,
+    idValido,
+    zValidator('json', fecharFaturaSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.fechar.rodar(
+        { faturaId: c.req.valid('param').id, nota: c.req.valid('json').nota },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, (v) => {
+        logarConferencia(c, v, 'fatura fechada');
+        return c.json(paraConferenciaDto(v));
+      });
+    },
+  );
+
+  v1.post('/faturas/:id/reabrir', autenticado, idValido, async (c) => {
+    const r = await d.reabrir.rodar({ faturaId: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (v) => {
+      logarConferencia(c, v, 'fatura reaberta');
       return c.json(paraConferenciaDto(v));
     });
   });

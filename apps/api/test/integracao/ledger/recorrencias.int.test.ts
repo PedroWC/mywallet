@@ -3,8 +3,11 @@ import type { LancamentoDto, PreviaGeracaoDto, RecorrenciaDto, ResultadoGeracaoD
 import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
 import { sha256Hex } from '../../../src/infra/sha256';
 import type { DepsLedger } from '../../../src/modules/ledger/application/deps';
+import {
+  FaturaFechadaSempreAberta,
+  SemVinculoFatura,
+} from '../../../src/modules/ledger/application/fatura-gateways';
 import { GerarFixos } from '../../../src/modules/ledger/application/gerar-fixos';
-import { FaturaFechadaSempreAberta } from '../../../src/modules/ledger/domain/portas';
 import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
@@ -258,6 +261,7 @@ describe('HTTP de fixos (HU-13, HU-14)', () => {
       },
       cadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
       faturaFechada: () => new FaturaFechadaSempreAberta(),
+      vinculoFatura: () => new SemVinculoFatura(),
       relogio: l.relogio,
       sha256: sha256Hex,
     };

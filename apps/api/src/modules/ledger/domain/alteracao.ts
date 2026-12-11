@@ -7,26 +7,26 @@ import {
   type Result,
 } from '../../../shared-kernel';
 import { confirmacaoConferidoNecessaria } from './erros';
-import type {
-  DadosLancamento,
-  EntradaAlteracao,
-  EntradaLancamento,
-  Lancamento,
-  MeioParaCompetencia,
-} from './lancamento';
+import type { DadosLancamento, EntradaAlteracao, Lancamento, MeioParaCompetencia } from './lancamento';
 import { resolverCompetencia, validarEntrada } from './lancamento-factory';
 
 export interface ResultadoAlteracao {
   dados: DadosLancamento;
   mudouChaveDuplicidade: boolean;
+  /** RN-LAN-08/09: a alteração desfaz o vínculo com a fatura e é bloqueada pela fatura fechada. */
+  mudouValorDataMeioOuCompetencia: boolean;
 }
 
-/** RN-LAN-08/09: mudanças que desfazem a conferência e que a fatura fechada bloqueia. */
-export function mudaValorDataOuMeio(
-  atual: Pick<Lancamento, 'valor' | 'data' | 'meioPagamentoId'>,
-  e: Pick<EntradaLancamento, 'valor' | 'data' | 'meioPagamentoId'>,
-): boolean {
-  return e.valor !== atual.valor || e.data !== atual.data || e.meioPagamentoId !== atual.meioPagamentoId;
+type CamposDoVinculo = Pick<DadosLancamento, 'valor' | 'data' | 'meioPagamentoId' | 'competencia'>;
+
+/** RN-LAN-08/09: mudanças que desfazem a conferência (e o vínculo) e que a fatura fechada bloqueia. */
+export function mudaValorDataMeioOuCompetencia(atual: CamposDoVinculo, novos: CamposDoVinculo): boolean {
+  return (
+    novos.valor !== atual.valor ||
+    novos.data !== atual.data ||
+    novos.meioPagamentoId !== atual.meioPagamentoId ||
+    !novos.competencia.equals(atual.competencia)
+  );
 }
 
 /** RN-LAN-04/05: competência omitida preserva a manual e, sem mudar data nem meio, a gravada. */
@@ -56,11 +56,11 @@ export function aplicarAlteracao(
   if (!comp.ok) return falha(comp.erro);
 
   const valorMudou = e.valor !== atual.valor;
-  const mudouValorDataOuMeio = mudaValorDataOuMeio(atual, e);
-  if (atual.conferido && mudouValorDataOuMeio && !c.confirmarConferido) {
+  const mudou = mudaValorDataMeioOuCompetencia(atual, { ...e, competencia: comp.valor.competencia });
+  if (atual.conferido && mudou && !c.confirmarConferido) {
     return falha(confirmacaoConferidoNecessaria());
   }
-  const desfazConferencia = atual.conferido && mudouValorDataOuMeio;
+  const desfazConferencia = atual.conferido && mudou;
   const normalizado = normalizarEstabelecimento(e.estabelecimento);
 
   return ok({
@@ -88,5 +88,6 @@ export function aplicarAlteracao(
       chaveImportacao: atual.chaveImportacao,
     },
     mudouChaveDuplicidade: valorMudou || dataMudou || normalizado !== atual.estabelecimentoNormalizado,
+    mudouValorDataMeioOuCompetencia: mudou,
   });
 }

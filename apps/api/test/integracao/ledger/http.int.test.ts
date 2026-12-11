@@ -64,7 +64,10 @@ describe('HTTP de lançamentos: sugestões, padrões e fatura fechada', () => {
 
   test('HU-11 #3 / RN-LAN-09: fatura fechada bloqueia mudar data e excluir, mas aceita categoria', async () => {
     const { pedir, contaPropria, titular, mercado } = await montarLedger({
-      faturaFechada: () => ({ emFaturaFechada: async () => true }),
+      faturaFechada: () => ({
+        emFaturaFechada: async () => true,
+        emFaturaFechadaVarios: async (ids: number[]) => new Set(ids),
+      }),
     });
     const l = await corpo<LancamentoDto>(
       await pedir('POST', '/lancamentos', {

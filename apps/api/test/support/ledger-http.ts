@@ -1,7 +1,7 @@
 import type { Logger } from 'pino';
 import type { Conexao } from '../../src/infra/oracle/conexao';
 import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
-import type { FaturaFechadaGateway } from '../../src/modules/ledger/domain/portas';
+import type { FaturaFechadaGateway } from '../../src/modules/ledger/application/fatura-gateways';
 import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
 import { ok } from '../../src/shared-kernel';
 import { consultar, obterOracleDeTeste } from './oracle';

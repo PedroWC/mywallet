@@ -473,4 +473,41 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     );
     expect(l.conferido).toBe(false);
   });
+
+  test('fechar e reabrir (HU-22): fatura real de A, aberta e fechada, responde 404 indistinguível para B e ADMIN C', async () => {
+    const { app, a, b, adminC } = await montar();
+    const recurso = RECURSOS_FINANCEIROS.find(
+      (r) => r.nome === 'fatura',
+    ) as (typeof RECURSOS_FINANCEIROS)[number];
+    const faturaA = await recurso.criar(app, a.token);
+    const ler = async () =>
+      json<{ fatura: { status: string } }>(await pedirComo(app, a.token, recurso.ler(faturaA)));
+    const rotas = (id: number): RequisicaoDeTeste[] => [
+      { metodo: 'POST', caminho: `/faturas/${id}/fechar`, corpo: { nota: 'Intruso' } },
+      { metodo: 'POST', caminho: `/faturas/${id}/reabrir` },
+    ];
+    for (const intruso of [b, adminC])
+      await esperarNaoEncontradoIndistinguivel(app, intruso.token, rotas, faturaA);
+    expect((await ler()).fatura.status).toBe('EM_CONFERENCIA');
+
+    // A ignora o único item e fecha (controle positivo); os intrusos não reabrem.
+    const { itens } = await json<{ itens: { id: number }[] }>(
+      await pedirComo(app, a.token, recurso.ler(faturaA)),
+    );
+    const ignorar = await pedirComo(app, a.token, {
+      metodo: 'PATCH',
+      caminho: `/faturas/${faturaA}/itens/${(itens[0] as { id: number }).id}`,
+      corpo: { acao: 'IGNORAR', nota: 'teste' },
+    });
+    expect(ignorar.status).toBe(200);
+    const fechar = await pedirComo(app, a.token, {
+      metodo: 'POST',
+      caminho: `/faturas/${faturaA}/fechar`,
+      corpo: { nota: 'Diferença conhecida' },
+    });
+    expect(fechar.status).toBe(200);
+    for (const intruso of [b, adminC])
+      await esperarNaoEncontradoIndistinguivel(app, intruso.token, rotas, faturaA);
+    expect((await ler()).fatura.status).toBe('FECHADA');
+  });
 });

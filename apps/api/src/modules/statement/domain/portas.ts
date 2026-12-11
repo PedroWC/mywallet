@@ -44,7 +44,7 @@ export interface RepositorioFaturas {
   itens(faturaId: number): Promise<FaturaItem[]>;
   /** Zera `lancamento_id` de todos os itens do lote antes de gravar (por `uq_fi_lancamento`). */
   atualizarItens(m: AtualizacaoItem[]): Promise<void>;
-  /** `fechada_em = SYSTIMESTAMP` ao fechar, `NULL` ao reabrir; `nota_fechamento` só ao fechar. */
+  /** `fechada_em` = relógio da aplicação ao fechar, `NULL` ao reabrir; `nota_fechamento` só ao fechar. */
   definirStatus(id: number, s: { status: StatusFatura; nota: string | null }): Promise<void>;
   /** RN-FAT-04: dentre `ids`, os lançamentos já vinculados a item de OUTRA fatura do usuário. */
   vinculadosEmOutrasFaturas(faturaId: number, ids: number[]): Promise<number[]>;

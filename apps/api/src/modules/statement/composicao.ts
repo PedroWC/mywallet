@@ -5,19 +5,23 @@ import type { Pool } from '../../infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
 import { sha256Hex } from '../../infra/sha256';
 import type { Relogio } from '../../shared-kernel';
+import type { FaturaFechadaGateway, VinculoFaturaGateway } from '../ledger/application/fatura-gateways';
 import type { LancamentoGateway } from '../ledger/application/lancamento-gateway';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import { ConsultarConferencia } from './application/consultar-conferencia';
 import type { DepsStatement } from './application/deps';
+import { FecharFatura } from './application/fechar-fatura';
 import { ImportarFatura } from './application/importar-fatura';
 import { ListarCandidatos } from './application/listar-candidatos';
 import { ListarFaturas } from './application/listar-faturas';
+import { ReabrirFatura } from './application/reabrir-fatura';
 import { ReprocessarFatura } from './application/reprocessar-fatura';
 import { ResolverItem } from './application/resolver-item';
 import { type ExtratorTextoPdf, ParserGenerico, ParserRegistry } from './domain';
 import { rotasStatement } from './http/rotas';
 import { ExtratorUnpdf } from './infra/extrator-unpdf';
 import { FaturaRepositorioOracle } from './infra/fatura-repositorio-oracle';
+import { FaturaFechadaOracle, VinculoFaturaOracle } from './infra/gateways-fatura-oracle';
 
 export type ModuloStatement = { montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void };
 
@@ -28,6 +32,20 @@ type DepsExternas = {
   /** Substituível em teste. */
   extrator?: ExtratorTextoPdf;
 };
+
+/**
+ * Implementações das portas do `ledger` que leem `fatura`/`fatura_item` (RN-LAN-08/09). Não dependem
+ * do módulo `ledger`: a raiz as cria antes dele e as injeta.
+ */
+export function criarGatewaysFatura(): {
+  faturaFechada: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
+  vinculoFatura: (cx: Conexao, usuarioId: number) => VinculoFaturaGateway;
+} {
+  return {
+    faturaFechada: (cx, usuarioId) => new FaturaFechadaOracle(cx, usuarioId),
+    vinculoFatura: (cx, usuarioId) => new VinculoFaturaOracle(cx, usuarioId),
+  };
+}
 
 export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
   return {
@@ -55,6 +73,8 @@ export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloSt
         candidatos: new ListarCandidatos(uow, deps),
         resolver: new ResolverItem(uow, deps),
         reprocessar: new ReprocessarFatura(uow, deps),
+        fechar: new FecharFatura(uow, deps),
+        reabrir: new ReabrirFatura(uow, deps),
       });
     },
   };

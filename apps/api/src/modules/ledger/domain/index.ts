@@ -7,6 +7,5 @@ export * from './idempotencia';
 export * from './lancamento';
 export * from './lancamento-factory';
 export * from './parcelamento';
-export * from './portas';
 export * from './recorrencia';
 export * from './repositorios';

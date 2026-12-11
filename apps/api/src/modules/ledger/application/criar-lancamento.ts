@@ -6,7 +6,7 @@ import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shar
 import { chaveIdempotenciaInvalida, idempotenciaConflito, possivelDuplicidade } from '../domain/erros';
 import { FORMATO_CHAVE_IDEMPOTENCIA, serializarCanonico } from '../domain/idempotencia';
 import { LancamentoFactory } from '../domain/lancamento-factory';
-import { type DepsLedger, detalhar, type LancamentoDetalhado } from './deps';
+import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
 import { resolverReferencias } from './referencias';
 
 export type EntradaCriarLancamento = {
@@ -72,7 +72,9 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
         valor: novo.valor.valor,
         estabelecimentoNormalizado: novo.valor.estabelecimentoNormalizado,
       });
-      if (duplicados.length > 0) return falha(possivelDuplicidade(duplicados));
+      if (duplicados.length > 0) {
+        return falha(possivelDuplicidade(await detalharVarios(this.deps, cx, usuarioId, duplicados)));
+      }
     }
 
     const id = await repos.lancamentos.inserir(novo.valor);

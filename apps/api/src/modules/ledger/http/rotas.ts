@@ -1,5 +1,6 @@
 import {
   classificarLancamentoSchema,
+  competenciaAlvoSchema,
   excluirLancamentoQuerySchema,
   filtroLancamentosSchema,
   lancamentoAtualizacaoSchema,
@@ -20,6 +21,7 @@ import type { EntradaCriarLancamento, SaidaCriarLancamento } from '../applicatio
 import type { LancamentoDetalhado } from '../application/deps';
 import type { EntradaExcluirLancamento } from '../application/excluir-lancamento';
 import type { EntradaListarLancamentos, SaidaListarLancamentos } from '../application/listar-lancamentos';
+import type { EntradaMoverCompetencia } from '../application/mover-competencia';
 import type { SugestaoEstabelecimento } from '../domain/repositorios';
 import { erroParaHttp, paraLancamentoDto, paraPadroesDto, paraSugestaoDto } from './mapeadores';
 
@@ -35,6 +37,7 @@ export type DepsRotasLedger = {
   sugerir: Caso<{ prefixo: string }, SugestaoEstabelecimento[]>;
   padroes: Caso<Record<string, never>, PadroesLancamento>;
   classificar: Caso<{ id: number; categoriaId: number }, LancamentoDetalhado>;
+  moverCompetencia: Caso<EntradaMoverCompetencia, LancamentoDetalhado>;
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
@@ -128,6 +131,21 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     async (c) => {
       const r = await d.classificar.rodar(
         { id: c.req.valid('param').id, categoriaId: c.req.valid('json').categoriaId },
+        contextoDaRequisicao(c),
+      );
+      return responder(c, r, (l) => c.json(paraLancamentoDto(l)));
+    },
+  );
+
+  // HU-21 #2: "Mover para a próxima fatura".
+  v1.put(
+    '/lancamentos/:id/competencia',
+    autenticado,
+    idValido,
+    zValidator('json', competenciaAlvoSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.moverCompetencia.rodar(
+        { id: c.req.valid('param').id, competencia: c.req.valid('json').competencia },
         contextoDaRequisicao(c),
       );
       return responder(c, r, (l) => c.json(paraLancamentoDto(l)));

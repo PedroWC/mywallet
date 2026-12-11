@@ -125,8 +125,8 @@ const BIND_DEFS_ITEM = {
 };
 
 /**
- * `fatura` e `fatura_item` do usuário (RN-FAT-01/02/18, RN-ISO-01). `agora` dá o instante de
- * `importada_em` (relógio da aplicação). `metodo_extracao` é sempre `PARSER` (sem LLM nesta fase).
+ * `fatura` e `fatura_item` do usuário (RN-FAT-01/02/18, RN-ISO-01). `agora` dá os instantes de
+ * `importada_em` e `fechada_em` (relógio da aplicação). `metodo_extracao` é sempre `PARSER` (sem LLM nesta fase).
  */
 export class FaturaRepositorioOracle implements RepositorioFaturas {
   constructor(
@@ -352,9 +352,14 @@ export class FaturaRepositorioOracle implements RepositorioFaturas {
   async definirStatus(id: number, s: { status: StatusFatura; nota: string | null }): Promise<void> {
     if (s.status === 'FECHADA') {
       await this.cx.execute(
-        `UPDATE fatura SET status = 'FECHADA', fechada_em = SYSTIMESTAMP, nota_fechamento = :nota
+        `UPDATE fatura SET status = 'FECHADA', fechada_em = :fechadaEm, nota_fechamento = :nota
           WHERE id = :id AND usuario_id = :usuarioId`,
-        { nota: s.nota, id, usuarioId: this.usuarioId },
+        {
+          fechadaEm: { val: this.agora(), type: oracledb.DB_TYPE_TIMESTAMP_TZ },
+          nota: s.nota,
+          id,
+          usuarioId: this.usuarioId,
+        },
       );
       return;
     }

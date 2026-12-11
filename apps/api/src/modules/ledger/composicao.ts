@@ -22,17 +22,23 @@ import type { DepsLedger } from './application/deps';
 import { EncerrarRecorrencia } from './application/encerrar-recorrencia';
 import { ExcluirLancamento } from './application/excluir-lancamento';
 import { ExcluirRecorrencia } from './application/excluir-recorrencia';
+import {
+  type FaturaFechadaGateway,
+  FaturaFechadaSempreAberta,
+  SemVinculoFatura,
+  type VinculoFaturaGateway,
+} from './application/fatura-gateways';
 import { GerarFixos } from './application/gerar-fixos';
 import type { GravadorDeImportados } from './application/importacao-lancamentos';
 import type { LancamentoGateway } from './application/lancamento-gateway';
 import { ListarLancamentos } from './application/listar-lancamentos';
 import { ListarParcelamentos } from './application/listar-parcelamentos';
 import { ListarRecorrencias } from './application/listar-recorrencias';
+import { MoverCompetencia } from './application/mover-competencia';
 import { ParcelasAVencer } from './application/parcelas-a-vencer';
 import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
 import { PreviaParcelamento } from './application/previa-parcelamento';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
-import { type FaturaFechadaGateway, FaturaFechadaSempreAberta } from './domain/portas';
 import { rotasLedger } from './http/rotas';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
@@ -49,18 +55,22 @@ export type ModuloLedger = {
 };
 
 const sempreAberta = new FaturaFechadaSempreAberta();
+const semVinculo = new SemVinculoFatura();
 
 export function criarModuloLedger(d: {
   pool: Pool;
   relogio: Relogio;
   consultaCadastros: (cx: Conexao, usuarioId: number) => ConsultaCadastros;
+  /** Implementações do `statement` ligadas pela raiz; sem elas, nenhuma fatura (testes isolados). */
   faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
+  vinculoFatura?: (cx: Conexao, usuarioId: number) => VinculoFaturaGateway;
 }): ModuloLedger {
   const uow = new UnitOfWorkOracle(d.pool);
   const deps: DepsLedger<Conexao> = {
     repos: criarRepositoriosLedger,
     cadastros: d.consultaCadastros,
     faturaFechada: d.faturaFechada ?? (() => sempreAberta),
+    vinculoFatura: d.vinculoFatura ?? (() => semVinculo),
     relogio: d.relogio,
     sha256: sha256Hex,
   };
@@ -86,6 +96,7 @@ export function criarModuloLedger(d: {
         sugerir: new SugerirEstabelecimentos(uow, deps),
         padroes: new ConsultarPadroes(uow, deps),
         classificar: new ClassificarLancamento(uow, deps),
+        moverCompetencia: new MoverCompetencia(uow, deps),
       });
       rotasRecorrencias(v1, {
         autenticado,
