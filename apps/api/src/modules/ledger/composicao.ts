@@ -24,6 +24,7 @@ import { ExcluirLancamento } from './application/excluir-lancamento';
 import { ExcluirRecorrencia } from './application/excluir-recorrencia';
 import { GerarFixos } from './application/gerar-fixos';
 import type { GravadorDeImportados } from './application/importacao-lancamentos';
+import type { LancamentoGateway } from './application/lancamento-gateway';
 import { ListarLancamentos } from './application/listar-lancamentos';
 import { ListarParcelamentos } from './application/listar-parcelamentos';
 import { ListarRecorrencias } from './application/listar-recorrencias';
@@ -36,12 +37,15 @@ import { rotasLedger } from './http/rotas';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
 import { GravadorDeImportadosOracle } from './infra/gravador-importados-oracle';
+import { LancamentoGatewayOracle } from './infra/lancamento-gateway-oracle';
 import { criarRepositoriosLedger } from './infra/repositorios-oracle';
 
 export type ModuloLedger = {
   montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;
   /** Porta de aplicação para o `importing` gravar lançamentos importados (RN-IMP-06). */
   gravadorDeImportados: (cx: Conexao, usuarioId: number) => GravadorDeImportados;
+  /** Porta de aplicação para o `statement` conferir lançamentos (HU-20). */
+  lancamentoGateway: (cx: Conexao, usuarioId: number) => LancamentoGateway;
 };
 
 const sempreAberta = new FaturaFechadaSempreAberta();
@@ -63,6 +67,13 @@ export function criarModuloLedger(d: {
   return {
     gravadorDeImportados: (cx, usuarioId) =>
       new GravadorDeImportadosOracle(cx, usuarioId, d.consultaCadastros(cx, usuarioId)),
+    lancamentoGateway: (cx, usuarioId) =>
+      new LancamentoGatewayOracle(
+        cx,
+        usuarioId,
+        d.consultaCadastros(cx, usuarioId),
+        criarRepositoriosLedger(cx, usuarioId).lancamentos,
+      ),
     montarRotas(v1, autenticado) {
       rotasLedger(v1, {
         autenticado,
