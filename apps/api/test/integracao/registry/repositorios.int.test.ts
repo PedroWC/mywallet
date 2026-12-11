@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import type { RepositoriosRegistry } from '../../../src/modules/registry/domain/repositorios';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
 import type { Result } from '../../../src/shared-kernel';
@@ -249,5 +250,53 @@ describe('repositórios do registry', () => {
     } finally {
       await cx.close();
     }
+  });
+});
+
+describe('ConsultaCadastros (Fase 4, RF-FAT-01)', () => {
+  test('meio devolve o emissor; responsaveis inclui titular e inativos, por nome', async () => {
+    const a = await novoUsuario();
+    const c6Id = valor(
+      await uow(a.id, async (r) =>
+        r.meios.criar({
+          nome: 'Cartão C6',
+          tipo: 'CREDITO',
+          diaFechamento: 10,
+          diaVencimento: 17,
+          emissor: 'C6',
+        }),
+      ),
+    );
+    const contaId = valor(
+      await uow(a.id, async (r) =>
+        r.meios.criar({
+          nome: 'Conta própria',
+          tipo: 'DEBITO',
+          diaFechamento: null,
+          diaVencimento: null,
+          emissor: null,
+        }),
+      ),
+    );
+    valor(await uow(a.id, async (r) => r.responsaveis.criar({ nome: 'Zeca', titular: true })));
+    const anaId = valor(await uow(a.id, async (r) => r.responsaveis.criar({ nome: 'Ana', titular: false })));
+    await uow(a.id, async (r) => {
+      await r.responsaveis.definirAtivo(anaId, false);
+      return { ok: true as const, valor: undefined };
+    });
+    const res = await uow(a.id, async (r) => {
+      const c = criarConsultaCadastros(r);
+      return {
+        ok: true as const,
+        valor: { c6: await c.meio(c6Id), conta: await c.meio(contaId), resp: await c.responsaveis() },
+      };
+    });
+    const v = valor(res);
+    expect(v.c6?.emissor).toBe('C6');
+    expect(v.conta?.emissor).toBeNull();
+    expect(v.resp.map((x) => [x.nome, x.titular, x.ativo])).toEqual([
+      ['Ana', false, false],
+      ['Zeca', true, true],
+    ]);
   });
 });

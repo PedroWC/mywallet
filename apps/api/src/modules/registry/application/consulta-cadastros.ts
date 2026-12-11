@@ -1,4 +1,4 @@
-import type { GrupoOrcamento, TipoMeio } from '../domain';
+import type { Emissor, GrupoOrcamento, TipoMeio } from '../domain';
 import type { Preferencias } from '../domain/parametros';
 import type { RepositoriosRegistry } from '../domain/repositorios';
 
@@ -12,9 +12,12 @@ export interface ConsultaCadastros {
     nome: string;
     tipo: TipoMeio;
     diaFechamento: number | null;
+    emissor: Emissor | null;
     ativo: boolean;
   } | null>;
   responsavel(id: number): Promise<{ id: number; nome: string; titular: boolean; ativo: boolean } | null>;
+  /** Todos os responsáveis, inclusive inativos, por nome. */
+  responsaveis(): Promise<{ id: number; nome: string; titular: boolean; ativo: boolean }[]>;
   categoria(
     id: number,
   ): Promise<{ id: number; nome: string; grupoOrcamento: GrupoOrcamento | null; ativo: boolean } | null>;
@@ -31,11 +34,26 @@ export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCad
   return {
     async meio(id) {
       const m = await repos.meios.buscar(id);
-      return m && { id: m.id, nome: m.nome, tipo: m.tipo, diaFechamento: m.diaFechamento, ativo: m.ativo };
+      return (
+        m && {
+          id: m.id,
+          nome: m.nome,
+          tipo: m.tipo,
+          diaFechamento: m.diaFechamento,
+          emissor: m.emissor,
+          ativo: m.ativo,
+        }
+      );
     },
     async responsavel(id) {
       const r = await repos.responsaveis.buscar(id);
       return r && { id: r.id, nome: r.nome, titular: r.titular, ativo: r.ativo };
+    },
+    async responsaveis() {
+      const lista = await repos.responsaveis.listar({ incluirInativos: true });
+      return lista
+        .map((r) => ({ id: r.id, nome: r.nome, titular: r.titular, ativo: r.ativo }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     },
     async categoria(id) {
       const c = await repos.categorias.buscar(id);
