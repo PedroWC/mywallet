@@ -390,7 +390,7 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
   });
 
   test('conferência (HU-20): B com a própria fatura não alcança item, lançamento nem responsável de A', async () => {
-    const { app, a, b } = await montar();
+    const { app, a, b, adminC } = await montar();
     const recurso = RECURSOS_FINANCEIROS.find(
       (r) => r.nome === 'fatura',
     ) as (typeof RECURSOS_FINANCEIROS)[number];
@@ -408,7 +408,19 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     const itemA = await primeiroItem(a, faturaA);
     const itemB = await primeiroItem(b, faturaB);
     const lancamentoA = (await json<Item>(await pedirComo(app, a.token, lancamento(a)))).id;
+    const rotasDoItemA = (faturaId: number): RequisicaoDeTeste[] => [
+      { metodo: 'GET', caminho: `/faturas/${faturaId}/itens/${itemA}/candidatos` },
+      { metodo: 'PATCH', caminho: `/faturas/${faturaId}/itens/${itemA}`, corpo: { acao: 'IGNORAR' } },
+    ];
+    // Controle positivo: A alcança o próprio item pelas duas rotas (IGNORAR repetido é noop).
+    for (const rota of rotasDoItemA(faturaA)) {
+      expect((await pedirComo(app, a.token, rota)).status, `${rota.metodo} ${rota.caminho}`).toBe(200);
+    }
     const antes = await json(await pedirComo(app, a.token, recurso.ler(faturaA)));
+    // Fatura e item reais de A: B e ADMIN C recebem 404 igual ao da fatura inexistente.
+    for (const intruso of [b, adminC]) {
+      await esperarNaoEncontradoIndistinguivel(app, intruso.token, rotasDoItemA, faturaA);
+    }
 
     // Controle positivo: B alcança o próprio item.
     const proprio = await pedirComo(app, b.token, {

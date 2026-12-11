@@ -32,6 +32,8 @@ export interface EntradaResolverItem {
  * UC-11, HU-20: aplica uma ação do usuário a um item da fatura. Uma transação só, que começa
  * travando a fatura (`FOR UPDATE`): ações concorrentes no mesmo item se serializam e a segunda vê o
  * resultado da primeira (CRIAR repetido devolve o estado atual, sem outro lançamento).
+ * CRIAR_LANCAMENTO em item já CONFERIDO (inclusive conferido automaticamente) é `noop`: os campos
+ * enviados (responsável, categoria, estabelecimento, observação) são ignorados.
  */
 export class ResolverItem<Cx> extends CasoDeUsoFinanceiro<EntradaResolverItem, ConferenciaVisao, Cx> {
   constructor(

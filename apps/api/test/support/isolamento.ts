@@ -253,7 +253,8 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       return ((await res.json()) as { fatura: { id: number } }).fatura.id;
     },
     ler: (id) => ({ metodo: 'GET', caminho: `/faturas/${id}` }),
-    // Cresce na Task 9 (fechar, reabrir).
+    // O laço genérico só prova a rota da fatura (o item `1` não existe): o isolamento das rotas de
+    // item com fatura e item reais está no teste dedicado de `financeiro.int.test.ts`. Cresce na Task 9.
     rotas: (id) => [
       { metodo: 'GET', caminho: `/faturas/${id}` },
       { metodo: 'GET', caminho: `/faturas/${id}/itens/1/candidatos` },
