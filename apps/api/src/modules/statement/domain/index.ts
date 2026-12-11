@@ -7,5 +7,6 @@ export * from './parser/fatura-parser';
 export * from './parser/parser-generico';
 export * from './parser/registry';
 export * from './parser/texto-fatura';
+export * from './portas';
 export * from './resolucao';
 export * from './resumo';
