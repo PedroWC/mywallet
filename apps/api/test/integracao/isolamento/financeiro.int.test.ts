@@ -251,7 +251,7 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
         porMeio: [],
         porResponsavel: [],
         porCategoria: [],
-        aReceberTerceiros: 0,
+        aReceber: 0,
         fixosPendentes: 0,
         pendentesClassificacao: 0,
       });

@@ -31,7 +31,7 @@ export interface ResumoMesDto {
   porMeio: { id: number; nome: string; tipo: TipoMeio; total: Centavos }[];
   porResponsavel: { id: number; nome: string; titular: boolean; total: Centavos }[];
   porCategoria: { id: number | null; nome: string | null; total: Centavos }[];
-  aReceberTerceiros: Centavos;
+  aReceber: Centavos;
   fixosPendentes: number;
   pendentesClassificacao: number;
   orcamento: OrcamentoDto | null;

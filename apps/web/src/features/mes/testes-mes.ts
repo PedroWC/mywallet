@@ -25,7 +25,7 @@ export function resumoMes(extra: Partial<ResumoMesDto> = {}): ResumoMesDto {
       { id: 7, nome: 'Mercado', total: 120000 },
       { id: null, nome: null, total: 130000 },
     ],
-    aReceberTerceiros: 0,
+    aReceber: 0,
     fixosPendentes: 0,
     pendentesClassificacao: 0,
     orcamento: null,

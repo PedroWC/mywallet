@@ -11,7 +11,7 @@ const vazio: AgregadosDoMes = {
   variaveisAteHoje: 0,
   estornosAteHoje: 0,
   aportes: 0,
-  aReceberTerceiros: 0,
+  aReceber: 0,
   porMeio: [],
   porResponsavel: [],
   porCategoria: [],
@@ -92,7 +92,7 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
     const r = calcularResumo(
       {
         ...vazio,
-        aReceberTerceiros: 10000,
+        aReceber: 10000,
         porMeio: [{ id: 1, nome: 'C6', tipo: 'CREDITO', total: 5 }],
         porResponsavel: [{ id: 2, nome: 'Mãe', titular: false, total: 7 }],
         porCategoria: [{ id: null, nome: null, total: 3 }],
@@ -101,7 +101,7 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
       },
       { competencia: dez, hoje: '2026-12-01' },
     );
-    expect(r.aReceberTerceiros).toBe(10000);
+    expect(r.aReceber).toBe(10000);
     expect(r.porMeio).toEqual([{ id: 1, nome: 'C6', tipo: 'CREDITO', total: 5 }]);
     expect(r.porResponsavel).toEqual([{ id: 2, nome: 'Mãe', titular: false, total: 7 }]);
     expect(r.porCategoria).toEqual([{ id: null, nome: null, total: 3 }]);

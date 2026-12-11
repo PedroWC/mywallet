@@ -76,7 +76,7 @@ describe('PaginaMes (S-04)', () => {
   });
 
   test('HU-16 #4: a receber de terceiros', async () => {
-    abrirApp('/mes', RESUMO(resumoMes({ aReceberTerceiros: 8290 })));
+    abrirApp('/mes', RESUMO(resumoMes({ aReceber: 8290 })));
     expect(await screen.findByText('A receber de terceiros')).toBeTruthy();
     expect(screen.getByText('R$ 82,90')).toBeTruthy();
     await ocioso();

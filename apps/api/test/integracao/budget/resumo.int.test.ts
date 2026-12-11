@@ -51,7 +51,7 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
 
     const r = await resumo(l);
     expect(r.despesas).toBe(5000);
-    expect(r.aReceberTerceiros).toBe(10000);
+    expect(r.aReceber).toBe(10000);
     expect(r.porResponsavel).toEqual([
       { id: mae, nome: 'Mãe', titular: false, total: 10000 },
       { id: l.titular, nome: 'Ana Ledger', titular: true, total: 5000 },
@@ -62,7 +62,7 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
     const comTerceiros = await resumo(l);
     expect(comTerceiros.despesas).toBe(15000);
     expect(grupo(comTerceiros, 'NECESSIDADES')?.consumo).toBe(15000);
-    expect(comTerceiros.aReceberTerceiros).toBe(10000);
+    expect(comTerceiros.aReceber).toBe(10000);
   });
 
   test('RN-RES-03/04: paga com a reserva entra por categoria/responsável e não em despesas; aporte reduz o saldo e conta em POUPANCA_DIVIDAS', async () => {
@@ -121,7 +121,7 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
       // hoje = 2026-12-07: (5000 − 2000) ÷ 7 = 428,57 → 429; 19990 + round(3000 × 31 ÷ 7) = 19990 + 13286
       gastoPorDia: 429,
       projecao: 33276,
-      aReceberTerceiros: 7000,
+      aReceber: 7000,
     });
     expect(r.porMeio).toEqual([
       { id: l.contaPropria, nome: 'Conta própria (Pix/débito)', tipo: 'DEBITO', total: 26990 },

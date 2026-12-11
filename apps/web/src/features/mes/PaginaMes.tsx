@@ -165,9 +165,7 @@ export function PaginaMes() {
                     total: p.total,
                     para: `/lancamentos?${q}&responsavelId=${p.id}`,
                   })),
-                  ...(r.aReceberTerceiros > 0
-                    ? [{ chave: 'a-receber', rotulo: T.aReceber, total: r.aReceberTerceiros }]
-                    : []),
+                  ...(r.aReceber > 0 ? [{ chave: 'a-receber', rotulo: T.aReceber, total: r.aReceber }] : []),
                 ]}
               />
               <ListaTotais

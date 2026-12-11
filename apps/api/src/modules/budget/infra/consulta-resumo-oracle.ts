@@ -157,7 +157,7 @@ export class ConsultaResumoOracle implements ConsultaResumoMes {
       variaveisAteHoje: cent(t?.VARIAVEIS_ATE_HOJE),
       estornosAteHoje: cent(t?.ESTORNOS_ATE_HOJE),
       aportes,
-      aReceberTerceiros: cent(t?.A_RECEBER),
+      aReceber: cent(t?.A_RECEBER),
       porMeio: (meios.rows ?? []).map(
         (m): TotalPorMeio => ({ id: m.ID, nome: m.NOME, tipo: m.TIPO, total: cent(m.TOTAL) }),
       ),

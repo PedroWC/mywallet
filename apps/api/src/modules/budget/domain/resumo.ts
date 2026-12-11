@@ -18,7 +18,7 @@ export interface ResumoMes {
   porMeio: TotalPorMeio[];
   porResponsavel: TotalPorResponsavel[];
   porCategoria: TotalPorCategoria[];
-  aReceberTerceiros: Centavos;
+  aReceber: Centavos;
   fixosPendentes: number;
   pendentesClassificacao: number;
 }
@@ -68,7 +68,7 @@ export function calcularResumo(
     porMeio: a.porMeio,
     porResponsavel: a.porResponsavel,
     porCategoria: a.porCategoria,
-    aReceberTerceiros: a.aReceberTerceiros,
+    aReceber: a.aReceber,
     fixosPendentes: a.fixosPendentes,
     pendentesClassificacao: a.pendentesClassificacao,
   };

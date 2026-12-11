@@ -34,7 +34,7 @@ export const paraResumoMesDto = (r: SaidaResumoMes): ResumoMesDto => ({
     total: p.total,
   })),
   porCategoria: r.porCategoria.map((c) => ({ id: c.id, nome: c.nome, total: c.total })),
-  aReceberTerceiros: r.aReceberTerceiros,
+  aReceber: r.aReceber,
   fixosPendentes: r.fixosPendentes,
   pendentesClassificacao: r.pendentesClassificacao,
   orcamento: r.orcamento === null ? null : paraOrcamentoDto(r.orcamento),

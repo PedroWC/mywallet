@@ -12,7 +12,7 @@ const AGREGADOS: AgregadosDoMes = {
   variaveisAteHoje: 0,
   estornosAteHoje: 0,
   aportes: 0,
-  aReceberTerceiros: 0,
+  aReceber: 0,
   porMeio: [],
   porResponsavel: [],
   porCategoria: [],
