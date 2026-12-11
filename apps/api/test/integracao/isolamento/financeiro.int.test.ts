@@ -388,4 +388,77 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     expect(ids((await listar(app, a, '/faturas')).itens)).toEqual([deA]);
     expect(ids((await listar(app, b, '/faturas')).itens)).toEqual([deB]);
   });
+
+  test('conferência (HU-20): B com a própria fatura não alcança item, lançamento nem responsável de A', async () => {
+    const { app, a, b } = await montar();
+    const recurso = RECURSOS_FINANCEIROS.find(
+      (r) => r.nome === 'fatura',
+    ) as (typeof RECURSOS_FINANCEIROS)[number];
+    type Conferencia = { itens: { id: number; status: string }[] };
+    const primeiroItem = async (u: UsuarioComToken, faturaId: number) =>
+      (
+        (
+          await json<Conferencia>(
+            await pedirComo(app, u.token, { metodo: 'GET', caminho: `/faturas/${faturaId}` }),
+          )
+        ).itens[0] as { id: number }
+      ).id;
+    const faturaA = await recurso.criar(app, a.token);
+    const faturaB = await recurso.criar(app, b.token);
+    const itemA = await primeiroItem(a, faturaA);
+    const itemB = await primeiroItem(b, faturaB);
+    const lancamentoA = (await json<Item>(await pedirComo(app, a.token, lancamento(a)))).id;
+    const antes = await json(await pedirComo(app, a.token, recurso.ler(faturaA)));
+
+    // Controle positivo: B alcança o próprio item.
+    const proprio = await pedirComo(app, b.token, {
+      metodo: 'GET',
+      caminho: `/faturas/${faturaB}/itens/${itemB}/candidatos`,
+    });
+    expect(proprio.status).toBe(200);
+    // Item de A na fatura de B: 404 igual ao item inexistente.
+    await esperarNaoEncontradoIndistinguivel(
+      app,
+      b.token,
+      (id) => [
+        { metodo: 'GET', caminho: `/faturas/${faturaB}/itens/${id}/candidatos` },
+        { metodo: 'PATCH', caminho: `/faturas/${faturaB}/itens/${id}`, corpo: { acao: 'IGNORAR' } },
+      ],
+      itemA,
+    );
+    // VINCULAR ao lançamento de A e CRIAR com o responsável de A: 404 indistinguível.
+    await esperarNaoEncontradoIndistinguivel(
+      app,
+      b.token,
+      (id) => [
+        {
+          metodo: 'PATCH',
+          caminho: `/faturas/${faturaB}/itens/${itemB}`,
+          corpo: { acao: 'VINCULAR', lancamentoId: id },
+        },
+      ],
+      lancamentoA,
+    );
+    await esperarNaoEncontradoIndistinguivel(
+      app,
+      b.token,
+      (id) => [
+        {
+          metodo: 'PATCH',
+          caminho: `/faturas/${faturaB}/itens/${itemB}`,
+          corpo: { acao: 'CRIAR_LANCAMENTO', responsavelId: id },
+        },
+      ],
+      a.titular,
+    );
+    const daB = await json<Conferencia>(
+      await pedirComo(app, b.token, { metodo: 'GET', caminho: `/faturas/${faturaB}` }),
+    );
+    expect(daB.itens[0]?.status).toBe('SO_NA_FATURA');
+    expect(await json(await pedirComo(app, a.token, recurso.ler(faturaA)))).toEqual(antes);
+    const l = await json<{ conferido: boolean }>(
+      await pedirComo(app, a.token, { metodo: 'GET', caminho: `/lancamentos/${lancamentoA}` }),
+    );
+    expect(l.conferido).toBe(false);
+  });
 });

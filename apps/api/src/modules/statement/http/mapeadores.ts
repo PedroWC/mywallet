@@ -1,10 +1,12 @@
 import type {
+  CandidatoItemDto,
   ConferenciaDto,
   FaturaResumoDto,
   LancamentoNaFaturaDto,
   ListaFaturasDto,
 } from '@extrato/shared';
 import type { CandidatoDaFatura } from '../../ledger/application/lancamento-gateway';
+import type { CandidatoItem } from '../application/listar-candidatos';
 import type { FaturaResumo } from '../application/listar-faturas';
 import type { ConferenciaVisao } from '../application/montar-conferencia';
 
@@ -78,3 +80,7 @@ export function paraConferenciaDto(v: ConferenciaVisao): ConferenciaDto {
     naoApareceram: v.naoApareceram.map(paraLancamentoNaFaturaDto),
   };
 }
+
+export const paraCandidatosDto = (cs: CandidatoItem[]): { itens: CandidatoItemDto[] } => ({
+  itens: cs.map((c) => ({ ...paraLancamentoNaFaturaDto(c), diferencaDias: c.diferencaDias })),
+});

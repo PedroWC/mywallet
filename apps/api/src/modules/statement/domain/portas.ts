@@ -37,7 +37,7 @@ export interface RepositorioFaturas {
   criar(d: NovaFatura): Promise<Result<number>>;
   /** Total, datas, hash, diferença e `importada_em` (substituição, RN-FAT-01). */
   substituirCabecalho(id: number, d: CabecalhoFatura): Promise<void>;
-  /** Remove os itens; devolve os `lancamento_id` dos itens `CONFERIDO` removidos. */
+  /** Remove os itens; devolve os lançamentos ligados a itens removidos e marcados como conferidos. */
   removerItens(faturaId: number): Promise<number[]>;
   inserirItens(faturaId: number, itens: Omit<FaturaItem, 'id'>[]): Promise<void>;
   /** Itens por `ordem`. */

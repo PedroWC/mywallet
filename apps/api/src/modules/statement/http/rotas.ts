@@ -1,11 +1,11 @@
-import { camposImportacaoFaturaSchema, TAMANHO_MAXIMO_PDF } from '@extrato/shared';
+import { acaoItemSchema, camposImportacaoFaturaSchema, TAMANHO_MAXIMO_PDF } from '@extrato/shared';
 import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { RotasV1 } from '../../../infra/http/app';
-import { responderProblema } from '../../../infra/http/problema';
+import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
 import { Competencia, ErroDeNegocio, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import {
   type ContextoHttp,
@@ -13,10 +13,12 @@ import {
   responderResultado,
 } from '../../identity/http/contexto-http';
 import type { EntradaImportarFatura } from '../application/importar-fatura';
+import type { CandidatoItem } from '../application/listar-candidatos';
 import type { FaturaResumo } from '../application/listar-faturas';
 import type { ConferenciaVisao } from '../application/montar-conferencia';
+import type { EntradaResolverItem } from '../application/resolver-item';
 import { pdfGrandeDemais, pdfInvalido } from '../domain';
-import { paraConferenciaDto, paraListaFaturasDto } from './mapeadores';
+import { paraCandidatosDto, paraConferenciaDto, paraListaFaturasDto } from './mapeadores';
 
 type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>> };
 
@@ -25,6 +27,9 @@ export type DepsRotasStatement = {
   importar: Caso<EntradaImportarFatura, ConferenciaVisao>;
   listar: Caso<undefined, FaturaResumo[]>;
   consultar: Caso<{ faturaId: number }, ConferenciaVisao>;
+  candidatos: Caso<{ faturaId: number; itemId: number }, CandidatoItem[]>;
+  resolver: Caso<EntradaResolverItem, ConferenciaVisao>;
+  reprocessar: Caso<{ faturaId: number }, ConferenciaVisao>;
 };
 
 const entradaInvalida = () => new ErroDeNegocio('VALIDACAO', 'ENTRADA_INVALIDA', 'Dados inválidos.');
@@ -39,6 +44,20 @@ const limiteDoCorpo = bodyLimit({
 const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
+
+const itemValido = zValidator(
+  'param',
+  z.object({ id: z.coerce.number().int().positive(), itemId: z.coerce.number().int().positive() }),
+  (r, c) => (r.success ? undefined : responderProblema(c, naoEncontrado())),
+);
+
+/** Só contagens no log (RNF-09/11): nada de itens, valores ou descrições. */
+function logarConferencia(c: ContextoHttp, v: ConferenciaVisao, mensagem: string): void {
+  c.get('logger').info(
+    { fatura: { itens: v.itens.length, conferidos: v.contagem.CONFERIDO, pendencias: v.pendencias } },
+    mensagem,
+  );
+}
 
 const ASSINATURA_PDF = [0x25, 0x50, 0x44, 0x46, 0x2d]; // %PDF-
 
@@ -103,5 +122,37 @@ export function rotasStatement(v1: RotasV1, d: DepsRotasStatement): void {
   v1.get('/faturas/:id', autenticado, idValido, async (c) => {
     const r = await d.consultar.rodar({ faturaId: c.req.valid('param').id }, contextoDaRequisicao(c));
     return responderResultado(c, r, (v) => c.json(paraConferenciaDto(v)));
+  });
+
+  v1.get('/faturas/:id/itens/:itemId/candidatos', autenticado, itemValido, async (c) => {
+    const { id, itemId } = c.req.valid('param');
+    const r = await d.candidatos.rodar({ faturaId: id, itemId }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (cs) => c.json(paraCandidatosDto(cs)));
+  });
+
+  v1.patch(
+    '/faturas/:id/itens/:itemId',
+    autenticado,
+    itemValido,
+    zValidator('json', acaoItemSchema, ganchoValidacao),
+    async (c) => {
+      const { id, itemId } = c.req.valid('param');
+      const r = await d.resolver.rodar(
+        { faturaId: id, itemId, acao: c.req.valid('json') },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, (v) => {
+        logarConferencia(c, v, 'item da fatura resolvido');
+        return c.json(paraConferenciaDto(v));
+      });
+    },
+  );
+
+  v1.post('/faturas/:id/reprocessar', autenticado, idValido, async (c) => {
+    const r = await d.reprocessar.rodar({ faturaId: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (v) => {
+      logarConferencia(c, v, 'fatura reprocessada');
+      return c.json(paraConferenciaDto(v));
+    });
   });
 }

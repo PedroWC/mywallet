@@ -10,7 +10,10 @@ import type { ConsultaCadastros } from '../registry/application/consulta-cadastr
 import { ConsultarConferencia } from './application/consultar-conferencia';
 import type { DepsStatement } from './application/deps';
 import { ImportarFatura } from './application/importar-fatura';
+import { ListarCandidatos } from './application/listar-candidatos';
 import { ListarFaturas } from './application/listar-faturas';
+import { ReprocessarFatura } from './application/reprocessar-fatura';
+import { ResolverItem } from './application/resolver-item';
 import { type ExtratorTextoPdf, ParserGenerico, ParserRegistry } from './domain';
 import { rotasStatement } from './http/rotas';
 import { ExtratorUnpdf } from './infra/extrator-unpdf';
@@ -49,6 +52,9 @@ export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloSt
         importar: new ImportarFatura(uow, deps),
         listar: new ListarFaturas(uow, deps),
         consultar: new ConsultarConferencia(uow, deps),
+        candidatos: new ListarCandidatos(uow, deps),
+        resolver: new ResolverItem(uow, deps),
+        reprocessar: new ReprocessarFatura(uow, deps),
       });
     },
   };

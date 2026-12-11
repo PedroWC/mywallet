@@ -253,8 +253,13 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       return ((await res.json()) as { fatura: { id: number } }).fatura.id;
     },
     ler: (id) => ({ metodo: 'GET', caminho: `/faturas/${id}` }),
-    // Cresce nas Tasks 8 e 9 (ações nos itens, fechar, reabrir).
-    rotas: (id) => [{ metodo: 'GET', caminho: `/faturas/${id}` }],
+    // Cresce na Task 9 (fechar, reabrir).
+    rotas: (id) => [
+      { metodo: 'GET', caminho: `/faturas/${id}` },
+      { metodo: 'GET', caminho: `/faturas/${id}/itens/1/candidatos` },
+      { metodo: 'PATCH', caminho: `/faturas/${id}/itens/1`, corpo: { acao: 'IGNORAR' } },
+      { metodo: 'POST', caminho: `/faturas/${id}/reprocessar` },
+    ],
   },
 ];
 

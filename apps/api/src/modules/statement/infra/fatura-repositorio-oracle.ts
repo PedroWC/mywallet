@@ -247,10 +247,11 @@ export class FaturaRepositorioOracle implements RepositorioFaturas {
   }
 
   async removerItens(faturaId: number): Promise<number[]> {
+    // Todo lançamento ligado a item e marcado conferido, qualquer que seja o status do item.
     const r = await this.cx.execute<{ LANCAMENTO_ID: number }>(
-      `SELECT lancamento_id FROM fatura_item
-        WHERE usuario_id = :usuarioId AND fatura_id = :faturaId AND status = 'CONFERIDO'
-          AND lancamento_id IS NOT NULL`,
+      `SELECT fi.lancamento_id FROM fatura_item fi
+         JOIN lancamento l ON l.id = fi.lancamento_id AND l.usuario_id = fi.usuario_id
+        WHERE fi.usuario_id = :usuarioId AND fi.fatura_id = :faturaId AND l.conferido = 1`,
       { usuarioId: this.usuarioId, faturaId },
     );
     await this.cx.execute(`DELETE FROM fatura_item WHERE usuario_id = :usuarioId AND fatura_id = :faturaId`, {
