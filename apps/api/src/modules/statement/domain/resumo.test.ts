@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { STATUS_PENDENTES as STATUS_PENDENTES_SHARED } from '@extrato/shared';
 import { cand } from './casamento/apoio.test-util';
-import type { StatusItem } from './fatura';
+import { STATUS_PENDENTES, type StatusItem } from './fatura';
 import { contarPorStatus, naoApareceram, pendencias, totalLancado, validarFechamento } from './resumo';
 
 const contagem = (parcial: Partial<Record<StatusItem, number>>) => ({
@@ -50,6 +51,9 @@ describe('naoApareceram (RN-FAT-12)', () => {
 });
 
 describe('pendencias', () => {
+  test('STATUS_PENDENTES do domínio espelha o de @extrato/shared', () => {
+    expect(STATUS_PENDENTES).toEqual(STATUS_PENDENTES_SHARED);
+  });
   test('só STATUS_PENDENTES com quantidade > 0', () => {
     expect(pendencias(contagem({ CONFERIDO: 3, PROVAVEL: 1, DUPLICADO: 2, IGNORADO: 4 }))).toEqual([
       { status: 'PROVAVEL', quantidade: 1 },

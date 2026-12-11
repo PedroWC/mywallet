@@ -162,6 +162,11 @@ describe('planejarResolucao — AJUSTAR (HU-20 #3)', () => {
     expect(p.ajustar).toEqual(['DATA']);
     expect(p.item.status).toBe('CONFERIDO');
   });
+  test('campos vazios → recusado', () => {
+    expect(codigo(fi('DIVERGENTE', { lancamentoId: 10 }), { acao: 'AJUSTAR', campos: [] })).toBe(
+      'ACAO_INVALIDA_PARA_ITEM',
+    );
+  });
   test('sem lançamento ou em outros estados → recusado', () => {
     expect(codigo(fi('PROVAVEL'), { acao: 'AJUSTAR', campos: ['DATA'] })).toBe('ACAO_INVALIDA_PARA_ITEM');
     expect(codigo(fi('DIVERGENTE'), { acao: 'AJUSTAR', campos: ['DATA'] })).toBe('ACAO_INVALIDA_PARA_ITEM');

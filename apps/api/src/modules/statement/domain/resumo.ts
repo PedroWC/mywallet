@@ -1,8 +1,7 @@
-import { STATUS_PENDENTES } from '@extrato/shared';
 import { type Centavos, falha, ok, type Result } from '../../../shared-kernel';
 import type { LancamentoCandidato } from './casamento/regras';
 import { faturaComPendencias, notaFechamentoObrigatoria } from './erros';
-import type { FaturaItem, StatusItem } from './fatura';
+import { type FaturaItem, STATUS_PENDENTES, type StatusItem } from './fatura';
 
 export type ContagemPorStatus = Record<StatusItem, number>;
 

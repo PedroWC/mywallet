@@ -9,6 +9,14 @@ export type StatusItem =
   | 'SO_NA_FATURA'
   | 'DUPLICADO'
   | 'IGNORADO';
+/** RN-FAT-17: estados que impedem o fechamento. Espelha `STATUS_PENDENTES` de `@extrato/shared`. */
+export const STATUS_PENDENTES: readonly StatusItem[] = [
+  'PENDENTE',
+  'PROVAVEL',
+  'DIVERGENTE',
+  'SO_NA_FATURA',
+  'DUPLICADO',
+];
 export type CategoriaItem = 'COMPRA' | 'ESTORNO' | 'PAGAMENTO' | 'ENCARGO' | 'ANUIDADE' | 'OUTRO';
 
 /** Item lido do PDF. `valor` COM SINAL: crédito (estorno, pagamento) é negativo (RN-FAT-03). */

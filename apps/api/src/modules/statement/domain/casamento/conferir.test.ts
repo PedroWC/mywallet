@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { CTX, cand, item } from './apoio.test-util';
 import { conferir } from './conferir';
-import type { ItemFatura, LancamentoCandidato } from './regras';
+import type { ItemFatura, LancamentoCandidato, RegraDeCasamento } from './regras';
 
 const status = (r: ReturnType<typeof conferir>, id: number) => r.get(id)?.status;
 const lid = (r: ReturnType<typeof conferir>, id: number) => r.get(id)?.lancamentoId;
@@ -199,5 +199,35 @@ describe('conferir (docs/06 §7)', () => {
   test('o mapa sai em ordem de id do item', () => {
     const r = conferir([item(3, '2026-12-09', 'A', 1), item(1, '2026-12-09', 'B', 2)], [], CTX);
     expect([...r.keys()]).toEqual([1, 3]);
+  });
+
+  test('regra só com o contrato `tentar` (sem `classificar`) também funciona', () => {
+    const soMesmoDia: RegraDeCasamento = {
+      nome: 'mesmo-dia',
+      prioridade: 1,
+      tentar: (i, cs) => {
+        const c = cs.find((x) => x.data === i.data);
+        return c ? { lancamentoId: c.id, status: 'PROVAVEL', pontuacao: 1 } : null;
+      },
+    };
+    const i = [item(1, '2026-12-09', 'A', 100), item(2, '2026-12-10', 'B', 200)];
+    const c = [cand(10, '2026-12-09', 'x', 999), cand(11, '2026-12-01', 'y', 200)];
+    const r = conferir(i, c, CTX, [soMesmoDia]);
+    expect(r.get(1)).toEqual({ status: 'PROVAVEL', lancamentoId: 10, pontuacao: 1 });
+    expect(status(r, 2)).toBe('SO_NA_FATURA');
+  });
+
+  test('desempenho: 300 itens × 300 candidatos em menos de 1 s', () => {
+    const its: ItemFatura[] = [];
+    const cs: LancamentoCandidato[] = [];
+    for (let k = 0; k < 300; k++) {
+      const d = `2026-12-${String(1 + (k % 28)).padStart(2, '0')}`;
+      its.push(item(k + 1, d, `ESTABELECIMENTO NUMERO ${k}`, 1000 + k));
+      cs.push(cand(10000 + k, d, `Estabelecimento numero ${k}`, 1000 + k));
+    }
+    const t = performance.now();
+    const r = conferir(its, cs, CTX);
+    expect(performance.now() - t).toBeLessThan(1000);
+    expect([...r.values()].every((x) => x.status === 'CONFERIDO')).toBe(true);
   });
 });

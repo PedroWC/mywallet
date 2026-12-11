@@ -1,5 +1,6 @@
 import type { StatusItem } from '../fatura';
 import {
+  type Avaliacao,
   avaliar,
   type Casamento,
   type ContextoCasamento,
@@ -7,7 +8,9 @@ import {
   type ItemFatura,
   type LancamentoCandidato,
   REGRAS_PADRAO,
+  type RegraClassificadora,
   type RegraDeCasamento,
+  tipoCompativel,
 } from './regras';
 
 export interface ResultadoCasamento {
@@ -22,6 +25,22 @@ const SEM_VINCULO = (status: StatusItem): ResultadoCasamento => ({
   pontuacao: null,
 });
 
+interface Par {
+  readonly item: ItemFatura;
+  readonly aval: Avaliacao;
+}
+
+/** Usa `classificar` quando a regra o oferece; senão cai no contrato `tentar` com um só candidato. */
+function classificar(regra: RegraDeCasamento, par: Par, ctx: ContextoCasamento): Casamento | null {
+  const c = par.aval.candidato;
+  if ('classificar' in regra) {
+    const status = (regra as RegraClassificadora).classificar(par.item, par.aval, ctx);
+    return status ? { lancamentoId: c.id, status, pontuacao: par.aval.pontuacao } : null;
+  }
+  const casamento = regra.tentar(par.item, [c], ctx);
+  return casamento?.lancamentoId === c.id ? casamento : null;
+}
+
 const porId = <T extends { id: number }>(a: T, b: T) => a.id - b.id;
 
 function chaveDuplicado(i: ItemFatura): string {
@@ -32,9 +51,9 @@ function chaveDuplicado(i: ItemFatura): string {
  * Algoritmo de `docs/06` §7. O chamador passa só itens sem decisão do usuário e só candidatos
  * livres (RN-FAT-04). Determinístico: o resultado não depende da ordem das listas.
  *
- * Dentro de cada regra, o vínculo um para um é feito por rodadas: cada item livre propõe o melhor
- * candidato livre (via `tentar`) e vence a proposta com menor diferença de dias, maior similaridade,
- * maior pontuação, menor id de item e menor id de candidato (RN-FAT-09).
+ * Dentro de cada regra, os pares aceitos são ordenados pelo desempate de RN-FAT-09 (menor
+ * diferença de dias, maior similaridade, maior pontuação, menor id do candidato, menor id do item)
+ * e ligados de forma gulosa, um para um. Custo O(N·M·log(N·M)).
  */
 export function conferir(
   itens: readonly ItemFatura[],
@@ -61,29 +80,33 @@ export function conferir(
     restantes.push(i);
   }
 
-  let livres = [...candidatos].sort(porId);
-  const regrasOrdenadas = [...regras].sort((a, b) => a.prioridade - b.prioridade);
+  // Pares compatíveis avaliados uma vez só (O(N·M)); cada regra só classifica.
+  const pares: Par[] = [];
+  const livres = [...candidatos].sort(porId);
+  for (const item of restantes) {
+    for (const c of livres) {
+      if (tipoCompativel(item.categoriaItem, c.tipo)) pares.push({ item, aval: avaliar(item, c) });
+    }
+  }
 
+  const usados = new Set<number>();
+  const regrasOrdenadas = [...regras].sort((a, b) => a.prioridade - b.prioridade);
   for (const regra of regrasOrdenadas) {
-    for (;;) {
-      let melhor: { item: ItemFatura; casamento: Casamento; aval: ReturnType<typeof avaliar> } | null = null;
-      for (const item of restantes) {
-        if (resultado.has(item.id)) continue;
-        const casamento = regra.tentar(item, livres, ctx);
-        if (!casamento) continue;
-        const escolhido = livres.find((c) => c.id === casamento.lancamentoId);
-        if (!escolhido) continue;
-        const aval = avaliar(item, escolhido);
-        if (!melhor || compararAvaliacoes(aval, melhor.aval) < 0) melhor = { item, casamento, aval };
-      }
-      if (!melhor) break;
-      const { item, casamento } = melhor;
-      resultado.set(item.id, {
+    const aceitos: { par: Par; casamento: Casamento }[] = [];
+    for (const par of pares) {
+      if (resultado.has(par.item.id) || usados.has(par.aval.candidato.id)) continue;
+      const casamento = classificar(regra, par, ctx);
+      if (casamento) aceitos.push({ par, casamento });
+    }
+    aceitos.sort((a, b) => compararAvaliacoes(a.par.aval, b.par.aval) || a.par.item.id - b.par.item.id);
+    for (const { par, casamento } of aceitos) {
+      if (resultado.has(par.item.id) || usados.has(casamento.lancamentoId)) continue;
+      resultado.set(par.item.id, {
         status: casamento.status,
         lancamentoId: casamento.lancamentoId,
         pontuacao: casamento.pontuacao,
       });
-      livres = livres.filter((c) => c.id !== casamento.lancamentoId);
+      usados.add(casamento.lancamentoId);
     }
   }
 

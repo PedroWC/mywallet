@@ -68,7 +68,11 @@ export function distanciaDias(item: ItemFatura, c: LancamentoCandidato): number 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /** `docs/06` §7: `0,6·valor + 0,25·data + 0,15·descrição`, só para desempate. */
-export function pontuacao(item: ItemFatura, c: LancamentoCandidato): number {
+export function pontuacao(
+  item: ItemFatura,
+  c: LancamentoCandidato,
+  sdesc: number = similaridade(item.descricao, c.estabelecimento),
+): number {
   const absItem = Math.abs(item.valor);
   const sv = mesmoValor(item.valor, c.valor)
     ? 1
@@ -76,11 +80,10 @@ export function pontuacao(item: ItemFatura, c: LancamentoCandidato): number {
       ? 0
       : Math.max(0, 1 - Math.abs(absItem - c.valor) / absItem);
   const sd = Math.max(0, 1 - distanciaDias(item, c) / DIAS_MAXIMOS_PROVAVEL);
-  const sdesc = similaridade(item.descricao, c.estabelecimento);
   return round2(100 * (0.6 * sv + 0.25 * sd + 0.15 * sdesc));
 }
 
-/** Chave de desempate de RN-FAT-09: menor dias, maior similaridade, maior pontuação, menor id. */
+/** Medidas de um par item × candidato, calculadas uma vez (a similaridade é o passo caro). */
 export interface Avaliacao {
   readonly candidato: LancamentoCandidato;
   readonly dias: number;
@@ -89,14 +92,16 @@ export interface Avaliacao {
 }
 
 export function avaliar(item: ItemFatura, c: LancamentoCandidato): Avaliacao {
+  const sim = similaridade(item.descricao, c.estabelecimento);
   return {
     candidato: c,
     dias: distanciaDias(item, c),
-    similaridade: similaridade(item.descricao, c.estabelecimento),
-    pontuacao: pontuacao(item, c),
+    similaridade: sim,
+    pontuacao: pontuacao(item, c, sim),
   };
 }
 
+/** Desempate de RN-FAT-09: menor diferença de dias, maior similaridade, maior pontuação, menor id do candidato. */
 export function compararAvaliacoes(a: Avaliacao, b: Avaliacao): number {
   return (
     a.dias - b.dias ||
@@ -106,16 +111,17 @@ export function compararAvaliacoes(a: Avaliacao, b: Avaliacao): number {
   );
 }
 
-abstract class RegraBase implements RegraDeCasamento {
+/** Regra que classifica um par já avaliado; permite ao `conferir` avaliar cada par uma só vez. */
+export interface RegraClassificadora extends RegraDeCasamento {
+  classificar(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento): Casamento['status'] | null;
+}
+
+abstract class RegraBase implements RegraClassificadora {
   abstract readonly nome: string;
   abstract readonly prioridade: number;
 
   /** Status do casamento se o candidato atende a regra; `null` se não atende. */
-  protected abstract avaliarCandidato(
-    item: ItemFatura,
-    a: Avaliacao,
-    ctx: ContextoCasamento,
-  ): Casamento['status'] | null;
+  abstract classificar(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento): Casamento['status'] | null;
 
   tentar(
     item: ItemFatura,
@@ -126,7 +132,7 @@ abstract class RegraBase implements RegraDeCasamento {
     for (const c of candidatos) {
       if (!tipoCompativel(item.categoriaItem, c.tipo)) continue;
       const a = avaliar(item, c);
-      const status = this.avaliarCandidato(item, a, ctx);
+      const status = this.classificar(item, a, ctx);
       if (status && (!melhor || compararAvaliacoes(a, melhor.a) < 0)) melhor = { a, status };
     }
     return melhor
@@ -139,7 +145,7 @@ abstract class RegraBase implements RegraDeCasamento {
 export class RegraExata extends RegraBase {
   readonly nome = 'exata';
   readonly prioridade = 1;
-  protected avaliarCandidato(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
+  classificar(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
     return mesmoValor(item.valor, a.candidato.valor) && a.dias <= ctx.toleranciaDias ? 'CONFERIDO' : null;
   }
 }
@@ -148,7 +154,7 @@ export class RegraExata extends RegraBase {
 export class RegraParcela extends RegraBase {
   readonly nome = 'parcela';
   readonly prioridade = 2;
-  protected avaliarCandidato(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
+  classificar(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
     const c = a.candidato;
     if (item.parcelaNumero === null || item.parcelaTotal === null) return null;
     if (c.parcelaNumero !== item.parcelaNumero || c.parcelaTotal !== item.parcelaTotal) return null;
@@ -161,7 +167,7 @@ export class RegraParcela extends RegraBase {
 export class RegraProvavel extends RegraBase {
   readonly nome = 'provavel';
   readonly prioridade = 3;
-  protected avaliarCandidato(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
+  classificar(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
     return mesmoValor(item.valor, a.candidato.valor) &&
       a.dias > ctx.toleranciaDias &&
       a.dias <= DIAS_MAXIMOS_PROVAVEL
@@ -174,7 +180,7 @@ export class RegraProvavel extends RegraBase {
 export class RegraDivergente extends RegraBase {
   readonly nome = 'divergente';
   readonly prioridade = 4;
-  protected avaliarCandidato(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
+  classificar(item: ItemFatura, a: Avaliacao, ctx: ContextoCasamento) {
     return !mesmoValor(item.valor, a.candidato.valor) &&
       a.dias <= ctx.toleranciaDias &&
       a.similaridade >= ctx.similaridadeMinima

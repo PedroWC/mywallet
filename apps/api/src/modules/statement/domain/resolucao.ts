@@ -84,7 +84,7 @@ export function planejarResolucao(item: FaturaItem, acao: AcaoResolucao): Result
       return plano(decidido('CONFERIDO', null, null), { criarLancamento: true });
 
     case 'AJUSTAR':
-      if ((status !== 'DIVERGENTE' && status !== 'PROVAVEL') || lid === null)
+      if ((status !== 'DIVERGENTE' && status !== 'PROVAVEL') || lid === null || acao.campos.length === 0)
         return falha(acaoInvalidaParaItem());
       return plano(decidido('CONFERIDO', lid, item.pontuacao), {
         conferir: [lid],
