@@ -12,6 +12,9 @@ export const estabelecimentoVazio = () =>
     erros: [{ campo: 'estabelecimento', mensagem: 'Informe o estabelecimento.' }],
   });
 
+export const entradaInvalida = (campo: string, mensagem: string) =>
+  new ErroDeNegocio('VALIDACAO', 'ENTRADA_INVALIDA', 'Dados inválidos.', { erros: [{ campo, mensagem }] });
+
 export const dataMuitoFutura = () =>
   new ErroDeNegocio(
     'VALIDACAO',

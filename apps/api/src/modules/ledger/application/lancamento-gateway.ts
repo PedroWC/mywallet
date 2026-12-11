@@ -39,10 +39,15 @@ export interface LancamentoGateway {
   candidatos(meioId: number, competencia: string): Promise<CandidatoDaFatura[]>;
   /** `null` quando inexistente ou de outro usuário (RN-ISO-03). */
   buscar(id: number): Promise<LancamentoParaConferir | null>;
-  /** Ids alheios ou inexistentes são ignorados; o chamador valida com `buscar`. */
+  /** Só DESPESA e ESTORNO. Ids alheios ou inexistentes são ignorados; o chamador valida com `buscar`. */
   marcarConferido(ids: number[], conferido: boolean): Promise<void>;
-  /** RN-FAT-15: grava valor e/ou data, mantém a competência, `a_confirmar = 0`, `conferido = 1`. */
-  ajustarAoItem(id: number, a: { valor?: Centavos; data?: DataCivil }): Promise<void>;
+  /**
+   * RN-FAT-15: grava valor e/ou data, mantém a competência, `a_confirmar = 0`, `conferido = 1`.
+   * O `statement` passa o valor ABSOLUTO do item (positivo). Valor fora de 1..máximo ou data muito
+   * futura voltam como falha, sem gravar. Recusar ajuste em fatura fechada é do `statement`.
+   * Lançamento alheio/inexistente: não grava (o `statement` valida com `buscar`).
+   */
+  ajustarAoItem(id: number, a: { valor?: Centavos; data?: DataCivil }): Promise<Result<void>>;
   /** HU-20 #2: cria já conferido, na competência pedida, sem alerta de duplicidade. */
   criarDoItem(e: NovoLancamentoDoItem): Promise<Result<number>>;
 }

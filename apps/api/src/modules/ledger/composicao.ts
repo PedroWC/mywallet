@@ -73,6 +73,7 @@ export function criarModuloLedger(d: {
         usuarioId,
         d.consultaCadastros(cx, usuarioId),
         criarRepositoriosLedger(cx, usuarioId).lancamentos,
+        d.relogio,
       ),
     montarRotas(v1, autenticado) {
       rotasLedger(v1, {

@@ -1,5 +1,6 @@
 import {
   adicionarDias,
+  type Centavos,
   Competencia,
   type DataCivil,
   falha,
@@ -14,13 +15,28 @@ import type { DadosLancamento, EntradaLancamento, MeioParaCompetencia } from './
 
 export const LIMITE_DIAS_FUTURO = 366;
 
+/** Valor em centavos: inteiro seguro entre 1 e o máximo (RN-LAN-01). */
+export function validarValor(valor: Centavos): Result<void> {
+  if (!Number.isSafeInteger(valor) || valor < 1 || valor > VALOR_MAXIMO_CENTAVOS)
+    return falha(valorInvalido());
+  return ok(undefined);
+}
+
+/** RN-LAN-10: no máximo `LIMITE_DIAS_FUTURO` dias à frente de hoje. */
+export function validarDataNaoMuitoFutura(data: DataCivil, hoje: DataCivil): Result<void> {
+  if (data > adicionarDias(hoje, LIMITE_DIAS_FUTURO)) return falha(dataMuitoFutura());
+  return ok(undefined);
+}
+
 /** Validações compartilhadas por criação e alteração. `validarData` = RN-LAN-10. */
 export function validarEntrada(e: EntradaLancamento, hoje: DataCivil, validarData: boolean): Result<void> {
-  if (!Number.isSafeInteger(e.valor) || e.valor < 1 || e.valor > VALOR_MAXIMO_CENTAVOS) {
-    return falha(valorInvalido());
-  }
+  const valor = validarValor(e.valor);
+  if (!valor.ok) return valor;
   if (normalizarEstabelecimento(e.estabelecimento) === '') return falha(estabelecimentoVazio());
-  if (validarData && e.data > adicionarDias(hoje, LIMITE_DIAS_FUTURO)) return falha(dataMuitoFutura());
+  if (validarData) {
+    const data = validarDataNaoMuitoFutura(e.data, hoje);
+    if (!data.ok) return data;
+  }
   if (e.pagoComReserva && e.tipo !== 'DESPESA') return falha(reservaSoDespesa());
   return ok(undefined);
 }

@@ -3,11 +3,12 @@ import {
   type Centavos,
   Competencia,
   type DataCivil,
+  dataNoFuso,
   deDecimalOracle,
   falha,
-  naoEncontrado,
   normalizarEstabelecimento,
   ok,
+  type Relogio,
   type Result,
 } from '../../../shared-kernel';
 import type { ConsultaCadastros } from '../../registry/application/consulta-cadastros';
@@ -20,7 +21,8 @@ import type {
 } from '../application/lancamento-gateway';
 import { resolverReferencias } from '../application/referencias';
 import { CompetenciaCalculator } from '../domain/competencia-calculator';
-import { estabelecimentoVazio } from '../domain/erros';
+import { entradaInvalida, estabelecimentoVazio } from '../domain/erros';
+import { validarDataNaoMuitoFutura, validarValor } from '../domain/lancamento-factory';
 import type { RepositorioLancamentos } from '../domain/repositorios';
 
 type Linha = {
@@ -61,6 +63,8 @@ const paraCandidato = (l: Linha): CandidatoDaFatura => ({
   conferido: l.CONFERIDO === 1,
 });
 
+const MAX_OBSERVACAO = 500;
+
 const primeiroDia = (competencia: string): string => `${competencia}-01`;
 
 export class LancamentoGatewayOracle implements LancamentoGateway {
@@ -69,6 +73,7 @@ export class LancamentoGatewayOracle implements LancamentoGateway {
     private readonly usuarioId: number,
     private readonly cadastros: ConsultaCadastros,
     private readonly lancamentos: RepositorioLancamentos,
+    private readonly relogio: Relogio,
   ) {}
 
   async candidatos(meioId: number, competencia: string): Promise<CandidatoDaFatura[]> {
@@ -103,17 +108,25 @@ export class LancamentoGatewayOracle implements LancamentoGateway {
       await this.cx.execute(
         `UPDATE lancamento SET conferido = :conf,
            conferido_em = CASE WHEN :conf = 1 THEN SYSTIMESTAMP END, atualizado_em = SYSTIMESTAMP
-         WHERE usuario_id = :usuarioId AND id IN (${nomes.join(', ')})`,
+         WHERE usuario_id = :usuarioId AND tipo IN ('DESPESA', 'ESTORNO') AND id IN (${nomes.join(', ')})`,
         binds,
       );
     }
   }
 
-  async ajustarAoItem(id: number, a: { valor?: Centavos; data?: DataCivil }): Promise<void> {
+  async ajustarAoItem(id: number, a: { valor?: Centavos; data?: DataCivil }): Promise<Result<void>> {
+    if (a.valor !== undefined) {
+      const v = validarValor(a.valor);
+      if (!v.ok) return v;
+    }
+    if (a.data !== undefined) {
+      const d = validarDataNaoMuitoFutura(a.data, await this.hoje());
+      if (!d.ok) return d;
+    }
     const atual = await this.buscar(id);
-    if (!atual) return;
+    if (!atual) return ok(undefined);
     const meio = await this.cadastros.meio(atual.meioPagamentoId);
-    if (!meio) return;
+    if (!meio) throw new Error('Meio de pagamento do lançamento não encontrado no ajuste da conferência');
     const data = a.data ?? atual.data;
     const alvo = Competencia.parse(atual.competencia);
     if (!alvo.ok) throw new RangeError('Competência do lançamento inválida');
@@ -135,9 +148,20 @@ export class LancamentoGatewayOracle implements LancamentoGateway {
         usuarioId: this.usuarioId,
       },
     );
+    return ok(undefined);
+  }
+
+  private async hoje(): Promise<DataCivil> {
+    return dataNoFuso(this.relogio.agora(), await this.cadastros.fuso());
   }
 
   async criarDoItem(e: NovoLancamentoDoItem): Promise<Result<number>> {
+    const valor = validarValor(e.valor);
+    if (!valor.ok) return valor;
+    const data = validarDataNaoMuitoFutura(e.data, await this.hoje());
+    if (!data.ok) return data;
+    const alvo = Competencia.parse(e.competencia);
+    if (!alvo.ok) return falha(entradaInvalida('competencia', 'Informe uma competência válida.'));
     const refs = await resolverReferencias(this.cadastros, e, {
       exigirAtivos: { meio: true, responsavel: true, categoria: true },
     });
@@ -145,8 +169,6 @@ export class LancamentoGatewayOracle implements LancamentoGateway {
     const estabelecimento = cortarPorPontoDeCodigo(e.estabelecimento, MAX_ESTABELECIMENTO_IMPORTADO);
     const normalizado = normalizarEstabelecimento(estabelecimento);
     if (normalizado === '') return falha(estabelecimentoVazio());
-    const alvo = Competencia.parse(e.competencia);
-    if (!alvo.ok) return falha(naoEncontrado());
     const { competencia, competenciaManual } = CompetenciaCalculator.forcada(
       e.data,
       refs.valor.meio,
@@ -159,7 +181,7 @@ export class LancamentoGatewayOracle implements LancamentoGateway {
       competenciaManual,
       estabelecimento,
       estabelecimentoNormalizado: normalizado,
-      observacao: e.observacao,
+      observacao: e.observacao === null ? null : cortarPorPontoDeCodigo(e.observacao, MAX_OBSERVACAO),
       valor: e.valor,
       meioPagamentoId: e.meioPagamentoId,
       responsavelId: e.responsavelId,

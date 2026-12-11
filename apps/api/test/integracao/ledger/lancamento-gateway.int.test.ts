@@ -5,7 +5,13 @@ import type { LancamentoGateway } from '../../../src/modules/ledger/application/
 import { criarModuloLedger } from '../../../src/modules/ledger/composicao';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
-import { type ErroDeNegocio, ok, type Result, relogioDoSistema } from '../../../src/shared-kernel';
+import {
+  type ErroDeNegocio,
+  ok,
+  type Result,
+  relogioDoSistema,
+  VALOR_MAXIMO_CENTAVOS,
+} from '../../../src/shared-kernel';
 import { cadastrosBasicos, inserirLancamentoDireto } from '../../support/lancamentos';
 import { consultar as consultarNoPool, obterOracleDeTeste } from '../../support/oracle';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
@@ -302,5 +308,59 @@ describe('LancamentoGateway (Oracle)', () => {
       u: u.id,
     });
     expect(n?.N).toBe(0);
+  });
+
+  test('RN-LAN-01/10: criarDoItem recusa valor 0, 1.5 e acima do máximo e data muito futura, sem inserir', async () => {
+    const { u, c } = await cenario();
+    const base = {
+      tipo: 'DESPESA' as const,
+      data: '2026-12-03',
+      valor: 100,
+      estabelecimento: 'Loja',
+      observacao: null,
+      meioPagamentoId: c.creditoId,
+      competencia: '2026-12',
+      responsavelId: c.titularId,
+      categoriaId: null,
+    };
+    for (const valor of [0, 1.5, VALOR_MAXIMO_CENTAVOS + 1]) {
+      const r = await comGateway(u.id, (g) => g.criarDoItem({ ...base, valor }));
+      expect((r as { erro: ErroDeNegocio }).erro.code).toBe('VALOR_INVALIDO');
+    }
+    const futura = await comGateway(u.id, (g) => g.criarDoItem({ ...base, data: '2099-01-01' }));
+    expect((futura as { erro: ErroDeNegocio }).erro.code).toBe('DATA_MUITO_FUTURA');
+    const comp = await comGateway(u.id, (g) => g.criarDoItem({ ...base, competencia: '2026-13' }));
+    expect((comp as { erro: ErroDeNegocio }).erro.code).toBe('ENTRADA_INVALIDA');
+    const [n] = await consultar<{ N: number }>('SELECT COUNT(*) AS n FROM lancamento WHERE usuario_id = :u', {
+      u: u.id,
+    });
+    expect(n?.N).toBe(0);
+  });
+
+  test('RN-FAT-15: ajustarAoItem recusa valor negativo/0 e data muito futura, sem gravar', async () => {
+    const { pool, u, c } = await cenario();
+    const id = await inserirLancamentoDireto(pool, u.id, {
+      meioId: c.creditoId,
+      responsavelId: c.titularId,
+      valor: 1000,
+    });
+    for (const valor of [-500, 0]) {
+      const r = await comGateway(u.id, (g) => g.ajustarAoItem(id, { valor }));
+      expect((r as { erro: ErroDeNegocio }).erro.code).toBe('VALOR_INVALIDO');
+    }
+    const f = await comGateway(u.id, (g) => g.ajustarAoItem(id, { data: '2099-01-01' }));
+    expect((f as { erro: ErroDeNegocio }).erro.code).toBe('DATA_MUITO_FUTURA');
+    expect(await linha(id)).toMatchObject({ VALOR: 10, CONFERIDO: 0 });
+  });
+
+  test('marcarConferido ignora lançamentos que não são DESPESA nem ESTORNO', async () => {
+    const { pool, u, c } = await cenario();
+    const id = await inserirLancamentoDireto(pool, u.id, {
+      tipo: 'RECEITA',
+      meioId: c.creditoId,
+      responsavelId: c.titularId,
+    });
+    await comGateway(u.id, (g) => g.marcarConferido([id], true));
+    expect((await linha(id)).CONFERIDO).toBe(0);
   });
 });
