@@ -17,6 +17,9 @@ describe('lerValorBRL (RN-FAT-03)', () => {
       expect(lerValorBRL(s)).toBe(-1250);
     }
   });
+  test('menos unicode', () => {
+    for (const s of ['\u221212,50', '\u2013 R$ 12,50', '12,50\u2014']) expect(lerValorBRL(s)).toBe(-1250);
+  });
   test('rejeita formatos inválidos', () => {
     expect(lerValorBRL('12.50')).toBeNull();
     expect(lerValorBRL('1,5')).toBeNull();

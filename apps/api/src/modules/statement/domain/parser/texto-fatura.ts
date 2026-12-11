@@ -12,7 +12,7 @@ const VALOR_ESTRITO = /^\d{1,3}(?:\.\d{3})*,\d{2}$|^\d+,\d{2}$/;
 
 /** Texto de valor BRL → centavos com sinal (`12,50-` e `-R$ 12,50` são negativos). Sem float. */
 export function lerValorBRL(s: string): Centavos | null {
-  const t = s.trim();
+  const t = s.replace(/[\u2212\u2013\u2014]/g, '-').trim();
   const negativo = t.includes('-');
   const numero = t.replace(/R\$/g, '').replace(/-/g, '').replace(/\s+/g, '');
   if (!VALOR_ESTRITO.test(numero)) return null;

@@ -4,11 +4,13 @@ import type { FaturaExtraida, ItemExtraido } from '../fatura';
 import type { FaturaParser } from './fatura-parser';
 import { categorizar, inferirData, lerValorBRL } from './texto-fatura';
 
-const ITEM =
-  /^(\d{2}\/\d{2}(?:\/\d{2,4})?)\s+(.+?)\s+((?:-\s*)?(?:R\$\s*)?-?\s*\d{1,3}(?:\.\d{3})*,\d{2}-?)$/;
-const LINHA_TOTAL = /total\s+(da\s+)?fatura|valor\s+total|total\s+a\s+pagar/i;
-const VALOR_NA_LINHA = /(?<![\d.,])(?:-\s*)?(?:R\$\s*)?-?\s*\d{1,3}(?:\.\d{3})*,\d{2}-?/g;
-const DATA_COMPLETA = /\d{2}\/\d{2}\/\d{4}/;
+// Linhas chegam normalizadas (espaços simples, menos ASCII), então ` ` literal evita backtracking.
+const ITEM = /^(\d{2}\/\d{2}(?:\/\d{2,4})?) (.+?) (-? ?(?:R\$ ?)?-? ?\d{1,3}(?:\.\d{3})*,\d{2}-?)$/;
+const LINHA_TOTAL = /total (da )?fatura|valor total|total a pagar/i;
+const VALOR_NA_LINHA = /(?<![\d.,])-? ?(?:R\$ ?)?-? ?\d{1,3}(?:\.\d{3})*,\d{2}-?/;
+const VENCIMENTO = /vencimento\D{0,20}?(\d{2}\/\d{2}\/\d{4})/i;
+const FECHAMENTO = /fechamento\D{0,20}?(\d{2}\/\d{2}\/\d{4})/i;
+const MAX_LINHA = 500;
 const MAX_DESCRICAO = 300;
 const REFERENCIA = Competencia.de(2026, 12);
 
@@ -19,9 +21,11 @@ interface Lido {
   readonly fechamento: string | null;
 }
 
-function dataDaLinha(linha: string, competencia: Competencia): string | null {
-  const m = DATA_COMPLETA.exec(linha);
-  return m ? inferirData(m[0], competencia) : null;
+function normalizarLinha(bruta: string): string {
+  return bruta
+    .replace(/[\u2212\u2013\u2014]/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function ler(texto: string, competencia: Competencia): Lido {
@@ -30,20 +34,14 @@ function ler(texto: string, competencia: Competencia): Lido {
   let vencimento: string | null = null;
   let fechamento: string | null = null;
   for (const bruta of texto.split(/\r?\n/)) {
-    const linha = bruta.trim();
-    if (!linha) continue;
-    if (total === null && LINHA_TOTAL.test(linha)) {
-      const valores = linha.match(VALOR_NA_LINHA);
-      const ultimo = valores?.[valores.length - 1];
-      if (ultimo !== undefined) total = lerValorBRL(ultimo);
-      continue;
-    }
+    const linha = normalizarLinha(bruta);
+    if (!linha || linha.length > MAX_LINHA) continue;
     const m = ITEM.exec(linha);
     if (m) {
       const data = inferirData(m[1] as string, competencia);
       const valor = lerValorBRL(m[3] as string);
       if (data === null || valor === null) continue;
-      const descricao = (m[2] as string).replace(/\s+/g, ' ').slice(0, MAX_DESCRICAO);
+      const descricao = (m[2] as string).slice(0, MAX_DESCRICAO);
       const parcela = extrairParcela(descricao);
       itens.push({
         data,
@@ -55,8 +53,19 @@ function ler(texto: string, competencia: Competencia): Lido {
       });
       continue;
     }
-    if (vencimento === null && /vencimento/i.test(linha)) vencimento = dataDaLinha(linha, competencia);
-    if (fechamento === null && /fechamento/i.test(linha)) fechamento = dataDaLinha(linha, competencia);
+    if (total === null && LINHA_TOTAL.test(linha) && !/anterior/i.test(linha)) {
+      const primeiro = VALOR_NA_LINHA.exec(linha)?.[0];
+      if (primeiro !== undefined) total = lerValorBRL(primeiro);
+      continue;
+    }
+    if (vencimento === null) {
+      const d = VENCIMENTO.exec(linha)?.[1];
+      if (d) vencimento = inferirData(d, competencia);
+    }
+    if (fechamento === null) {
+      const d = FECHAMENTO.exec(linha)?.[1];
+      if (d) fechamento = inferirData(d, competencia);
+    }
   }
   return { itens, total, vencimento, fechamento };
 }
@@ -65,7 +74,8 @@ function ler(texto: string, competencia: Competencia): Lido {
 export class ParserGenerico implements FaturaParser {
   readonly emissor = 'GENERICO';
 
-  // Sem a competência o ano de `dd/mm` é irrelevante para saber se há itens: usa uma fixa.
+  // `suporta` não recebe a competência. Usa REFERENCIA (2026-12) porque só importa haver total e ao
+  // menos um item; o ano de `dd/mm` só afeta a data, não a validade (dia/mês inválidos seguem inválidos).
   suporta(texto: string): boolean {
     const l = ler(texto, REFERENCIA);
     return l.total !== null && l.itens.length > 0;
