@@ -30,14 +30,15 @@ export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
     cx: Cx,
   ): Promise<Result<LancamentoDetalhado>> {
     const repos = this.deps.repos(cx, usuarioId);
+    // Trava as faturas ligadas antes de ler o status (serializa com fechar, RN-LAN-09).
+    // Fatura antes do lançamento, na mesma ordem do statement (evita ORA-00060); o gateway filtra
+    // `usuario_id`, então o 404 de id alheio continua vindo de `buscarParaAtualizar`.
+    const fechada = (await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id);
     const atual = await repos.lancamentos.buscarParaAtualizar(id);
     if (!atual) return falha(naoEncontrado());
     const alvo = Competencia.parse(competencia);
     if (!alvo.ok) return falha(alvo.erro);
-    // Trava as faturas ligadas antes de ler o status (serializa com fechar, RN-LAN-09).
-    if ((await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id)) {
-      return falha(faturaFechada());
-    }
+    if (fechada) return falha(faturaFechada());
 
     const meio = await this.deps.cadastros(cx, usuarioId).meio(atual.meioPagamentoId);
     if (!meio) return falha(naoEncontrado());

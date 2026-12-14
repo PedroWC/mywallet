@@ -33,6 +33,11 @@ export class AtualizarParcelamento<Cx> extends CasoDeUsoFinanceiro<
     cx: Cx,
   ): Promise<Result<DetalheParcelamento>> {
     const repos = this.deps.repos(cx, usuarioId);
+    // Trava as faturas ligadas às parcelas antes do parcelamento e das parcelas: mesma ordem
+    // fatura → lançamento do statement (evita ORA-00060). `daParcelamento` filtra `usuario_id`.
+    const fechadas = await this.deps
+      .faturaFechada(cx, usuarioId)
+      .travarEVerificar((await repos.lancamentos.daParcelamento(id)).map((p) => p.id));
     const atual = await repos.parcelamentos.buscarParaAtualizar(id);
     if (!atual) return falha(naoEncontrado());
     if (atual.canceladoEm !== null) return falha(parcelamentoCancelado());
@@ -51,10 +56,7 @@ export class AtualizarParcelamento<Cx> extends CasoDeUsoFinanceiro<
     if (!refs.ok) return refs;
 
     const hoje = await competenciaAtual(this.deps, cx, usuarioId);
-    const gateway = this.deps.faturaFechada(cx, usuarioId);
     const afetadas = parcelasAfetadas(await repos.lancamentos.daParcelamento(id), hoje);
-    // Trava as faturas ligadas às parcelas antes de ler o status (serializa com fechar).
-    const fechadas = await gateway.travarEVerificar(afetadas.map((p) => p.id));
     const valorMudou: number[] = [];
     for (const p of afetadas) {
       if (fechadas.has(p.id)) continue;

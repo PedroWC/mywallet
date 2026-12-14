@@ -33,12 +33,14 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
   ): Promise<Result<LancamentoDetalhado>> {
     const repos = this.deps.repos(cx, usuarioId);
     const cadastros = this.deps.cadastros(cx, usuarioId);
+    // RN-LAN-09: trava as faturas ligadas antes de ler o status (serializa com fechar).
+    // Fatura antes do lançamento, na mesma ordem do statement (evita ORA-00060); o gateway filtra
+    // `usuario_id`, então o 404 de id alheio continua vindo de `buscarParaAtualizar`.
+    const fechada = (await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id);
     const atual = await repos.lancamentos.buscarParaAtualizar(id);
     if (!atual) return falha(naoEncontrado());
 
     const { confirmarDuplicidade, confirmarConferido, ...entrada } = dados;
-    // RN-LAN-09: trava as faturas ligadas ao lançamento antes de ler o status (serializa com fechar).
-    const fechada = (await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id);
     // Antes das referências quando o que muda já se vê na entrada; a competência recalculada
     // (omitida ou null) só se conhece depois de resolver o meio.
     const informouOutraCompetencia =

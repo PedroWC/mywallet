@@ -21,12 +21,13 @@ export class ExcluirLancamento<Cx> extends CasoDeUsoFinanceiro<EntradaExcluirLan
     cx: Cx,
   ): Promise<Result<void>> {
     const repos = this.deps.repos(cx, usuarioId);
+    // Trava as faturas ligadas antes de ler o status (serializa com fechar, RN-LAN-09).
+    // Fatura antes do lançamento, na mesma ordem do statement (evita ORA-00060); o gateway filtra
+    // `usuario_id`, então o 404 de id alheio continua vindo de `buscarParaAtualizar`.
+    const fechada = (await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id);
     const atual = await repos.lancamentos.buscarParaAtualizar(id);
     if (!atual) return falha(naoEncontrado());
-    // Trava as faturas ligadas antes de ler o status (serializa com fechar, RN-LAN-09).
-    if ((await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id)) {
-      return falha(faturaFechada());
-    }
+    if (fechada) return falha(faturaFechada());
     if (atual.conferido && !confirmarConferido) return falha(confirmacaoConferidoNecessaria());
     // RN-LAN-08: sem isto o FK (ON DELETE SET NULL) deixaria o item CONFERIDO sem lançamento.
     await this.deps.vinculoFatura(cx, usuarioId).desvincular([id]);

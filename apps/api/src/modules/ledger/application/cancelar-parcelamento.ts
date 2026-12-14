@@ -21,15 +21,17 @@ export class CancelarParcelamento<Cx> extends CasoDeUsoFinanceiro<{ id: number }
     cx: Cx,
   ): Promise<Result<DetalheParcelamento>> {
     const repos = this.deps.repos(cx, usuarioId);
+    // Trava as faturas ligadas às parcelas antes do parcelamento e das parcelas: mesma ordem
+    // fatura → lançamento do statement (evita ORA-00060). `daParcelamento` filtra `usuario_id`.
+    const fechadas = await this.deps
+      .faturaFechada(cx, usuarioId)
+      .travarEVerificar((await repos.lancamentos.daParcelamento(id)).map((p) => p.id));
     const atual = await repos.parcelamentos.buscarParaAtualizar(id);
     if (!atual) return falha(naoEncontrado());
     if (atual.canceladoEm !== null) return falha(parcelamentoCancelado());
 
     const hoje = await competenciaAtual(this.deps, cx, usuarioId);
-    const gateway = this.deps.faturaFechada(cx, usuarioId);
     const afetadas = parcelasAfetadas(await repos.lancamentos.daParcelamento(id), hoje);
-    // Trava as faturas ligadas às parcelas antes de ler o status (serializa com fechar).
-    const fechadas = await gateway.travarEVerificar(afetadas.map((p) => p.id));
     const remover = afetadas.filter((p) => !fechadas.has(p.id)).map((p) => p.id);
     // RN-LAN-08: os itens ligados às parcelas removidas voltam a SO_NA_FATURA (não ficam órfãos).
     if (remover.length > 0) await this.deps.vinculoFatura(cx, usuarioId).desvincular(remover);

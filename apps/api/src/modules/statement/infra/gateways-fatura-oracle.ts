@@ -37,7 +37,10 @@ export class FaturaFechadaOracle implements FaturaFechadaGateway {
     await emLotes(ids, async (lote) => {
       const binds: Record<string, number> = { usuarioId: this.usuarioId };
       const lista = listaDeBinds(lote, binds);
-      // Ordem por id: duas edições que travam as mesmas faturas não se bloqueiam em ciclo.
+      // `FOR UPDATE` trava as linhas ao abrir o cursor; o ORDER BY só ordena o retorno e não
+      // garante a ordem de aquisição. Os casos de uso chamam isto antes de travar o lançamento
+      // (fatura → lançamento, como no statement). Com várias faturas (parcelas), duas travas
+      // concorrentes ainda podem se cruzar; o Oracle detecta (ORA-00060) e desfaz uma delas.
       await this.cx.execute(
         `SELECT f.id FROM fatura f
           WHERE f.usuario_id = :usuarioId
