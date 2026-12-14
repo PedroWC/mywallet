@@ -53,7 +53,8 @@ export class AtualizarParcelamento<Cx> extends CasoDeUsoFinanceiro<
     const hoje = await competenciaAtual(this.deps, cx, usuarioId);
     const gateway = this.deps.faturaFechada(cx, usuarioId);
     const afetadas = parcelasAfetadas(await repos.lancamentos.daParcelamento(id), hoje);
-    const fechadas = await gateway.emFaturaFechadaVarios(afetadas.map((p) => p.id));
+    // Trava as faturas ligadas às parcelas antes de ler o status (serializa com fechar).
+    const fechadas = await gateway.travarEVerificar(afetadas.map((p) => p.id));
     const valorMudou: number[] = [];
     for (const p of afetadas) {
       if (fechadas.has(p.id)) continue;

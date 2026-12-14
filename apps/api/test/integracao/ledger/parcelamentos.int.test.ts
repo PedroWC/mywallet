@@ -188,14 +188,12 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
           );
           return (r.rows?.[0]?.N ?? 0) > 0;
         };
-        return {
-          emFaturaFechada: ehTerceira,
-          emFaturaFechadaVarios: async (ids: number[]) => {
-            const fechados = new Set<number>();
-            for (const id of ids) if (await ehTerceira(id)) fechados.add(id);
-            return fechados;
-          },
+        const varios = async (ids: number[]) => {
+          const fechados = new Set<number>();
+          for (const id of ids) if (await ehTerceira(id)) fechados.add(id);
+          return fechados;
         };
+        return { emFaturaFechada: ehTerceira, emFaturaFechadaVarios: varios, travarEVerificar: varios };
       },
     });
     l.relogio.definir('2026-08-15T15:00:00Z');

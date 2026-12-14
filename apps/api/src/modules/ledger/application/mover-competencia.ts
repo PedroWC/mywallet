@@ -2,15 +2,15 @@ import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { Competencia, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { CompetenciaCalculator } from '../domain/competencia-calculator';
-import { faturaFechada } from '../domain/erros';
+import { confirmacaoConferidoNecessaria, faturaFechada } from '../domain/erros';
 import { type DepsLedger, detalhar, type LancamentoDetalhado } from './deps';
 
-export type EntradaMoverCompetencia = { id: number; competencia: string };
+export type EntradaMoverCompetencia = { id: number; competencia: string; confirmarConferido: boolean };
 
 /**
  * HU-21 #2 ("Mover para a próxima fatura"): grava a competência imposta, manual só se difere da
- * calculada. Fatura fechada bloqueia (RN-LAN-09). Se o lançamento estava ligado a item de fatura em
- * conferência, o item volta a SO_NA_FATURA e o lançamento deixa de ser conferido (RN-LAN-08).
+ * calculada. Fatura fechada bloqueia (RN-LAN-09). Lançamento conferido exige confirmação; o item
+ * de fatura em conferência volta a SO_NA_FATURA e o lançamento deixa de ser conferido (RN-LAN-08).
  */
 export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
   EntradaMoverCompetencia,
@@ -25,7 +25,7 @@ export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
   }
 
   protected async executarPara(
-    { id, competencia }: EntradaMoverCompetencia,
+    { id, competencia, confirmarConferido }: EntradaMoverCompetencia,
     usuarioId: number,
     cx: Cx,
   ): Promise<Result<LancamentoDetalhado>> {
@@ -34,7 +34,10 @@ export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
     if (!atual) return falha(naoEncontrado());
     const alvo = Competencia.parse(competencia);
     if (!alvo.ok) return falha(alvo.erro);
-    if (await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id)) return falha(faturaFechada());
+    // Trava as faturas ligadas antes de ler o status (serializa com fechar, RN-LAN-09).
+    if ((await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id)) {
+      return falha(faturaFechada());
+    }
 
     const meio = await this.deps.cadastros(cx, usuarioId).meio(atual.meioPagamentoId);
     if (!meio) return falha(naoEncontrado());
@@ -48,8 +51,9 @@ export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
       return igual ? ok(await detalhar(this.deps, cx, usuarioId, igual)) : falha(naoEncontrado());
     }
 
-    const { id: _id, criadoEm: _criadoEm, ...dados } = atual;
     const mudou = !comp.competencia.equals(atual.competencia);
+    if (mudou && atual.conferido && !confirmarConferido) return falha(confirmacaoConferidoNecessaria());
+    const { id: _id, criadoEm: _criadoEm, ...dados } = atual;
     const gravado = await repos.lancamentos.atualizar(id, {
       ...dados,
       ...comp,

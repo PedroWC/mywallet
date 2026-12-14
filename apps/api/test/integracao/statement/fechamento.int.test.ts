@@ -275,6 +275,33 @@ describe('fechar e reabrir a fatura (HU-22, UC-12, RN-FAT-16/17, RN-LAN-09)', ()
     }
   });
 
+  test('Review Focus 4: fechar × editar lançamento vinculado nunca deixa fatura fechada com pendência nem item conferido alterado', async () => {
+    for (let rodada = 0; rodada < 4; rodada++) {
+      const m = await montar();
+      const { comper, c } = await faturaConferida(m);
+      const [rf, re] = await Promise.all([
+        m.fechar(c.fatura.id),
+        m.u.pedir('PUT', `/lancamentos/${comper}`, m.corpoPut({ valor: 4600, confirmarConferido: true })),
+      ]);
+      const f = await m.fatura(c.fatura.id);
+      const l = await m.lancamento(comper);
+      const it = item(f, 'COMPER');
+      // Invariantes nas duas ordens.
+      expect(f.fatura.status === 'FECHADA' && f.fatura.pendencias > 0).toBe(false);
+      if (it.status === 'CONFERIDO') expect(l.valor).toBe(4590);
+      if (rf.status === 200) {
+        await esperarProblema(re, 422, 'FATURA_FECHADA');
+        expect(f.fatura.status).toBe('FECHADA');
+        expect(it.lancamento?.id).toBe(comper);
+      } else {
+        expect(re.status).toBe(200);
+        await esperarProblema(rf, 409, 'FATURA_COM_PENDENCIAS');
+        expect(it).toMatchObject({ status: 'SO_NA_FATURA', lancamento: null });
+        expect(l.valor).toBe(4600);
+      }
+    }
+  });
+
   test('RNF-20: falha depois de gravar o status desfaz o fechamento', async () => {
     const m = await montar();
     const { c } = await faturaConferida(m);
@@ -393,6 +420,43 @@ describe('alterar lançamento vinculado desfaz o vínculo do item (RN-LAN-08, Re
     });
   });
 
+  test('RN-PAR-04/RN-LAN-08: parcela conferida (item CONFERIDO) não muda no PUT do parcelamento e segue conferida', async () => {
+    const m = await montar();
+    const parc = await corpo<ParcelamentoDetalheDto>(
+      await m.u.pedir('POST', '/parcelamentos', {
+        estabelecimento: 'Loja Parc',
+        valorParcela: 1000,
+        totalParcelas: 3,
+        dataCompra: '2026-12-10',
+        meioPagamentoId: m.credito,
+        responsavelId: m.u.titular,
+      }),
+    );
+    const p2 = (parc.parcelas[1] as LancamentoDto).id;
+    // A importação já casa a parcela 2 (mesmo valor, cartão e competência) e a marca conferida.
+    const jan = await m.importar(['10/01 LOJA PARC 10,00'], '10,00', '2027-01');
+    expect(item(jan, 'LOJA PARC')).toMatchObject({
+      status: 'CONFERIDO',
+      lancamento: { id: p2, conferido: true },
+    });
+    const put = await m.u.pedir('PUT', `/parcelamentos/${parc.id}`, {
+      valorParcela: 1100,
+      responsavelId: m.u.titular,
+      categoriaId: null,
+    });
+    expect(put.status).toBe(200);
+    const parcelas = (await corpo<ParcelamentoDetalheDto>(put)).parcelas;
+    expect(parcelas.map((p) => [p.valor, p.conferido])).toEqual([
+      [1000, false],
+      [1000, true],
+      [1100, false],
+    ]);
+    expect(item(await m.fatura(jan.fatura.id), 'LOJA PARC')).toMatchObject({
+      status: 'CONFERIDO',
+      lancamento: { id: p2, conferido: true },
+    });
+  });
+
   test('RNF-20: falha no delete depois de desvincular → item continua vinculado', async () => {
     const m = await montar();
     const { drogaria, c } = await faturaConferida(m);
@@ -450,7 +514,20 @@ describe('mover para a próxima fatura (HU-21 #2)', () => {
   test('mover lançamento vinculado de fatura aberta desvincula o item; inexistente → 404; corpo inválido → 400', async () => {
     const m = await montar();
     const { comper, c } = await faturaConferida(m);
-    const r = await m.u.pedir('PUT', `/lancamentos/${comper}/competencia`, { competencia: '2027-01' });
+    // Conferido exige confirmação (RN-LAN-08), como no PUT /lancamentos/:id.
+    const sem = await esperarProblema(
+      await m.u.pedir('PUT', `/lancamentos/${comper}/competencia`, { competencia: '2027-01' }),
+      409,
+      'CONFIRMACAO_CONFERIDO_NECESSARIA',
+    );
+    expect(sem.detail).toBe(
+      'Este lançamento já foi conferido. Alterar valor, data, meio ou competência, ou excluir, desfaz o vínculo com a fatura. Confirme para continuar.',
+    );
+    expect(item(await m.fatura(c.fatura.id), 'COMPER').status).toBe('CONFERIDO');
+    const r = await m.u.pedir('PUT', `/lancamentos/${comper}/competencia`, {
+      competencia: '2027-01',
+      confirmarConferido: true,
+    });
     expect(r.status).toBe(200);
     expect((await corpo<LancamentoDto>(r)).conferido).toBe(false);
     expect(item(await m.fatura(c.fatura.id), 'COMPER')).toMatchObject({

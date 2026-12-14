@@ -37,6 +37,21 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     if (!atual) return falha(naoEncontrado());
 
     const { confirmarDuplicidade, confirmarConferido, ...entrada } = dados;
+    // RN-LAN-09: trava as faturas ligadas ao lançamento antes de ler o status (serializa com fechar).
+    const fechada = (await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id);
+    // Antes das referências quando o que muda já se vê na entrada; a competência recalculada
+    // (omitida ou null) só se conhece depois de resolver o meio.
+    const informouOutraCompetencia =
+      typeof entrada.competencia === 'string' && entrada.competencia !== atual.competencia.toString();
+    if (
+      fechada &&
+      (entrada.valor !== atual.valor ||
+        entrada.data !== atual.data ||
+        entrada.meioPagamentoId !== atual.meioPagamentoId ||
+        informouOutraCompetencia)
+    ) {
+      return falha(faturaFechada());
+    }
     const refs = await resolverReferencias(cadastros, dados, {
       exigirAtivos: {
         meio: dados.meioPagamentoId !== atual.meioPagamentoId,
@@ -49,7 +64,6 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
     // RN-LAN-09 vence a confirmação de conferido (RN-LAN-08): confirmar não reabre a fatura. Com a
     // fatura fechada a confirmação é dispensada só para saber se algo travado mudou.
-    const fechada = await this.deps.faturaFechada(cx, usuarioId).emFaturaFechada(id);
     const alteracao = aplicarAlteracao(atual, entrada, {
       hoje,
       meio: refs.valor.meio,

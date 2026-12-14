@@ -114,3 +114,9 @@ export const excluirLancamentoQuerySchema = z.object({
 });
 
 export const competenciaAlvoSchema = z.object({ competencia: competenciaSchema });
+
+/** HU-21 #2: "Mover para a próxima fatura"; conferido exige confirmação (RN-LAN-08). */
+export const moverCompetenciaSchema = z.object({
+  competencia: competenciaSchema,
+  confirmarConferido: z.boolean().default(false),
+});

@@ -38,6 +38,7 @@ export interface RepositorioLancamentos {
   /** `null` quando `ux_lanc_recorrencia_comp` já tem a recorrência na competência (ORA-00001). */
   inserirSeAusente(d: DadosLancamento): Promise<number | null>;
   atualizarCategoria(id: number, categoriaId: number): Promise<void>;
+  /** Valor diferente do gravado zera `conferido`/`conferido_em` (RN-LAN-08). */
   atualizarParcela(
     id: number,
     d: { valor: Centavos; responsavelId: number; categoriaId: number | null },

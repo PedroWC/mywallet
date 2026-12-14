@@ -42,7 +42,7 @@ export const confirmacaoConferidoNecessaria = () =>
   new ErroDeNegocio(
     'CONFLITO',
     'CONFIRMACAO_CONFERIDO_NECESSARIA',
-    'Este lançamento já foi conferido. Alterar valor, data ou meio, ou excluir, desfaz o vínculo com a fatura. Confirme para continuar.',
+    'Este lançamento já foi conferido. Alterar valor, data, meio ou competência, ou excluir, desfaz o vínculo com a fatura. Confirme para continuar.',
   );
 
 export const faturaFechada = () =>

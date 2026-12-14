@@ -28,7 +28,8 @@ export class CancelarParcelamento<Cx> extends CasoDeUsoFinanceiro<{ id: number }
     const hoje = await competenciaAtual(this.deps, cx, usuarioId);
     const gateway = this.deps.faturaFechada(cx, usuarioId);
     const afetadas = parcelasAfetadas(await repos.lancamentos.daParcelamento(id), hoje);
-    const fechadas = await gateway.emFaturaFechadaVarios(afetadas.map((p) => p.id));
+    // Trava as faturas ligadas às parcelas antes de ler o status (serializa com fechar).
+    const fechadas = await gateway.travarEVerificar(afetadas.map((p) => p.id));
     const remover = afetadas.filter((p) => !fechadas.has(p.id)).map((p) => p.id);
     // RN-LAN-08: os itens ligados às parcelas removidas voltam a SO_NA_FATURA (não ficam órfãos).
     if (remover.length > 0) await this.deps.vinculoFatura(cx, usuarioId).desvincular(remover);

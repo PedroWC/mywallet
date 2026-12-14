@@ -1,10 +1,10 @@
 import {
   classificarLancamentoSchema,
-  competenciaAlvoSchema,
   excluirLancamentoQuerySchema,
   filtroLancamentosSchema,
   lancamentoAtualizacaoSchema,
   lancamentoEntradaSchema,
+  moverCompetenciaSchema,
   sugestoesQuerySchema,
 } from '@extrato/shared';
 import { zValidator } from '@hono/zod-validator';
@@ -142,10 +142,10 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     '/lancamentos/:id/competencia',
     autenticado,
     idValido,
-    zValidator('json', competenciaAlvoSchema, ganchoValidacao),
+    zValidator('json', moverCompetenciaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.moverCompetencia.rodar(
-        { id: c.req.valid('param').id, competencia: c.req.valid('json').competencia },
+        { id: c.req.valid('param').id, ...c.req.valid('json') },
         contextoDaRequisicao(c),
       );
       return responder(c, r, (l) => c.json(paraLancamentoDto(l)));

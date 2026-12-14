@@ -67,6 +67,7 @@ describe('HTTP de lançamentos: sugestões, padrões e fatura fechada', () => {
       faturaFechada: () => ({
         emFaturaFechada: async () => true,
         emFaturaFechadaVarios: async (ids: number[]) => new Set(ids),
+        travarEVerificar: async (ids: number[]) => new Set(ids),
       }),
     });
     const l = await corpo<LancamentoDto>(

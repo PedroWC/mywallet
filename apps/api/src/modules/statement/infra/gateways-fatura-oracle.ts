@@ -33,6 +33,25 @@ export class FaturaFechadaOracle implements FaturaFechadaGateway {
     return (await this.emFaturaFechadaVarios([lancamentoId])).has(lancamentoId);
   }
 
+  async travarEVerificar(ids: number[]): Promise<Set<number>> {
+    await emLotes(ids, async (lote) => {
+      const binds: Record<string, number> = { usuarioId: this.usuarioId };
+      const lista = listaDeBinds(lote, binds);
+      // Ordem por id: duas edições que travam as mesmas faturas não se bloqueiam em ciclo.
+      await this.cx.execute(
+        `SELECT f.id FROM fatura f
+          WHERE f.usuario_id = :usuarioId
+            AND f.id IN (SELECT fi.fatura_id FROM fatura_item fi
+                          WHERE fi.usuario_id = :usuarioId AND fi.lancamento_id IN (${lista}))
+          ORDER BY f.id
+          FOR UPDATE`,
+        binds,
+      );
+    });
+    // Depois da trava, o status lido é o último comitado (fechar/reabrir concorrente já terminou).
+    return this.emFaturaFechadaVarios(ids);
+  }
+
   async emFaturaFechadaVarios(ids: number[]): Promise<Set<number>> {
     const fechados = new Set<number>();
     await emLotes(ids, async (lote) => {

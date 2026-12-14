@@ -226,7 +226,11 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
     d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
   ): Promise<void> {
     await this.cx.execute(
-      `UPDATE lancamento SET valor = ${VALOR_EM_REAIS}, responsavel_id = :responsavelId,
+      // RN-LAN-08: valor novo desfaz a conferência (o item da fatura é desvinculado pelo caso de uso).
+      `UPDATE lancamento SET
+         conferido = CASE WHEN valor <> ${VALOR_EM_REAIS} THEN 0 ELSE conferido END,
+         conferido_em = CASE WHEN valor <> ${VALOR_EM_REAIS} THEN NULL ELSE conferido_em END,
+         valor = ${VALOR_EM_REAIS}, responsavel_id = :responsavelId,
          categoria_id = :categoriaId, atualizado_em = SYSTIMESTAMP
        WHERE id = :id AND usuario_id = :usuarioId`,
       {

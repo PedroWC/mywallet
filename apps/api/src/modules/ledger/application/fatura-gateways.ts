@@ -8,6 +8,11 @@ export interface FaturaFechadaGateway {
   emFaturaFechada(lancamentoId: number): Promise<boolean>;
   /** Os ids, dentre `ids`, que estão em fatura fechada (uma consulta por lote, sem N+1). */
   emFaturaFechadaVarios(ids: number[]): Promise<Set<number>>;
+  /**
+   * Caminho de escrita: trava (`FOR UPDATE`) as faturas com itens ligados a estes lançamentos e só
+   * então diz quais estão em fatura fechada. Serializa a edição com fechar, reabrir e resolver itens.
+   */
+  travarEVerificar(ids: number[]): Promise<Set<number>>;
 }
 
 /** RN-LAN-08: devolve a `SO_NA_FATURA` os itens de fatura em conferência ligados a estes lançamentos. */
@@ -22,6 +27,10 @@ export class FaturaFechadaSempreAberta implements FaturaFechadaGateway {
   }
 
   async emFaturaFechadaVarios(_ids: number[]): Promise<Set<number>> {
+    return new Set();
+  }
+
+  async travarEVerificar(_ids: number[]): Promise<Set<number>> {
     return new Set();
   }
 }

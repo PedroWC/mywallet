@@ -4,6 +4,7 @@ import {
   filtroLancamentosSchema,
   lancamentoAtualizacaoSchema,
   lancamentoEntradaSchema,
+  moverCompetenciaSchema,
 } from './esquemas';
 
 const base = { valor: 4590, estabelecimento: ' Comper ', meioPagamentoId: 1, responsavelId: 2 };
@@ -84,4 +85,14 @@ test('estabelecimento que normaliza para vazio é recusado com "Informe o estabe
     ]);
   }
   expect(lancamentoEntradaSchema.safeParse({ ...base, estabelecimento: 'C&A' }).success).toBe(true);
+});
+
+describe('moverCompetenciaSchema (HU-21 #2)', () => {
+  test('confirmarConferido é opcional (false) e a competência é validada', () => {
+    expect(moverCompetenciaSchema.parse({ competencia: '2027-01' })).toEqual({
+      competencia: '2027-01',
+      confirmarConferido: false,
+    });
+    expect(moverCompetenciaSchema.safeParse({ competencia: '2027-13' }).success).toBe(false);
+  });
 });
