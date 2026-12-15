@@ -368,6 +368,46 @@ describe('alterar lançamento vinculado desfaz o vínculo do item (RN-LAN-08, Re
     expect(f.fatura.pendencias).toBe(1);
   });
 
+  test('RN-LAN-08: PUT trocando o tipo (DESPESA → ESTORNO) em fatura aberta → item SO_NA_FATURA e lançamento sem conferido', async () => {
+    const m = await montar();
+    const { comper, c } = await faturaConferida(m);
+    await esperarProblema(
+      await m.u.pedir('PUT', `/lancamentos/${comper}`, m.corpoPut({ tipo: 'ESTORNO' })),
+      409,
+      'CONFIRMACAO_CONFERIDO_NECESSARIA',
+    );
+    const r = await m.u.pedir(
+      'PUT',
+      `/lancamentos/${comper}`,
+      m.corpoPut({ tipo: 'ESTORNO', confirmarConferido: true }),
+    );
+    expect(r.status).toBe(200);
+    expect(await corpo<LancamentoDto>(r)).toMatchObject({ tipo: 'ESTORNO', conferido: false });
+    const f = await m.fatura(c.fatura.id);
+    expect(item(f, 'COMPER')).toMatchObject({
+      status: 'SO_NA_FATURA',
+      lancamento: null,
+      decisaoUsuario: false,
+    });
+  });
+
+  test('RN-LAN-09: PUT trocando o tipo em fatura fechada → 422 FATURA_FECHADA e nada muda', async () => {
+    const m = await montar();
+    const { comper, c } = await faturaConferida(m);
+    expect((await m.fechar(c.fatura.id)).status).toBe(200);
+    await esperarProblema(
+      await m.u.pedir(
+        'PUT',
+        `/lancamentos/${comper}`,
+        m.corpoPut({ tipo: 'ESTORNO', confirmarConferido: true }),
+      ),
+      422,
+      'FATURA_FECHADA',
+    );
+    expect(await m.lancamento(comper)).toMatchObject({ tipo: 'DESPESA', conferido: true });
+    expect(item(await m.fatura(c.fatura.id), 'COMPER').status).toBe('CONFERIDO');
+  });
+
   test('mudar só categoria e estabelecimento não desvincula', async () => {
     const m = await montar();
     const { comper, c } = await faturaConferida(m);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Competencia } from '../../../shared-kernel';
-import { aplicarAlteracao, mudaValorDataMeioOuCompetencia } from './alteracao';
+import { aplicarAlteracao, mudaCampoVinculado } from './alteracao';
 import type {
   DadosLancamento,
   EntradaAlteracao,
@@ -79,6 +79,13 @@ describe('aplicarAlteracao (RN-LAN-05/08/10)', () => {
     const r = alterar(conferido, { valor: 2000 });
     expect(!r.ok && r.erro.code).toBe('CONFIRMACAO_CONFERIDO_NECESSARIA');
   });
+  test('RN-LAN-08: mudar o tipo exige confirmação e desfaz a conferência', () => {
+    const sem = alterar(conferido, { tipo: 'ESTORNO' });
+    expect(!sem.ok && sem.erro.code).toBe('CONFIRMACAO_CONFERIDO_NECESSARIA');
+    const com = alterar(conferido, { tipo: 'ESTORNO' }, credito, true);
+    expect(com.ok && com.valor.dados.conferido).toBe(false);
+    expect(com.ok && com.valor.mudouCampoVinculado).toBe(true);
+  });
   test('RN-LAN-08: só categoria mantém conferido', () => {
     const r = alterar(conferido, { categoriaId: 3 });
     expect(r.ok && r.valor.dados.conferido).toBe(true);
@@ -139,13 +146,13 @@ describe('competência omitida, nula ou informada no PUT (RN-LAN-04/05)', () => 
   });
 });
 
-describe('mudaValorDataMeioOuCompetencia (RN-LAN-08/09)', () => {
-  test('RN-LAN-08/09: valor, data, meio e competência contam; estabelecimento e categoria não', () => {
+describe('mudaCampoVinculado (RN-LAN-08/09)', () => {
+  test('RN-LAN-08/09: tipo, valor, data, meio e competência contam; estabelecimento e categoria não', () => {
     const { id: _id, criadoEm: _c, ...dados } = atual;
-    const muda = (extra: Partial<DadosLancamento>) =>
-      mudaValorDataMeioOuCompetencia(atual, { ...dados, ...extra });
+    const muda = (extra: Partial<DadosLancamento>) => mudaCampoVinculado(atual, { ...dados, ...extra });
     expect(muda({ categoriaId: 9, estabelecimento: 'X', estabelecimentoNormalizado: 'x' })).toBe(false);
     expect(muda({ valor: 1 })).toBe(true);
+    expect(muda({ tipo: 'ESTORNO' })).toBe(true);
     expect(muda({ data: '2026-12-13' })).toBe(true);
     expect(muda({ meioPagamentoId: 2 })).toBe(true);
     expect(muda({ competencia: Competencia.de(2027, 2) })).toBe(true);
@@ -153,10 +160,10 @@ describe('mudaValorDataMeioOuCompetencia (RN-LAN-08/09)', () => {
   });
   test('aplicarAlteracao informa a mudança e exige confirmação de conferido também para a competência', () => {
     expect(alterar(atual, { categoriaId: 3 }).ok && alterar(atual, { categoriaId: 3 })).toMatchObject({
-      valor: { mudouValorDataMeioOuCompetencia: false },
+      valor: { mudouCampoVinculado: false },
     });
     const r = alterar(atual, { competencia: '2027-04' });
-    expect(r.ok && r.valor.mudouValorDataMeioOuCompetencia).toBe(true);
+    expect(r.ok && r.valor.mudouCampoVinculado).toBe(true);
     const conferido: Lancamento = { ...atual, conferido: true, conferidoEm: new Date() };
     const sem = alterar(conferido, { competencia: '2027-04' });
     expect(!sem.ok && sem.erro.code).toBe('CONFIRMACAO_CONFERIDO_NECESSARIA');

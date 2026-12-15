@@ -47,7 +47,8 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
       typeof entrada.competencia === 'string' && entrada.competencia !== atual.competencia.toString();
     if (
       fechada &&
-      (entrada.valor !== atual.valor ||
+      (entrada.tipo !== atual.tipo ||
+        entrada.valor !== atual.valor ||
         entrada.data !== atual.data ||
         entrada.meioPagamentoId !== atual.meioPagamentoId ||
         informouOutraCompetencia)
@@ -72,8 +73,8 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
       confirmarConferido: confirmarConferido || fechada,
     });
     if (!alteracao.ok) return alteracao;
-    const { dados: novos, mudouChaveDuplicidade, mudouValorDataMeioOuCompetencia } = alteracao.valor;
-    if (fechada && mudouValorDataMeioOuCompetencia) return falha(faturaFechada());
+    const { dados: novos, mudouChaveDuplicidade, mudouCampoVinculado } = alteracao.valor;
+    if (fechada && mudouCampoVinculado) return falha(faturaFechada());
 
     if (mudouChaveDuplicidade && !confirmarDuplicidade) {
       const duplicados = await repos.lancamentos.buscarDuplicados({
@@ -90,7 +91,7 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     const gravado = await repos.lancamentos.atualizar(id, novos);
     if (!gravado.ok) return gravado;
     // RN-LAN-08: o item da fatura em conferência volta a SO_NA_FATURA, na mesma transação.
-    if (mudouValorDataMeioOuCompetencia) await this.deps.vinculoFatura(cx, usuarioId).desvincular([id]);
+    if (mudouCampoVinculado) await this.deps.vinculoFatura(cx, usuarioId).desvincular([id]);
     const salvo = await repos.lancamentos.buscar(id);
     if (!salvo) return falha(naoEncontrado());
     return ok(await detalhar(this.deps, cx, usuarioId, salvo));

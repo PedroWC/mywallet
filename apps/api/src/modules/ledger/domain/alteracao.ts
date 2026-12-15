@@ -13,15 +13,20 @@ import { resolverCompetencia, validarEntrada } from './lancamento-factory';
 export interface ResultadoAlteracao {
   dados: DadosLancamento;
   mudouChaveDuplicidade: boolean;
-  /** RN-LAN-08/09: a alteração desfaz o vínculo com a fatura e é bloqueada pela fatura fechada. */
-  mudouValorDataMeioOuCompetencia: boolean;
+  /** RN-LAN-08/09: a alteração muda um campo vinculado (tipo, valor, data, meio ou competência). */
+  mudouCampoVinculado: boolean;
 }
 
-type CamposDoVinculo = Pick<DadosLancamento, 'valor' | 'data' | 'meioPagamentoId' | 'competencia'>;
+type CamposDoVinculo = Pick<DadosLancamento, 'tipo' | 'valor' | 'data' | 'meioPagamentoId' | 'competencia'>;
 
-/** RN-LAN-08/09: mudanças que desfazem a conferência (e o vínculo) e que a fatura fechada bloqueia. */
-export function mudaValorDataMeioOuCompetencia(atual: CamposDoVinculo, novos: CamposDoVinculo): boolean {
+/**
+ * RN-LAN-08/09: campos que o vínculo com o item da fatura usa — tipo (DESPESA × ESTORNO casa pelo
+ * sinal do item, RN-FAT-13), valor, data, meio e competência. Mudar qualquer um desfaz a conferência
+ * (e o vínculo) e é bloqueado pela fatura fechada.
+ */
+export function mudaCampoVinculado(atual: CamposDoVinculo, novos: CamposDoVinculo): boolean {
   return (
+    novos.tipo !== atual.tipo ||
     novos.valor !== atual.valor ||
     novos.data !== atual.data ||
     novos.meioPagamentoId !== atual.meioPagamentoId ||
@@ -56,7 +61,7 @@ export function aplicarAlteracao(
   if (!comp.ok) return falha(comp.erro);
 
   const valorMudou = e.valor !== atual.valor;
-  const mudou = mudaValorDataMeioOuCompetencia(atual, { ...e, competencia: comp.valor.competencia });
+  const mudou = mudaCampoVinculado(atual, { ...e, competencia: comp.valor.competencia });
   if (atual.conferido && mudou && !c.confirmarConferido) {
     return falha(confirmacaoConferidoNecessaria());
   }
@@ -88,6 +93,6 @@ export function aplicarAlteracao(
       chaveImportacao: atual.chaveImportacao,
     },
     mudouChaveDuplicidade: valorMudou || dataMudou || normalizado !== atual.estabelecimentoNormalizado,
-    mudouValorDataMeioOuCompetencia: mudou,
+    mudouCampoVinculado: mudou,
   });
 }
