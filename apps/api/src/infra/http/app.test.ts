@@ -167,6 +167,31 @@ describe('extensão de rotas v1', () => {
   });
 });
 
+describe('Cache-Control em /api/v1', () => {
+  test('RNF-05/RNF-09: toda resposta da API (sucesso, 404, erro de negócio e 500) leva no-store', async () => {
+    const a = criarApp({
+      logger,
+      prontidao: async () => true,
+      relogio: relogioFixo('2026-12-07T12:00:00Z'),
+      montarRotasV1: (v1) => {
+        v1.get('/ok', (c) => c.json({ ok: true }));
+        v1.get('/texto', (c) => c.body('a;b', 200, { 'Content-Type': 'text/csv' }));
+        v1.get('/negocio', () => {
+          throw naoEncontrado();
+        });
+        v1.get('/boom', () => {
+          throw new Error('x');
+        });
+      },
+    });
+    for (const caminho of ['/ok', '/texto', '/negocio', '/boom', '/nao-existe']) {
+      const res = await a.request(`/api/v1${caminho}`);
+      expect(res.headers.get('cache-control'), caminho).toBe('no-store');
+    }
+    expect((await a.request('/health')).headers.get('cache-control')).toBeNull();
+  });
+});
+
 describe('prontidão com prazo', () => {
   test('GET /ready 503 quando a prontidão não responde dentro do prazo', async () => {
     const r = rotasSaude(() => new Promise<boolean>(() => {}), 50);

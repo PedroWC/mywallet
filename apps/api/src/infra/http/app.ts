@@ -47,6 +47,12 @@ export function criarApp(deps: DepsApp): AppHono {
     );
   });
 
+  // Dados de usuário (financeiros, sessões, CSV) nunca ficam em cache de navegador ou intermediário.
+  app.use('/api/v1/*', async (c, next) => {
+    await next();
+    c.res.headers.set('Cache-Control', 'no-store');
+  });
+
   app.route('/', rotasSaude(deps.prontidao) as unknown as AppHono);
 
   const v1: RotasV1 = new Hono<{ Variables: VariaveisApp }>();

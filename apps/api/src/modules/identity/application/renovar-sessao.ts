@@ -25,6 +25,11 @@ export class RenovarSessao<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<Sessa
     if (!rt || rt.revogadoEm !== null) return ok(recusado(sessaoInvalida()));
 
     if (rt.usadoEm !== null) {
+      // Reuso: revoga a família ANTES de travar o usuário, e isso é seguro. Este ramo só trava linhas de
+      // `refresh_token` (UPDATE) e grava auditoria (sem FK para `usuario`); não pede a trava do usuário
+      // depois. A exclusão de conta trava usuário → tokens; aqui há só tokens, então não há ciclo de espera
+      // (deadlock). Se a conta for excluída ao mesmo tempo, o UPDATE espera ou afeta 0 linhas, e o
+      // resultado é o mesmo: sessão recusada.
       await repos.refreshTokens.revogarFamilia(rt.familiaId, agora);
       await this.auditar(cx, ctx, {
         acao: ACOES_AUDITORIA.AUTH_REFRESH_REUSO,

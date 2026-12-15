@@ -8,7 +8,8 @@ import type { Usuario } from '../domain/usuario';
  * entre tabelas financeiras não têm CASCADE), depois sessões, links de redefinição, convites do
  * usuário (o aceito por ele e os destinados ao e-mail dele) e, por fim, o `usuario`. Os convites
  * criados por ele ficam com `criado_por` NULL (FK ON DELETE SET NULL). Na auditoria ficam só ids:
- * o e-mail dele some do `detalhe` dos eventos de convite e o `ip` dos eventos dele é anulado.
+ * o e-mail dele (sem caixa) some do `detalhe` dos eventos de convite e o `ip` dos eventos dele (ator ele,
+ * ou sem ator e alvo ele) é anulado; o ip do admin em eventos que só o têm como alvo fica.
  */
 export async function removerConta<Cx>(
   cx: Cx,

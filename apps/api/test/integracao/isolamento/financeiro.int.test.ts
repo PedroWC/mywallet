@@ -193,6 +193,58 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     }
   });
 
+  test('edição em lote (RN-ISO-02): ids próprios com categoria ou responsável de A → 404 indistinguível e nada muda', async () => {
+    const { app, a, b, adminC } = await montar();
+    const catA = await json<Item>(
+      await pedirComo(app, a.token, {
+        metodo: 'POST',
+        caminho: '/categorias',
+        corpo: { nome: 'Cat Lote A' },
+      }),
+    );
+    const respA = await json<Item>(
+      await pedirComo(app, a.token, {
+        metodo: 'POST',
+        caminho: '/responsaveis',
+        corpo: { nome: 'Resp Lote A' },
+      }),
+    );
+    for (const u of [b, adminC]) {
+      const proprio = await json<Item>(await pedirComo(app, u.token, lancamento(u)));
+      const lote = (corpo: object): RequisicaoDeTeste => ({
+        metodo: 'PUT',
+        caminho: '/lancamentos/lote',
+        corpo: { ids: [proprio.id], ...corpo },
+      });
+      await esperarNaoEncontradoIndistinguivel(app, u.token, (x) => [lote({ categoriaId: x })], catA.id);
+      await esperarNaoEncontradoIndistinguivel(app, u.token, (x) => [lote({ responsavelId: x })], respA.id);
+      const meu = await json<{ categoria: unknown; responsavel: { id: number } }>(
+        await pedirComo(app, u.token, { metodo: 'GET', caminho: `/lancamentos/${proprio.id}` }),
+      );
+      expect(meu.categoria).toBeNull();
+      expect(meu.responsavel.id).toBe(u.titular);
+    }
+  });
+
+  test('CSV do mês (RF-REL-02): competência inválida → 400 problem+json, sem linha de dados', async () => {
+    const { app, a } = await montar();
+    await pedirComo(
+      app,
+      a.token,
+      lancamento(a, { estabelecimento: 'Csv Invalido de A', data: '2026-12-05' }),
+    );
+    for (const q of ['?competencia=2026-13', '?competencia=abc', '?competencia=2026-1', '']) {
+      const r = await pedirComo(app, a.token, { metodo: 'GET', caminho: `/lancamentos/exportar${q}` });
+      expect(r.status, q).toBe(400);
+      expect(r.headers.get('content-type'), q).toStartWith('application/problem+json');
+      expect(r.headers.get('content-disposition'), q).toBeNull();
+      const texto = await r.text();
+      expect(texto, q).not.toContain('Csv Invalido de A');
+      expect(texto, q).not.toContain('Estabelecimento');
+      expect((JSON.parse(texto) as { code: string }).code, q).toBe('ENTRADA_INVALIDA');
+    }
+  });
+
   test('fixos: listas e prévia de B e ADMIN C não contêm os de A; geração de B não usa fixos de A', async () => {
     const { app, a, b, adminC } = await montar();
     const recurso = RECURSOS_FINANCEIROS.find(

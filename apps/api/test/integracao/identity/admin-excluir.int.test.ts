@@ -194,4 +194,68 @@ describe('admin exclui usuário (RF-USR-07, HU-05 #3 e #6, UC-04)', () => {
     expect(evento?.detalhe).toBeNull();
     expect(JSON.stringify(evento)).not.toContain(m.b.usuario.email);
   });
+
+  test('RF-CFG-03: ip anulado só nos eventos de B (ator B, ou sem ator com alvo B); o ip do admin fica', async () => {
+    const m = await montar();
+    const b = m.b.usuario.id;
+    const admin = m.adminC.usuario.id;
+    const bloq = await pedirComo(m.app, m.adminC.token, {
+      metodo: 'POST',
+      caminho: `/admin/usuarios/${b}/bloquear`,
+    });
+    expect(bloq.status).toBe(200);
+    const desb = await pedirComo(m.app, m.adminC.token, {
+      metodo: 'POST',
+      caminho: `/admin/usuarios/${b}/desbloquear`,
+    });
+    expect(desb.status).toBe(200);
+    await consultar(
+      m.pool,
+      `INSERT INTO auditoria (ator_id, alvo_id, acao, ip) VALUES (:b, :b, 'TESTE_DO_PROPRIO', '203.0.113.10')`,
+      { b },
+    );
+    await consultar(
+      m.pool,
+      `INSERT INTO auditoria (ator_id, alvo_id, acao, ip) VALUES (NULL, :b, 'TESTE_SEM_ATOR', '203.0.113.11')`,
+      { b },
+    );
+
+    expect((await excluirComo(m.app, m.adminC.token, b, m.b.usuario.email)).status).toBe(204);
+
+    const linhas = await consultar<{ ACAO: string; ATOR_ID: number | null; IP: string | null }>(
+      m.pool,
+      'SELECT acao, ator_id, ip FROM auditoria WHERE alvo_id = :b OR ator_id = :b ORDER BY id',
+      { b },
+    );
+    const doAdmin = linhas.filter((l) => l.ATOR_ID === admin);
+    expect(doAdmin.map((l) => l.ACAO)).toEqual([
+      'USUARIO_BLOQUEADO',
+      'USUARIO_DESBLOQUEADO',
+      'USUARIO_EXCLUIDO',
+    ]);
+    for (const l of doAdmin) expect(l.IP, l.ACAO).toBe('198.51.100.99');
+    const deB = linhas.filter((l) => l.ATOR_ID !== admin);
+    expect(deB.map((l) => l.ACAO)).toEqual(expect.arrayContaining(['TESTE_DO_PROPRIO', 'TESTE_SEM_ATOR']));
+    for (const l of deB) expect(l.IP, l.ACAO).toBeNull();
+  });
+
+  test('RF-CFG-03: e-mail em caixa mista no detalhe de convite também é anonimizado', async () => {
+    const m = await montar();
+    const email = m.b.usuario.email;
+    const misto = email.charAt(0).toUpperCase() + email.slice(1, 4).toUpperCase() + email.slice(4);
+    expect(misto).not.toBe(email);
+    await consultar(
+      m.pool,
+      `INSERT INTO auditoria (ator_id, acao, entidade, detalhe)
+       VALUES (:admin, 'CONVITE_CRIADO', 'CONVITE', :detalhe)`,
+      { admin: m.adminC.usuario.id, detalhe: JSON.stringify({ email: misto, papel: 'USER' }) },
+    );
+    const comEmail =
+      'SELECT COUNT(*) AS n FROM auditoria WHERE LOWER(DBMS_LOB.SUBSTR(detalhe, 4000, 1)) LIKE :p';
+    const p = `%${email}%`;
+    expect((await consultar<{ N: number }>(m.pool, comEmail, { p }))[0]?.N).toBeGreaterThan(0);
+
+    expect((await excluirComo(m.app, m.adminC.token, m.b.usuario.id, email)).status).toBe(204);
+    expect((await consultar<{ N: number }>(m.pool, comEmail, { p }))[0]?.N).toBe(0);
+  });
 });

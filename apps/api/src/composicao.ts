@@ -42,7 +42,10 @@ export function dadosDoUsuarioDosModulos(): DadosDoUsuarioDoModulo<Conexao>[] {
   ];
 }
 
-/** Remove a conta e todos os dados dela pelo caminho único de remoção (RF-CFG-03); `false` se não existe. */
+/**
+ * Remove a conta e todos os dados dela pelo caminho único de remoção (RF-CFG-03); `false` se não existe.
+ * Só para scripts (limpeza do e2e): sem reautenticação nem regra do último admin; não importe de `http/`.
+ */
 export function removerContaPorId(pool: Pool, usuarioId: number): Promise<boolean> {
   return removerContaIdentity(pool, usuarioId, dadosDoUsuarioDosModulos());
 }

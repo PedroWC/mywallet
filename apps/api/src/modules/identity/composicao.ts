@@ -207,6 +207,10 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
  * Remove a conta pelo id, numa transação, pelo mesmo caminho da exclusão pela API (`removerConta`),
  * sem confirmação de senha nem checagem de último admin: uso operacional (limpeza do e2e).
  * Devolve `false` se o usuário não existe.
+ *
+ * Só para scripts (`scripts/e2e.ts`). NÃO importe de `http/` nem ligue a uma rota: pula a reautenticação
+ * (senha ou e-mail digitado), a regra do último ADMIN e a auditoria dos casos de uso
+ * `ExcluirMinhaConta`/`ExcluirUsuario`.
  */
 export async function removerContaPorId(
   pool: Pool,

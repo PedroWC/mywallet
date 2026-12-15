@@ -124,9 +124,13 @@ export class ConviteRepositorioOracle implements RepositorioConvites {
   }
 
   async excluirDoUsuario(usuarioId: number, email: string): Promise<void> {
-    await this.cx.execute('DELETE FROM convite WHERE usuario_id = :usuarioId OR email = :email', {
-      usuarioId,
-      email,
-    });
+    // `ck_convite_email_minusculo` já garante minúsculas; o LOWER protege a comparação se a regra mudar.
+    await this.cx.execute(
+      'DELETE FROM convite WHERE usuario_id = :usuarioId OR LOWER(email) = LOWER(:email)',
+      {
+        usuarioId,
+        email,
+      },
+    );
   }
 }

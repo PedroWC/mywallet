@@ -361,7 +361,7 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
 
     const comEmail = `SELECT COUNT(*) AS n FROM auditoria WHERE DBMS_LOB.INSTR(detalhe, :email) > 0`;
     const comIp = `SELECT COUNT(*) AS n FROM auditoria
-                   WHERE (ator_id = :id OR alvo_id = :id) AND ip IS NOT NULL`;
+                   WHERE (ator_id = :id OR (ator_id IS NULL AND alvo_id = :id)) AND ip IS NOT NULL`;
     const [antesEmail] = await consultar<{ N: number }>(m.pool, comEmail, { email });
     const [antesIp] = await consultar<{ N: number }>(m.pool, comIp, { id: u.id });
     expect(antesEmail?.N).toBe(2);
