@@ -44,22 +44,23 @@ export interface ClienteApi {
   baixar(caminho: string): Promise<{ blob: Blob; nomeArquivo: string | null }>;
 }
 
-/** Lê `filename` do Content-Disposition; só o nome-base, sem separadores de caminho. */
+/** Lê o nome do Content-Disposition (`filename*` tem prioridade); só o nome-base, limitado e sem controles. */
 function nomeDoCabecalho(valor: string | null): string | null {
   if (!valor) return null;
-  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(valor);
-  if (!m?.[1]) return null;
-  let nome = m[1].trim();
+  const estendido = /filename\*\s*=\s*(?:[\w-]+'[^']*')?("?)([^";]+)\1/i.exec(valor);
+  const simples = /filename\s*=\s*(?:"([^"]*)"|([^";]+))/i.exec(valor);
+  let nome = (estendido ? estendido[2] : (simples?.[1] ?? simples?.[2])) ?? '';
   try {
-    nome = decodeURIComponent(nome);
+    if (estendido) nome = decodeURIComponent(nome);
   } catch {
     // mantém o valor cru
   }
-  nome = (nome.split(/[\\/]/).pop() ?? '')
+  nome = (nome.trim().split(/[\\/]/).pop() ?? '')
     .split('')
-    .filter((c) => c.charCodeAt(0) >= 32)
+    .filter((c) => c.charCodeAt(0) >= 32 && c.charCodeAt(0) !== 127)
     .join('')
-    .trim();
+    .trim()
+    .slice(0, 120);
   return nome && nome !== '.' && nome !== '..' ? nome : null;
 }
 
@@ -83,7 +84,7 @@ export function criarClienteApi(
   }
 
   async function enviar(caminho: string, opcoes: OpcoesRequisicao, token: string | null) {
-    const headers: Record<string, string> = { ...opcoes.cabecalhos, Accept: 'application/json' };
+    const headers: Record<string, string> = { Accept: 'application/json', ...opcoes.cabecalhos };
     const multipart = opcoes.corpo instanceof FormData;
     // Em FormData o navegador define o Content-Type com o boundary.
     if (opcoes.corpo !== undefined && !multipart) headers['Content-Type'] = 'application/json';
@@ -124,23 +125,21 @@ export function criarClienteApi(
   }
 
   async function executar(caminho: string, opcoes: OpcoesRequisicao): Promise<Response> {
-    {
-      const autenticado = opcoes.autenticado ?? true;
-      const caminhoSemQuery = caminho.split('?')[0] ?? caminho;
-      const tentaRefresh = autenticado && !SEM_REFRESH.some((re) => re.test(caminhoSemQuery));
-      const tokenEnviado = autenticado ? tokenAtual() : null;
-      let r = await enviar(caminho, opcoes, tokenEnviado);
-      if (r.status === 401 && tentaRefresh) {
-        // Se outra requisição já renovou enquanto esta estava em voo, só repete.
-        const atual = tokenAtual();
-        const renovacao = atual !== null && atual !== tokenEnviado ? 'renovada' : await sessao.renovar();
-        if (renovacao === 'invalida') throw new ErroApi(401, CODIGOS.SESSAO_INVALIDA, textos.sessao.expirada);
-        // Rede, 429 ou 5xx no refresh: a sessão segue; a requisição falha como erro genérico.
-        if (renovacao === 'indeterminada') throw erroDeRede();
-        r = await enviar(caminho, opcoes, tokenAtual());
-      }
-      return r;
+    const autenticado = opcoes.autenticado ?? true;
+    const caminhoSemQuery = caminho.split('?')[0] ?? caminho;
+    const tentaRefresh = autenticado && !SEM_REFRESH.some((re) => re.test(caminhoSemQuery));
+    const tokenEnviado = autenticado ? tokenAtual() : null;
+    let r = await enviar(caminho, opcoes, tokenEnviado);
+    if (r.status === 401 && tentaRefresh) {
+      // Se outra requisição já renovou enquanto esta estava em voo, só repete.
+      const atual = tokenAtual();
+      const renovacao = atual !== null && atual !== tokenEnviado ? 'renovada' : await sessao.renovar();
+      if (renovacao === 'invalida') throw new ErroApi(401, CODIGOS.SESSAO_INVALIDA, textos.sessao.expirada);
+      // Rede, 429 ou 5xx no refresh: a sessão segue; a requisição falha como erro genérico.
+      if (renovacao === 'indeterminada') throw erroDeRede();
+      r = await enviar(caminho, opcoes, tokenAtual());
     }
+    return r;
   }
 
   return {
@@ -148,7 +147,7 @@ export function criarClienteApi(
       return interpretar<T>(await executar(caminho, opcoes));
     },
     async baixar(caminho: string) {
-      const r = await executar(caminho, {});
+      const r = await executar(caminho, { cabecalhos: { Accept: '*/*' } });
       if (!r.ok) return interpretar<never>(r);
       try {
         return { blob: await r.blob(), nomeArquivo: nomeDoCabecalho(r.headers.get('Content-Disposition')) };

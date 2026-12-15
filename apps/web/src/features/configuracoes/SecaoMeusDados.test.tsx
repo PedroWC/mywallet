@@ -111,6 +111,39 @@ describe('SecaoMeusDados', () => {
     );
   });
 
+  test('Tab e Shift+Tab ficam presos no diálogo', async () => {
+    await abrir({});
+    abrirExclusao();
+    const dialogo = screen.getByRole('dialog');
+    const campo = screen.getByLabelText('Senha');
+    const cancelar = screen.getByRole('button', { name: 'Cancelar' });
+    cancelar.focus();
+    fireEvent.keyDown(dialogo, { key: 'Tab' });
+    expect(document.activeElement === campo).toBe(true);
+    fireEvent.keyDown(dialogo, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement === cancelar).toBe(true);
+  });
+
+  test('Esc é ignorado durante o envio', async () => {
+    let liberar = () => {};
+    await abrir({
+      'POST /api/v1/auth/conta/excluir': () =>
+        new Promise<Response>((r) => {
+          liberar = () => r(respostaProblema(400, 'SENHA_INCORRETA', 'x'));
+        }),
+    });
+    abrirExclusao();
+    senha('qualquer-coisa');
+    confirmar();
+    await waitFor(() =>
+      expect((screen.getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true),
+    );
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await act(async () => liberar());
+    await screen.findByRole('alert');
+  });
+
   test('Esc fecha o diálogo', async () => {
     await abrir({});
     abrirExclusao();
@@ -155,6 +188,7 @@ describe('SecaoMeusDados', () => {
     senha('qualquer-coisa');
     confirmar();
     await screen.findByText('01:30');
+    await waitFor(() => expect(document.activeElement === screen.getByLabelText('Senha')).toBe(true));
     expect(
       (screen.getByRole('button', { name: 'Excluir definitivamente' }) as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -196,6 +230,7 @@ describe('SecaoMeusDados', () => {
     senha('senha-correta');
     confirmar();
     expect(await screen.findByText('Sua conta foi excluída.')).toBeTruthy();
+    expect(sessao.obter()).toEqual({ status: 'anonimo', motivo: 'conta-excluida' });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });

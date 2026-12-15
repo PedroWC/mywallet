@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
@@ -11,7 +11,7 @@ import { ErroApi } from '../../lib/api';
 import { formatarMmSs } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
-import { useApi, useControleSessao } from './ProvedorSessao';
+import { useApi, useControleSessao, useSessao } from './ProvedorSessao';
 
 type Saida = { email: string; senha: string };
 
@@ -19,7 +19,8 @@ export function PaginaEntrar() {
   const api = useApi();
   const sessao = useControleSessao();
   const queryClient = useQueryClient();
-  const contaExcluida = (useLocation().state as { contaExcluida?: boolean } | null)?.contaExcluida === true;
+  const estado = useSessao();
+  const contaExcluida = estado.status === 'anonimo' && estado.motivo === 'conta-excluida';
   const [mensagem, setMensagem] = useState<string | null>(null);
   const {
     register,

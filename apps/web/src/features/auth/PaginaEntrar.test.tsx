@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   criarFetchFalso,
   renderizarComApp,
@@ -109,13 +109,15 @@ describe('PaginaEntrar', () => {
     expect(await screen.findByRole('heading', { name: 'Faturas' })).toBeTruthy();
   });
 
-  test('HU-27 #2: state.contaExcluida mostra o aviso de conta excluída', async () => {
-    renderizarComApp(undefined, {
-      rota: { pathname: '/entrar', state: { contaExcluida: true } },
-      fetch: criarFetchFalso({}).fetch,
-      sessaoInicial: null,
-    });
+  test('HU-27 #2: sessão encerrada por exclusão mostra o aviso; login seguinte o remove', async () => {
+    const f = criarFetchFalso({ 'POST /api/v1/auth/login': () => respostaJson(200, sessaoDto('USER')) });
+    const { sessao } = renderizarComApp(undefined, { rota: '/entrar', fetch: f.fetch, sessaoInicial: null });
+    await screen.findByRole('heading', { name: 'Entrar' });
+    expect(screen.queryByText('Sua conta foi excluída.')).toBeNull();
+    act(() => sessao.limpar({ motivo: 'conta-excluida' }));
     expect(await screen.findByText('Sua conta foi excluída.')).toBeTruthy();
+    act(() => sessao.definir(sessaoDto('USER')));
+    expect(sessao.obter().status).toBe('autenticado');
   });
 
   test('campos vazios mostram erro em pt-BR ligado ao campo e não chamam a API', async () => {

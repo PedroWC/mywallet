@@ -354,6 +354,7 @@ describe('PaginaUsuarios (S-23)', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
       expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeTruthy();
+      expect(screen.getByText('Sua conta foi excluída.')).toBeTruthy();
       expect(screen.queryByRole('alert')).toBeNull();
       expect(gets).toBe(1);
       expect(f.chamadas.filter((c) => c.url.includes('/auth/refresh'))).toHaveLength(0);

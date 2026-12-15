@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
@@ -94,7 +94,6 @@ export function SecaoMeusDados() {
 function DialogoExcluirConta({ onFechar }: { onFechar(): void }) {
   const api = useApi();
   const sessao = useControleSessao();
-  const navigate = useNavigate();
   const idTitulo = useId();
   const ref = useRef<HTMLDivElement>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -140,6 +139,7 @@ function DialogoExcluirConta({ onFechar }: { onFechar(): void }) {
     } catch (e) {
       if (e instanceof ErroApi && e.status === 423) {
         iniciar(e.dados?.segundosRestantes ?? 1);
+        setFocus('senha');
       } else if (e instanceof ErroApi && e.code === CODIGOS.ULTIMO_ADMIN) {
         setMensagem(textos.admin.ultimoAdmin);
       } else if (aplicarErrosDosCampos(e, setError, ['senha'])) {
@@ -150,12 +150,8 @@ function DialogoExcluirConta({ onFechar }: { onFechar(): void }) {
       return;
     }
     // A conta deixou de existir: nada de invalidar nem refazer consultas (receberiam 401).
-    // O aviso viaja no state: grava na rota atual, deixa o roteador confirmar e só então encerra
-    // a sessão; `RotaProtegida` repassa o aviso ao redirecionar para /entrar. `limpar` já
-    // descarta o cache de consultas.
-    navigate('.', { replace: true, state: { contaExcluida: true } });
-    await new Promise((r) => setTimeout(r, 0));
-    sessao.limpar();
+    // `limpar` descarta o cache; `RotaProtegida` leva a /entrar, que avisa pelo motivo da sessão.
+    sessao.limpar({ motivo: 'conta-excluida' });
   }
 
   return (

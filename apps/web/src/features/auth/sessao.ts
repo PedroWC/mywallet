@@ -3,7 +3,8 @@ import type { Fetcher } from '../../lib/fetcher';
 
 export type EstadoSessao =
   | { status: 'carregando' }
-  | { status: 'anonimo' }
+  /** `motivo`: por que a sessão acabou, para a tela de entrada avisar (some no próximo `definir`). */
+  | { status: 'anonimo'; motivo?: 'conta-excluida' }
   /** Bootstrap sem resposta conclusiva do refresh (rede, 429, 5xx): recuperável com nova tentativa. */
   | { status: 'erro' }
   | { status: 'autenticado'; usuario: UsuarioSessaoDto; accessToken: string };
@@ -18,7 +19,7 @@ export interface Sessao {
   obter(): EstadoSessao;
   assinar(fn: () => void): () => void;
   definir(s: SessaoDto): void;
-  limpar(): void;
+  limpar(opcoes?: { motivo: 'conta-excluida' }): void;
   renovar(): Promise<ResultadoRenovacao>;
   sair(): Promise<void>;
 }
@@ -51,9 +52,9 @@ export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () =>
       if (estado.status === 'autenticado' && estado.usuario.id !== s.usuario.id) aoLimpar?.();
       mudar({ status: 'autenticado', usuario: s.usuario, accessToken: s.accessToken });
     },
-    limpar() {
+    limpar(opcoes) {
       aoLimpar?.();
-      mudar({ status: 'anonimo' });
+      mudar(opcoes?.motivo ? { status: 'anonimo', motivo: opcoes.motivo } : { status: 'anonimo' });
     },
     renovar() {
       if (emVoo) return emVoo;

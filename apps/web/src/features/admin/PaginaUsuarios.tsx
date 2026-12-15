@@ -1,6 +1,6 @@
 import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
@@ -192,13 +192,11 @@ export function PaginaUsuarios() {
   const titulo = useRef<HTMLHeadingElement>(null);
   const sessao = useControleSessao();
   const estado = useSessao();
-  const navigate = useNavigate();
 
   function aoExcluir(u: UsuarioAdminDto) {
     if (estado.status === 'autenticado' && estado.usuario.id === u.id) {
       // O admin excluiu a si mesmo: a sessão acabou.
-      sessao.limpar();
-      navigate('/entrar', { replace: true });
+      sessao.limpar({ motivo: 'conta-excluida' });
       return;
     }
     // A linha some da lista: o foco vai para um alvo estável.

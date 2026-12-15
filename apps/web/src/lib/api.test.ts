@@ -221,6 +221,48 @@ describe('ADR-09: token só em memória', () => {
       expect(chamadas.filter((c) => c.url.endsWith('/eu/exportacao'))).toHaveLength(2);
     });
 
+    test('filename* tem prioridade; DEL é filtrado; nome é limitado', async () => {
+      const cab = (v: string) => ({
+        'GET /api/v1/x': () => new Response('x', { headers: { 'Content-Disposition': v } }),
+      });
+      const a = montar(cab(`attachment; filename="velho.json"; filename*=UTF-8''dados%20novos.json`));
+      expect((await a.api.baixar('/x')).nomeArquivo).toBe('dados novos.json');
+      const b = montar(cab('attachment; filename="a\u007fb.json"'));
+      expect((await b.api.baixar('/x')).nomeArquivo).toBe('ab.json');
+      const c = montar(cab(`attachment; filename="${'z'.repeat(300)}"`));
+      expect((await c.api.baixar('/x')).nomeArquivo?.length).toBe(120);
+    });
+
+    test('não envia Accept: application/json', async () => {
+      const { api, chamadas } = montar({ 'GET /api/v1/x': () => new Response('x') });
+      await api.baixar('/x');
+      expect(chamadas[0]?.headers.get('Accept')).not.toBe('application/json');
+    });
+
+    test('erro de rede vira ERRO_DE_REDE', async () => {
+      const { api } = montar({
+        'GET /api/v1/x': () => {
+          throw new TypeError('rede');
+        },
+      });
+      expect(((await api.baixar('/x').catch((e) => e)) as ErroApi).code).toBe('ERRO_DE_REDE');
+    });
+
+    test('refresh recusado lança SESSAO_INVALIDA', async () => {
+      const { api } = montar({
+        'GET /api/v1/x': () => respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+        'POST /api/v1/auth/refresh': () => respostaProblema(401, 'SESSAO_INVALIDA', 'x'),
+      });
+      expect(((await api.baixar('/x').catch((e) => e)) as ErroApi).code).toBe('SESSAO_INVALIDA');
+    });
+
+    test('429 sem problem+json vira ERRO_DESCONHECIDO com status 429', async () => {
+      const { api } = montar({ 'GET /api/v1/x': () => new Response('Too Many', { status: 429 }) });
+      const erro = (await api.baixar('/x').catch((e) => e)) as ErroApi;
+      expect(erro.status).toBe(429);
+      expect(erro.code).toBe('ERRO_DESCONHECIDO');
+    });
+
     test('429 vira ErroApi', async () => {
       const { api } = montar({
         'GET /api/v1/eu/exportacao': () => respostaProblema(429, 'LIMITE_EXCEDIDO', 'x'),
