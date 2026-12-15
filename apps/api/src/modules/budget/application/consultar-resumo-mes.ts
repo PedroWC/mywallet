@@ -1,9 +1,11 @@
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
-import { Competencia, dataNoFuso, ok, type Result } from '../../../shared-kernel';
+import { type Centavos, Competencia, dataNoFuso, ok, type Result } from '../../../shared-kernel';
 import {
   avaliarOrcamento,
   calcularResumo,
+  metaDoMes,
+  metaVigenteEm,
   type OrcamentoAvaliado,
   politicaPara,
   type ResumoMes,
@@ -11,7 +13,10 @@ import {
 import type { DepsBudget } from './deps';
 
 export type EntradaResumoMes = { competencia?: string };
-export type SaidaResumoMes = ResumoMes & { orcamento: OrcamentoAvaliado | null };
+export type SaidaResumoMes = ResumoMes & {
+  orcamento: OrcamentoAvaliado | null;
+  metaReserva: Centavos | null;
+};
 
 /**
  * UC-09 / HU-16 e UC-15 / HU-17: resumo da competência (ausente = a de hoje no fuso do usuário) e,
@@ -44,6 +49,9 @@ export class ConsultarResumoMes<Cx> extends CasoDeUsoFinanceiro<EntradaResumoMes
     const aReceber = await this.deps.aReceber(cx, usuarioId).totalAReceber();
     const resumo = calcularResumo(a, { competencia: c, hoje, aReceber });
     const orcamento = avaliarOrcamento(politicaPara(prefs), a.receitas, a.consumoPorGrupo, a.naoClassificado);
-    return ok({ ...resumo, orcamento });
+    // RF-RES-02: meta vigente na competência; percentual sobre as receitas dela (realizado = `aportes`).
+    const registros = await this.deps.reserva(cx, usuarioId).registrosDeMeta();
+    const metaReserva = metaDoMes(metaVigenteEm(registros, c), a.receitas);
+    return ok({ ...resumo, orcamento, metaReserva });
   }
 }

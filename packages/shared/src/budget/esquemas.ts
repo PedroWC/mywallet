@@ -16,6 +16,8 @@ export const metaReservaSchema = z.discriminatedUnion('tipo', [
   z.object({ tipo: z.literal('NENHUMA') }),
 ]);
 
+export type MetaReservaEntrada = z.infer<typeof metaReservaSchema>;
+
 export const relatorioAnualQuerySchema = z.object({
   ano: z.coerce
     .number({ error: 'Ano inválido.' })

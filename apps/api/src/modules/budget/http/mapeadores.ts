@@ -1,6 +1,7 @@
-import type { OrcamentoDto, ResumoMesDto } from '@extrato/shared';
+import type { MetaReservaDto, OrcamentoDto, ReservaDto, ResumoMesDto } from '@extrato/shared';
+import type { SaidaReserva } from '../application/consultar-reserva';
 import type { SaidaResumoMes } from '../application/consultar-resumo-mes';
-import type { OrcamentoAvaliado } from '../domain';
+import type { MetaVigente, OrcamentoAvaliado } from '../domain';
 
 const paraOrcamentoDto = (o: OrcamentoAvaliado): OrcamentoDto => ({
   grupos: o.grupos.map((g) => ({
@@ -38,5 +39,23 @@ export const paraResumoMesDto = (r: SaidaResumoMes): ResumoMesDto => ({
   fixosPendentes: r.fixosPendentes,
   pendentesClassificacao: r.pendentesClassificacao,
   orcamento: r.orcamento === null ? null : paraOrcamentoDto(r.orcamento),
-  metaReserva: null,
+  metaReserva: r.metaReserva,
+});
+
+const paraMetaDto = (m: MetaVigente): MetaReservaDto =>
+  m.tipo === 'VALOR'
+    ? { tipo: 'VALOR', valor: m.valor, desde: m.desde.toString() }
+    : { tipo: 'PERCENTUAL', percentual: m.percentual, desde: m.desde.toString() };
+
+export const paraReservaDto = (r: SaidaReserva): ReservaDto => ({
+  saldo: r.saldo,
+  hoje: r.hoje,
+  metaVigente: r.metaVigente === null ? null : paraMetaDto(r.metaVigente),
+  evolucao: r.evolucao.map((m) => ({
+    competencia: m.competencia.toString(),
+    aportes: m.aportes,
+    retiradas: m.retiradas,
+    saldoAcumulado: m.saldoAcumulado,
+    meta: m.meta,
+  })),
 });

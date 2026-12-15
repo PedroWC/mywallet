@@ -6,10 +6,14 @@ import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import type { ConsultaAReceber } from '../settlement/application/consulta-a-receber';
+import { ConsultarReserva } from './application/consultar-reserva';
 import { ConsultarResumoMes } from './application/consultar-resumo-mes';
+import { DefinirMetaReserva } from './application/definir-meta-reserva';
 import type { DepsBudget } from './application/deps';
 import { rotasBudget } from './http/rotas';
+import { ConsultaReservaOracle } from './infra/consulta-reserva-oracle';
 import { ConsultaResumoOracle } from './infra/consulta-resumo-oracle';
+import { RepositorioMetasOracle } from './infra/meta-repositorio-oracle';
 
 export type ModuloBudget = { montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void };
 
@@ -25,11 +29,18 @@ export function criarModuloBudget(d: {
     consulta: (cx, usuarioId) => new ConsultaResumoOracle(cx, usuarioId),
     cadastros: d.consultaCadastros,
     aReceber: d.consultaAReceber,
+    reserva: (cx, usuarioId) => new ConsultaReservaOracle(cx, usuarioId),
+    metas: (cx, usuarioId) => new RepositorioMetasOracle(cx, usuarioId),
     relogio: d.relogio,
   };
   return {
     montarRotas(v1, autenticado) {
-      rotasBudget(v1, { autenticado, resumo: new ConsultarResumoMes(uow, deps) });
+      rotasBudget(v1, {
+        autenticado,
+        resumo: new ConsultarResumoMes(uow, deps),
+        reserva: new ConsultarReserva(uow, deps),
+        definirMeta: new DefinirMetaReserva(uow, deps),
+      });
     },
   };
 }

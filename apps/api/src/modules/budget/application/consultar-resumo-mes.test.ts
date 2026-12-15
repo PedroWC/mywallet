@@ -57,6 +57,8 @@ describe('ConsultarResumoMes', () => {
           return 8290;
         },
       }),
+      reserva: () => ({ registrosDeMeta: async () => [] }) as never,
+      metas: () => ({ definir: async () => {} }),
       relogio: relogioFixo('2026-12-07T15:00:00Z'),
     });
     const r = await caso.rodar({ competencia: '2026-12' }, { usuarioId: 1, papel: 'USER', requestId: 't' });

@@ -259,6 +259,44 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     }
   });
 
+  test('reserva (HU-24): B e ADMIN C veem reserva vazia e a meta de B não altera a de A (RN-ISO-01)', async () => {
+    const { app, a, b, adminC } = await montar();
+    await pedirComo(
+      app,
+      a.token,
+      lancamento(a, { tipo: 'APORTE_RESERVA', valor: 7000, data: '2026-01-05', competencia: '2026-01' }),
+    );
+    const meta = (valor: number): RequisicaoDeTeste => ({
+      metodo: 'PUT',
+      caminho: '/reserva/meta',
+      corpo: { tipo: 'VALOR', valor },
+    });
+    expect((await pedirComo(app, a.token, meta(50000))).status).toBe(200);
+    const ler = { metodo: 'GET' as const, caminho: '/reserva' };
+    const deA = await json<{ saldo: number; metaVigente: { valor: number } | null }>(
+      await pedirComo(app, a.token, ler),
+    );
+    expect(deA.saldo).toBe(7000);
+    expect(deA.metaVigente?.valor).toBe(50000);
+    for (const u of [b, adminC]) {
+      const r = await json<{
+        saldo: number;
+        metaVigente: unknown;
+        evolucao: { aportes: number; retiradas: number; saldoAcumulado: number; meta: number | null }[];
+      }>(await pedirComo(app, u.token, ler));
+      expect(r.saldo).toBe(0);
+      expect(r.metaVigente).toBeNull();
+      expect(r.evolucao).toHaveLength(12);
+      for (const m of r.evolucao)
+        expect(m).toMatchObject({ aportes: 0, retiradas: 0, saldoAcumulado: 0, meta: null });
+    }
+    expect((await pedirComo(app, b.token, meta(99900))).status).toBe(200);
+    const depois = await json<{ saldo: number; metaVigente: { valor: number } | null }>(
+      await pedirComo(app, a.token, ler),
+    );
+    expect(depois).toMatchObject({ saldo: 7000, metaVigente: { valor: 50000 } });
+  });
+
   test('Idempotency-Key igual em A e B gera dois lançamentos, sem 409', async () => {
     const { app, a, b } = await montar();
     const chave = { 'Idempotency-Key': `chave-${crypto.randomUUID()}` };
