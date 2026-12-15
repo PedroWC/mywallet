@@ -28,9 +28,7 @@ export function Provedores({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ProvedorSessao sessao={sessao} cliente={cliente}>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          {children}
-        </BrowserRouter>
+        <BrowserRouter>{children}</BrowserRouter>
       </ProvedorSessao>
     </QueryClientProvider>
   );
