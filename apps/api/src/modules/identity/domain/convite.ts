@@ -6,7 +6,7 @@ export interface Convite {
   readonly papel: Papel;
   readonly tokenHash: string;
   readonly expiraEm: Date;
-  readonly criadoPor: number;
+  readonly criadoPor: number | null;
   readonly criadoEm: Date;
   readonly usadoEm: Date | null;
   readonly usuarioId: number | null;

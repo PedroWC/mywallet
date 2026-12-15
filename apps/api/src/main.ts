@@ -3,6 +3,7 @@ import { carregarAmbiente } from './config/ambiente';
 import { criarApp } from './infra/http/app';
 import { criarLogger } from './infra/logger';
 import { criarMailSender } from './infra/mail/criar-mail-sender';
+import { agendarExpurgo } from './infra/oracle/expurgo';
 import { criarPool } from './infra/oracle/pool';
 import { relogioDoSistema } from './shared-kernel';
 
@@ -34,6 +35,9 @@ const app = criarApp({ logger, prontidao, relogio, montarRotasV1: modulos.montar
 const servidor = Bun.serve({ port: ambiente.PORT, fetch: app.fetch, idleTimeout: 120 });
 logger.info({ port: servidor.port }, 'api no ar');
 
+// Manutenção diária da idempotência; em NODE_ENV=test (e2e) só roda se alguém chamar explicitamente.
+const expurgo = ambiente.NODE_ENV === 'test' ? { parar() {} } : agendarExpurgo({ pool, relogio, logger });
+
 let encerrando = false;
 
 async function encerrar(sinal: string): Promise<void> {
@@ -42,6 +46,7 @@ async function encerrar(sinal: string): Promise<void> {
   logger.info({ sinal }, 'encerrando');
   let codigo = 0;
   try {
+    expurgo.parar();
     await servidor.stop();
     await pool.close(10);
   } catch (erro) {

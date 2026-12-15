@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { GenericContainer, Wait } from 'testcontainers';
 import { aplicarMigracoes } from '../../src/infra/oracle/migrador';
@@ -17,18 +18,21 @@ export const IMAGEM_ORACLE = 'gvenzl/oracle-free:23-slim-faststart';
  * `bun run test:int` chama isto UMA vez e passa a URL aos arquivos por `ORACLE_TEST_URL`.
  */
 export async function iniciarContainerOracle(): Promise<{ url: string; parar(): Promise<void> }> {
+  // Senhas geradas por execução (só alfanuméricos); a URL as carrega para o resto da suíte.
+  const senhaAdmin = randomBytes(12).toString('hex');
+  const senhaApp = randomBytes(12).toString('hex');
   const container = await new GenericContainer(IMAGEM_ORACLE)
     .withEnvironment({
-      ORACLE_PASSWORD: 'test',
+      ORACLE_PASSWORD: senhaAdmin,
       APP_USER: 'extrato',
-      APP_USER_PASSWORD: 'extrato',
+      APP_USER_PASSWORD: senhaApp,
     })
     .withExposedPorts(1521)
     .withWaitStrategy(Wait.forLogMessage('DATABASE IS READY TO USE!'))
     .withStartupTimeout(240_000)
     .start();
   return {
-    url: `oracle://extrato:extrato@${container.getHost()}:${container.getMappedPort(1521)}/FREEPDB1`,
+    url: `oracle://extrato:${senhaApp}@${container.getHost()}:${container.getMappedPort(1521)}/FREEPDB1`,
     parar: async () => {
       await container.stop();
     },

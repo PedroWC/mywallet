@@ -13,7 +13,7 @@ type Linha = {
   PAPEL: Papel;
   TOKEN_HASH: string;
   EXPIRA_EM: Date;
-  CRIADO_POR: number;
+  CRIADO_POR: number | null;
   CRIADO_EM: Date;
   USADO_EM: Date | null;
   USUARIO_ID: number | null;
