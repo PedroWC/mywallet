@@ -2,6 +2,7 @@ import {
   classificarLancamentoSchema,
   edicaoEmLoteSchema,
   excluirLancamentoQuerySchema,
+  exportarMesQuerySchema,
   filtroLancamentosSchema,
   lancamentoAtualizacaoSchema,
   lancamentoEntradaSchema,
@@ -25,6 +26,7 @@ import type { EntradaExcluirLancamento } from '../application/excluir-lancamento
 import type { EntradaListarLancamentos, SaidaListarLancamentos } from '../application/listar-lancamentos';
 import type { EntradaMoverCompetencia } from '../application/mover-competencia';
 import type { SugestaoEstabelecimento } from '../domain/repositorios';
+import { montarCsvMes } from './csv-mes';
 import { erroParaHttp, paraLancamentoDto, paraPadroesDto, paraSugestaoDto } from './mapeadores';
 
 type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>> };
@@ -40,6 +42,7 @@ export type DepsRotasLedger = {
   padroes: Caso<Record<string, never>, PadroesLancamento>;
   classificar: Caso<{ id: number; categoriaId: number }, LancamentoDetalhado>;
   moverCompetencia: Caso<EntradaMoverCompetencia, LancamentoDetalhado>;
+  exportar: Caso<{ competencia: string }, LancamentoDetalhado[]>;
   editarEmLote: Caso<EntradaEditarEmLote, { atualizados: number }>;
 };
 
@@ -99,6 +102,30 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     async (c) => {
       const r = await d.sugerir.rodar(c.req.valid('query'), contextoDaRequisicao(c));
       return responder(c, r, (itens) => c.json({ itens: itens.map(paraSugestaoDto) }));
+    },
+  );
+
+  // RF-REL-02. Antes de `/:id`.
+  v1.get(
+    '/lancamentos/exportar',
+    autenticado,
+    zValidator('query', exportarMesQuerySchema, ganchoValidacao),
+    async (c) => {
+      const { competencia } = c.req.valid('query');
+      const r = await d.exportar.rodar({ competencia }, contextoDaRequisicao(c));
+      return responder(
+        c,
+        r,
+        (itens) =>
+          new Response(montarCsvMes(itens), {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/csv; charset=utf-8',
+              'Content-Disposition': `attachment; filename="lancamentos-${competencia}.csv"`,
+              'Cache-Control': 'no-store',
+            },
+          }),
+      );
     },
   );
 

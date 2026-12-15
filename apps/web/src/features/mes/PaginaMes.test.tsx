@@ -1,8 +1,17 @@
-import { describe, expect, test } from 'bun:test';
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson } from '../../../test/utilitarios';
 import { abrirApp, lancamento, ocioso } from '../lancamentos/testes-lancamentos';
 import { resumoMes } from './testes-mes';
+
+const salvar = mock((_c: Blob, _n: string) => {});
+mock.module('../../lib/salvar-arquivo', () => ({ salvarArquivo: salvar }));
+beforeEach(() => salvar.mockClear());
+
+const porMes = (novembro: () => Response, dezembro = resumoMes()) => ({
+  'GET /api/v1/mes/resumo': (req: Request) =>
+    new URL(req.url).searchParams.get('competencia') === '2026-11' ? novembro() : respostaJson(200, dezembro),
+});
 
 const RESUMO = (r = resumoMes()) => ({ 'GET /api/v1/mes/resumo': () => respostaJson(200, r) });
 const resumos = (f: { chamadas: Request[] }) =>
@@ -285,7 +294,8 @@ describe('PaginaMes (S-04)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Dezembro 2026' })).toBeTruthy();
     await ocioso();
     const pedidas = resumos(f).map((c) => new URL(c.url).searchParams.get('competencia'));
-    expect(pedidas).toEqual(['2026-12']);
+    // Só o mês de hoje e o anterior (comparação, RF-MES-07); a competência inválida nunca vai à API.
+    expect(pedidas.sort()).toEqual(['2026-11', '2026-12']);
   });
 
   test('revisão final #13: além de 12 meses à frente não oferece Gerar fixos', async () => {
@@ -360,6 +370,77 @@ describe('PaginaMes (S-04) — reserva do mês (HU-24)', () => {
     abrirApp('/mes', RESUMO(resumoMes({ metaReserva: 50000, aportes: 30000 })));
     await screen.findByText('Reserva do mês');
     expect(screen.queryByText(/50\/30\/20/)).toBeNull();
+    await ocioso();
+  });
+
+  test('RF-MES-07: compara com o mês anterior em texto com sinal (não só cor)', async () => {
+    const nov = resumoMes({ competencia: '2026-11', receitas: 668250, despesas: 254590, saldo: 413660 });
+    abrirApp(
+      '/mes',
+      porMes(() => respostaJson(200, nov)),
+    );
+    const bloco = await screen.findByRole('region', { name: 'Em relação a novembro de 2026' });
+    expect(within(bloco).getByText('Receitas').parentElement?.textContent).toContain('+R$ 120,00');
+    expect(within(bloco).getByText('Despesas').parentElement?.textContent).toContain('−R$ 45,90');
+    expect(within(bloco).getByText('Saldo').parentElement?.textContent).toContain('−R$ 334,10');
+    await ocioso();
+  });
+
+  test('RF-MES-07: mês anterior vazio avisa e não compara', async () => {
+    const nov = resumoMes({
+      competencia: '2026-11',
+      receitas: 0,
+      despesas: 0,
+      aportes: 0,
+      saldo: 0,
+      porMeio: [],
+    });
+    abrirApp(
+      '/mes',
+      porMes(() => respostaJson(200, nov)),
+    );
+    expect(await screen.findByText('Sem lançamentos em novembro de 2026.')).toBeTruthy();
+    expect(screen.queryByText('Em relação a novembro de 2026')).toBeNull();
+    await ocioso();
+  });
+
+  test('RF-MES-07: erro na consulta do mês anterior não derruba a tela do mês', async () => {
+    abrirApp(
+      '/mes',
+      porMes(() => respostaJson(500, { title: 'x' })),
+    );
+    expect(await screen.findByText('R$ 3.802,50')).toBeTruthy();
+    await ocioso();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Em relação a/)).toBeNull();
+    expect(screen.queryByText(/Sem lançamentos em/)).toBeNull();
+  });
+
+  test('RF-REL-02: Exportar CSV do mês baixa pela API e salva lancamentos-AAAA-MM.csv', async () => {
+    const f = abrirApp('/mes', {
+      ...porMes(() => respostaJson(200, resumoMes({ competencia: '2026-11' }))),
+      'GET /api/v1/lancamentos/exportar': () =>
+        new Response('\uFEFFData;\r\n', { status: 200, headers: { 'Content-Type': 'text/csv' } }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Exportar CSV do mês' }));
+    await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
+    expect(salvar.mock.calls[0]?.[1]).toBe('lancamentos-2026-12.csv');
+    const url = f.chamadas.find((c) => c.url.includes('/lancamentos/exportar'))?.url ?? '';
+    expect(new URL(url).search).toBe('?competencia=2026-12');
+    expect(await screen.findByText('Arquivo gerado.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RF-REL-02: falha ao exportar mostra alerta', async () => {
+    abrirApp('/mes', {
+      ...porMes(() => respostaJson(200, resumoMes({ competencia: '2026-11' }))),
+      'GET /api/v1/lancamentos/exportar': () => {
+        throw new TypeError('rede');
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Exportar CSV do mês' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Algo deu errado.');
+    expect(salvar).not.toHaveBeenCalled();
     await ocioso();
   });
 });

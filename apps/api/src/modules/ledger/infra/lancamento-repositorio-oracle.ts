@@ -315,6 +315,17 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
     return (r.rows ?? []).map(paraVisao);
   }
 
+  async listarDaCompetencia(c: Competencia): Promise<LancamentoVisao[]> {
+    const spec = deFiltro(this.usuarioId, { competencia: c });
+    const r = await this.cx.execute<LinhaVisao>(
+      `SELECT ${COLUNAS_VISAO} ${JUNCOES}
+       WHERE ${spec.sql}
+       ORDER BY l.data_lancamento, l.id`,
+      spec.binds as never,
+    );
+    return (r.rows ?? []).map(paraVisao);
+  }
+
   async excluir(id: number): Promise<void> {
     await this.cx.execute('DELETE FROM lancamento WHERE id = :id AND usuario_id = :usuarioId', {
       id,

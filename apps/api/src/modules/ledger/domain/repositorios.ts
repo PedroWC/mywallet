@@ -48,6 +48,8 @@ export interface RepositorioLancamentos {
     d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
   ): Promise<void>;
   excluirVarios(ids: number[]): Promise<void>;
+  /** Todos da competência, por `data_lancamento, id` (RF-REL-02). */
+  listarDaCompetencia(c: Competencia): Promise<LancamentoVisao[]>;
   /** Ordenadas por `parcela_numero`. */
   daParcelamento(parcelamentoId: number): Promise<LancamentoVisao[]>;
 }

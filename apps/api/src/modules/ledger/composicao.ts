@@ -25,6 +25,7 @@ import { EditarEmLote } from './application/editar-em-lote';
 import { EncerrarRecorrencia } from './application/encerrar-recorrencia';
 import { ExcluirLancamento } from './application/excluir-lancamento';
 import { ExcluirRecorrencia } from './application/excluir-recorrencia';
+import { ExportarMes } from './application/exportar-mes';
 import {
   type FaturaFechadaGateway,
   FaturaFechadaSempreAberta,
@@ -106,6 +107,7 @@ export function criarModuloLedger(d: {
         classificar: new ClassificarLancamento(uow, deps),
         editarEmLote: new EditarEmLote(uow, deps),
         moverCompetencia: new MoverCompetencia(uow, deps),
+        exportar: new ExportarMes(uow, deps),
       });
       rotasRecorrencias(v1, {
         autenticado,

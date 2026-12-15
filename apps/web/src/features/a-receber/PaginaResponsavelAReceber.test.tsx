@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
 import { abrirApp, corpoDe, ocioso } from '../lancamentos/testes-lancamentos';
@@ -104,6 +104,65 @@ describe('PaginaResponsavelAReceber (S-16)', () => {
     expect(escritos[0]).toContain('Resumo de Mãe');
     expect(escritos[0]).toContain('Mãe deve a você R$ 82,90');
     await ocioso();
+  });
+
+  describe('RF-ARE-04: Enviar', () => {
+    const definirShare = (share: unknown) =>
+      Object.defineProperty(navigator, 'share', { configurable: true, value: share });
+    afterEach(() => definirShare(undefined));
+
+    test('com navigator.share passa o mesmo texto de Copiar', async () => {
+      const enviados: unknown[] = [];
+      definirShare(async (d: unknown) => void enviados.push(d));
+      const escritos: string[] = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (t: string) => void escritos.push(t) },
+      });
+      abrirApp(ROTA, GET);
+      fireEvent.click(await screen.findByRole('button', { name: 'Copiar resumo' }));
+      await screen.findByText('Resumo copiado.');
+      fireEvent.click(screen.getByRole('button', { name: 'Enviar' }));
+      await waitFor(() => expect(enviados.length).toBe(1));
+      expect(enviados[0]).toEqual({ text: escritos[0] as string });
+      await ocioso();
+    });
+
+    test('sem navigator.share o botão não aparece', async () => {
+      definirShare(undefined);
+      abrirApp(ROTA, GET);
+      await screen.findByRole('button', { name: 'Copiar resumo' });
+      expect(screen.queryByRole('button', { name: 'Enviar' })).toBeNull();
+      await ocioso();
+    });
+
+    test('AbortError (usuário fechou) não mostra aviso', async () => {
+      definirShare(async () => {
+        throw new DOMException('cancelado', 'AbortError');
+      });
+      abrirApp(ROTA, GET);
+      const botao = await screen.findByRole('button', { name: 'Enviar' });
+      fireEvent.click(botao);
+      await ocioso();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByText('Resumo copiado.')).toBeNull();
+    });
+
+    test('outro erro cai em copiar', async () => {
+      definirShare(async () => {
+        throw new Error('falha');
+      });
+      const escritos: string[] = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (t: string) => void escritos.push(t) },
+      });
+      abrirApp(ROTA, GET);
+      fireEvent.click(await screen.findByRole('button', { name: 'Enviar' }));
+      expect(await screen.findByText('Resumo copiado.')).toBeTruthy();
+      expect(escritos.length).toBe(1);
+      await ocioso();
+    });
   });
 
   test('sem Clipboard API: alerta de falha', async () => {

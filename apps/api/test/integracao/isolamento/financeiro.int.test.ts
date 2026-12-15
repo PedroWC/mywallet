@@ -101,6 +101,29 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     }
   });
 
+  test('CSV do mês (RF-REL-02): B e ADMIN C recebem só o cabeçalho; o de A tem a linha', async () => {
+    const { app, a, b, adminC } = await montar();
+    await pedirComo(
+      app,
+      a.token,
+      lancamento(a, { estabelecimento: 'Csv Exclusivo de A', data: '2026-12-05' }),
+    );
+    const csv = async (u: UsuarioComToken) => {
+      const r = await pedirComo(app, u.token, {
+        metodo: 'GET',
+        caminho: '/lancamentos/exportar?competencia=2026-12',
+      });
+      expect(r.status).toBe(200);
+      return r.text();
+    };
+    expect(await csv(a)).toContain('Csv Exclusivo de A');
+    for (const u of [b, adminC]) {
+      const texto = await csv(u);
+      expect(texto).not.toContain('Csv Exclusivo de A');
+      expect(texto.trimEnd().split('\r\n')).toHaveLength(1);
+    }
+  });
+
   test('RN-ISO-02: B e ADMIN C não referenciam meio, responsável ou categoria de A', async () => {
     const { app, a, b, adminC } = await montar();
     const alheios: Record<string, number> = {};

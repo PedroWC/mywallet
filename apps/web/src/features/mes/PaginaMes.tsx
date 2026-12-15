@@ -1,19 +1,24 @@
 import { competenciaSchema, LIMITE_MESES_GERACAO } from '@extrato/shared';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
+import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { mensagemDoErro } from '../../lib/erros';
 import { formatarCompetencia } from '../../lib/formatadores';
+import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
+import { useApi } from '../auth/ProvedorSessao';
 import { GerarFixos } from '../fixos/GerarFixos';
 import { usePadroes } from '../lancamentos/api';
 import { CHAVE_RESUMO_MES, useResumoMes } from './api';
 import { BarrasOrcamento } from './BarrasOrcamento';
 import { CartaoReserva } from './CartaoReserva';
 import { CartaoSaldo } from './CartaoSaldo';
+import { ComparacaoMesAnterior } from './ComparacaoMesAnterior';
 import { ListaTotais } from './ListaTotais';
 
 const T = textos.mes;
@@ -42,6 +47,13 @@ export function PaginaMes() {
   // Competência inválida na URL (ex.: 2026-13) vale o mês de hoje.
   const competencia = daUrl && competenciaSchema.safeParse(daUrl).success ? daUrl : mesDeHoje;
   const resumo = useResumoMes(competencia);
+  // RF-MES-07: se esta consulta falhar, a comparação some e a tela segue de pé.
+  const anterior = useResumoMes(competencia ? deslocar(competencia, -1) : undefined);
+  const api = useApi();
+  const exportar = useMutation({
+    mutationFn: async (c: string) => ({ c, ...(await api.baixar(`/lancamentos/exportar?competencia=${c}`)) }),
+    onSuccess: ({ c, blob, nomeArquivo }) => salvarArquivo(blob, nomeArquivo ?? `lancamentos-${c}.csv`),
+  });
   const qc = useQueryClient();
   const { anunciar } = useAvisos();
   const [gerando, setGerando] = useState(false);
@@ -141,6 +153,7 @@ export function PaginaMes() {
                 projecao={r.projecao}
                 fixosPendentes={r.fixosPendentes}
               />
+              <ComparacaoMesAnterior atual={r} anterior={anterior.data} />
               {fixos}
               {r.pendentesClassificacao > 0 && (
                 <Link to="/lancamentos/pendentes" className={LINK}>
@@ -189,7 +202,19 @@ export function PaginaMes() {
                   {T.verLancamentos}
                 </Link>
                 {novo}
+                {competencia && (
+                  <button
+                    type="button"
+                    className={BOTAO_SECUNDARIO}
+                    disabled={exportar.isPending}
+                    onClick={() => exportar.mutate(competencia)}
+                  >
+                    {exportar.isPending ? T.exportandoCsv : T.exportarCsv}
+                  </button>
+                )}
               </div>
+              {exportar.isError && <Aviso tom="erro">{mensagemDoErro(exportar.error)}</Aviso>}
+              {exportar.isSuccess && <Aviso tom="sucesso">{T.csvExportado}</Aviso>}
             </>
           ))}
       </EstadoConsulta>

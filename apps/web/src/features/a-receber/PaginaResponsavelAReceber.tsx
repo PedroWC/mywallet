@@ -142,6 +142,24 @@ export function PaginaResponsavelAReceber() {
     }
   }
 
+  // RF-ARE-04: só onde o navegador compartilha; fechar a folha (AbortError) não é erro.
+  const podeEnviar = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  async function enviar() {
+    if (!e) return;
+    setFalhaCopia(false);
+    const dados = { text: montarResumoAReceber(e) };
+    try {
+      if (typeof navigator.canShare === 'function' && !navigator.canShare(dados)) {
+        await copiar();
+        return;
+      }
+      await navigator.share(dados);
+    } catch (erro) {
+      if (erro instanceof DOMException && erro.name === 'AbortError') return;
+      await copiar();
+    }
+  }
+
   function depoisDoAcerto() {
     focarRegistrar.current = true;
     setRegistrando(false);
@@ -185,6 +203,11 @@ export function PaginaResponsavelAReceber() {
                 <button type="button" className={BOTAO_SECUNDARIO} onClick={() => void copiar()}>
                   {T.copiar}
                 </button>
+                {podeEnviar && (
+                  <button type="button" className={BOTAO_SECUNDARIO} onClick={() => void enviar()}>
+                    {T.enviar}
+                  </button>
+                )}
               </div>
             )}
             {falhaCopia && <Aviso tom="erro">{textos.aReceber.copiarFalhou}</Aviso>}
