@@ -6,10 +6,7 @@ import { BarraInferior } from './BarraInferior';
 describe('BarraInferior', () => {
   function renderizar() {
     return render(
-      <MemoryRouter
-        initialEntries={['/faturas']}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={['/faturas']}>
         <BarraInferior />
       </MemoryRouter>,
     );
