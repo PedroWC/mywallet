@@ -375,6 +375,11 @@ export const textos = {
     faltaItem: (rotulo: string, n: number) => `${rotulo}: ${n}`,
     fechadaEm: (data: string) => `Fechada em ${data}`,
     confirmarAlteracao: 'Confirmar alteração',
+    excluir: 'Excluir fatura',
+    confirmarExclusao: 'Excluir esta fatura? Os itens importados serão apagados; os lançamentos continuam.',
+    confirmarExcluir: 'Excluir',
+    cancelar: 'Cancelar',
+    excluida: 'Fatura excluída.',
   },
   importacao: {
     titulo: 'Importar planilha',

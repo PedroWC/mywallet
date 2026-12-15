@@ -9,6 +9,7 @@ import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useConferencia, useReprocessar, useResolverItem } from './api';
+import { ExcluirFatura } from './ExcluirFatura';
 import { FecharFatura } from './FecharFatura';
 import { ItemConferencia } from './ItemConferencia';
 import { NaoApareceu } from './NaoApareceu';
@@ -163,6 +164,7 @@ export function PaginaConferencia() {
               </button>
             )}
             {reprocessar.isError && <Aviso tom="erro">{mensagemDoErro(reprocessar.error)}</Aviso>}
+            {!somenteLeitura && <ExcluirFatura faturaId={faturaId} />}
           </>
         )}
       </EstadoConsulta>

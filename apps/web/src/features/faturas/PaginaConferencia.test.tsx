@@ -327,6 +327,57 @@ describe('PaginaConferencia (S-12)', () => {
     expect(screen.queryByRole('button', { name: 'Criar lançamento' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ignorar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refazer a conferência' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Excluir fatura' })).toBeNull();
+    await ocioso();
+  });
+
+  test('Excluir fatura: confirmação inline, DELETE, volta para /faturas e anuncia', async () => {
+    const f = abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA])),
+      'DELETE /api/v1/faturas/9': () => respostaJson(204),
+      'GET /api/v1/faturas': () => respostaJson(200, { itens: [] }),
+    });
+    await screen.findByText('FOOD TO SAVE');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir fatura' }));
+    });
+    expect(
+      screen.getByText('Excluir esta fatura? Os itens importados serão apagados; os lançamentos continuam.'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Excluir' }));
+    // Cancelar devolve o foco ao botão, sem DELETE.
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Excluir fatura' }));
+    expect(f.chamadas.some((c) => c.method === 'DELETE')).toBe(false);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir fatura' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    });
+    expect(await screen.findByRole('heading', { name: 'Faturas' })).toBeTruthy();
+    expect(f.chamadas.some((c) => c.method === 'DELETE' && c.url.endsWith('/faturas/9'))).toBe(true);
+    expect(await screen.findByText('Fatura excluída.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('Excluir fatura: erro fica em alerta e a confirmação continua', async () => {
+    abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA])),
+      'DELETE /api/v1/faturas/9': () =>
+        respostaProblema(409, 'FATURA_JA_FECHADA', 'Esta fatura está fechada. Reabra para alterar.'),
+    });
+    await screen.findByText('FOOD TO SAVE');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir fatura' }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+    });
+    expect(await screen.findByText('Esta fatura está fechada. Reabra para alterar.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Excluir' })).toBeTruthy();
     await ocioso();
   });
 

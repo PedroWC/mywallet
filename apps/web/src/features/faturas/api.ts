@@ -159,3 +159,20 @@ export const useFecharFatura = (id: number) => useMutacaoDeFechamento(id, 'fecha
 
 /** HU-22 #4: reabrir a fatura fechada. */
 export const useReabrirFatura = (id: number) => useMutacaoDeFechamento(id, 'reabrir');
+
+/** Fatura importada no cartão ou mês errado: apaga a fatura EM_CONFERENCIA (os lançamentos ficam). */
+export function useExcluirFatura(faturaId: number) {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.requisitar<void>(`/faturas/${faturaId}`, { metodo: 'DELETE' }),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ['fatura', faturaId] });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ['faturas'] }),
+        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
+        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
+      ]);
+    },
+  });
+}
