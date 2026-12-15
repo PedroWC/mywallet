@@ -73,7 +73,10 @@ export function useLancamento(id: number | null) {
   });
 }
 
-/** Salvar/excluir um lançamento muda a lista, o resumo do mês (S-04) e os parcelamentos. */
+/**
+ * Salvar/excluir um lançamento muda a lista, o resumo do mês (S-04), os parcelamentos, a conferência
+ * da fatura (vínculo e "não apareceu", RN-LAN-08) e o a receber.
+ */
 function useInvalidar() {
   const qc = useQueryClient();
   return () =>
@@ -81,6 +84,9 @@ function useInvalidar() {
       qc.invalidateQueries({ queryKey: CHAVE_LANCAMENTOS }),
       qc.invalidateQueries({ queryKey: CHAVE_RESUMO_MES }),
       qc.invalidateQueries({ queryKey: CHAVE_PARCELAMENTOS }),
+      qc.invalidateQueries({ queryKey: ['fatura'] }),
+      qc.invalidateQueries({ queryKey: ['faturas'] }),
+      qc.invalidateQueries({ queryKey: ['a-receber'] }),
     ]);
 }
 

@@ -452,12 +452,13 @@ export function FormLancamento({
       }}
       className="flex flex-col gap-3"
     >
+      {/* RN-LAN-08/09: o tipo é campo vinculado à fatura; travado em fatura fechada. */}
       <fieldset className="flex gap-1">
         <legend className="sr-only">{T.tipo}</legend>
         {TIPOS.map((t) => (
           <label key={t} className="flex-1">
-            <input type="radio" value={t} className="peer sr-only" {...register('tipo')} />
-            <span className="flex min-h-11 items-center justify-center rounded-md border border-slate-400 px-2 text-sm peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700 dark:peer-checked:bg-teal-400 dark:peer-checked:text-slate-900">
+            <input type="radio" value={t} className="peer sr-only" disabled={travado} {...register('tipo')} />
+            <span className="flex min-h-11 items-center justify-center rounded-md border border-slate-400 px-2 text-sm peer-disabled:opacity-60 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700 dark:peer-checked:bg-teal-400 dark:peer-checked:text-slate-900">
               {T.tipos[t]}
             </span>
           </label>

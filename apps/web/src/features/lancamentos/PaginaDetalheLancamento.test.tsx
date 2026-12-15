@@ -115,13 +115,41 @@ describe('PaginaDetalheLancamento (S-07)', () => {
     expect((screen.getByLabelText('Valor') as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByLabelText('Data') as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByLabelText('Meio') as HTMLSelectElement).disabled).toBe(true);
+    // RN-LAN-08/09: o tipo também é travado.
+    for (const r of screen.getAllByRole('radio')) expect((r as HTMLInputElement).disabled).toBe(true);
     expect(screen.queryByRole('button', { name: 'editar' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Excluir' })).toBeNull();
     expect((screen.getByLabelText('Categoria') as HTMLSelectElement).disabled).toBe(false);
     fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(puts(f)).toHaveLength(1));
+    // O corpo não muda nada travado: sem competência; tipo, valor, data e meio como estavam.
+    const enviado = await corpoDe(puts(f)[0]);
+    expect(enviado).not.toHaveProperty('competencia');
+    expect(enviado).toMatchObject({
+      tipo: 'DESPESA',
+      valor: 4590,
+      data: '2026-12-07',
+      meioPagamentoId: 2,
+      categoriaId: 7,
+    });
     await screen.findByRole('heading', { name: 'Lançamentos' });
+    await ocioso();
+  });
+
+  test('salvar invalida também a conferência da fatura e o a receber', async () => {
+    const f = await abrirDetalhe({ 'PUT /api/v1/lancamentos/7': () => respostaJson(200, lancamento()) });
+    const qc = f.queryClient;
+    const chaves: unknown[] = [];
+    const original = qc.invalidateQueries.bind(qc);
+    qc.invalidateQueries = ((filtro?: { queryKey?: unknown }) => {
+      chaves.push(filtro?.queryKey);
+      return original(filtro);
+    }) as typeof qc.invalidateQueries;
+    salvar();
+    await screen.findByRole('heading', { name: 'Lançamentos' });
+    expect(chaves).toContainEqual(['fatura']);
+    expect(chaves).toContainEqual(['a-receber']);
     await ocioso();
   });
 });
