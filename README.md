@@ -47,7 +47,7 @@ O Extrato guarda os mesmos dados de forma estruturada, por usuário. As metas: r
 | **Hono** + zod                       | Rotas pequenas e tipadas; os mesmos schemas zod validam a entrada na API e os formulários no web (`packages/shared`).                                         |
 | **Oracle Free** via `oracledb` Thin  | Banco relacional robusto e gratuito, sem cliente nativo instalado. SQL explícito com bind variables, sem ORM (ADR-02): controle total de transações e travas. |
 | **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `NUMBER(14,2)` só no banco (ADR-03).                                                                                |
-| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~133 KB gzip.                                  |
+| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~138 KB gzip.                                  |
 | **PWA** (`vite-plugin-pwa`)          | Instala no celular como app, sem loja; o modo offline ficou para depois (ADR-08).                                                                             |
 | **`jose` + argon2id**                | Access token curto em memória e refresh em cookie `HttpOnly` (ADR-09); senhas com `Bun.password`.                                                             |
 | **`unpdf`**                          | Extrai o texto da fatura localmente; nada é enviado a terceiros (ADR-05, ADR-06).                                                                             |
