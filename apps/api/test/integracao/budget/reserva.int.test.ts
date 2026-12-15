@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { ReservaDto, ResumoMesDto } from '@extrato/shared';
+import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { DefinirMetaReserva } from '../../../src/modules/budget/application/definir-meta-reserva';
+import { RepositorioMetasOracle } from '../../../src/modules/budget/infra/meta-repositorio-oracle';
+import { relogioFixo } from '../../../src/shared-kernel';
 import { montarLedger } from '../../support/ledger-http';
 import { consultar } from '../../support/oracle';
-import { emitirAccessToken } from '../../support/usuarios';
+import { emitirAccessToken, errosDoApp } from '../../support/usuarios';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
 
@@ -13,8 +17,9 @@ async function montar(): Promise<Ledger> {
   const l = await montarLedger();
   l.relogio.definir('2026-12-15T15:00:00Z');
   const token = await emitirAccessToken(l.u, l.relogio);
-  const pedir: Ledger['pedir'] = (metodo, caminho, corpo) =>
-    l.app.request(`/api/v1${caminho}`, {
+  // Um 500 falha mostrando o erro registrado pelo app (causa, não só o status).
+  const pedir: Ledger['pedir'] = async (metodo, caminho, corpo) => {
+    const res = await l.app.request(`/api/v1${caminho}`, {
       method: metodo,
       headers: {
         'X-Real-IP': '198.51.100.88',
@@ -23,6 +28,9 @@ async function montar(): Promise<Ledger> {
       },
       ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
     });
+    if (res.status === 500) throw new Error(`500 em ${metodo} ${caminho}: ${errosDoApp()}`);
+    return res;
+  };
   return { ...l, pedir };
 }
 
@@ -95,6 +103,7 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
     const antes = await resumo(l, '2026-12');
     expect(antes.despesas).toBe(0);
     expect(antes.aportes).toBe(30000);
+    expect(antes.saldo).toBe(-30000); // RN-MES-04: só o aporte sai do saldo do mês
     expect((await reserva(l)).saldo).toBe(20000);
   });
 
@@ -168,5 +177,28 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
     const res = await l.pedir('PUT', '/reserva/meta', { tipo: 'PERCENTUAL', percentual: 0 });
     expect(res.status).toBe(400);
     expect((await corpo<{ code: string }>(res)).code).toBe('ENTRADA_INVALIDA');
+  });
+
+  test('UoW: falha depois de gravar a meta desfaz a gravação (rollback)', async () => {
+    const l = await montar();
+    const caso = new DefinirMetaReserva(new UnitOfWorkOracle(l.pool), {
+      consulta: () => {
+        throw new Error('não usado');
+      },
+      cadastros: () => ({ preferencias: async () => ({ fuso: 'America/Campo_Grande' }) as never }),
+      aReceber: () => {
+        throw new Error('não usado');
+      },
+      reserva: () => {
+        throw new Error('falha depois do definir');
+      },
+      metas: (cx, usuarioId) => new RepositorioMetasOracle(cx, usuarioId),
+      relogio: relogioFixo('2026-12-15T15:00:00Z'),
+    });
+    const ctx = { usuarioId: l.u.id, papel: 'USER', requestId: 't' } as never;
+    await expect(caso.rodar({ tipo: 'VALOR', valor: 1000 }, ctx)).rejects.toThrow('falha depois do definir');
+    expect(await l.contar('SELECT COUNT(*) AS n FROM meta_mensal WHERE usuario_id = :u', { u: l.u.id })).toBe(
+      0,
+    );
   });
 });

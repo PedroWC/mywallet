@@ -52,7 +52,32 @@ async function iniciar(): Promise<OracleDeTeste> {
   }
   const pool = await criarPool(url, { min: 1, max: 4 });
   await aplicarMigracoes(pool, DIRETORIO_MIGRACOES);
+  await aguardarProntidao(pool);
   return { url, pool };
+}
+
+/**
+ * Logo após o DDL (ex.: 007 altera `meta_mensal`), uma leitura em `SET TRANSACTION READ ONLY` pode falhar
+ * com ORA-01466; sonda as tabelas lidas assim, com retentativa (teto de ~10 s), antes de liberar a suíte.
+ */
+async function aguardarProntidao(pool: Pool): Promise<void> {
+  const limite = Date.now() + 10_000;
+  for (;;) {
+    const cx = await pool.getConnection();
+    try {
+      await cx.execute('SET TRANSACTION READ ONLY');
+      for (const t of ['meta_mensal', 'lancamento', 'acerto']) {
+        await cx.execute(`SELECT 1 FROM ${t} WHERE ROWNUM = 1`);
+      }
+      return;
+    } catch (e) {
+      if (Date.now() > limite) throw e;
+      await new Promise((r) => setTimeout(r, 250));
+    } finally {
+      await cx.rollback().catch(() => {});
+      await cx.close();
+    }
+  }
 }
 
 export function obterOracleDeTeste(): Promise<OracleDeTeste> {

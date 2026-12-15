@@ -57,13 +57,19 @@ describe('ConsultarResumoMes', () => {
           return 8290;
         },
       }),
-      reserva: () => ({ registrosDeMeta: async () => [] }) as never,
+      reserva: () =>
+        ({
+          registrosDeMeta: async () => {
+            ordem.push('metas');
+            return [];
+          },
+        }) as never,
       metas: () => ({ definir: async () => {} }),
       relogio: relogioFixo('2026-12-07T15:00:00Z'),
     });
     const r = await caso.rodar({ competencia: '2026-12' }, { usuarioId: 1, papel: 'USER', requestId: 't' });
     expect(r.ok).toBe(true);
-    expect(ordem).toEqual(['retrato', 'preferencias', 'agregar', 'aReceber']);
+    expect(ordem).toEqual(['retrato', 'preferencias', 'agregar', 'aReceber', 'metas']);
     if (r.ok) expect(r.valor.aReceber).toBe(8290);
   });
 });

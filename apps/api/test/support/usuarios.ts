@@ -73,6 +73,10 @@ const ambienteDeTeste = carregarAmbiente({
   APP_URL: 'http://app.teste',
 });
 
+/** Linhas de erro (nível error) dos apps de teste sem logger próprio: mostram a causa de um 500. */
+const errosRegistrados: string[] = [];
+export const errosDoApp = (): string => errosRegistrados.join('\n');
+
 /** App Hono completo (módulo identity real) sobre o Oracle de teste. */
 export async function criarAppDeTeste(
   opcoes: {
@@ -85,7 +89,8 @@ export async function criarAppDeTeste(
 ): Promise<AppHono> {
   const { pool } = await obterOracleDeTeste();
   const relogio = opcoes.relogio ?? relogioDoSistema();
-  const logger = opcoes.logger ?? criarLogger('silent');
+  const logger =
+    opcoes.logger ?? criarLogger('error', { write: (l: string) => void errosRegistrados.push(l.trim()) });
   const modulos = criarModulos({
     pool,
     ambiente: ambienteDeTeste,
