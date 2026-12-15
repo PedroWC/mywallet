@@ -470,7 +470,7 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     // Uma DESPESA de mesmo valor não é candidata; um ESTORNO é.
     const despesa = await m.lancar('Cred IOF', 123, '2026-12-16');
     const estorno = await m.lancar('Cred IOF', 123, '2026-12-16', { tipo: 'ESTORNO' });
-    const cs = await corpo<CandidatoItemDto[]>(
+    const { itens: cs } = await corpo<{ itens: CandidatoItemDto[] }>(
       await m.u.pedir('GET', `/faturas/${c.fatura.id}/itens/${item(c, 'CRED IOF').id}/candidatos`),
     );
     expect(cs.map((x) => x.id)).toContain(estorno);
@@ -504,5 +504,41 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     const f = await m.resolver(e, 'IFOOD', { acao: 'DESFAZER' });
     expect(item(f, 'IFOOD', 0).status).toBe('SO_NA_FATURA');
     expect(item(f, 'IFOOD', 1).status).toBe('DUPLICADO');
+  });
+
+  test('Review Focus 4: VINCULAR × PUT do lançamento ainda livre terminam coerentes (FOR UPDATE OF l)', async () => {
+    for (let rodada = 0; rodada < 3; rodada++) {
+      const m = await montar();
+      const c = await m.importar();
+      const livre = await m.lancar('Food to save', 2051, '2026-12-11');
+      // Lançado depois da importação: o item está SO_NA_FATURA e o lançamento, livre.
+      const foodId = item(c, 'FOOD TO SAVE').id;
+      const [put, vinc] = await Promise.all([
+        m.u.pedir('PUT', `/lancamentos/${livre}`, {
+          valor: 3000,
+          estabelecimento: 'Food to save',
+          data: '2026-12-11',
+          meioPagamentoId: m.credito,
+          responsavelId: m.u.titular,
+          confirmarConferido: true,
+          confirmarDuplicidade: true,
+        }),
+        m.patch(c.fatura.id, foodId, { acao: 'VINCULAR', lancamentoId: livre }),
+      ]);
+      expect(put.status).toBe(200);
+      expect(vinc.status).toBe(200);
+      const final = await corpo<ConferenciaDto>(await m.u.pedir('GET', `/faturas/${c.fatura.id}`));
+      const food = item(final, 'FOOD TO SAVE');
+      const l = await m.lancamento(livre);
+      if (food.lancamento?.id === livre) {
+        // Vínculo sobreviveu: foi feito depois do PUT e reflete o valor atual.
+        expect(l.valor).toBe(3000);
+        expect(food.status).toBe('DIVERGENTE');
+      } else {
+        // PUT depois do VINCULAR: desvinculou (RN-LAN-08).
+        expect(food.status).toBe('SO_NA_FATURA');
+        expect(l.conferido).toBe(false);
+      }
+    }
   });
 });

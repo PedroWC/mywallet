@@ -65,6 +65,9 @@ const paraCandidato = (l: Linha): CandidatoDaFatura => ({
 
 const MAX_OBSERVACAO = 500;
 
+/** Trava só as linhas de `lancamento` (não responsável nem parcelamento). */
+const TRAVAR = ' FOR UPDATE OF l.id';
+
 const primeiroDia = (competencia: string): string => `${competencia}-01`;
 
 export class LancamentoGatewayOracle implements LancamentoGateway {
@@ -76,20 +79,26 @@ export class LancamentoGatewayOracle implements LancamentoGateway {
     private readonly relogio: Relogio,
   ) {}
 
-  async candidatos(meioId: number, competencia: string): Promise<CandidatoDaFatura[]> {
+  async candidatos(
+    meioId: number,
+    competencia: string,
+    opcoes: { travar?: boolean } = {},
+  ): Promise<CandidatoDaFatura[]> {
     const r = await this.cx.execute<Linha>(
       `${SELECT}
        WHERE l.usuario_id = :usuarioId AND l.meio_pagamento_id = :meioId
          AND l.competencia = TO_DATE(:comp, 'YYYY-MM-DD') AND l.tipo IN ('DESPESA', 'ESTORNO')
-       ORDER BY l.data_lancamento, l.id`,
+       ORDER BY l.data_lancamento, l.id${opcoes.travar ? TRAVAR : ''}`,
       { usuarioId: this.usuarioId, meioId, comp: primeiroDia(competencia) },
     );
     return (r.rows ?? []).map(paraCandidato);
   }
 
-  async buscar(id: number): Promise<LancamentoParaConferir | null> {
+  async buscar(id: number, opcoes: { travar?: boolean } = {}): Promise<LancamentoParaConferir | null> {
     const r = await this.cx.execute<Linha>(
-      `${SELECT} WHERE l.id = :id AND l.usuario_id = :usuarioId AND l.tipo IN ('DESPESA', 'ESTORNO')`,
+      `${SELECT} WHERE l.id = :id AND l.usuario_id = :usuarioId AND l.tipo IN ('DESPESA', 'ESTORNO')${
+        opcoes.travar ? TRAVAR : ''
+      }`,
       { id, usuarioId: this.usuarioId },
     );
     const l = r.rows?.[0];

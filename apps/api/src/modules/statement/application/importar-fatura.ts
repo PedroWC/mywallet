@@ -161,11 +161,17 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
     );
 
     const itens = await faturas.itens(id);
-    const candidatos = await candidatosDaFatura(this.deps, cx, usuarioId, {
-      id,
-      meioPagamentoId: e.meioPagamentoId,
-      competencia: e.competencia,
-    });
+    const candidatos = await candidatosDaFatura(
+      this.deps,
+      cx,
+      usuarioId,
+      {
+        id,
+        meioPagamentoId: e.meioPagamentoId,
+        competencia: e.competencia,
+      },
+      true,
+    );
     const casamento = casarItens(itens, candidatos, await contextoCasamento(this.deps, cx, usuarioId));
     await faturas.atualizarItens(casamento.atualizacoes);
     if (casamento.marcar.length > 0) await lancamentos.marcarConferido(casamento.marcar, true);

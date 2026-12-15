@@ -36,9 +36,13 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     // RN-LAN-09: trava as faturas ligadas antes de ler o status (serializa com fechar).
     // Fatura antes do lançamento, na mesma ordem do statement (evita ORA-00060); o gateway filtra
     // `usuario_id`, então o 404 de id alheio continua vindo de `buscarParaAtualizar`.
-    const fechada = (await this.deps.faturaFechada(cx, usuarioId).travarEVerificar([id])).has(id);
+    const faturas = this.deps.faturaFechada(cx, usuarioId);
+    await faturas.travarEVerificar([id]);
     const atual = await repos.lancamentos.buscarParaAtualizar(id);
     if (!atual) return falha(naoEncontrado());
+    // De novo com o lançamento travado: um VINCULAR concorrente (que trava o lançamento com
+    // `FOR UPDATE OF l`) já comitou ou espera por nós; vale este resultado.
+    const fechada = (await faturas.travarEVerificar([id])).has(id);
 
     const { confirmarDuplicidade, confirmarConferido, ...entrada } = dados;
     // Antes das referências quando o que muda já se vê na entrada; a competência recalculada

@@ -37,7 +37,7 @@ export class ReprocessarFatura<Cx> extends CasoDeUsoFinanceiro<{ faturaId: numbe
     const itens = (await faturas.itens(fatura.id)).filter(
       (i) => i.decisaoUsuario || i.categoria !== 'PAGAMENTO',
     );
-    const candidatos = await candidatosDaFatura(this.deps, cx, usuarioId, fatura);
+    const candidatos = await candidatosDaFatura(this.deps, cx, usuarioId, fatura, true);
     const r = casarItens(itens, candidatos, await contextoCasamento(this.deps, cx, usuarioId));
     const lancamentos = this.deps.lancamentos(cx, usuarioId);
     if (r.desmarcar.length > 0) await lancamentos.marcarConferido(r.desmarcar, false);

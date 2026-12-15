@@ -36,16 +36,20 @@ export interface ConferenciaVisao {
   naoApareceram: CandidatoDaFatura[];
 }
 
-/** RN-FAT-04: candidatos do meio na competência, sem os vinculados a itens de OUTRA fatura. */
+/**
+ * RN-FAT-04: candidatos do meio na competência, sem os vinculados a itens de OUTRA fatura. `travar`
+ * nos caminhos de escrita: trava os lançamentos depois da fatura (ordem fatura → lançamento).
+ */
 export async function candidatosDaFatura<Cx>(
   deps: DepsStatement<Cx>,
   cx: Cx,
   usuarioId: number,
   fatura: Pick<Fatura, 'id' | 'meioPagamentoId' | 'competencia'>,
+  travar = false,
 ): Promise<CandidatoDaFatura[]> {
   const todos = await deps
     .lancamentos(cx, usuarioId)
-    .candidatos(fatura.meioPagamentoId, fatura.competencia.toString());
+    .candidatos(fatura.meioPagamentoId, fatura.competencia.toString(), { travar });
   if (todos.length === 0) return todos;
   const fora = new Set(
     await deps.faturas(cx, usuarioId).vinculadosEmOutrasFaturas(

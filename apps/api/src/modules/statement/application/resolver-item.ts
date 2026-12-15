@@ -79,7 +79,7 @@ export class ResolverItem<Cx> extends CasoDeUsoFinanceiro<EntradaResolverItem, C
   ): Promise<Result<AcaoResolucao>> {
     switch (a.acao) {
       case 'VINCULAR': {
-        const l = await this.deps.lancamentos(cx, usuarioId).buscar(a.lancamentoId);
+        const l = await this.deps.lancamentos(cx, usuarioId).buscar(a.lancamentoId, { travar: true });
         if (!l) return falha(naoEncontrado());
         if (l.meioPagamentoId !== fatura.meioPagamentoId || l.competencia !== fatura.competencia.toString()) {
           return falha(lancamentoIncompativel());
@@ -168,7 +168,7 @@ export class ResolverItem<Cx> extends CasoDeUsoFinanceiro<EntradaResolverItem, C
     const ocupados = new Set(
       itens.filter((i) => i.id !== item.id && i.lancamentoId !== null).map((i) => i.lancamentoId),
     );
-    const livres = (await candidatosDaFatura(this.deps, cx, usuarioId, fatura)).filter(
+    const livres = (await candidatosDaFatura(this.deps, cx, usuarioId, fatura, true)).filter(
       (c) => c.id !== semLancamentoId && !ocupados.has(c.id),
     );
     const aberto: FaturaItem = { ...item, ...p.item };

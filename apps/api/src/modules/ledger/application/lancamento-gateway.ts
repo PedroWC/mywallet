@@ -35,10 +35,18 @@ export interface NovoLancamentoDoItem {
  * Construída com `(cx, usuarioId)`: participa da transação do chamador e filtra por `usuarioId` (RN-ISO-01).
  */
 export interface LancamentoGateway {
-  /** DESPESA e ESTORNO do meio na competência, por data e id. O filtro de vínculo (RN-FAT-04) é do `statement`. */
-  candidatos(meioId: number, competencia: string): Promise<CandidatoDaFatura[]>;
-  /** `null` quando inexistente ou de outro usuário (RN-ISO-03). */
-  buscar(id: number): Promise<LancamentoParaConferir | null>;
+  /**
+   * DESPESA e ESTORNO do meio na competência, por data e id. O filtro de vínculo (RN-FAT-04) é do
+   * `statement`. `travar`: caminhos de escrita (importar, reprocessar, desfazer) travam os lançamentos
+   * (`FOR UPDATE OF l`) depois da fatura, serializando com a edição no `ledger`.
+   */
+  candidatos(
+    meioId: number,
+    competencia: string,
+    opcoes?: { travar?: boolean },
+  ): Promise<CandidatoDaFatura[]>;
+  /** `null` quando inexistente ou de outro usuário (RN-ISO-03). `travar`: como em `candidatos` (VINCULAR). */
+  buscar(id: number, opcoes?: { travar?: boolean }): Promise<LancamentoParaConferir | null>;
   /** Só DESPESA e ESTORNO. Ids alheios ou inexistentes são ignorados; o chamador valida com `buscar`. */
   marcarConferido(ids: number[], conferido: boolean): Promise<void>;
   /**
