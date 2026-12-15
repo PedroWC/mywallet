@@ -18,7 +18,6 @@ export interface AgregadosDoMes {
   variaveisAteHoje: Centavos;
   estornosAteHoje: Centavos;
   aportes: Centavos;
-  aReceber: Centavos;
   porMeio: TotalPorMeio[];
   porResponsavel: TotalPorResponsavel[];
   porCategoria: TotalPorCategoria[];

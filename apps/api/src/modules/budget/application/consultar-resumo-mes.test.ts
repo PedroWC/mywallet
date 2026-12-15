@@ -12,7 +12,6 @@ const AGREGADOS: AgregadosDoMes = {
   variaveisAteHoje: 0,
   estornosAteHoje: 0,
   aportes: 0,
-  aReceber: 0,
   porMeio: [],
   porResponsavel: [],
   porCategoria: [],
@@ -52,10 +51,17 @@ describe('ConsultarResumoMes', () => {
           };
         },
       }),
+      aReceber: () => ({
+        totalAReceber: async () => {
+          ordem.push('aReceber');
+          return 8290;
+        },
+      }),
       relogio: relogioFixo('2026-12-07T15:00:00Z'),
     });
     const r = await caso.rodar({ competencia: '2026-12' }, { usuarioId: 1, papel: 'USER', requestId: 't' });
     expect(r.ok).toBe(true);
-    expect(ordem).toEqual(['retrato', 'preferencias', 'agregar']);
+    expect(ordem).toEqual(['retrato', 'preferencias', 'agregar', 'aReceber']);
+    if (r.ok) expect(r.valor.aReceber).toBe(8290);
   });
 });

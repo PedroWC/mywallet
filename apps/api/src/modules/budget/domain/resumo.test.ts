@@ -11,7 +11,6 @@ const vazio: AgregadosDoMes = {
   variaveisAteHoje: 0,
   estornosAteHoje: 0,
   aportes: 0,
-  aReceber: 0,
   porMeio: [],
   porResponsavel: [],
   porCategoria: [],
@@ -35,7 +34,7 @@ const dez = Competencia.de(2026, 12);
 
 describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
   test('RN-MES-03/04/05, HU-16 #1: mês atual com despesas, saldo, gasto por dia e projeção', () => {
-    const r = calcularResumo(agregados, { competencia: dez, hoje: '2026-12-10' });
+    const r = calcularResumo(agregados, { competencia: dez, hoje: '2026-12-10', aReceber: 0 });
     expect(r).toMatchObject({
       competencia: '2026-12',
       periodo: 'ATUAL',
@@ -55,7 +54,7 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
     // compra de 02/12 (5000) entra. Hoje 03/12.
     const r = calcularResumo(
       { ...vazio, despesasFixas: 40000, despesasVariaveis: 15000, variaveisAteHoje: 5000 },
-      { competencia: dez, hoje: '2026-12-03' },
+      { competencia: dez, hoje: '2026-12-03', aReceber: 0 },
     );
     expect(r.variaveis).toBe(15000);
     expect(r.despesas).toBe(55000);
@@ -67,14 +66,14 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
   test('revisão final #5: projeção arredonda só no fim (não multiplica o gasto por dia arredondado)', () => {
     const r = calcularResumo(
       { ...vazio, despesasVariaveis: 10000, variaveisAteHoje: 10000 },
-      { competencia: dez, hoje: '2026-12-03' },
+      { competencia: dez, hoje: '2026-12-03', aReceber: 0 },
     );
     expect(r.gastoPorDia).toBe(3333);
     expect(r.projecao).toBe(103333);
   });
 
   test('HU-16 #5: mês passado usa o total real e oculta a projeção', () => {
-    const r = calcularResumo(agregados, { competencia: dez, hoje: '2027-01-05' });
+    const r = calcularResumo(agregados, { competencia: dez, hoje: '2027-01-05', aReceber: 0 });
     expect(r.periodo).toBe('PASSADO');
     expect(r.gastoPorDia).toBe(3226);
     expect(r.projecao).toBeNull();
@@ -82,7 +81,7 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
   });
 
   test('mês futuro oculta gasto por dia e projeção', () => {
-    const r = calcularResumo(agregados, { competencia: dez, hoje: '2026-11-30' });
+    const r = calcularResumo(agregados, { competencia: dez, hoje: '2026-11-30', aReceber: 0 });
     expect(r.periodo).toBe('FUTURO');
     expect(r.gastoPorDia).toBeNull();
     expect(r.projecao).toBeNull();
@@ -92,14 +91,13 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
     const r = calcularResumo(
       {
         ...vazio,
-        aReceber: 10000,
         porMeio: [{ id: 1, nome: 'C6', tipo: 'CREDITO', total: 5 }],
         porResponsavel: [{ id: 2, nome: 'Mãe', titular: false, total: 7 }],
         porCategoria: [{ id: null, nome: null, total: 3 }],
         fixosPendentes: 2,
         pendentesClassificacao: 4,
       },
-      { competencia: dez, hoje: '2026-12-01' },
+      { competencia: dez, hoje: '2026-12-01', aReceber: 10000 },
     );
     expect(r.aReceber).toBe(10000);
     expect(r.porMeio).toEqual([{ id: 1, nome: 'C6', tipo: 'CREDITO', total: 5 }]);

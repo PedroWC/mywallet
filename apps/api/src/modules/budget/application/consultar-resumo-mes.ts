@@ -41,7 +41,8 @@ export class ConsultarResumoMes<Cx> extends CasoDeUsoFinanceiro<EntradaResumoMes
       c = p.valor;
     }
     const a = await consulta.agregar(c, { hoje, incluirTerceiros: prefs.incluirTerceirosNoSaldo });
-    const resumo = calcularResumo(a, { competencia: c, hoje });
+    const aReceber = await this.deps.aReceber(cx, usuarioId).totalAReceber();
+    const resumo = calcularResumo(a, { competencia: c, hoje, aReceber });
     const orcamento = avaliarOrcamento(politicaPara(prefs), a.receitas, a.consumoPorGrupo, a.naoClassificado);
     return ok({ ...resumo, orcamento });
   }

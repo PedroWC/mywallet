@@ -115,6 +115,9 @@ function recursoDeCadastro(
 
 const sufixo = () => crypto.randomUUID().slice(0, 6);
 
+/** Acerto → responsável dele (o extrato é lido por responsável). */
+const responsavelDoAcerto = new Map<number, number>();
+
 export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
   recursoDeCadastro(
     'meio de pagamento',
@@ -263,6 +266,44 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       { metodo: 'POST', caminho: `/faturas/${id}/reprocessar` },
       { metodo: 'POST', caminho: `/faturas/${id}/fechar`, corpo: { nota: 'x' } },
       { metodo: 'POST', caminho: `/faturas/${id}/reabrir` },
+    ],
+  },
+  {
+    nome: 'acerto',
+    /** Responsável novo + acerto; guarda o responsável do acerto para a leitura do extrato. */
+    async criar(app, token) {
+      const responsavelId = await criarVia(app, token, {
+        metodo: 'POST',
+        caminho: '/responsaveis',
+        corpo: { nome: `Acerto ${sufixo()}` },
+      });
+      const id = await criarVia(app, token, {
+        metodo: 'POST',
+        caminho: `/a-receber/${responsavelId}/acertos`,
+        corpo: { valor: 100, data: '2026-12-01', sentido: 'RECEBIDO' },
+      });
+      responsavelDoAcerto.set(id, responsavelId);
+      return id;
+    },
+    ler: (id) => ({ metodo: 'GET', caminho: `/a-receber/${responsavelDoAcerto.get(id)}` }),
+    rotas: (id) => [{ metodo: 'DELETE', caminho: `/a-receber/acertos/${id}` }],
+  },
+  {
+    nome: 'a receber do responsável',
+    criar: (app, token) =>
+      criarVia(app, token, {
+        metodo: 'POST',
+        caminho: '/responsaveis',
+        corpo: { nome: `Devedor ${sufixo()}` },
+      }),
+    ler: () => ({ metodo: 'GET', caminho: '/a-receber' }),
+    rotas: (id) => [
+      { metodo: 'GET', caminho: `/a-receber/${id}` },
+      {
+        metodo: 'POST',
+        caminho: `/a-receber/${id}/acertos`,
+        corpo: { valor: 100, data: '2026-12-01', sentido: 'RECEBIDO' },
+      },
     ],
   },
 ];

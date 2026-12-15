@@ -1,5 +1,6 @@
 export * from './data-civil';
 export * from './erros';
+export * from './idempotencia';
 export * from './money';
 export * from './relogio';
 export * from './result';

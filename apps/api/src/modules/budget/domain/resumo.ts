@@ -29,6 +29,7 @@ function periodoDe(c: Competencia, hoje: DataCivil): Periodo {
 }
 
 /**
+ * `c.aReceber` vem do `settlement` (RN-ARE-02: soma dos saldos positivos, todas as competências).
  * RN-MES-03..05 / HU-16: despesas = fixos + (variáveis − estornos); saldo = receitas − despesas − aportes.
  * Gasto por dia: no mês atual, (variáveis − estornos) com data entre o 1º dia do mês civil de hoje e hoje,
  * ÷ dia de hoje — compras de antes do 1º dia que entram na competência pelo fechamento do cartão ficam fora
@@ -37,7 +38,7 @@ function periodoDe(c: Competencia, hoje: DataCivil): Periodo {
  */
 export function calcularResumo(
   a: AgregadosDoMes,
-  c: { competencia: Competencia; hoje: DataCivil },
+  c: { competencia: Competencia; hoje: DataCivil; aReceber: Centavos },
 ): ResumoMes {
   const fixos = a.despesasFixas;
   const variaveis = a.despesasVariaveis - a.estornos;
@@ -68,7 +69,7 @@ export function calcularResumo(
     porMeio: a.porMeio,
     porResponsavel: a.porResponsavel,
     porCategoria: a.porCategoria,
-    aReceber: a.aReceber,
+    aReceber: c.aReceber,
     fixosPendentes: a.fixosPendentes,
     pendentesClassificacao: a.pendentesClassificacao,
   };

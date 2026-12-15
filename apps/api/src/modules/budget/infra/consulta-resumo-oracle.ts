@@ -19,7 +19,6 @@ type LinhaTotais = {
   VARIAVEIS_ATE_HOJE: Decimal;
   ESTORNOS_ATE_HOJE: Decimal;
   APORTES: Decimal;
-  A_RECEBER: Decimal;
   NECESSIDADES: Decimal;
   DESEJOS: Decimal;
   POUPANCA: Decimal;
@@ -47,7 +46,6 @@ const SQL_TOTAIS = `
               AND x.ate_hoje = 1 THEN x.valor END) AS variaveis_ate_hoje,
     SUM(CASE WHEN x.tipo = 'ESTORNO' AND x.conta = 1 AND x.ate_hoje = 1 THEN x.valor END) AS estornos_ate_hoje,
     SUM(CASE WHEN x.tipo = 'APORTE_RESERVA' THEN x.valor END) AS aportes,
-    SUM(CASE WHEN x.titular = 0 THEN x.consumo END) AS a_receber,
     SUM(CASE WHEN x.conta = 1 AND x.pago_com_reserva = 0 AND x.grupo = 'NECESSIDADES'
              THEN x.consumo END) AS necessidades,
     SUM(CASE WHEN x.conta = 1 AND x.pago_com_reserva = 0 AND x.grupo = 'DESEJOS'
@@ -157,7 +155,6 @@ export class ConsultaResumoOracle implements ConsultaResumoMes {
       variaveisAteHoje: cent(t?.VARIAVEIS_ATE_HOJE),
       estornosAteHoje: cent(t?.ESTORNOS_ATE_HOJE),
       aportes,
-      aReceber: cent(t?.A_RECEBER),
       porMeio: (meios.rows ?? []).map(
         (m): TotalPorMeio => ({ id: m.ID, nome: m.NOME, tipo: m.TIPO, total: cent(m.TOTAL) }),
       ),

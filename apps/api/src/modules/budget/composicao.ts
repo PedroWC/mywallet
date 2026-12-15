@@ -5,6 +5,7 @@ import type { Pool } from '../../infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
+import type { ConsultaAReceber } from '../settlement/application/consulta-a-receber';
 import { ConsultarResumoMes } from './application/consultar-resumo-mes';
 import type { DepsBudget } from './application/deps';
 import { rotasBudget } from './http/rotas';
@@ -17,11 +18,13 @@ export function criarModuloBudget(d: {
   pool: Pool;
   relogio: Relogio;
   consultaCadastros: (cx: Conexao, usuarioId: number) => ConsultaCadastros;
+  consultaAReceber: (cx: Conexao, usuarioId: number) => ConsultaAReceber;
 }): ModuloBudget {
   const uow = new UnitOfWorkOracle(d.pool);
   const deps: DepsBudget<Conexao> = {
     consulta: (cx, usuarioId) => new ConsultaResumoOracle(cx, usuarioId),
     cadastros: d.consultaCadastros,
+    aReceber: d.consultaAReceber,
     relogio: d.relogio,
   };
   return {

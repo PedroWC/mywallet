@@ -65,6 +65,29 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
     expect(comTerceiros.aReceber).toBe(10000);
   });
 
+  test('HU-16 / S-04 / RN-ARE-02: "a receber" é a soma dos saldos positivos, de todas as competências', async () => {
+    const l = await montarLedger();
+    const mae = await criarMae(l);
+    const tia = (await corpo<Item>(await l.pedir('POST', '/responsaveis', { nome: 'Tia' }))).id;
+    await lancar(l, { valor: 10000, responsavelId: mae, meioPagamentoId: l.credito });
+    await lancar(l, {
+      valor: 4000,
+      responsavelId: mae,
+      meioPagamentoId: l.credito,
+      data: '2026-10-05',
+      competencia: '2026-10',
+    });
+    await lancar(l, { valor: 1000, responsavelId: tia, meioPagamentoId: l.credito });
+    const acerto = (id: number, valor: number, sentido: string) =>
+      l.pedir('POST', `/a-receber/${id}/acertos`, { valor, data: '2026-12-05', sentido });
+    expect((await acerto(mae, 3000, 'RECEBIDO')).status).toBe(201);
+    expect((await acerto(tia, 1500, 'RECEBIDO')).status).toBe(201);
+
+    for (const q of ['?competencia=2026-12', '?competencia=2026-10', '?competencia=2027-03']) {
+      expect((await resumo(l, q)).aReceber).toBe(11000);
+    }
+  });
+
   test('RN-RES-03/04: paga com a reserva entra por categoria/responsável e não em despesas; aporte reduz o saldo e conta em POUPANCA_DIVIDAS', async () => {
     const l = await montarLedger();
     await preferencias(l, { modoOrcamento: true });

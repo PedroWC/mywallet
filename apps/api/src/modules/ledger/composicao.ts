@@ -12,6 +12,7 @@ import { AtualizarParcelamento } from './application/atualizar-parcelamento';
 import { AtualizarRecorrencia } from './application/atualizar-recorrencia';
 import { CancelarParcelamento } from './application/cancelar-parcelamento';
 import { ClassificarLancamento } from './application/classificar-lancamento';
+import type { ConsultaPorResponsavel } from './application/consulta-por-responsavel';
 import { ConsultarLancamento } from './application/consultar-lancamento';
 import { ConsultarPadroes } from './application/consultar-padroes';
 import { ConsultarParcelamento } from './application/consultar-parcelamento';
@@ -42,6 +43,7 @@ import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos'
 import { rotasLedger } from './http/rotas';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
+import { ConsultaPorResponsavelOracle } from './infra/consulta-por-responsavel-oracle';
 import { GravadorDeImportadosOracle } from './infra/gravador-importados-oracle';
 import { LancamentoGatewayOracle } from './infra/lancamento-gateway-oracle';
 import { criarRepositoriosLedger } from './infra/repositorios-oracle';
@@ -52,6 +54,8 @@ export type ModuloLedger = {
   gravadorDeImportados: (cx: Conexao, usuarioId: number) => GravadorDeImportados;
   /** Porta de aplicação para o `statement` conferir lançamentos (HU-20). */
   lancamentoGateway: (cx: Conexao, usuarioId: number) => LancamentoGateway;
+  /** Porta de aplicação para o `settlement` somar o consumo por responsável (RN-ARE-02). */
+  consultaPorResponsavel: (cx: Conexao, usuarioId: number) => ConsultaPorResponsavel;
 };
 
 const sempreAberta = new FaturaFechadaSempreAberta();
@@ -77,6 +81,7 @@ export function criarModuloLedger(d: {
   return {
     gravadorDeImportados: (cx, usuarioId) =>
       new GravadorDeImportadosOracle(cx, usuarioId, d.consultaCadastros(cx, usuarioId)),
+    consultaPorResponsavel: (cx, usuarioId) => new ConsultaPorResponsavelOracle(cx, usuarioId),
     lancamentoGateway: (cx, usuarioId) =>
       new LancamentoGatewayOracle(
         cx,
