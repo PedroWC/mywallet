@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
+import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { MailSender } from '../../application/mail';
 import type { OnboardingFinanceiro } from '../../application/onboarding';
 import type { Ambiente } from '../../config/ambiente';
@@ -10,7 +11,7 @@ import { limitarTaxa } from '../../infra/http/limite-de-taxa';
 import { AuditorOracle } from '../../infra/oracle/auditor-oracle';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import { UnitOfWorkOracle, UnitOfWorkSerializavelOracle } from '../../infra/oracle/unit-of-work';
 import type { Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
 import { AlterarPapel } from './application/alterar-papel';
@@ -22,6 +23,7 @@ import { CriarConvite } from './application/criar-convite';
 import type { DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { Entrar } from './application/entrar';
+import { ExportarMeusDados } from './application/exportar-meus-dados';
 import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
 import { ListarAuditoria } from './application/listar-auditoria';
 import { ListarConvites } from './application/listar-convites';
@@ -49,10 +51,15 @@ export type DepsModuloIdentity = {
   relogio: Relogio;
   mail: MailSender;
   onboarding: OnboardingFinanceiro<Conexao>;
+  /** Portas dos módulos financeiros na ordem de remoção (montadas pela raiz de composição). */
+  dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Conexao>[];
   logger: Logger;
 };
 
 const QUINZE_MIN_MS = 15 * 60_000;
+const UMA_HORA_MS = 60 * 60_000;
+/** HU-27: exportações por usuário por hora. */
+const LIMITE_EXPORTACAO = 5;
 const LIMITE_LOGIN_PADRAO = 10;
 
 /** RNF-04: 10 logins por IP em 15 min. `LIMITE_LOGIN_TESTE` só é honrada com NODE_ENV=test (e2e). */
@@ -94,6 +101,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     jwt,
     mail: d.mail,
     onboarding: d.onboarding,
+    dadosDoUsuario: d.dadosDoUsuario,
     appUrl: d.ambiente.APP_URL,
     log: { aviso: (mensagem, extra) => d.logger.warn(extra ?? {}, mensagem) },
   };
@@ -131,6 +139,14 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
       return id === undefined ? null : `u:${id}`;
     },
   });
+  const limiteExportacao = limitarTaxa({
+    janelaMs: UMA_HORA_MS,
+    maximo: LIMITE_EXPORTACAO,
+    chave: (c) => {
+      const id = c.get('contexto')?.usuarioId;
+      return id === undefined ? null : `exp:${id}`;
+    },
+  });
   const autenticarReq = autenticar({ jwt, consultarAcesso: (id) => consultarAcesso(d.pool, id) });
   const autenticado = every(autenticarReq, limiteUsuario);
 
@@ -146,6 +162,8 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         redefinirSenha: new RedefinirSenha(uow, auditor, deps),
         trocarSenha: new TrocarSenha(uow, auditor, deps),
         consultarEu: new ConsultarEu(uow, auditor, deps),
+        exportarMeusDados: new ExportarMeusDados(new UnitOfWorkSerializavelOracle(d.pool), auditor, deps),
+        limiteExportacao,
         mail: d.mail,
         limiteLogin,
         limiteRefresh,

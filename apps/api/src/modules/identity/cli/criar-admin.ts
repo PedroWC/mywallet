@@ -55,6 +55,8 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     jwt: new EmissorJwt(crypto.randomUUID() + crypto.randomUUID(), d.relogio),
     mail: new MailSenderNulo(),
     onboarding: new OnboardingOracle(),
+    // O bootstrap não exporta nem remove dados financeiros.
+    dadosDoUsuario: [],
     appUrl: d.env.APP_URL ?? 'http://localhost:5173',
   };
   const caso = new CriarPrimeiroAdmin(new UnitOfWorkOracle(d.pool), (cx) => new AuditorOracle(cx), deps);

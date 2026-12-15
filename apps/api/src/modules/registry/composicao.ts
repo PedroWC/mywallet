@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { OnboardingFinanceiro } from '../../application/onboarding';
 import type { RotasV1 } from '../../infra/http/app';
 import type { Conexao } from '../../infra/oracle/conexao';
@@ -24,6 +25,7 @@ import { ListarCategorias } from './application/listar-categorias';
 import { ListarMeios } from './application/listar-meios';
 import { ListarResponsaveis } from './application/listar-responsaveis';
 import { rotasRegistry } from './http/rotas';
+import { DadosRegistryOracle } from './infra/dados-do-usuario-oracle';
 import { OnboardingOracle } from './infra/onboarding-oracle';
 import { criarRepositoriosRegistry } from './infra/repositorios-oracle';
 
@@ -68,4 +70,9 @@ export function criarModuloRegistry(d: { pool: Pool }): ModuloRegistry {
       });
     },
   };
+}
+
+/** Exportação e remoção dos dados do usuário nas tabelas de `registry` (RF-CFG-02/03). */
+export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
+  return new DadosRegistryOracle();
 }

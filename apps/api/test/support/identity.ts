@@ -2,6 +2,7 @@ import type { Auditor } from '../../src/application/auditoria';
 import type { BaseUseCase, UnidadeDeTrabalho } from '../../src/application/base-use-case';
 import type { ContextoAnonimo, ContextoAutenticado } from '../../src/application/contexto';
 import type { MailSender } from '../../src/application/mail';
+import { dadosDoUsuarioDosModulos } from '../../src/composicao';
 import { AuditorOracle } from '../../src/infra/oracle/auditor-oracle';
 import type { Conexao } from '../../src/infra/oracle/conexao';
 import type { Pool } from '../../src/infra/oracle/pool';
@@ -50,6 +51,7 @@ export function montarDepsDeTeste(
     jwt: new EmissorJwt(SEGREDO_JWT_TESTE, relogio),
     mail: opcoes.mail ?? new MailFalso(),
     onboarding: new OnboardingOracle(),
+    dadosDoUsuario: dadosDoUsuarioDosModulos(),
     appUrl: 'http://app.teste',
   };
 }

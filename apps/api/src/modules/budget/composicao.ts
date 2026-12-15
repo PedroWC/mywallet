@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
@@ -15,6 +16,7 @@ import { rotasBudget } from './http/rotas';
 import { ConsultaAnualOracle } from './infra/consulta-anual-oracle';
 import { ConsultaReservaOracle } from './infra/consulta-reserva-oracle';
 import { ConsultaResumoOracle } from './infra/consulta-resumo-oracle';
+import { DadosBudgetOracle } from './infra/dados-do-usuario-oracle';
 import { RepositorioMetasOracle } from './infra/meta-repositorio-oracle';
 
 export type ModuloBudget = { montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void };
@@ -47,4 +49,9 @@ export function criarModuloBudget(d: {
       });
     },
   };
+}
+
+/** Exportação e remoção dos dados do usuário nas tabelas de `budget` (RF-CFG-02/03). */
+export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
+  return new DadosBudgetOracle();
 }

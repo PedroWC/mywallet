@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
@@ -10,6 +11,7 @@ import type { DepsImporting } from './application/deps';
 import { ImportarPlanilha } from './application/importar-planilha';
 import { PreviaPlanilha } from './application/previa-planilha';
 import { rotasImporting } from './http/rotas';
+import { DadosImportingOracle } from './infra/dados-do-usuario-oracle';
 import { ImportacaoRepositorioOracle } from './infra/importacao-repositorio-oracle';
 import { LeitorExcelJs } from './infra/leitor-exceljs';
 
@@ -42,4 +44,9 @@ export function criarModuloImporting(d: DepsExternas & { pool: Pool }): ModuloIm
       });
     },
   };
+}
+
+/** Exportação e remoção dos dados do usuário nas tabelas de `importing` (RF-CFG-02/03). */
+export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
+  return new DadosImportingOracle();
 }

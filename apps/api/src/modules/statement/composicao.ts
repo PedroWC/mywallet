@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
 import type { Conexao } from '../../infra/oracle/conexao';
@@ -21,6 +22,7 @@ import { ReprocessarFatura } from './application/reprocessar-fatura';
 import { ResolverItem } from './application/resolver-item';
 import { type ExtratorTextoPdf, ParserGenerico, ParserRegistry } from './domain';
 import { rotasStatement } from './http/rotas';
+import { DadosStatementOracle } from './infra/dados-do-usuario-oracle';
 import { ExtratorComFila } from './infra/extrator-com-fila';
 import { ExtratorUnpdf } from './infra/extrator-unpdf';
 import { FaturaRepositorioOracle } from './infra/fatura-repositorio-oracle';
@@ -95,4 +97,9 @@ export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloSt
       });
     },
   };
+}
+
+/** Exportação e remoção dos dados do usuário nas tabelas de `statement` (RF-CFG-02/03). */
+export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
+  return new DadosStatementOracle();
 }

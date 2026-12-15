@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
@@ -15,6 +16,7 @@ import { ListarAReceber } from './application/listar-a-receber';
 import { RegistrarAcerto } from './application/registrar-acerto';
 import { rotasSettlement } from './http/rotas';
 import { AcertoRepositorioOracle } from './infra/acerto-repositorio-oracle';
+import { DadosSettlementOracle } from './infra/dados-do-usuario-oracle';
 import { IdempotenciaAcertoOracle } from './infra/idempotencia-acerto-oracle';
 
 export type ModuloSettlement = {
@@ -57,4 +59,9 @@ export function criarModuloSettlement(d: {
       });
     },
   };
+}
+
+/** Exportação e remoção dos dados do usuário nas tabelas de `settlement` (RF-CFG-02/03). */
+export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
+  return new DadosSettlementOracle();
 }

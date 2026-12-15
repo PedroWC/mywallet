@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
@@ -44,6 +45,7 @@ import { rotasLedger } from './http/rotas';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
 import { ConsultaPorResponsavelOracle } from './infra/consulta-por-responsavel-oracle';
+import { DadosLedgerOracle } from './infra/dados-do-usuario-oracle';
 import { GravadorDeImportadosOracle } from './infra/gravador-importados-oracle';
 import { LancamentoGatewayOracle } from './infra/lancamento-gateway-oracle';
 import { criarRepositoriosLedger } from './infra/repositorios-oracle';
@@ -126,4 +128,9 @@ export function criarModuloLedger(d: {
       });
     },
   };
+}
+
+/** Exportação e remoção dos dados do usuário nas tabelas de `ledger` (RF-CFG-02/03). */
+export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
+  return new DadosLedgerOracle();
 }

@@ -11,7 +11,7 @@ import {
   usuariosComOnboarding,
 } from '../../support/isolamento';
 import { obterOracleDeTeste } from '../../support/oracle';
-import { criarAppDeTeste } from '../../support/usuarios';
+import { criarAppDeTeste, errosDoApp } from '../../support/usuarios';
 
 type Item = { id: number };
 const json = async <T>(r: Response) => (await r.json()) as T;
@@ -330,6 +330,50 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
         expect(m).toMatchObject({ receitas: 0, despesas: 0, aportes: 0, retiradasReserva: 0, saldo: 0 });
       }
       expect(d.totais).toMatchObject({ receitas: 0, despesas: 0, aportes: 0, saldo: 0 });
+    }
+  });
+
+  test('exportação (HU-27 #1): a de B e a de ADMIN C não contêm id nem estabelecimento de A; a de A contém', async () => {
+    const { app, a, b, adminC } = await montar();
+    const estabelecimento = `Exportacao Alfa ${crypto.randomUUID().slice(0, 8)}`;
+    const lancamentoA = (await json<Item>(await pedirComo(app, a.token, lancamento(a, { estabelecimento }))))
+      .id;
+    const idsA: Record<string, number> = { lancamentos: lancamentoA };
+    for (const [secao, nome] of [
+      ['meiosPagamento', 'meio de pagamento'],
+      ['responsaveis', 'responsável'],
+      ['categorias', 'categoria'],
+      ['parcelamentos', 'parcelamento'],
+      ['recorrencias', 'recorrência'],
+      ['faturas', 'fatura'],
+      ['acertos', 'acerto'],
+    ] as const) {
+      const r = RECURSOS_FINANCEIROS.find((x) => x.nome === nome) as (typeof RECURSOS_FINANCEIROS)[number];
+      idsA[secao] = await r.criar(app, a.token);
+    }
+    type Exportacao = { dados: Record<string, Item[]> };
+    const exportar = async (u: UsuarioComToken, caminho = '/eu/exportacao') => {
+      const antes = errosDoApp().length;
+      const r = await pedirComo(app, u.token, { metodo: 'GET', caminho });
+      if (r.status === 500) throw new Error(`500 em ${caminho}: ${errosDoApp().slice(antes)}`);
+      expect(r.status).toBe(200);
+      const texto = await r.text();
+      return { texto, dto: JSON.parse(texto) as Exportacao };
+    };
+    const deA = await exportar(a);
+    expect(deA.texto).toContain(estabelecimento);
+    for (const [secao, id] of Object.entries(idsA))
+      expect(ids(deA.dto.dados[secao] ?? []), secao).toContain(id);
+    for (const u of [b, adminC]) {
+      // Query string com o id de A é ignorada: o usuário vem só do token.
+      for (const caminho of ['/eu/exportacao', `/eu/exportacao?usuarioId=${a.usuario.id}`]) {
+        const { texto, dto } = await exportar(u, caminho);
+        expect(texto).not.toContain(estabelecimento);
+        for (const [secao, id] of Object.entries(idsA)) {
+          expect(ids(dto.dados[secao] ?? []), `${caminho} ${secao}`).not.toContain(id);
+        }
+        expect((dto as unknown as { conta: { email: string } }).conta.email).toBe(u.usuario.email);
+      }
     }
   });
 

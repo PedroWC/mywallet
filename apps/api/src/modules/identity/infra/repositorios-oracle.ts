@@ -8,6 +8,9 @@ import { UsuarioRepositorioOracle } from './usuario-repositorio-oracle';
 
 export function criarRepositoriosOracle(cx: Conexao): RepositoriosIdentity {
   return {
+    transacao: {
+      tornarSerializavel: async () => void (await cx.execute('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE')),
+    },
     usuarios: new UsuarioRepositorioOracle(cx),
     convites: new ConviteRepositorioOracle(cx),
     refreshTokens: new RefreshTokenRepositorioOracle(cx),

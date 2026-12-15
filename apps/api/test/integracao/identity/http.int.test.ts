@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { MailSender } from '../../../src/application/mail';
+import { dadosDoUsuarioDosModulos } from '../../../src/composicao';
 import { carregarAmbiente } from '../../../src/config/ambiente';
 import { criarApp } from '../../../src/infra/http/app';
 import { criarLogger } from '../../../src/infra/logger';
@@ -35,6 +36,7 @@ async function montar(opcoes: { mail?: MailSender; ambiente?: typeof ambiente } 
     relogio,
     mail,
     onboarding: new OnboardingOracle(),
+    dadosDoUsuario: dadosDoUsuarioDosModulos(),
     logger,
   });
   const app = criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: identity.montarRotas });

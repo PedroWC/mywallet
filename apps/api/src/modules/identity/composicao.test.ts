@@ -36,6 +36,7 @@ function montar() {
     relogio,
     mail: new MailSenderNulo(),
     onboarding: { garantir: async () => ({ criado: false }) },
+    dadosDoUsuario: [],
     logger,
   });
   const app = criarApp({
