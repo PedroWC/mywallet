@@ -41,6 +41,18 @@ describe('deDecimalOracle', () => {
     expect(deDecimalOracle(5e-3)).toBe(1);
     expect(deDecimalOracle('1.5e2')).toBe(15000);
   });
+  test('RNF-09: a mensagem do erro não traz o valor', () => {
+    expect(() => deDecimalOracle('12345.6789x')).toThrow('Valor decimal inválido.');
+    expect(() => deDecimalOracle(1e21)).toThrow('Centavos deve ser inteiro seguro.');
+    for (const f of [() => deDecimalOracle('98765.43x'), () => centavos(4321.5)]) {
+      try {
+        f();
+      } catch (e) {
+        expect(String((e as Error).message)).not.toMatch(/\d/);
+      }
+    }
+  });
+
   test('entradas inválidas lançam RangeError', () => {
     expect(() => deDecimalOracle(Number.NaN)).toThrow(RangeError);
     expect(() => deDecimalOracle('abc')).toThrow(RangeError);

@@ -23,8 +23,3 @@ export function ehViolacaoDoIndice(e: unknown, nome: string): boolean {
 export function ehFilhoExistente(e: unknown): boolean {
   return numero(e) === 2292;
 }
-
-/** ORA-08177: a transação SERIALIZABLE não pôde gravar sobre um bloco alterado depois do seu início. */
-export function ehFalhaDeSerializacao(e: unknown): boolean {
-  return numero(e) === 8177;
-}

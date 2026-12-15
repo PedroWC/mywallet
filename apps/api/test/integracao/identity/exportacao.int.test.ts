@@ -3,7 +3,9 @@ import { Writable } from 'node:stream';
 import type { EventoAuditoriaDto, ExportacaoDadosDto, PaginaDto, SecaoExportacao } from '@extrato/shared';
 import type { Logger } from 'pino';
 import { criarLogger } from '../../../src/infra/logger';
-import { dataNoFuso, FUSO_PADRAO } from '../../../src/shared-kernel';
+import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
+import { dataNoFuso, FUSO_PADRAO, ok } from '../../../src/shared-kernel';
 import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
 import { formularioDaPlanilha, planilhaDaFixture } from '../../support/importacao';
 import {
@@ -14,7 +16,8 @@ import {
   usuariosComOnboarding,
 } from '../../support/isolamento';
 import { consultar, obterOracleDeTeste } from '../../support/oracle';
-import { criarAppDeTeste, errosDoApp } from '../../support/usuarios';
+import { relogioAjustavel } from '../../support/relogio';
+import { criarAppDeTeste, criarUsuarioDeTeste, emitirAccessToken, errosDoApp } from '../../support/usuarios';
 
 type App = Awaited<ReturnType<typeof criarAppDeTeste>>;
 
@@ -271,6 +274,35 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     ]) {
       expect(texto).not.toContain(proibido);
     }
+  });
+
+  test('nome do arquivo usa a data no fuso das preferências do usuário (padrão America/Campo_Grande)', async () => {
+    const { pool } = await obterOracleDeTeste();
+    // 03:30Z de 16/12: ainda 15/12 em Campo Grande (UTC-4), já 16/12 em São Paulo (UTC-3).
+    const relogio = relogioAjustavel('2026-12-16T03:30:00Z');
+    const app = await criarAppDeTeste({ relogio });
+    const u = await criarUsuarioDeTeste(pool, { nome: 'Fuso Exportação' });
+    const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
+      await new OnboardingOracle().garantir(cx, u.id, u.nome);
+      return ok(undefined);
+    });
+    if (!r.ok) throw r.erro;
+    const token = await emitirAccessToken(u, relogio);
+    const nome = async () =>
+      (await pedir(app, token, { metodo: 'GET', caminho: '/eu/exportacao' })).headers.get(
+        'content-disposition',
+      );
+    expect(await nome()).toBe('attachment; filename="extrato-meus-dados-2026-12-15.json"');
+    const prefs = (await (
+      await pedir(app, token, { metodo: 'GET', caminho: '/preferencias' })
+    ).json()) as object;
+    const put = await pedir(app, token, {
+      metodo: 'PUT',
+      caminho: '/preferencias',
+      corpo: { ...prefs, fuso: 'America/Sao_Paulo' },
+    });
+    expect(put.status).toBe(200);
+    expect(await nome()).toBe('attachment; filename="extrato-meus-dados-2026-12-16.json"');
   });
 
   test('a rota não aceita id na URL: /eu/exportacao/:id responde 404', async () => {

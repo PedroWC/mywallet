@@ -147,6 +147,10 @@ export class DadosLedgerOracle implements DadosDoUsuarioDoModulo<Conexao> {
     };
   }
 
+  /**
+   * `idempotencia` é removida aqui de propósito, inclusive as linhas com `acerto_id` (do
+   * `settlement`): a tabela nasceu no ledger e uma única remoção evita dividi-la entre módulos.
+   */
   async remover(cx: Conexao, usuarioId: number): Promise<void> {
     for (const sql of [
       'DELETE FROM idempotencia WHERE usuario_id = :usuarioId',

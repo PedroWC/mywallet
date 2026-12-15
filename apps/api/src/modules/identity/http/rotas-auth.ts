@@ -13,7 +13,6 @@ import { z } from 'zod';
 import type { MailSender } from '../../../application/mail';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
-import { dataNoFuso, FUSO_PADRAO } from '../../../shared-kernel';
 import type { ConsultarEu } from '../application/consultar-eu';
 import type { ConsultarRedefinicao } from '../application/consultar-redefinicao';
 import type { Entrar } from '../application/entrar';
@@ -167,11 +166,10 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
   // HU-27 #1: só os dados do usuário do token; nenhum id na URL.
   v1.get('/eu/exportacao', d.autenticado, d.limiteExportacao, async (c) => {
     const r = await d.exportarMeusDados.rodar(undefined, contextoDaRequisicao(c));
-    return responderResultado(c, r, (dto) => {
-      const hoje = dataNoFuso(new Date(dto.geradoEm), FUSO_PADRAO);
-      c.header('Content-Disposition', `attachment; filename="extrato-meus-dados-${hoje}.json"`);
+    return responderResultado(c, r, ({ dados, nomeArquivo }) => {
+      c.header('Content-Disposition', `attachment; filename="${nomeArquivo}"`);
       c.header('Cache-Control', 'no-store');
-      return c.json(dto);
+      return c.json(dados);
     });
   });
 }

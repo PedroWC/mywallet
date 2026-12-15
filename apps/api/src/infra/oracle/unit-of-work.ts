@@ -1,6 +1,5 @@
 import type { Result } from '../../shared-kernel';
 import type { Conexao } from './conexao';
-import { ehFalhaDeSerializacao } from './erros-oracle';
 import type { Pool } from './pool';
 
 export interface UnitOfWork {
@@ -22,31 +21,6 @@ export class UnitOfWorkOracle implements UnitOfWork {
       throw erro;
     } finally {
       await cx.close();
-    }
-  }
-}
-
-/**
- * UoW para transações SERIALIZABLE: repete a unidade inteira (conexão e transação novas) quando o
- * Oracle recusa com ORA-08177, até `tentativas` vezes. Só para casos sem efeito fora do banco.
- */
-export class UnitOfWorkSerializavelOracle implements UnitOfWork {
-  private readonly base: UnitOfWorkOracle;
-
-  constructor(
-    pool: Pool,
-    private readonly tentativas = 3,
-  ) {
-    this.base = new UnitOfWorkOracle(pool);
-  }
-
-  async executar<T, E>(fn: (cx: Conexao) => Promise<Result<T, E>>): Promise<Result<T, E>> {
-    for (let i = 1; ; i += 1) {
-      try {
-        return await this.base.executar(fn);
-      } catch (erro) {
-        if (i >= this.tentativas || !ehFalhaDeSerializacao(erro)) throw erro;
-      }
     }
   }
 }

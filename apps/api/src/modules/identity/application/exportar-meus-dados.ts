@@ -1,11 +1,23 @@
 import type { ExportacaoDadosDto, SecaoExportacao } from '@extrato/shared';
-import { ACOES_AUDITORIA } from '../../../application/auditoria';
+import { ACOES_AUDITORIA, type Auditor } from '../../../application/auditoria';
 import { exigirAutenticado } from '../../../application/autorizacao';
+import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { ContextoExecucao } from '../../../application/contexto';
-import { falha, ok, type Result } from '../../../shared-kernel';
+import { dataNoFuso, FUSO_PADRAO, falha, ok, type Result } from '../../../shared-kernel';
 import { sessaoInvalida } from '../domain/erros';
-import { CasoDeUsoIdentity } from './deps';
+import { CasoDeUsoIdentity, type DepsIdentity } from './deps';
 
+/**
+ * Seções do JSON, uma por tabela financeira própria do usuário (cada módulo exporta as suas pela
+ * porta `ExportadorDeDados`). Ficam de fora, de propósito:
+ * - convites, refresh tokens e links de redefinição: credenciais e controle de acesso, não dados
+ *   do usuário (e trazem hashes de token);
+ * - `idempotencia`: chave técnica de repetição de requisição;
+ * - `auditoria`: trilha de segurança do sistema, não conteúdo do usuário;
+ * - hashes e campos normalizados (`hash_arquivo` de fatura e importação, `estabelecimento_normalizado`,
+ *   `descricao_normalizada`, `chave_importacao`) e `mapeamento`/`relatorio` da importação: dados
+ *   internos de busca e deduplicação.
+ */
 const SECOES: readonly SecaoExportacao[] = [
   'preferencias',
   'meiosPagamento',
@@ -20,33 +32,56 @@ const SECOES: readonly SecaoExportacao[] = [
   'importacoes',
 ];
 
+export type ExportacaoGerada = { dados: ExportacaoDadosDto; nomeArquivo: string };
+
 /**
- * Exportação dos dados do próprio usuário (HU-27 #1, RF-CFG-02). Só o `usuarioId` do contexto;
- * cada módulo exporta as próprias tabelas pela porta `ExportadorDeDados`. A transação é
- * SERIALIZABLE (retrato único de todas as seções; READ ONLY impediria gravar a auditoria).
+ * Exportação dos dados do próprio usuário (HU-27 #1, RF-CFG-02). Só o `usuarioId` do contexto.
+ *
+ * Exceção deliberada à regra "uma transação por caso de uso": a auditoria
+ * `CONTA_DADOS_EXPORTADOS` (registro de segurança, não dado de negócio) é gravada antes, numa UoW
+ * curta própria, e registra a tentativa mesmo que a leitura falhe. A leitura roda noutra UoW com
+ * `SET TRANSACTION READ ONLY` como primeira instrução: retrato único de todas as seções, sem
+ * gravação e, portanto, sem o ORA-08177 de uma transação SERIALIZABLE que grava.
  */
-export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, ExportacaoDadosDto, Cx> {
+export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, ExportacaoGerada, Cx> {
+  constructor(
+    private readonly uowAuditoria: UnidadeDeTrabalho<Cx>,
+    auditorDe: (cx: Cx) => Auditor,
+    deps: DepsIdentity<Cx>,
+  ) {
+    super(uowAuditoria, auditorDe, deps);
+  }
+
   protected override autorizar(_entrada: undefined, ctx: ContextoExecucao): Result<void> {
     return exigirAutenticado(ctx);
+  }
+
+  override async rodar(entrada: undefined, ctx: ContextoExecucao): Promise<Result<ExportacaoGerada>> {
+    const autorizado = this.autorizar(entrada, ctx);
+    if (!autorizado.ok) return autorizado;
+    const auditado = await this.uowAuditoria.executar((cx) => this.registrarTentativa(cx, ctx));
+    if (!auditado.ok) return auditado;
+    return super.rodar(entrada, ctx);
+  }
+
+  private async registrarTentativa(cx: Cx, ctx: ContextoExecucao): Promise<Result<void>> {
+    if (ctx.usuarioId === null) return falha(sessaoInvalida());
+    const u = await this.deps.repos(cx).usuarios.buscarPorId(ctx.usuarioId);
+    if (!u) return falha(sessaoInvalida());
+    await this.auditar(cx, ctx, { acao: ACOES_AUDITORIA.CONTA_DADOS_EXPORTADOS, atorId: u.id, alvoId: u.id });
+    return ok(undefined);
   }
 
   protected override async executar(
     _entrada: undefined,
     ctx: ContextoExecucao,
     cx: Cx,
-  ): Promise<Result<ExportacaoDadosDto>> {
+  ): Promise<Result<ExportacaoGerada>> {
     if (ctx.usuarioId === null) return falha(sessaoInvalida());
     const repos = this.deps.repos(cx);
-    await repos.transacao.tornarSerializavel();
+    await repos.transacao.tornarSomenteLeitura();
     const u = await repos.usuarios.buscarPorId(ctx.usuarioId);
     if (!u) return falha(sessaoInvalida());
-    // Gravação logo no início do retrato: menos chance de ORA-08177 (a UoW repete se vier).
-    // Se a leitura falhar, o rollback desfaz a auditoria junto.
-    await this.auditar(cx, ctx, {
-      acao: ACOES_AUDITORIA.CONTA_DADOS_EXPORTADOS,
-      atorId: u.id,
-      alvoId: u.id,
-    });
 
     const dados = Object.fromEntries(SECOES.map((s) => [s, [] as unknown[]])) as Record<
       SecaoExportacao,
@@ -59,13 +94,18 @@ export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, Exportac
       }
     }
 
+    const agora = this.deps.relogio.agora();
+    const fuso = (dados.preferencias[0] as { fuso?: string } | undefined)?.fuso ?? FUSO_PADRAO;
     return ok({
-      formato: 'extrato-meus-dados',
-      versao: 1,
-      geradoEm: this.deps.relogio.agora().toISOString(),
-      valoresEm: 'centavos',
-      conta: { nome: u.nome, email: u.email, papel: u.papel, criadoEm: u.criadoEm.toISOString() },
-      dados,
+      dados: {
+        formato: 'extrato-meus-dados',
+        versao: 1,
+        geradoEm: agora.toISOString(),
+        valoresEm: 'centavos',
+        conta: { nome: u.nome, email: u.email, papel: u.papel, criadoEm: u.criadoEm.toISOString() },
+        dados,
+      },
+      nomeArquivo: `extrato-meus-dados-${dataNoFuso(agora, fuso)}.json`,
     });
   }
 }

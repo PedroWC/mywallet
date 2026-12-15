@@ -335,6 +335,7 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
 
   test('exportação (HU-27 #1): a de B e a de ADMIN C não contêm id nem estabelecimento de A; a de A contém', async () => {
     const { app, a, b, adminC } = await montar();
+    const bytesPlanilha = await planilhaDaFixture();
     const estabelecimento = `Exportacao Alfa ${crypto.randomUUID().slice(0, 8)}`;
     const lancamentoA = (await json<Item>(await pedirComo(app, a.token, lancamento(a, { estabelecimento }))))
       .id;
@@ -351,6 +352,22 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
       const r = RECURSOS_FINANCEIROS.find((x) => x.nome === nome) as (typeof RECURSOS_FINANCEIROS)[number];
       idsA[secao] = await r.criar(app, a.token);
     }
+    const importacao = await pedirComo(app, a.token, {
+      metodo: 'POST',
+      caminho: '/importacoes/planilha',
+      formulario: () =>
+        formularioDaPlanilha(bytesPlanilha, [
+          { valor: 'C6', meioPagamentoId: a.meio, responsavelId: a.titular },
+          { valor: 'Mãe', meioPagamentoId: a.meio, responsavelId: a.titular },
+        ]),
+    });
+    expect(importacao.status).toBe(201);
+    const meta = await pedirComo(app, a.token, {
+      metodo: 'PUT',
+      caminho: '/reserva/meta',
+      corpo: { tipo: 'VALOR', valor: 50000 },
+    });
+    expect(meta.status).toBe(200);
     type Exportacao = { dados: Record<string, Item[]> };
     const exportar = async (u: UsuarioComToken, caminho = '/eu/exportacao') => {
       const antes = errosDoApp().length;
@@ -362,6 +379,12 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     };
     const deA = await exportar(a);
     expect(deA.texto).toContain(estabelecimento);
+    // Importação e meta de A: ids lidos da própria exportação (controle positivo).
+    for (const secao of ['importacoes', 'metasReserva']) {
+      const itens = deA.dto.dados[secao] ?? [];
+      expect(itens, secao).toHaveLength(1);
+      idsA[secao] = (itens[0] as Item).id;
+    }
     for (const [secao, id] of Object.entries(idsA))
       expect(ids(deA.dto.dados[secao] ?? []), secao).toContain(id);
     for (const u of [b, adminC]) {
@@ -372,6 +395,8 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
         for (const [secao, id] of Object.entries(idsA)) {
           expect(ids(dto.dados[secao] ?? []), `${caminho} ${secao}`).not.toContain(id);
         }
+        expect(dto.dados.importacoes, caminho).toEqual([]);
+        expect(dto.dados.metasReserva, caminho).toEqual([]);
         expect((dto as unknown as { conta: { email: string } }).conta.email).toBe(u.usuario.email);
       }
     }

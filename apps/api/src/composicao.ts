@@ -21,7 +21,8 @@ export type DepsModulos = Omit<DepsModuloIdentity, 'onboarding' | 'dadosDoUsuari
 
 /**
  * Portas de exportação/remoção dos módulos financeiros, na **ordem de remoção** (filhos antes dos
- * pais): statement, settlement, ledger, importing, budget, registry.
+ * pais): statement, settlement, ledger, importing, budget, registry. A ordem é obrigatória: as FKs
+ * entre tabelas financeiras não têm CASCADE (a Task 8 traz o teste da remoção).
  */
 export function dadosDoUsuarioDosModulos(): DadosDoUsuarioDoModulo<Conexao>[] {
   return [

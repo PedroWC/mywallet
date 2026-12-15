@@ -103,8 +103,8 @@ export interface ConsultaAuditoria {
 
 /** Controle da transação corrente da unidade de trabalho. */
 export interface TransacaoIdentity {
-  /** Primeira instrução da transação: leituras seguintes veem um retrato único e ainda podem gravar. */
-  tornarSerializavel(): Promise<void>;
+  /** Primeira instrução da transação: retrato único das leituras seguintes, sem gravação. */
+  tornarSomenteLeitura(): Promise<void>;
 }
 
 export interface RepositoriosIdentity {

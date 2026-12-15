@@ -3,7 +3,8 @@ export type Centavos = number;
 
 export function centavos(n: number): Centavos {
   if (!Number.isSafeInteger(n)) {
-    throw new RangeError(`Centavos deve ser inteiro seguro: ${n}`);
+    // Sem o valor na mensagem: a exceção pode ir ao log (RNF-09).
+    throw new RangeError('Centavos deve ser inteiro seguro.');
   }
   return n;
 }
@@ -25,7 +26,8 @@ export function deDecimalOracle(v: number | string): Centavos {
   const inteira = m?.[2] ?? '';
   const fracao = m?.[3] ?? '';
   if (!m || inteira + fracao === '') {
-    throw new RangeError(`Valor decimal inválido: ${String(v)}`);
+    // Sem o valor na mensagem: a exceção pode ir ao log (RNF-09).
+    throw new RangeError('Valor decimal inválido.');
   }
   const negativo = m[1] === '-';
   const expoente = Number(m[4] ?? '0');

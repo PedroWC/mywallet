@@ -11,7 +11,7 @@ import { limitarTaxa } from '../../infra/http/limite-de-taxa';
 import { AuditorOracle } from '../../infra/oracle/auditor-oracle';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
-import { UnitOfWorkOracle, UnitOfWorkSerializavelOracle } from '../../infra/oracle/unit-of-work';
+import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
 import type { Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
 import { AlterarPapel } from './application/alterar-papel';
@@ -162,7 +162,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         redefinirSenha: new RedefinirSenha(uow, auditor, deps),
         trocarSenha: new TrocarSenha(uow, auditor, deps),
         consultarEu: new ConsultarEu(uow, auditor, deps),
-        exportarMeusDados: new ExportarMeusDados(new UnitOfWorkSerializavelOracle(d.pool), auditor, deps),
+        exportarMeusDados: new ExportarMeusDados(uow, auditor, deps),
         limiteExportacao,
         mail: d.mail,
         limiteLogin,
