@@ -1,0 +1,190 @@
+import { descricaoComParcela, formatarBRL } from '@extrato/shared';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useFolhaLancamento } from '../../app/provedores';
+import { Aviso } from '../../components/Aviso';
+import { CampoTexto } from '../../components/CampoTexto';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { mensagemDoErro } from '../../lib/erros';
+import { formatarData } from '../../lib/formatadores';
+import { textos } from '../../lib/textos';
+import { useCandidatos, useConferencia, useResolverItem } from './api';
+import { paraFolha } from './PaginaConferencia';
+import { acoesValidas, ddmm, ICONE_STATUS_ITEM, ROTULO_STATUS_FATURA, ROTULO_STATUS_ITEM } from './rotulos';
+
+const T = textos.conferencia;
+
+/** S-13: ações sobre um item da fatura (HU-20). */
+export function PaginaItemFatura() {
+  const params = useParams();
+  const faturaId = Number(params.id);
+  const itemId = Number(params.itemId);
+  const navegar = useNavigate();
+  const consulta = useConferencia(faturaId);
+  const resolver = useResolverItem(faturaId);
+  const { abrir } = useFolhaLancamento();
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [nota, setNota] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const candidatos = useCandidatos(faturaId, itemId, escolhendo);
+
+  const item = consulta.data?.itens.find((i) => i.id === itemId);
+  const voltar = () => navegar(`/faturas/${faturaId}`, { state: { focoItem: itemId } });
+
+  async function agir(corpo: Record<string, unknown>) {
+    setErro(null);
+    try {
+      await resolver.mutateAsync({ itemId, corpo });
+      voltar();
+    } catch (e) {
+      setErro(mensagemDoErro(e));
+    }
+  }
+
+  const conferencia = consulta.data;
+  const somenteLeitura = conferencia?.fatura.status === 'FECHADA';
+  const acoes = item && !somenteLeitura ? acoesValidas(item.status, item.lancamento !== null) : [];
+  const tem = (a: (typeof acoes)[number]) => acoes.includes(a);
+  const ocupado = resolver.isPending;
+
+  return (
+    <section className="flex flex-col gap-4">
+      <Link to={`/faturas/${faturaId}`} className={`${LINK} self-start`}>
+        <span aria-hidden="true">‹ </span>
+        {T.voltarConferencia}
+      </Link>
+      <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.naoEncontrada }}>
+        {conferencia && !item && <Aviso tom="erro">{T.itemNaoEncontrado}</Aviso>}
+        {conferencia && item && (
+          <>
+            <h1 className="text-xl font-semibold">{descricaoComParcela(item.descricao, item.parcela)}</h1>
+            <p className="flex items-center gap-1 font-medium">
+              <span aria-hidden="true">{ICONE_STATUS_ITEM[item.status]}</span>
+              {ROTULO_STATUS_ITEM[item.status]}
+            </p>
+            <p>
+              {formatarData(item.data)} · {formatarBRL(item.valor)}
+              {item.valor < 0 && ` · ${T.credito}`}
+            </p>
+            {item.nota && <p className="text-sm">{`${T.nota}: ${item.nota}`}</p>}
+            {item.lancamento && (
+              <p className="text-sm">
+                {`${T.noApp}: ${descricaoComParcela(item.lancamento.estabelecimento, item.lancamento.parcela)} ${formatarBRL(item.lancamento.valor)}`}
+              </p>
+            )}
+            {item.status === 'DIVERGENTE' && item.diferencaValor !== null && (
+              <p className="text-sm">{T.diferencaDe(formatarBRL(Math.abs(item.diferencaValor)))}</p>
+            )}
+            {somenteLeitura && <p className="text-sm font-medium">{ROTULO_STATUS_FATURA.FECHADA}</p>}
+            {erro && <Aviso tom="erro">{erro}</Aviso>}
+            {acoes.length > 0 && (
+              <div className="flex flex-col items-start gap-3">
+                {tem('CONFIRMAR') && (
+                  <button
+                    type="button"
+                    className={BOTAO_PRIMARIO}
+                    disabled={ocupado}
+                    onClick={() => void agir({ acao: 'CONFIRMAR' })}
+                  >
+                    {T.confirmar}
+                  </button>
+                )}
+                {tem('AJUSTAR') && (
+                  <button
+                    type="button"
+                    className={BOTAO_PRIMARIO}
+                    disabled={ocupado}
+                    onClick={() => void agir({ acao: 'AJUSTAR', campos: ['VALOR', 'DATA'] })}
+                  >
+                    {T.ajustar}
+                  </button>
+                )}
+                {tem('CRIAR_LANCAMENTO') && (
+                  <button
+                    type="button"
+                    className={BOTAO_PRIMARIO}
+                    disabled={ocupado}
+                    onClick={() => abrir({ itemFatura: paraFolha(faturaId, item), aoConcluir: voltar })}
+                  >
+                    {item.status === 'DUPLICADO' ? T.compraRepetida : T.criar}
+                  </button>
+                )}
+                {item.status === 'DUPLICADO' && (
+                  <button
+                    type="button"
+                    className={BOTAO_SECUNDARIO}
+                    disabled={ocupado}
+                    onClick={() => void agir({ acao: 'IGNORAR', nota: T.cobrancaDuplicada })}
+                  >
+                    {T.cobrancaDuplicada}
+                  </button>
+                )}
+                {tem('VINCULAR') && (
+                  <button
+                    type="button"
+                    aria-expanded={escolhendo}
+                    className={BOTAO_SECUNDARIO}
+                    onClick={() => setEscolhendo((e) => !e)}
+                  >
+                    {T.vincular}
+                  </button>
+                )}
+                {escolhendo && (
+                  <div className="w-full">
+                    <EstadoConsulta consulta={candidatos} vazio={{ mensagem: T.semCandidatos }}>
+                      <ul className="flex flex-col gap-2">
+                        {(candidatos.data?.itens ?? []).map((c) => (
+                          <li key={c.id}>
+                            <button
+                              type="button"
+                              disabled={ocupado}
+                              className={`${BOTAO_SECUNDARIO} w-full text-left`}
+                              onClick={() => void agir({ acao: 'VINCULAR', lancamentoId: c.id })}
+                            >
+                              {`${c.estabelecimento} · ${ddmm(c.data)} · ${formatarBRL(c.valor)}`}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    </EstadoConsulta>
+                  </div>
+                )}
+                {tem('IGNORAR') && (
+                  <div className="flex w-full flex-col gap-2">
+                    <CampoTexto
+                      rotulo={`${T.nota} (opcional)`}
+                      value={nota}
+                      maxLength={300}
+                      onChange={(e) => setNota(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      className={`${BOTAO_SECUNDARIO} self-start`}
+                      disabled={ocupado}
+                      onClick={() =>
+                        void agir(nota.trim() ? { acao: 'IGNORAR', nota: nota.trim() } : { acao: 'IGNORAR' })
+                      }
+                    >
+                      {T.ignorar}
+                    </button>
+                  </div>
+                )}
+                {tem('DESFAZER') && (
+                  <button
+                    type="button"
+                    className={BOTAO_SECUNDARIO}
+                    disabled={ocupado}
+                    onClick={() => void agir({ acao: 'DESFAZER' })}
+                  >
+                    {T.desfazer}
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </EstadoConsulta>
+    </section>
+  );
+}

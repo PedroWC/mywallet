@@ -1,0 +1,270 @@
+import { describe, expect, test } from 'bun:test';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { respostaJson, respostaProblema } from '../../../test/utilitarios';
+import { abrirApp, corpoDe, ocioso } from '../lancamentos/testes-lancamentos';
+import { conferenciaComItens, itemFatura, lancamentoNaFatura } from './testes-faturas';
+
+const DIVERGENTE = itemFatura({
+  id: 2,
+  ordem: 2,
+  data: '2026-12-09',
+  descricao: 'DROGARIA',
+  valor: 1250,
+  status: 'DIVERGENTE',
+  lancamento: lancamentoNaFatura(),
+  diferencaValor: 500,
+  diferencaDias: 0,
+});
+const SO_FATURA = itemFatura({
+  id: 3,
+  ordem: 3,
+  data: '2026-12-11',
+  descricao: 'FOOD TO SAVE',
+  valor: 2051,
+  status: 'SO_NA_FATURA',
+});
+const PROVAVEL = itemFatura({
+  id: 4,
+  ordem: 4,
+  descricao: 'MERCADO',
+  valor: 3000,
+  status: 'PROVAVEL',
+  lancamento: lancamentoNaFatura({ id: 41, estabelecimento: 'Mercado', valor: 3000 }),
+  diferencaValor: 0,
+});
+const IGNORADOS = [
+  itemFatura({ id: 5, ordem: 5, descricao: 'TARIFA A', status: 'IGNORADO' }),
+  itemFatura({ id: 6, ordem: 6, descricao: 'TARIFA B', status: 'IGNORADO' }),
+];
+
+const COMPLETA = () =>
+  conferenciaComItens(
+    [itemFatura(), DIVERGENTE, SO_FATURA, ...IGNORADOS],
+    {},
+    { totalFatura: 7891, totalLancado: 5340, diferenca: 2551 },
+  );
+
+const rotaGet = (c: () => unknown) => ({ 'GET /api/v1/faturas/9': () => respostaJson(200, c()) });
+
+describe('PaginaConferencia (S-12)', () => {
+  test('HU-19 #7: totais, chips com contagem e alerta da soma', async () => {
+    const conf = COMPLETA();
+    conf.fatura.diferencaExtracao = 109;
+    abrirApp(
+      '/faturas/9',
+      rotaGet(() => conf),
+    );
+    expect(await screen.findByRole('heading', { name: 'Fatura C6 crédito · 12/2026' })).toBeTruthy();
+    expect(screen.getByText('Total da fatura').nextElementSibling?.textContent).toBe('R$ 78,91');
+    expect(screen.getByText('Total lançado').nextElementSibling?.textContent).toBe('R$ 53,40');
+    expect(screen.getByText('Diferença').nextElementSibling?.textContent).toBe('R$ 25,51');
+    for (const nome of ['Conferido 1', 'Divergente 1', 'Só na fatura 1', 'Ignorado 2']) {
+      expect(screen.getByRole('button', { name: nome })).toBeTruthy();
+    }
+    expect(screen.queryByRole('button', { name: /^Provável/ })).toBeNull();
+    expect(screen.getByText('A soma dos itens difere do total da fatura em R$ 1,09.')).toBeTruthy();
+    expect(screen.getByText('Em conferência')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('chip Divergente filtra a lista e mostra No app e a diferença', async () => {
+    abrirApp('/faturas/9', rotaGet(COMPLETA));
+    await screen.findByText('FOOD TO SAVE');
+    const chip = screen.getByRole('button', { name: 'Divergente 1' });
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(chip);
+    expect(chip.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('DROGARIA')).toBeTruthy();
+    expect(screen.queryByText('FOOD TO SAVE')).toBeNull();
+    expect(screen.getByText('No app: Drogaria R$ 7,50')).toBeTruthy();
+    expect(screen.getByText('Diferença de R$ 5,00')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-20 #1: Confirmar envia CONFIRMAR e o topo muda sem novo GET', async () => {
+    const antes = conferenciaComItens([PROVAVEL], {}, { totalLancado: 0, diferenca: 3000 });
+    const depois = conferenciaComItens(
+      [{ ...PROVAVEL, status: 'CONFERIDO', decisaoUsuario: true }],
+      {},
+      {
+        totalLancado: 3000,
+        diferenca: 0,
+      },
+    );
+    const f = abrirApp('/faturas/9', {
+      ...rotaGet(() => antes),
+      'PATCH /api/v1/faturas/9/itens/4': () => respostaJson(200, depois),
+    });
+    await screen.findByText('MERCADO');
+    expect(screen.getByRole('button', { name: 'Provável 1' })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    });
+    await ocioso();
+    const patch = f.chamadas.find((c) => c.method === 'PATCH');
+    expect(await corpoDe(patch)).toEqual({ acao: 'CONFIRMAR' });
+    expect(screen.queryByRole('button', { name: /^Provável/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Conferido 1' })).toBeTruthy();
+    expect(screen.getByText('Diferença').nextElementSibling?.textContent).toBe('R$ 0,00');
+    expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.endsWith('/faturas/9')).length).toBe(1);
+  });
+
+  test('HU-20 #2: Criar lançamento abre a folha, grava e devolve o foco ao item', async () => {
+    const depois = conferenciaComItens([{ ...SO_FATURA, status: 'CONFERIDO', decisaoUsuario: true }]);
+    const f = abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA])),
+      'PATCH /api/v1/faturas/9/itens/3': () => respostaJson(200, depois),
+    });
+    await screen.findByText('FOOD TO SAVE');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar lançamento' }));
+    const folha = await screen.findByRole('dialog', { name: 'Criar lançamento' });
+    expect(within(folha).getByText('R$ 20,51')).toBeTruthy();
+    expect(within(folha).getByText('11/12/2026')).toBeTruthy();
+    const est = within(folha).getByLabelText('Estabelecimento') as HTMLInputElement;
+    expect(est.value).toBe('FOOD TO SAVE');
+    await waitFor(() => expect(document.activeElement).toBe(est));
+    // 50/30/20 desligado: nenhuma menção
+    expect(within(folha).queryByText(/Necessidades/)).toBeNull();
+    await waitFor(() => expect((within(folha).getByLabelText('Quem') as HTMLSelectElement).value).toBe('1'));
+    await act(async () => {
+      fireEvent.click(within(folha).getByRole('button', { name: 'Salvar' }));
+    });
+    expect(await screen.findByText('Lançamento criado e conferido.')).toBeTruthy();
+    await ocioso();
+    expect(await corpoDe(f.chamadas.find((c) => c.method === 'PATCH'))).toEqual({
+      acao: 'CRIAR_LANCAMENTO',
+      responsavelId: 1,
+      categoriaId: null,
+      estabelecimento: 'FOOD TO SAVE',
+      observacao: null,
+    });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-item-fatura')).toBe('3'));
+  });
+
+  test('HU-20 #3: Ajustar lançamento envia VALOR e DATA', async () => {
+    const f = abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([DIVERGENTE])),
+      'PATCH /api/v1/faturas/9/itens/2': () =>
+        respostaJson(200, conferenciaComItens([{ ...DIVERGENTE, status: 'CONFERIDO' }])),
+    });
+    await screen.findByText('DROGARIA');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ajustar lançamento' }));
+    });
+    await ocioso();
+    expect(await corpoDe(f.chamadas.find((c) => c.method === 'PATCH'))).toEqual({
+      acao: 'AJUSTAR',
+      campos: ['VALOR', 'DATA'],
+    });
+  });
+
+  test('HU-20 #4: Ignorar avisa e Desfazer reverte', async () => {
+    const f = abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA])),
+      'PATCH /api/v1/faturas/9/itens/3': async (req) => {
+        const { acao } = (await req.clone().json()) as { acao: string };
+        return respostaJson(
+          200,
+          conferenciaComItens([{ ...SO_FATURA, status: acao === 'IGNORAR' ? 'IGNORADO' : 'SO_NA_FATURA' }]),
+        );
+      },
+    });
+    await screen.findByText('FOOD TO SAVE');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ignorar' }));
+    });
+    expect(await screen.findByText('Item ignorado.')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }));
+    });
+    await ocioso();
+    const corpos = await Promise.all(f.chamadas.filter((c) => c.method === 'PATCH').map(corpoDe));
+    expect(corpos.map((c) => c.acao)).toEqual(['IGNORAR', 'DESFAZER']);
+    await waitFor(() => expect(screen.queryByText('Item ignorado.')).toBeNull());
+    expect(screen.getByRole('button', { name: 'Criar lançamento' })).toBeTruthy();
+  });
+
+  test('HU-21 #1/#2: lançamento que não apareceu: Mover para a próxima fatura e Editar', async () => {
+    const naoApareceu = lancamentoNaFatura({ id: 40, estabelecimento: 'Padaria', valor: 1800 });
+    let moveu = false;
+    const f = abrirApp('/faturas/9', {
+      'GET /api/v1/faturas/9': () =>
+        respostaJson(200, conferenciaComItens([itemFatura()], { naoApareceram: moveu ? [] : [naoApareceu] })),
+      'PUT /api/v1/lancamentos/40/competencia': () => {
+        moveu = true;
+        return respostaJson(200, {});
+      },
+    });
+    await screen.findByText('COMPER');
+    fireEvent.click(screen.getByRole('button', { name: 'Não apareceu na fatura (1)' }));
+    expect(screen.getByText('Padaria')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Editar' }).getAttribute('href')).toBe('/lancamentos/40');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Mover para a próxima fatura' }));
+    });
+    await ocioso();
+    const put = f.chamadas.find((c) => c.method === 'PUT');
+    expect(await corpoDe(put)).toEqual({ competencia: '2027-01' });
+    await waitFor(() => expect(screen.queryByText('Padaria')).toBeNull());
+    expect(screen.queryByRole('button', { name: /Não apareceu/ })).toBeNull();
+  });
+
+  test('fatura fechada: só leitura, com o status em texto', async () => {
+    abrirApp(
+      '/faturas/9',
+      rotaGet(() => conferenciaComItens([DIVERGENTE, SO_FATURA], {}, { status: 'FECHADA' })),
+    );
+    await screen.findByText('FOOD TO SAVE');
+    expect(screen.getByText('Fechada')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Criar lançamento' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ignorar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refazer a conferência' })).toBeNull();
+    await ocioso();
+  });
+
+  test('crédito: valor com sinal e texto, não só cor', async () => {
+    abrirApp(
+      '/faturas/9',
+      rotaGet(() =>
+        conferenciaComItens([itemFatura({ descricao: 'ESTORNO LOJA', valor: -1000, categoria: 'ESTORNO' })]),
+      ),
+    );
+    await screen.findByText('ESTORNO LOJA');
+    expect(screen.getByText('-R$ 10,00')).toBeTruthy();
+    expect(screen.getByText('Crédito')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('Refazer a conferência chama o reprocessamento', async () => {
+    const f = abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA])),
+      'POST /api/v1/faturas/9/reprocessar': () => respostaJson(200, conferenciaComItens([SO_FATURA])),
+    });
+    await screen.findByText('FOOD TO SAVE');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Refazer a conferência' }));
+    });
+    await ocioso();
+    expect(f.chamadas.some((c) => c.method === 'POST' && c.url.endsWith('/reprocessar'))).toBe(true);
+  });
+
+  test('estados: carregando, 404 e 500', async () => {
+    abrirApp('/faturas/9', {
+      'GET /api/v1/faturas/9': () =>
+        respostaProblema(404, 'RECURSO_NAO_ENCONTRADO', 'Fatura não encontrada.'),
+    });
+    expect(await screen.findByText('Fatura não encontrada.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Voltar para Faturas' }).getAttribute('href')).toBe('/faturas');
+    await ocioso();
+  });
+
+  test('carregando e erro 500 com Tentar de novo', async () => {
+    abrirApp('/faturas/9', {
+      'GET /api/v1/faturas/9': () => respostaProblema(500, 'ERRO_INTERNO', 'Falha.'),
+    });
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    await ocioso();
+  });
+});

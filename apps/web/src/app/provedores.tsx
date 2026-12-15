@@ -39,8 +39,25 @@ const FolhaLancamento = lazy(() =>
   import('../features/lancamentos/FolhaLancamento').then((m) => ({ default: m.FolhaLancamento })),
 );
 
+/** Item da fatura a transformar em lançamento (S-12/S-13): a folha mostra o formulário próprio. */
+export interface ItemFaturaParaFolha {
+  faturaId: number;
+  itemId: number;
+  data: string;
+  descricao: string;
+  /** Com sinal, como na fatura (crédito negativo). */
+  valor: number;
+  tipo: 'DESPESA' | 'ESTORNO';
+}
+
+export interface OrigemFolha {
+  itemFatura: ItemFaturaParaFolha;
+  /** Chamado depois que o lançamento foi criado e a folha fechou. */
+  aoConcluir?(): void;
+}
+
 interface ContextoFolha {
-  abrir(): void;
+  abrir(origem?: OrigemFolha): void;
   /** A folha está aberta: o conteúdo atrás dela fica inerte. */
   aberta: boolean;
 }
@@ -63,7 +80,10 @@ export function ProvedorFolhaLancamento({
 }) {
   const [aberta, setAberta] = useState(false);
   const origem = useRef<HTMLElement | null>(null);
-  const abrir = useCallback(() => {
+  const [itemOrigem, setItemOrigem] = useState<OrigemFolha | null>(null);
+  const abrir = useCallback((dados?: OrigemFolha) => {
+    // `abrir` também serve de onClick: só aceita a origem quando ela tem o item da fatura.
+    setItemOrigem(dados && 'itemFatura' in dados ? dados : null);
     const ativo = document.activeElement;
     origem.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
     setAberta(true);
@@ -78,16 +98,21 @@ export function ProvedorFolhaLancamento({
     if (aberta || !devolverFoco.current) return;
     devolverFoco.current = false;
     const o = origem.current;
+    const itemId = itemOrigem?.itemFatura.itemId;
+    const itemNaTela =
+      itemId === undefined ? null : document.querySelector<HTMLElement>(`[data-item-fatura="${itemId}"]`);
+    // O botão de origem pode ter sumido (o item deixou de ser pendente): o foco vai para o item.
     if (o?.isConnected) o.focus();
+    else if (itemNaTela) itemNaTela.focus();
     else focoAoFechar?.();
-  }, [aberta, focoAoFechar]);
+  }, [aberta, focoAoFechar, itemOrigem]);
   const valor = useMemo(() => ({ abrir, aberta }), [abrir, aberta]);
   return (
     <ContextoFolhaLancamento.Provider value={valor}>
       {children}
       {aberta && (
         <Suspense fallback={null}>
-          <FolhaLancamento onFechar={fechar} />
+          <FolhaLancamento onFechar={fechar} origem={itemOrigem} />
         </Suspense>
       )}
     </ContextoFolhaLancamento.Provider>

@@ -111,7 +111,7 @@ export function PaginaLancamentos() {
   const itens = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
   const liquido = consulta.data?.pages[0]?.totais.liquido;
   const novo = (
-    <button type="button" className={BOTAO_PRIMARIO} onClick={abrir}>
+    <button type="button" className={BOTAO_PRIMARIO} onClick={() => abrir()}>
       {textos.nav.novo}
     </button>
   );

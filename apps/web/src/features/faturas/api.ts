@@ -1,4 +1,10 @@
-import type { ConferenciaDto, ListaFaturasDto } from '@extrato/shared';
+import type {
+  CandidatoItemDto,
+  ConferenciaDto,
+  LancamentoDto,
+  ListaDto,
+  ListaFaturasDto,
+} from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../auth/ProvedorSessao';
 
@@ -48,5 +54,76 @@ export function useImportarFatura() {
         qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
       ]);
     },
+  });
+}
+
+const useInvalidarDerivados = () => {
+  const qc = useQueryClient();
+  return () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['faturas'] }),
+      qc.invalidateQueries({ queryKey: ['lancamentos'] }),
+      qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
+    ]);
+};
+
+/** HU-20: cada ação devolve a conferência inteira; o cache é substituído sem novo GET. */
+export function useResolverItem(faturaId: number) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const invalidar = useInvalidarDerivados();
+  return useMutation({
+    mutationFn: (v: { itemId: number; corpo: Record<string, unknown> }) =>
+      api.requisitar<ConferenciaDto>(`/faturas/${faturaId}/itens/${v.itemId}`, {
+        metodo: 'PATCH',
+        corpo: v.corpo,
+      }),
+    onSuccess: (conferencia) => {
+      qc.setQueryData(['fatura', faturaId], conferencia);
+      return invalidar();
+    },
+  });
+}
+
+export function useCandidatos(faturaId: number, itemId: number, habilitado: boolean) {
+  const api = useApi();
+  return useQuery({
+    enabled: habilitado,
+    queryKey: ['fatura', faturaId, 'candidatos', itemId],
+    queryFn: () =>
+      api.requisitar<ListaDto<CandidatoItemDto>>(`/faturas/${faturaId}/itens/${itemId}/candidatos`),
+  });
+}
+
+export function useReprocessar(faturaId: number) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const invalidar = useInvalidarDerivados();
+  return useMutation({
+    mutationFn: () => api.requisitar<ConferenciaDto>(`/faturas/${faturaId}/reprocessar`, { metodo: 'POST' }),
+    onSuccess: (conferencia) => {
+      qc.setQueryData(['fatura', faturaId], conferencia);
+      return invalidar();
+    },
+  });
+}
+
+/** HU-21 #2: "Mover para a próxima fatura". */
+export function useMoverCompetencia() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { lancamentoId: number; competencia: string }) =>
+      api.requisitar<LancamentoDto>(`/lancamentos/${v.lancamentoId}/competencia`, {
+        metodo: 'PUT',
+        corpo: { competencia: v.competencia },
+      }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['fatura'] }),
+        qc.invalidateQueries({ queryKey: ['faturas'] }),
+        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
+        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
+      ]),
   });
 }

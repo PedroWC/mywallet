@@ -6,7 +6,7 @@ import { BarraInferior } from './BarraInferior';
 
 function Barra({ refNovo }: { refNovo: Ref<HTMLButtonElement> }) {
   const { abrir } = useFolhaLancamento();
-  return <BarraInferior onNovo={abrir} refNovo={refNovo} />;
+  return <BarraInferior onNovo={() => abrir()} refNovo={refNovo} />;
 }
 
 /** Com a folha aberta o conteúdo atrás dela fica inerte (sem foco nem leitura por tecnologia assistiva). */

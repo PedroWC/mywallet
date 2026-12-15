@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Route, Routes } from 'react-router-dom';
 import {
@@ -35,17 +35,6 @@ async function preencherEEnviar() {
 }
 
 describe('PaginaImportarFatura (S-11)', () => {
-  // A rota /faturas/:id (conferência) chega na Task 12; só esse aviso do router é filtrado.
-  const avisar = console.warn;
-  beforeEach(() => {
-    spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
-      if (!String(a[0]).includes('No routes matched')) avisar(...a);
-    });
-  });
-  afterEach(() => {
-    (console.warn as unknown as { mockRestore(): void }).mockRestore();
-  });
-
   test('HU-18 #1: envia o multipart e navega para a conferência', async () => {
     const f = criarFetchFalso({
       'GET /api/v1/preferencias': () => respostaJson(200, PREFS),

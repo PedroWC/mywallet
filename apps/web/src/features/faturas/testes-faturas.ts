@@ -1,4 +1,4 @@
-import type { ConferenciaDto, FaturaResumoDto } from '@extrato/shared';
+import type { ConferenciaDto, FaturaResumoDto, ItemFaturaDto, LancamentoNaFaturaDto } from '@extrato/shared';
 
 export function faturaResumo(extra: Partial<FaturaResumoDto> = {}): FaturaResumoDto {
   return {
@@ -36,6 +36,57 @@ export function conferencia(extra: Partial<ConferenciaDto> = {}): ConferenciaDto
     },
     itens: [],
     naoApareceram: [],
+    ...extra,
+  };
+}
+
+export function lancamentoNaFatura(extra: Partial<LancamentoNaFaturaDto> = {}): LancamentoNaFaturaDto {
+  return {
+    id: 40,
+    data: '2026-12-09',
+    estabelecimento: 'Drogaria',
+    valor: 750,
+    tipo: 'DESPESA',
+    responsavel: { id: 1, nome: 'Eu' },
+    parcela: null,
+    conferido: false,
+    ...extra,
+  };
+}
+
+export function itemFatura(extra: Partial<ItemFaturaDto> = {}): ItemFaturaDto {
+  return {
+    id: 1,
+    ordem: 1,
+    data: '2026-12-07',
+    descricao: 'COMPER',
+    valor: 4590,
+    parcela: null,
+    categoria: 'COMPRA',
+    status: 'CONFERIDO',
+    decisaoUsuario: false,
+    nota: null,
+    lancamento: null,
+    diferencaValor: null,
+    diferencaDias: null,
+    ...extra,
+  };
+}
+
+/** Conferência com a contagem calculada a partir dos itens. */
+export function conferenciaComItens(
+  itens: ItemFaturaDto[],
+  extra: Partial<ConferenciaDto> = {},
+  fatura: Partial<ConferenciaDto['fatura']> = {},
+): ConferenciaDto {
+  const base = conferencia();
+  const contagem = { ...base.contagem };
+  for (const i of itens) contagem[i.status] += 1;
+  return {
+    ...base,
+    fatura: { ...base.fatura, ...fatura },
+    contagem,
+    itens,
     ...extra,
   };
 }

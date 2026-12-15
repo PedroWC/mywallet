@@ -60,6 +60,14 @@ const PaginaImportarFatura = lazy(() =>
   })),
 );
 
+const PaginaConferencia = lazy(() =>
+  import('../features/faturas/PaginaConferencia').then((m) => ({ default: m.PaginaConferencia })),
+);
+
+const PaginaItemFatura = lazy(() =>
+  import('../features/faturas/PaginaItemFatura').then((m) => ({ default: m.PaginaItemFatura })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -121,6 +129,22 @@ export function Rotas() {
           element={
             <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
               <PaginaImportarFatura />
+            </Suspense>
+          }
+        />
+        <Route
+          path="faturas/:id"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaConferencia />
+            </Suspense>
+          }
+        />
+        <Route
+          path="faturas/:id/itens/:itemId"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaItemFatura />
             </Suspense>
           }
         />

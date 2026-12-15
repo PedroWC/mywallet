@@ -58,7 +58,7 @@ export function PaginaMes() {
   };
 
   const novo = (
-    <button type="button" className={BOTAO_PRIMARIO} onClick={abrir}>
+    <button type="button" className={BOTAO_PRIMARIO} onClick={() => abrir()}>
       {textos.nav.novo}
     </button>
   );

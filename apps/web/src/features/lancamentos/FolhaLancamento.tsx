@@ -1,12 +1,21 @@
 import { type KeyboardEvent, useId, useRef } from 'react';
+import type { OrigemFolha } from '../../app/provedores';
 import { useAvisos } from '../../components/Avisos';
 import { textos } from '../../lib/textos';
+import { FormCriarDoItem } from '../faturas/FormCriarDoItem';
 import { FormLancamento } from './FormLancamento';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /** S-05: folha inferior modal de lançamento rápido. */
-export function FolhaLancamento({ onFechar }: { onFechar(): void }) {
+export function FolhaLancamento({
+  onFechar,
+  origem = null,
+}: {
+  onFechar(): void;
+  /** Item de fatura a transformar em lançamento (HU-20 #2); sem ele, o lançamento rápido. */
+  origem?: OrigemFolha | null;
+}) {
   const idTitulo = useId();
   const { anunciar } = useAvisos();
   const ref = useRef<HTMLDivElement>(null);
@@ -46,7 +55,7 @@ export function FolhaLancamento({ onFechar }: { onFechar(): void }) {
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 id={idTitulo} className="text-lg font-semibold">
-            {textos.lancamento.novo}
+            {origem ? textos.conferencia.criar : textos.lancamento.novo}
           </h2>
           <button
             type="button"
@@ -57,17 +66,28 @@ export function FolhaLancamento({ onFechar }: { onFechar(): void }) {
             <span aria-hidden="true">✕</span>
           </button>
         </div>
-        <FormLancamento
-          modo="novo"
-          onParcelado={() => {
-            anunciar(textos.parcelas.salvo);
-            onFechar();
-          }}
-          onSalvo={(_l, { novo }) => {
-            anunciar(textos.lancamento.salvo);
-            if (!novo) onFechar();
-          }}
-        />
+        {origem ? (
+          <FormCriarDoItem
+            item={origem.itemFatura}
+            onCriado={() => {
+              anunciar(textos.conferencia.criadoConferido);
+              onFechar();
+              origem.aoConcluir?.();
+            }}
+          />
+        ) : (
+          <FormLancamento
+            modo="novo"
+            onParcelado={() => {
+              anunciar(textos.parcelas.salvo);
+              onFechar();
+            }}
+            onSalvo={(_l, { novo }) => {
+              anunciar(textos.lancamento.salvo);
+              if (!novo) onFechar();
+            }}
+          />
+        )}
       </div>
     </div>
   );
