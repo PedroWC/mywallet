@@ -109,6 +109,15 @@ describe('PaginaEntrar', () => {
     expect(await screen.findByRole('heading', { name: 'Faturas' })).toBeTruthy();
   });
 
+  test('HU-27 #2: state.contaExcluida mostra o aviso de conta excluída', async () => {
+    renderizarComApp(undefined, {
+      rota: { pathname: '/entrar', state: { contaExcluida: true } },
+      fetch: criarFetchFalso({}).fetch,
+      sessaoInicial: null,
+    });
+    expect(await screen.findByText('Sua conta foi excluída.')).toBeTruthy();
+  });
+
   test('campos vazios mostram erro em pt-BR ligado ao campo e não chamam a API', async () => {
     const f = criarFetchFalso({});
     renderizarComApp(undefined, { rota: '/entrar', fetch: f.fetch, sessaoInicial: null });

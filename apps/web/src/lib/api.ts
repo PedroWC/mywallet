@@ -40,6 +40,27 @@ export interface OpcoesRequisicao {
 
 export interface ClienteApi {
   requisitar<T>(caminho: string, opcoes?: OpcoesRequisicao): Promise<T>;
+  /** Mesmo fluxo de token/renovação/erros de `requisitar`, mas devolve o corpo como arquivo. */
+  baixar(caminho: string): Promise<{ blob: Blob; nomeArquivo: string | null }>;
+}
+
+/** Lê `filename` do Content-Disposition; só o nome-base, sem separadores de caminho. */
+function nomeDoCabecalho(valor: string | null): string | null {
+  if (!valor) return null;
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(valor);
+  if (!m?.[1]) return null;
+  let nome = m[1].trim();
+  try {
+    nome = decodeURIComponent(nome);
+  } catch {
+    // mantém o valor cru
+  }
+  nome = (nome.split(/[\\/]/).pop() ?? '')
+    .split('')
+    .filter((c) => c.charCodeAt(0) >= 32)
+    .join('')
+    .trim();
+  return nome && nome !== '.' && nome !== '..' ? nome : null;
 }
 
 /** Rotas anônimas ou de sessão: um 401 aqui é erro de credencial/link, nunca expiração do access token. */
@@ -102,8 +123,8 @@ export function criarClienteApi(
     throw new ErroApi(r.status, problema.code, problema.detail, problema.erros ?? [], problema);
   }
 
-  return {
-    async requisitar<T>(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<T> {
+  async function executar(caminho: string, opcoes: OpcoesRequisicao): Promise<Response> {
+    {
       const autenticado = opcoes.autenticado ?? true;
       const caminhoSemQuery = caminho.split('?')[0] ?? caminho;
       const tentaRefresh = autenticado && !SEM_REFRESH.some((re) => re.test(caminhoSemQuery));
@@ -118,7 +139,22 @@ export function criarClienteApi(
         if (renovacao === 'indeterminada') throw erroDeRede();
         r = await enviar(caminho, opcoes, tokenAtual());
       }
-      return interpretar<T>(r);
+      return r;
+    }
+  }
+
+  return {
+    async requisitar<T>(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<T> {
+      return interpretar<T>(await executar(caminho, opcoes));
+    },
+    async baixar(caminho: string) {
+      const r = await executar(caminho, {});
+      if (!r.ok) return interpretar<never>(r);
+      try {
+        return { blob: await r.blob(), nomeArquivo: nomeDoCabecalho(r.headers.get('Content-Disposition')) };
+      } catch {
+        throw erroDeRede();
+      }
     },
   };
 }

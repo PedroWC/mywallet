@@ -498,6 +498,23 @@ export const textos = {
     tentarDeNovo: 'Tentar de novo',
     emConstrucao: 'Em construção',
   },
+  conta: {
+    titulo: 'Meus dados',
+    exportar: 'Exportar meus dados',
+    exportando: 'Gerando…',
+    exportada: 'Arquivo gerado.',
+    exportacaoLimite: 'Você já exportou várias vezes nesta hora. Tente de novo mais tarde.',
+    nomeArquivoPadrao: 'extrato-meus-dados.json',
+    excluir: 'Excluir minha conta',
+    tituloExclusao: 'Excluir minha conta',
+    avisoExclusao:
+      'Isto apaga de forma definitiva todos os seus cadastros, lançamentos, faturas e acertos. Não é possível desfazer.',
+    senha: 'Senha',
+    excluirDefinitivamente: 'Excluir definitivamente',
+    excluindo: 'Excluindo…',
+    cancelar: 'Cancelar',
+    excluida: 'Sua conta foi excluída.',
+  },
   admin: {
     titulo: 'Admin',
     usuarios: 'Usuários',

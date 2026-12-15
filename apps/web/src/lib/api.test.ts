@@ -178,4 +178,56 @@ describe('ADR-09: token só em memória', () => {
     expect(document.cookie).not.toContain('segredo-t9');
     expect(JSON.stringify({ ...localStorage })).not.toContain('segredo-t9');
   });
+
+  describe('baixar', () => {
+    const arquivo = () =>
+      new Response('{"a":1}', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Disposition': 'attachment; filename="extrato-meus-dados-2026-12-15.json"',
+        },
+      });
+
+    test('devolve o blob e o nome do Content-Disposition', async () => {
+      const { api, chamadas } = montar({ 'GET /api/v1/eu/exportacao': () => arquivo() });
+      const r = await api.baixar('/eu/exportacao');
+      expect(r.nomeArquivo).toBe('extrato-meus-dados-2026-12-15.json');
+      expect(await r.blob.text()).toBe('{"a":1}');
+      expect(chamadas[0]?.headers.get('Authorization')).toBe('Bearer t1');
+    });
+
+    test('sem cabeçalho ou com caminho no nome: null ou só o nome-base', async () => {
+      const a = montar({ 'GET /api/v1/x': () => new Response('x') });
+      expect((await a.api.baixar('/x')).nomeArquivo).toBeNull();
+      const b = montar({
+        'GET /api/v1/x': () =>
+          new Response('x', {
+            headers: { 'Content-Disposition': 'attachment; filename="../../etc/passwd"' },
+          }),
+      });
+      expect((await b.api.baixar('/x')).nomeArquivo).toBe('passwd');
+    });
+
+    test('401 renova o token e repete uma vez', async () => {
+      const { api, chamadas } = montar({
+        'GET /api/v1/eu/exportacao': (req) =>
+          req.headers.get('Authorization') === 'Bearer t2'
+            ? arquivo()
+            : respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+        'POST /api/v1/auth/refresh': refresh('t2'),
+      });
+      expect((await api.baixar('/eu/exportacao')).nomeArquivo).toBe('extrato-meus-dados-2026-12-15.json');
+      expect(chamadas.filter((c) => c.url.endsWith('/eu/exportacao'))).toHaveLength(2);
+    });
+
+    test('429 vira ErroApi', async () => {
+      const { api } = montar({
+        'GET /api/v1/eu/exportacao': () => respostaProblema(429, 'LIMITE_EXCEDIDO', 'x'),
+      });
+      const erro = (await api.baixar('/eu/exportacao').catch((e) => e)) as ErroApi;
+      expect(erro).toBeInstanceOf(ErroApi);
+      expect(erro.status).toBe(429);
+    });
+  });
 });

@@ -3,16 +3,17 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
+import { BOTAO_PRIMARIO } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { formatarMmSs } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from '../auth/ProvedorSessao';
+import { SecaoMeusDados } from './SecaoMeusDados';
 import { SecaoPreferencias } from './SecaoPreferencias';
 
 type Saida = { senhaAtual: string; novaSenha: string; confirmacao: string };
@@ -66,14 +67,7 @@ export function PaginaConfiguracoes() {
     <section className="flex flex-col gap-8">
       <h1 className="text-xl font-semibold">{textos.paginas.configuracoes}</h1>
       <SecaoPreferencias />
-      <section aria-labelledby="titulo-dados" className="flex flex-col gap-2">
-        <h2 id="titulo-dados" className="text-lg font-semibold">
-          {textos.importacao.dados}
-        </h2>
-        <Link to="/mais/configuracoes/importar" className={LINK}>
-          {textos.importacao.titulo}
-        </Link>
-      </section>
+      <SecaoMeusDados />
       <section aria-labelledby="titulo-seguranca">
         <h2 id="titulo-seguranca" className="text-lg font-semibold">
           {textos.auth.seguranca}

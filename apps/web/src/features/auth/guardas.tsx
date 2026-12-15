@@ -31,7 +31,13 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (sessao.status === 'carregando') return <p role="status">{textos.estado.carregando}</p>;
   if (sessao.status === 'erro') return <ErroDeSessao />;
-  if (sessao.status === 'anonimo') return <Navigate to="/entrar" state={{ de: location }} replace />;
+  if (sessao.status === 'anonimo') {
+    // Conta excluída: o aviso acompanha o redirecionamento ao login.
+    const contaExcluida = (location.state as { contaExcluida?: boolean } | null)?.contaExcluida === true;
+    return (
+      <Navigate to="/entrar" state={{ de: location, ...(contaExcluida ? { contaExcluida } : {}) }} replace />
+    );
+  }
   return <>{children}</>;
 }
 

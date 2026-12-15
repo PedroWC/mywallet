@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
@@ -19,6 +19,7 @@ export function PaginaEntrar() {
   const api = useApi();
   const sessao = useControleSessao();
   const queryClient = useQueryClient();
+  const contaExcluida = (useLocation().state as { contaExcluida?: boolean } | null)?.contaExcluida === true;
   const [mensagem, setMensagem] = useState<string | null>(null);
   const {
     register,
@@ -57,6 +58,11 @@ export function PaginaEntrar() {
   return (
     <main className="mx-auto max-w-sm p-4">
       <h1 className="text-xl font-semibold">{textos.paginas.entrar}</h1>
+      {contaExcluida && (
+        <div className="mt-4">
+          <Aviso tom="sucesso">{textos.conta.excluida}</Aviso>
+        </div>
+      )}
       <form noValidate onSubmit={handleSubmit(enviar)} className="mt-4 flex flex-col gap-4">
         {bloqueado ? (
           <Aviso tom="erro">
