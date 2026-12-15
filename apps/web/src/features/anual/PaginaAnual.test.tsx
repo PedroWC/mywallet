@@ -1,0 +1,89 @@
+import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { respostaJson } from '../../../test/utilitarios';
+import { abrirApp, ocioso } from '../lancamentos/testes-lancamentos';
+import { montarCsvAnual } from './csv-anual';
+import { relatorio } from './testes-anual';
+
+const salvar = mock((_c: Blob, _n: string) => {});
+mock.module('../../lib/salvar-arquivo', () => ({ salvarArquivo: salvar }));
+
+const ROTA = (r = relatorio()) => ({
+  'GET /api/v1/relatorios/anual': (req: Request) =>
+    respostaJson(200, { ...r, ano: Number(new URL(req.url).searchParams.get('ano')) }),
+});
+
+beforeEach(() => salvar.mockClear());
+
+describe('PaginaAnual (S-18)', () => {
+  test('HU-26 #1: abre no ano de hoje com tabela, caption, 12 meses e total', async () => {
+    const f = abrirApp('/mais/anual', ROTA());
+    const tabela = await screen.findByRole('table', { name: 'Relatório anual 2026' });
+    expect(within(tabela).getAllByRole('row').length).toBe(14);
+    expect(within(tabela).getByText('Total')).toBeTruthy();
+    expect(
+      new URL(f.chamadas.find((c) => c.url.includes('relatorios'))?.url ?? '').searchParams.get('ano'),
+    ).toBe('2026');
+    await ocioso();
+  });
+
+  test('HU-26 #1: setas trocam o ano e a URL; ano inválido vale o de hoje', async () => {
+    const f = abrirApp('/mais/anual?ano=abc', ROTA());
+    await screen.findByRole('table');
+    const ant = screen.getByRole('button', { name: 'Ano anterior' });
+    fireEvent.click(ant);
+    await screen.findByRole('table', { name: 'Relatório anual 2025' });
+    expect(f.chamadas.some((c) => c.url.includes('ano=2025'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo ano' }));
+    await screen.findByRole('table', { name: 'Relatório anual 2026' });
+    expect(ant.className).toContain('min-h-11');
+    await ocioso();
+  });
+
+  test('HU-24 #4: Reserva (aportes) e Meta da reserva lado a lado; meta nula mostra —', async () => {
+    const r = relatorio();
+    r.meses = r.meses.map((m) => (m.competencia === '2026-12' ? { ...m, metaReserva: 5000 } : m));
+    abrirApp('/mais/anual', ROTA(r));
+    const tabela = await screen.findByRole('table');
+    const cab = within(tabela)
+      .getAllByRole('columnheader')
+      .map((c) => c.textContent);
+    expect(cab.indexOf('Meta da reserva')).toBe(cab.indexOf('Reserva (aportes)') + 1);
+    const dez = within(tabela).getByRole('row', { name: /12\/2026/ });
+    expect(within(dez).getByText('R$ 50,00')).toBeTruthy();
+    expect(within(tabela).getAllByText('—').length).toBeGreaterThan(0);
+    await ocioso();
+  });
+
+  test('HU-26 #2: Exportar CSV chama salvarArquivo com nome e conteúdo', async () => {
+    const r = relatorio();
+    abrirApp('/mais/anual', ROTA(r));
+    await screen.findByRole('table');
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+    await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
+    const [blob, nome] = salvar.mock.calls[0] as [Blob, string];
+    expect(nome).toBe('relatorio-anual-2026.csv');
+    expect(await blob.text()).toBe(montarCsvAnual(r));
+    await ocioso();
+  });
+
+  test('estado vazio com Novo lançamento', async () => {
+    const r = relatorio();
+    r.meses = r.meses.map((m) => ({ ...m, receitas: 0, despesas: 0, aportes: 0, saldo: 0 }));
+    abrirApp('/mais/anual', ROTA(r));
+    expect(await screen.findByText('Nenhum lançamento neste ano.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Novo lançamento' }).length).toBe(2);
+    await ocioso();
+  });
+
+  test('estado de erro com Tentar de novo', async () => {
+    let n = 0;
+    abrirApp('/mais/anual', {
+      'GET /api/v1/relatorios/anual': () =>
+        n++ === 0 ? respostaJson(500, {}) : respostaJson(200, relatorio()),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByRole('table')).toBeTruthy();
+    await ocioso();
+  });
+});

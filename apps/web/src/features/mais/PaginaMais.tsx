@@ -25,6 +25,9 @@ export function PaginaMais() {
           <Link to="/mais/reserva">{textos.reserva.titulo}</Link>
         </li>
         <li>
+          <Link to="/mais/anual">{textos.anual.titulo}</Link>
+        </li>
+        <li>
           <Link to="/lancamentos/pendentes">{textos.pendentes.titulo}</Link>
         </li>
         <li>
