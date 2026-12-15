@@ -87,6 +87,8 @@ function useInvalidar() {
       qc.invalidateQueries({ queryKey: ['fatura'] }),
       qc.invalidateQueries({ queryKey: ['faturas'] }),
       qc.invalidateQueries({ queryKey: ['a-receber'] }),
+      qc.invalidateQueries({ queryKey: ['reserva'] }),
+      qc.invalidateQueries({ queryKey: ['relatorio-anual'] }),
     ]);
 }
 

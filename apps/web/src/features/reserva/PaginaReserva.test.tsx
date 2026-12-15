@@ -1,0 +1,155 @@
+import { describe, expect, test } from 'bun:test';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { respostaJson, respostaProblema } from '../../../test/utilitarios';
+import { abrirApp, corpoDe, ocioso } from '../lancamentos/testes-lancamentos';
+import { resumoMes } from '../mes/testes-mes';
+import { reserva } from './testes-reserva';
+
+const ROTA = (r = reserva()) => ({ 'GET /api/v1/reserva': () => respostaJson(200, r) });
+const PUT = { 'PUT /api/v1/reserva/meta': () => respostaJson(200, null) };
+
+describe('PaginaReserva (S-17)', () => {
+  test('HU-24 #1: saldo e evolução com 12 linhas; atingida, abaixo e sem meta por texto', async () => {
+    abrirApp(
+      '/mais/reserva',
+      ROTA(
+        reserva(
+          { metaVigente: { tipo: 'VALOR', valor: 50000, desde: '2026-11' } },
+          {
+            '2026-11': { aportes: 50000, saldoAcumulado: 50000, meta: 50000 },
+            '2026-12': { aportes: 10000, saldoAcumulado: 60000, meta: 50000 },
+          },
+        ),
+      ),
+    );
+    expect(await screen.findByText('Saldo da reserva')).toBeTruthy();
+    expect(screen.getByText('Saldo da reserva').nextElementSibling?.textContent).toBe('R$ 600,00');
+    const tabela = screen.getByRole('table', { name: 'Evolução por mês' });
+    expect(within(tabela).getAllByRole('row').length).toBe(13);
+    expect(within(tabela).getAllByText('Meta atingida').length).toBe(1);
+    expect(within(tabela).getAllByText('Abaixo da meta').length).toBe(1);
+    expect(within(tabela).getAllByText('—').length).toBeGreaterThanOrEqual(10);
+    expect(screen.getByText('Meta: R$ 500,00 por mês desde novembro de 2026.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('meta em percentual por extenso e nota quando o acumulado do mês difere do saldo', async () => {
+    abrirApp(
+      '/mais/reserva',
+      ROTA(
+        reserva(
+          { saldo: 60000, metaVigente: { tipo: 'PERCENTUAL', percentual: 10, desde: '2026-12' } },
+          { '2026-12': { aportes: 90000, saldoAcumulado: 90000 } },
+        ),
+      ),
+    );
+    expect(await screen.findByText('Meta: 10% da receita do mês desde dezembro de 2026.')).toBeTruthy();
+    expect(screen.getByText('Inclui aportes com data futura nesta competência.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('sem nota quando o acumulado é igual ao saldo', async () => {
+    abrirApp('/mais/reserva', ROTA(reserva({}, { '2026-12': { aportes: 60000, saldoAcumulado: 60000 } })));
+    await screen.findByText('Saldo da reserva');
+    expect(screen.queryByText('Inclui aportes com data futura nesta competência.')).toBeNull();
+    await ocioso();
+  });
+
+  test('saldo negativo: Reserva negativa e valor com sinal', async () => {
+    abrirApp(
+      '/mais/reserva',
+      ROTA(reserva({ saldo: -5000 }, { '2026-12': { retiradas: 5000, saldoAcumulado: -5000 } })),
+    );
+    expect(await screen.findByText('Reserva negativa')).toBeTruthy();
+    expect(screen.getByText('Saldo da reserva').nextElementSibling?.textContent).toContain('−R$ 50,00');
+    await ocioso();
+  });
+
+  test('erro: Tentar de novo refaz a consulta', async () => {
+    let n = 0;
+    abrirApp('/mais/reserva', {
+      'GET /api/v1/reserva': () =>
+        ++n === 1 ? respostaProblema(500, 'ERRO_INTERNO', 'Falha.') : respostaJson(200, reserva()),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
+    expect(await screen.findByText('Saldo da reserva')).toBeTruthy();
+    expect(n).toBe(2);
+    await ocioso();
+  });
+
+  test('vazio: mensagem, Novo lançamento abre a folha e Definir meta segue visível', async () => {
+    abrirApp('/mais/reserva', ROTA(reserva({ saldo: 0 })));
+    expect(await screen.findByText('Nenhum aporte ainda.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Definir meta' })).toBeTruthy();
+    const botao = screen
+      .getAllByRole('button', { name: 'Novo lançamento' })
+      .find((b) => b.closest('main')) as HTMLElement;
+    await act(async () => {
+      fireEvent.click(botao);
+      await import('../lancamentos/FolhaLancamento');
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(await screen.findByRole('dialog', { name: 'Novo lançamento' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-24 #3: percentual 10 envia PUT, avisa e devolve o foco ao botão', async () => {
+    const f = abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
+    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+    fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'PERCENTUAL' } });
+    fireEvent.change(screen.getByLabelText('Percentual da receita'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(true));
+    expect(await corpoDe(f.chamadas.find((c) => c.method === 'PUT'))).toEqual({
+      tipo: 'PERCENTUAL',
+      percentual: 10,
+    });
+    expect(await screen.findByText('Meta salva.')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Definir meta' })),
+    );
+    await ocioso();
+  });
+
+  test('percentual 0 mostra o erro do schema ligado ao campo', async () => {
+    const f = abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
+    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+    fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'PERCENTUAL' } });
+    fireEvent.change(screen.getByLabelText('Percentual da receita'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
+    const campo = screen.getByLabelText('Percentual da receita');
+    await waitFor(() => expect(campo.getAttribute('aria-invalid')).toBe('true'));
+    const id = campo.getAttribute('aria-describedby') as string;
+    expect(document.getElementById(id)?.textContent).toBe('O percentual mínimo é 1%.');
+    expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+    await ocioso();
+  });
+
+  test('valor 500,00 envia centavos', async () => {
+    const f = abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
+    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '500,00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(true));
+    expect(await corpoDe(f.chamadas.find((c) => c.method === 'PUT'))).toEqual({
+      tipo: 'VALOR',
+      valor: 50000,
+    });
+    await screen.findByText('Meta salva.');
+    await ocioso();
+  });
+
+  test('salvar a meta refaz a reserva e o resumo do mês', async () => {
+    const f = abrirApp('/mais/reserva', {
+      ...ROTA(),
+      ...PUT,
+      'GET /api/v1/mes/resumo': () => respostaJson(200, resumoMes()),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+    fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'NENHUMA' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
+    await screen.findByText('Meta salva.');
+    await ocioso();
+    expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.endsWith('/reserva')).length).toBe(2);
+  });
+});

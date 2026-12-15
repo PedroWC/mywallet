@@ -78,6 +78,10 @@ const PaginaResponsavelAReceber = lazy(() =>
   })),
 );
 
+const PaginaReserva = lazy(() =>
+  import('../features/reserva/PaginaReserva').then((m) => ({ default: m.PaginaReserva })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -196,6 +200,14 @@ export function Rotas() {
           element={
             <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
               <PaginaResponsavelAReceber />
+            </Suspense>
+          }
+        />
+        <Route
+          path="mais/reserva"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaReserva />
             </Suspense>
           }
         />

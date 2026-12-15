@@ -18,6 +18,11 @@ describe('PaginaMais', () => {
     expect(screen.getByRole('link', { name: 'Configurações' })).toBeTruthy();
   });
 
+  test('HU-24: mostra o link Reserva', () => {
+    renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
+    expect(screen.getByRole('link', { name: 'Reserva' }).getAttribute('href')).toBe('/mais/reserva');
+  });
+
   test('mostra o link Cadastros', () => {
     renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
     expect(screen.getByRole('link', { name: 'Cadastros' }).getAttribute('href')).toBe('/mais/cadastros');

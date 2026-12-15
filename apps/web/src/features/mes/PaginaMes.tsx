@@ -12,6 +12,7 @@ import { GerarFixos } from '../fixos/GerarFixos';
 import { usePadroes } from '../lancamentos/api';
 import { CHAVE_RESUMO_MES, useResumoMes } from './api';
 import { BarrasOrcamento } from './BarrasOrcamento';
+import { CartaoReserva } from './CartaoReserva';
 import { CartaoSaldo } from './CartaoSaldo';
 import { ListaTotais } from './ListaTotais';
 
@@ -146,6 +147,7 @@ export function PaginaMes() {
                   {T.pendentes(r.pendentesClassificacao)}
                 </Link>
               )}
+              <CartaoReserva aportes={r.aportes} meta={r.metaReserva} />
               {r.orcamento && <BarrasOrcamento orcamento={r.orcamento} />}
               <ListaTotais
                 titulo={T.porCartao}

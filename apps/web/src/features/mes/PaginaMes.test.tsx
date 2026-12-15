@@ -339,3 +339,27 @@ describe('PaginaMes (S-04)', () => {
     await ocioso();
   });
 });
+
+describe('PaginaMes (S-04) — reserva do mês (HU-24)', () => {
+  test('com meta: cartão Reserva do mês com realizado de meta e link', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ metaReserva: 50000, aportes: 30000 })));
+    expect(await screen.findByText('Reserva do mês')).toBeTruthy();
+    expect(screen.getByText('R$ 300,00 de R$ 500,00')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Reserva do mês/ }).getAttribute('href')).toBe('/mais/reserva');
+    await ocioso();
+  });
+
+  test('sem meta e sem aportes: o cartão não aparece', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ metaReserva: null, aportes: 0 })));
+    await screen.findByText('Saldo do mês');
+    expect(screen.queryByText('Reserva do mês')).toBeNull();
+    await ocioso();
+  });
+
+  test('regra 10: com o modo 50/30/20 desligado não há menção', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ metaReserva: 50000, aportes: 30000 })));
+    await screen.findByText('Reserva do mês');
+    expect(screen.queryByText(/50\/30\/20/)).toBeNull();
+    await ocioso();
+  });
+});

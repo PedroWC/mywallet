@@ -51,3 +51,9 @@ export function formatarDataHora(iso: string, fuso = 'America/Campo_Grande'): st
   const p = (t: string) => partes.find((x) => x.type === t)?.value ?? '';
   return `${p('day')}/${p('month')}/${p('year')} ${p('hour')}:${p('minute')}`;
 }
+
+/** `'2026-12'` ou `'2026-12-01'` → `'dezembro de 2026'`. */
+export function formatarCompetenciaPorExtenso(competencia: string): string {
+  const [ano, mes] = competencia.split('-');
+  return `${MESES[Number(mes) - 1]?.toLowerCase()} de ${ano}`;
+}
