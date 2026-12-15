@@ -37,7 +37,9 @@ export class RenovarSessao<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<Sessa
 
     if (agora.getTime() >= rt.expiraEm.getTime()) return ok(recusado(sessaoInvalida()));
 
-    const usuario = await repos.usuarios.buscarPorId(rt.usuarioId);
+    // Trava o usuário antes de mexer nos tokens: ordem usuário → tokens, a mesma da exclusão de
+    // conta (sem ela, renovar e excluir ao mesmo tempo podiam se travar mutuamente).
+    const usuario = await repos.usuarios.buscarPorIdParaAtualizar(rt.usuarioId);
     if (!usuario || usuario.status === 'BLOQUEADO') {
       await repos.refreshTokens.revogarFamilia(rt.familiaId, agora);
       return ok(recusado(sessaoInvalida()));

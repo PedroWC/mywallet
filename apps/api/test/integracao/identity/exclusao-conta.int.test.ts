@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { EventoAuditoriaDto, PaginaDto } from '@extrato/shared';
+import type { ConviteCriadoDto, EventoAuditoriaDto, PaginaDto } from '@extrato/shared';
 import type { DadosDoUsuarioDoModulo } from '../../../src/application/dados-do-usuario';
 import { dadosDoUsuarioDosModulos } from '../../../src/composicao';
 import type { AppHono } from '../../../src/infra/http/app';
@@ -313,7 +313,7 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
     expect(auditoria).toEqual([]);
   });
 
-  test('auditoria: CONTA_EXCLUIDA aparece ao admin só com ids no banco, alvo null e sem e-mail', async () => {
+  test('auditoria: CONTA_EXCLUIDA aparece ao admin só com ids no banco, alvo sem nome e sem e-mail', async () => {
     const m = await montar();
     expect((await excluir(m.app, m.a.token, SENHA_PADRAO_TESTE)).status).toBe(204);
 
@@ -333,9 +333,74 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
     const evento = itens.find((e) => e.id === String(linha?.ID));
     expect(evento).toBeDefined();
     expect(evento?.acao).toBe('CONTA_EXCLUIDA');
-    expect(evento?.alvo).toBeNull();
+    expect(evento?.alvo).toEqual({ id: String(m.a.usuario.id), nome: '' });
     expect(evento?.detalhe).toBeNull();
     expect(JSON.stringify(evento)).not.toContain(m.a.usuario.email);
+  });
+
+  test('RF-CFG-03: o e-mail de A some do detalhe dos eventos de convite e o ip dos eventos de A é anulado', async () => {
+    const m = await montar();
+    const email = `convidada-${crypto.randomUUID().slice(0, 8)}@teste.dev`;
+    const criadoRes = await pedirComo(m.app, m.adminC.token, {
+      metodo: 'POST',
+      caminho: '/admin/convites',
+      corpo: { email },
+    });
+    expect(criadoRes.status).toBe(201);
+    const conviteId = ((await criadoRes.json()) as ConviteCriadoDto).convite.id;
+    const reemitido = await pedirComo(m.app, m.adminC.token, {
+      metodo: 'POST',
+      caminho: `/admin/convites/${conviteId}/reemitir`,
+      corpo: { validadeDias: 7 },
+    });
+    expect(reemitido.status).toBe(201);
+    const u = await criarUsuarioDeTeste(m.pool, { email, nome: 'Convidada Excluída' });
+    const token = await emitirAccessToken(u);
+    expect((await entrar(m.app, email)).res.status).toBe(200);
+    expect((await excluir(m.app, token, 'senha-errada-000')).status).toBe(400);
+
+    const comEmail = `SELECT COUNT(*) AS n FROM auditoria WHERE DBMS_LOB.INSTR(detalhe, :email) > 0`;
+    const comIp = `SELECT COUNT(*) AS n FROM auditoria
+                   WHERE (ator_id = :id OR alvo_id = :id) AND ip IS NOT NULL`;
+    const [antesEmail] = await consultar<{ N: number }>(m.pool, comEmail, { email });
+    const [antesIp] = await consultar<{ N: number }>(m.pool, comIp, { id: u.id });
+    expect(antesEmail?.N).toBe(2);
+    expect(antesIp?.N).toBeGreaterThan(0);
+
+    expect((await excluir(m.app, token, SENHA_PADRAO_TESTE)).status).toBe(204);
+    const [depoisEmail] = await consultar<{ N: number }>(m.pool, comEmail, { email });
+    const [depoisIp] = await consultar<{ N: number }>(m.pool, comIp, { id: u.id });
+    expect(depoisEmail?.N).toBe(0);
+    expect(depoisIp?.N).toBe(0);
+    // Os eventos continuam lá, só com ids.
+    const convites = await consultar<{ ACAO: string; DETALHE: string | null }>(
+      m.pool,
+      "SELECT acao, detalhe FROM auditoria WHERE acao IN ('CONVITE_CRIADO', 'CONVITE_REEMITIDO') AND entidade_id = :id",
+      { id: Number(conviteId) },
+    );
+    expect(convites.map((c) => c.DETALHE)).toEqual([null, null]);
+    const [doUsuario] = await consultar<{ N: number }>(
+      m.pool,
+      'SELECT COUNT(*) AS n FROM auditoria WHERE ator_id = :id OR alvo_id = :id',
+      { id: u.id },
+    );
+    expect(doUsuario?.N).toBeGreaterThan(0);
+  });
+
+  test('RN-USR-10: senha errada na exclusão grava AUTH_LOGIN_FALHA com motivo e origem, sem e-mail', async () => {
+    const m = await montar();
+    expect((await excluir(m.app, m.a.token, 'senha-errada-000')).status).toBe(400);
+    const linhas = await consultar<{ ATOR_ID: number | null; DETALHE: string }>(
+      m.pool,
+      "SELECT ator_id, DBMS_LOB.SUBSTR(detalhe, 4000, 1) AS detalhe FROM auditoria WHERE acao = 'AUTH_LOGIN_FALHA' AND alvo_id = :id",
+      { id: m.a.usuario.id },
+    );
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]?.ATOR_ID).toBeNull();
+    expect(JSON.parse(linhas[0]?.DETALHE ?? '{}')).toEqual({
+      motivo: 'SENHA_INCORRETA',
+      origem: 'EXCLUSAO_DE_CONTA',
+    });
   });
 
   test('sem token: 401; rota sem id na URL', async () => {

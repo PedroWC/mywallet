@@ -7,7 +7,8 @@ import type { Usuario } from '../domain/usuario';
  * tudo (RNF-20). Primeiro os módulos financeiros, na ordem dada (filhos antes dos pais; as FKs
  * entre tabelas financeiras não têm CASCADE), depois sessões, links de redefinição, convites do
  * usuário (o aceito por ele e os destinados ao e-mail dele) e, por fim, o `usuario`. Os convites
- * criados por ele ficam com `criado_por` NULL (FK ON DELETE SET NULL); a auditoria guarda só ids.
+ * criados por ele ficam com `criado_por` NULL (FK ON DELETE SET NULL). Na auditoria ficam só ids:
+ * o e-mail dele some do `detalhe` dos eventos de convite e o `ip` dos eventos dele é anulado.
  */
 export async function removerConta<Cx>(
   cx: Cx,
@@ -18,5 +19,6 @@ export async function removerConta<Cx>(
   await d.repos.refreshTokens.excluirDoUsuario(alvo.id);
   await d.repos.resetSenha.excluirDoUsuario(alvo.id);
   await d.repos.convites.excluirDoUsuario(alvo.id, alvo.email);
+  await d.repos.expurgoAuditoria.anonimizarUsuario(alvo.id, alvo.email);
   await d.repos.usuarios.excluir(alvo.id);
 }

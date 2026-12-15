@@ -103,6 +103,15 @@ export interface RegistroAuditoria {
   readonly detalhe: Record<string, unknown> | null;
 }
 
+/** Expurgo de dados pessoais na trilha de auditoria (RF-CFG-03): a trilha fica só com ids. */
+export interface ExpurgoAuditoria {
+  /**
+   * Na transação da exclusão: anula o `detalhe` dos eventos de convite que guardam o e-mail do
+   * usuário e o `ip` dos eventos em que ele é ator ou alvo.
+   */
+  anonimizarUsuario(usuarioId: number, email: string): Promise<void>;
+}
+
 export interface ConsultaAuditoria {
   listar(p: { pagina: number; tamanho: number }): Promise<{ itens: RegistroAuditoria[]; total: number }>;
 }
@@ -120,4 +129,5 @@ export interface RepositoriosIdentity {
   refreshTokens: RepositorioRefreshTokens;
   resetSenha: RepositorioResetSenha;
   auditoria: ConsultaAuditoria;
+  expurgoAuditoria: ExpurgoAuditoria;
 }

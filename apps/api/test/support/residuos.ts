@@ -6,7 +6,8 @@ const NOME_SEGURO = /^[A-Z_]+$/;
 /**
  * Colunas que apontam para um usuário, lidas do dicionário: toda coluna `USUARIO_ID` de tabela e
  * toda coluna de FK para `usuario` (ex.: `CONVITE.CRIADO_POR`). Tabela nova entra sozinha.
- * `auditoria` (`ator_id`/`alvo_id`, sem FK) fica de fora: guarda só ids, de propósito.
+ * Por decisão, colunas sem FK e com outro nome ficam de fora: é o caso de `auditoria`
+ * (`ator_id`/`alvo_id`), que guarda só ids depois da exclusão (o e-mail e o ip são expurgados).
  */
 export async function colunasDeUsuario(pool: Pool): Promise<{ tabela: string; coluna: string }[]> {
   const linhas = await consultar<{ TABELA: string; COLUNA: string }>(
