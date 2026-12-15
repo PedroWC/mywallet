@@ -6,7 +6,7 @@ import { RefreshTokenRepositorioOracle } from '../../../src/modules/identity/inf
 import { ok } from '../../../src/shared-kernel';
 import { corpoDoProblema, usuariosComOnboarding } from '../../support/isolamento';
 import { consultar, obterOracleDeTeste } from '../../support/oracle';
-import { criarAppDeTeste, errosDoApp, SENHA_PADRAO_TESTE } from '../../support/usuarios';
+import { criarAppDeTeste, errosDoApp, marcaDeErros, SENHA_PADRAO_TESTE } from '../../support/usuarios';
 
 let ipSeq = 0;
 const ipNovo = () => `203.0.114.${(ipSeq++ % 250) + 1}`;
@@ -37,7 +37,7 @@ async function pedir(
   cookie?: string,
   userAgent?: string,
 ): Promise<Response> {
-  const antes = errosDoApp().length;
+  const antes = marcaDeErros();
   const res = await app.request(`/api/v1${caminho}`, {
     method: metodo,
     headers: {
@@ -47,7 +47,7 @@ async function pedir(
       ...(userAgent ? { 'User-Agent': userAgent } : {}),
     },
   });
-  if (res.status === 500) throw new Error(`500 em ${metodo} ${caminho}: ${errosDoApp().slice(antes)}`);
+  if (res.status === 500) throw new Error(`500 em ${metodo} ${caminho}: ${errosDoApp(antes)}`);
   return res;
 }
 

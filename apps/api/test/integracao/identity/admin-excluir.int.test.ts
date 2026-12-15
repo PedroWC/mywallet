@@ -10,18 +10,19 @@ import {
   criarUsuarioDeTeste,
   emitirAccessToken,
   errosDoApp,
+  marcaDeErros,
   ROTAS_ADMIN,
 } from '../../support/usuarios';
 
 /** `POST /admin/usuarios/:id/excluir`; um 500 inesperado mostra os erros do app. */
 async function excluirComo(app: AppHono, token: string, alvoId: number | string, email: unknown) {
-  const antes = errosDoApp().length;
+  const antes = marcaDeErros();
   const res = await pedirComo(app, token, {
     metodo: 'POST',
     caminho: `/admin/usuarios/${alvoId}/excluir`,
     corpo: { email },
   });
-  if (res.status === 500) throw new Error(`500 em excluir: ${errosDoApp().slice(antes)}`);
+  if (res.status === 500) throw new Error(`500 em excluir: ${errosDoApp(antes)}`);
   return res;
 }
 

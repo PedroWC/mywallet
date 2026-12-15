@@ -74,9 +74,26 @@ const ambienteDeTeste = carregarAmbiente({
   APP_URL: 'http://app.teste',
 });
 
-/** Linhas de erro (nível error) dos apps de teste sem logger próprio: mostram a causa de um 500. */
-const errosRegistrados: string[] = [];
-export const errosDoApp = (): string => errosRegistrados.join('\n');
+/**
+ * Linhas de erro (nível error) dos apps de teste sem logger próprio: mostram a causa de um 500.
+ * Guarda só as últimas `MAX_ERROS` (não acumula entre arquivos); cada linha tem um número absoluto.
+ * Uso: `const marca = marcaDeErros();` antes da requisição e `errosDoApp(marca)` depois.
+ */
+const MAX_ERROS = 200;
+const errosRegistrados: { n: number; linha: string }[] = [];
+let totalDeErros = 0;
+function registrarErro(linha: string): void {
+  errosRegistrados.push({ n: totalDeErros++, linha });
+  if (errosRegistrados.length > MAX_ERROS) errosRegistrados.shift();
+}
+/** Número do próximo erro: marca o início de uma requisição. */
+export const marcaDeErros = (): number => totalDeErros;
+/** Só os erros registrados desde `marca` (por padrão, os retidos). */
+export const errosDoApp = (marca = 0): string =>
+  errosRegistrados
+    .filter((e) => e.n >= marca)
+    .map((e) => e.linha)
+    .join('\n');
 
 /** App Hono completo (módulo identity real) sobre o Oracle de teste. */
 export async function criarAppDeTeste(
@@ -92,8 +109,7 @@ export async function criarAppDeTeste(
 ): Promise<AppHono> {
   const { pool } = await obterOracleDeTeste();
   const relogio = opcoes.relogio ?? relogioDoSistema();
-  const logger =
-    opcoes.logger ?? criarLogger('error', { write: (l: string) => void errosRegistrados.push(l.trim()) });
+  const logger = opcoes.logger ?? criarLogger('error', { write: (l: string) => registrarErro(l.trim()) });
   const modulos = criarModulos({
     pool,
     ambiente: ambienteDeTeste,

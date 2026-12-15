@@ -6,7 +6,7 @@ import { RepositorioMetasOracle } from '../../../src/modules/budget/infra/meta-r
 import { relogioFixo } from '../../../src/shared-kernel';
 import { montarLedger } from '../../support/ledger-http';
 import { consultar } from '../../support/oracle';
-import { emitirAccessToken, errosDoApp } from '../../support/usuarios';
+import { emitirAccessToken, errosDoApp, marcaDeErros } from '../../support/usuarios';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
 
@@ -19,6 +19,7 @@ async function montar(): Promise<Ledger> {
   const token = await emitirAccessToken(l.u, l.relogio);
   // Um 500 falha mostrando o erro registrado pelo app (causa, não só o status).
   const pedir: Ledger['pedir'] = async (metodo, caminho, corpo) => {
+    const antes = marcaDeErros();
     const res = await l.app.request(`/api/v1${caminho}`, {
       method: metodo,
       headers: {
@@ -28,7 +29,7 @@ async function montar(): Promise<Ledger> {
       },
       ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
     });
-    if (res.status === 500) throw new Error(`500 em ${metodo} ${caminho}: ${errosDoApp()}`);
+    if (res.status === 500) throw new Error(`500 em ${metodo} ${caminho}: ${errosDoApp(antes)}`);
     return res;
   };
   return { ...l, pedir };

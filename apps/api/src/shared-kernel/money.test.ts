@@ -42,6 +42,8 @@ describe('deDecimalOracle', () => {
     expect(deDecimalOracle('1.5e2')).toBe(15000);
   });
   test('RNF-09: a mensagem do erro não traz o valor', () => {
+    // 2 toThrow + 1 por entrada do laço: se alguma não lançar, o teste falha (não passa em silêncio).
+    expect.assertions(4);
     expect(() => deDecimalOracle('12345.6789x')).toThrow('Valor decimal inválido.');
     expect(() => deDecimalOracle(1e21)).toThrow('Centavos deve ser inteiro seguro.');
     for (const f of [() => deDecimalOracle('98765.43x'), () => centavos(4321.5)]) {

@@ -4,7 +4,7 @@ import { formularioDaFatura, pdfDeFatura } from './fatura';
 import { formularioDaPlanilha, planilhaDaFixture } from './importacao';
 import { pedirComo, RECURSOS_FINANCEIROS, type RequisicaoDeTeste, type UsuarioComToken } from './isolamento';
 import { consultar, obterOracleDeTeste } from './oracle';
-import { errosDoApp } from './usuarios';
+import { errosDoApp, marcaDeErros } from './usuarios';
 
 type App = AppHono;
 
@@ -13,10 +13,10 @@ const recurso = (nome: string) =>
 
 /** Requisição que falha mostrando os erros do app desde ela, se vier 500. */
 export async function pedir(app: App, token: string, r: RequisicaoDeTeste): Promise<Response> {
-  const antes = errosDoApp().length;
+  const antes = marcaDeErros();
   const res = await pedirComo(app, token, r);
   if (res.status === 500) {
-    throw new Error(`500 em ${r.metodo} ${r.caminho}: ${errosDoApp().slice(antes)}`);
+    throw new Error(`500 em ${r.metodo} ${r.caminho}: ${errosDoApp(antes)}`);
   }
   return res;
 }

@@ -5,9 +5,11 @@ export const BOM_UTF8 = '﻿';
 
 const GATILHOS_FORMULA = new Set(['=', '+', '-', '@', '\t', '\r']);
 
+/** Centavos inteiros (RNF-19); fração, NaN ou fora do inteiro seguro lança, sem o valor na mensagem (RNF-09). */
 function centavosParaTexto(valor: number): string {
+  if (!Number.isSafeInteger(valor)) throw new RangeError('Centavos deve ser inteiro seguro.');
   const sinal = valor < 0 ? '-' : '';
-  const abs = Math.abs(Math.trunc(valor));
+  const abs = Math.abs(valor);
   const reais = Math.trunc(abs / 100);
   return `${sinal}${reais},${String(abs % 100).padStart(2, '0')}`;
 }

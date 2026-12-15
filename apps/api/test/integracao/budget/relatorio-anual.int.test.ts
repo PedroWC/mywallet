@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { RelatorioAnualDto, ResumoMesDto } from '@extrato/shared';
 import { montarLedger } from '../../support/ledger-http';
 import { consultar } from '../../support/oracle';
-import { emitirAccessToken, errosDoApp } from '../../support/usuarios';
+import { emitirAccessToken, errosDoApp, marcaDeErros } from '../../support/usuarios';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
 
@@ -14,7 +14,7 @@ async function montar(): Promise<Ledger> {
   l.relogio.definir('2026-12-15T15:00:00Z');
   const token = await emitirAccessToken(l.u, l.relogio);
   const pedir: Ledger['pedir'] = async (metodo, caminho, corpo) => {
-    const antes = errosDoApp().length;
+    const antes = marcaDeErros();
     const res = await l.app.request(`/api/v1${caminho}`, {
       method: metodo,
       headers: {
@@ -25,7 +25,7 @@ async function montar(): Promise<Ledger> {
       ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
     });
     if (res.status === 500) {
-      throw new Error(`500 em ${metodo} ${caminho}: ${errosDoApp().slice(antes)}`);
+      throw new Error(`500 em ${metodo} ${caminho}: ${errosDoApp(antes)}`);
     }
     return res;
   };

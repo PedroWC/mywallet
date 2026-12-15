@@ -19,6 +19,7 @@ import {
   criarUsuarioDeTeste,
   emitirAccessToken,
   errosDoApp,
+  marcaDeErros,
   SENHA_PADRAO_TESTE,
   type UsuarioDeTeste,
 } from '../../support/usuarios';
@@ -35,7 +36,7 @@ async function excluir(
   senha: string,
   opcoes: { cookie?: string; esperar500?: boolean } = {},
 ): Promise<Response> {
-  const antes = errosDoApp().length;
+  const antes = marcaDeErros();
   const res = await app.request('/api/v1/auth/conta/excluir', {
     method: 'POST',
     headers: {
@@ -47,7 +48,7 @@ async function excluir(
     body: JSON.stringify({ senha }),
   });
   if (res.status === 500 && !opcoes.esperar500) {
-    throw new Error(`500 em POST /auth/conta/excluir: ${errosDoApp().slice(antes)}`);
+    throw new Error(`500 em POST /auth/conta/excluir: ${errosDoApp(antes)}`);
   }
   return res;
 }

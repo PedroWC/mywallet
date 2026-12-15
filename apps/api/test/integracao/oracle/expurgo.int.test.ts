@@ -18,11 +18,22 @@ describe('expurgo da idempotencia', () => {
            VALUES (:u, :c, :h, SYSTIMESTAMP - NUMTODSINTERVAL(:d, 'DAY'))`,
           { u, c: chave, h: hash, d: dias },
         );
+      // Contagem relativa: outro arquivo pode ter deixado linhas velhas no mesmo banco.
+      const velhas = async () => {
+        const r = await cx.execute<{ N: number }>(
+          'SELECT COUNT(*) AS n FROM idempotencia WHERE criado_em < :limite',
+          { limite: new Date(agora.getTime() - 30 * 86_400_000) },
+        );
+        return r.rows?.[0]?.N ?? 0;
+      };
+      const antes = await velhas();
       await ins(a.id, 'velha-a', 31);
       await ins(b.id, 'velha-b', 31);
       await ins(a.id, 'recente-a', 29);
       await cx.commit();
-      expect(await expurgarIdempotencia(cx, agora)).toBe(2);
+      expect(await velhas()).toBe(antes + 2);
+      expect(await expurgarIdempotencia(cx, agora)).toBe(antes + 2);
+      expect(await velhas()).toBe(0);
       expect(await expurgarIdempotencia(cx, agora)).toBe(0);
     } finally {
       await cx.close();

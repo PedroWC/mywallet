@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { montarLedger } from '../../support/ledger-http';
-import { errosDoApp } from '../../support/usuarios';
+import { errosDoApp, marcaDeErros } from '../../support/usuarios';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
 
@@ -68,10 +68,10 @@ describe('CSV do mês (RF-REL-02)', () => {
 
   test('competência inválida: 400', async () => {
     const l = await montarLedger();
-    const antes = errosDoApp().length;
+    const antes = marcaDeErros();
     const res = await l.pedir('GET', '/lancamentos/exportar?competencia=2026-13');
     expect(res.status).toBe(400);
-    expect(errosDoApp().slice(antes)).toBe('');
+    expect(errosDoApp(antes)).toBe('');
   });
 
   test('RN-ISO: outro usuário recebe só o cabeçalho (controle positivo: o de A tem linhas)', async () => {

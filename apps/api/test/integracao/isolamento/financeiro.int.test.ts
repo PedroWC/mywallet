@@ -11,7 +11,7 @@ import {
   usuariosComOnboarding,
 } from '../../support/isolamento';
 import { obterOracleDeTeste } from '../../support/oracle';
-import { criarAppDeTeste, errosDoApp } from '../../support/usuarios';
+import { criarAppDeTeste, errosDoApp, marcaDeErros } from '../../support/usuarios';
 
 type Item = { id: number };
 const json = async <T>(r: Response) => (await r.json()) as T;
@@ -469,9 +469,9 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     expect(meta.status).toBe(200);
     type Exportacao = { dados: Record<string, Item[]> };
     const exportar = async (u: UsuarioComToken, caminho = '/eu/exportacao') => {
-      const antes = errosDoApp().length;
+      const antes = marcaDeErros();
       const r = await pedirComo(app, u.token, { metodo: 'GET', caminho });
-      if (r.status === 500) throw new Error(`500 em ${caminho}: ${errosDoApp().slice(antes)}`);
+      if (r.status === 500) throw new Error(`500 em ${caminho}: ${errosDoApp(antes)}`);
       expect(r.status).toBe(200);
       const texto = await r.text();
       return { texto, dto: JSON.parse(texto) as Exportacao };
