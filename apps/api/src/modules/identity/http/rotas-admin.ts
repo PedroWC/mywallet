@@ -3,6 +3,7 @@ import {
   type ConviteDto,
   criarConviteSchema,
   type EventoAuditoriaDto,
+  excluirUsuarioSchema,
   type LinkRedefinicaoDto,
   type ListaDto,
   type PaginaDto,
@@ -14,11 +15,13 @@ import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { RotasV1 } from '../../../infra/http/app';
-import { ganchoValidacao } from '../../../infra/http/problema';
+import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { naoEncontrado } from '../../../shared-kernel';
 import type { AlterarPapel } from '../application/alterar-papel';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
 import type { CriarConvite } from '../application/criar-convite';
 import type { DesbloquearUsuario } from '../application/desbloquear-usuario';
+import type { ExcluirUsuario } from '../application/excluir-usuario';
 import type { GerarLinkRedefinicao } from '../application/gerar-link-redefinicao';
 import type { ListarAuditoria } from '../application/listar-auditoria';
 import type { ListarConvites } from '../application/listar-convites';
@@ -40,6 +43,7 @@ export type DepsRotasAdmin = {
   bloquear: Caso<BloquearUsuario<unknown>>;
   desbloquear: Caso<DesbloquearUsuario<unknown>>;
   alterarPapel: Caso<AlterarPapel<unknown>>;
+  excluirUsuario: Caso<ExcluirUsuario<unknown>>;
   gerarLinkRedefinicao: Caso<GerarLinkRedefinicao<unknown>>;
   listarConvites: Caso<ListarConvites<unknown>>;
   criarConvite: Caso<CriarConvite<unknown>>;
@@ -51,6 +55,11 @@ export type DepsRotasAdmin = {
 };
 
 const idParam = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), ganchoValidacao);
+
+/** Id malformado em recurso do usuário responde como inexistente (404), igual ao de outro usuário. */
+const idParamOu404 = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) => {
+  if (!r.success) return responderProblema(c, naoEncontrado());
+});
 
 export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.use('/admin/*', d.admin);
@@ -83,6 +92,19 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
         contextoDaRequisicao(c),
       );
       return responderResultado(c, r, (s) => c.json(paraUsuarioAdminDto(s.usuario)));
+    },
+  );
+
+  v1.post(
+    '/admin/usuarios/:id/excluir',
+    idParamOu404,
+    zValidator('json', excluirUsuarioSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.excluirUsuario.rodar(
+        { usuarioId: c.req.valid('param').id, email: c.req.valid('json').email },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, () => c.body(null, 204));
     },
   );
 

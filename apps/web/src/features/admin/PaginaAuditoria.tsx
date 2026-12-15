@@ -21,8 +21,8 @@ export function PaginaAuditoria() {
             <li key={e.id} className="rounded-md border border-slate-300 p-3 text-sm dark:border-slate-700">
               <p className="font-medium">{textos.admin.acoes[e.acao] ?? e.acao}</p>
               <p>{formatarDataHora(e.criadoEm)}</p>
-              {e.ator && <p>{e.ator.nome}</p>}
-              {e.alvo && <p>{e.alvo.nome}</p>}
+              {e.ator && <p>{e.ator.nome || textos.admin.usuarioExcluido}</p>}
+              {e.alvo && <p>{e.alvo.nome || textos.admin.usuarioExcluido}</p>}
               {e.ip && <p>{e.ip}</p>}
             </li>
           ))}

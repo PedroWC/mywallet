@@ -24,6 +24,7 @@ import type { DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { Entrar } from './application/entrar';
 import { ExcluirMinhaConta } from './application/excluir-minha-conta';
+import { ExcluirUsuario } from './application/excluir-usuario';
 import { ExportarMeusDados } from './application/exportar-meus-dados';
 import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
 import { ListarAuditoria } from './application/listar-auditoria';
@@ -183,6 +184,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         bloquear: new BloquearUsuario(uow, auditor, deps),
         desbloquear: new DesbloquearUsuario(uow, auditor, deps),
         alterarPapel: new AlterarPapel(uow, auditor, deps),
+        excluirUsuario: new ExcluirUsuario(uow, auditor, deps),
         gerarLinkRedefinicao: new GerarLinkRedefinicao(uow, auditor, deps),
         listarConvites: new ListarConvites(uow, auditor, deps),
         criarConvite: new CriarConvite(uow, auditor, deps),

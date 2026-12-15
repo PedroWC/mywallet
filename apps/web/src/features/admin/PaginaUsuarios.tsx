@@ -1,5 +1,5 @@
 import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
@@ -9,6 +9,7 @@ import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUsuarios } from './api';
+import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { LinkCopiavel } from './LinkCopiavel';
 
 const BOTAO_SECUNDARIO =
@@ -29,6 +30,8 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
   const linkRedefinicao = useLinkRedefinicao();
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
+  const [excluindo, setExcluindo] = useState(false);
+  const botaoMenu = useRef<HTMLButtonElement>(null);
   const [link, setLink] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const ocupado =
@@ -60,6 +63,7 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
           </p>
         </div>
         <button
+          ref={botaoMenu}
           type="button"
           className={BOTAO_SECUNDARIO}
           aria-label={textos.admin.acoesDe(usuario.nome)}
@@ -125,7 +129,29 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
               {textos.admin.linkRedefinicao}
             </button>
           </li>
+          <li>
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              disabled={ocupado}
+              onClick={() => {
+                setMenuAberto(false);
+                setExcluindo(true);
+              }}
+            >
+              {textos.admin.excluir}
+            </button>
+          </li>
         </ul>
+      )}
+      {excluindo && (
+        <DialogoExcluirUsuario
+          usuario={usuario}
+          onFechar={() => {
+            setExcluindo(false);
+            botaoMenu.current?.focus();
+          }}
+        />
       )}
       {confirmando && (
         <div className="flex flex-col items-start gap-2">

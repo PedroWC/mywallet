@@ -121,6 +121,7 @@ export const ROTAS_ADMIN: ReadonlyArray<{
   { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/desbloquear` },
   { metodo: 'PUT', caminho: (id) => `/admin/usuarios/${id}/papel`, corpo: { papel: 'ADMIN' } },
   { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/link-redefinicao` },
+  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/excluir`, corpo: { email: 'x@x.dev' } },
   { metodo: 'GET', caminho: () => '/admin/convites' },
   {
     metodo: 'POST',

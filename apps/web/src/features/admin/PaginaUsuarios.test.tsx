@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import {
   criarFetchFalso,
   renderizarComApp,
@@ -204,5 +204,118 @@ describe('PaginaUsuarios (S-23)', () => {
     expect((screen.getByRole('button', { name: 'Desbloquear' }) as HTMLButtonElement).disabled).toBe(true);
     liberar();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Tornar administrador' })).toBeNull());
+  });
+
+  describe('excluir usuário (RF-USR-07, HU-05 #6)', () => {
+    async function abrirExclusao(rotas: Parameters<typeof criarFetchFalso>[0] = {}) {
+      const f = abrir(rotas);
+      await screen.findByText('Léo · Administrador · Ativo');
+      const menu = screen.getByRole('button', { name: 'Ações de Léo' });
+      fireEvent.click(menu);
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+      return { f, menu };
+    }
+
+    test('Excluir abre o diálogo inline (sem window.confirm), com aviso, campo rotulado e foco nele', async () => {
+      let confirmou = false;
+      const original = window.confirm;
+      window.confirm = () => {
+        confirmou = true;
+        return true;
+      };
+      try {
+        const { f } = await abrirExclusao();
+        const dialogo = screen.getByRole('dialog');
+        expect(dialogo.getAttribute('aria-modal')).toBe('true');
+        expect(screen.getByText('Isto remove Léo e todos os dados dele de forma definitiva.')).toBeTruthy();
+        const campo = screen.getByLabelText('Digite o e-mail de Léo para confirmar');
+        expect(document.activeElement).toBe(campo);
+        expect(confirmou).toBe(false);
+        expect(f.chamadas.some((c) => c.method === 'POST')).toBe(false);
+      } finally {
+        window.confirm = original;
+      }
+    });
+
+    test('enviar chama POST …/excluir com o e-mail digitado; sucesso remove da lista e anuncia', async () => {
+      let lista = USUARIOS.itens.map((u) => ({ ...u }));
+      const f = abrir({
+        'GET /api/v1/admin/usuarios': () => respostaJson(200, { itens: lista }),
+        'POST /api/v1/admin/usuarios/3/excluir': () => {
+          lista = lista.filter((u) => u.id !== '3');
+          return new Response(null, { status: 204 });
+        },
+      });
+      await screen.findByText('Léo · Administrador · Ativo');
+      fireEvent.click(screen.getByRole('button', { name: 'Ações de Léo' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+      fireEvent.change(screen.getByLabelText('Digite o e-mail de Léo para confirmar'), {
+        target: { value: 'Leo@X.com ' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
+      // O anúncio é o último passo (depois da lista atualizada): esperá-lo evita updates fora de act.
+      expect(await screen.findByText('Usuário excluído.')).toBeTruthy();
+      expect(screen.queryByText('Léo · Administrador · Ativo')).toBeNull();
+      const post = f.chamadas.find((c) => c.method === 'POST' && c.url.endsWith('/usuarios/3/excluir'));
+      expect(JSON.parse((await post?.text()) ?? '{}')).toEqual({ email: 'Leo@X.com' });
+      expect(screen.getByText('Ana · Usuário · Bloqueado')).toBeTruthy();
+    });
+
+    test('CONFIRMACAO_INVALIDA aparece ligada ao campo por aria-describedby', async () => {
+      await abrirExclusao({
+        'POST /api/v1/admin/usuarios/3/excluir': () =>
+          respostaProblema(400, 'CONFIRMACAO_INVALIDA', 'x', {
+            erros: [{ campo: 'email', mensagem: 'O e-mail digitado não confere.' }],
+          }),
+      });
+      const campo = screen.getByLabelText('Digite o e-mail de Léo para confirmar');
+      fireEvent.change(campo, { target: { value: 'outro@x.com' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
+      const msg = await screen.findByText('O e-mail digitado não confere.');
+      expect(campo.getAttribute('aria-invalid')).toBe('true');
+      expect(campo.getAttribute('aria-describedby')).toBe(msg.id);
+      expect(screen.getByText('Léo · Administrador · Ativo')).toBeTruthy();
+    });
+
+    test('ULTIMO_ADMIN mostra a mensagem-chave em alerta', async () => {
+      await abrirExclusao({
+        'POST /api/v1/admin/usuarios/3/excluir': () =>
+          respostaProblema(422, 'ULTIMO_ADMIN', 'mensagem diferente do servidor'),
+      });
+      fireEvent.change(screen.getByLabelText('Digite o e-mail de Léo para confirmar'), {
+        target: { value: 'leo@x.com' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'O sistema precisa de ao menos um administrador ativo.',
+      );
+    });
+
+    test('Cancelar e Esc fecham e devolvem o foco ao botão ⋯', async () => {
+      const { menu } = await abrirExclusao();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(menu);
+
+      fireEvent.click(menu);
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(document.activeElement).toBe(menu);
+    });
+
+    test('Tab no último controle volta ao primeiro (foco preso)', async () => {
+      await abrirExclusao();
+      const campo = screen.getByLabelText('Digite o e-mail de Léo para confirmar');
+      const cancelar = screen.getByRole('button', { name: 'Cancelar' });
+      cancelar.focus();
+      act(() => {
+        fireEvent.keyDown(cancelar, { key: 'Tab' });
+      });
+      expect(document.activeElement).toBe(campo);
+      fireEvent.keyDown(campo, { key: 'Tab', shiftKey: true });
+      expect(document.activeElement).toBe(cancelar);
+    });
   });
 });

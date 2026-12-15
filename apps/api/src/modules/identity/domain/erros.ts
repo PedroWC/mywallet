@@ -61,3 +61,8 @@ export const ultimoAdmin = () =>
 
 export const adminJaExiste = () =>
   new ErroDeNegocio('REGRA', 'ADMIN_JA_EXISTE', 'Já existe um administrador. Use --forcar para criar outro.');
+
+export const confirmacaoInvalida = () =>
+  new ErroDeNegocio('VALIDACAO', 'CONFIRMACAO_INVALIDA', 'O e-mail digitado não confere.', {
+    erros: [{ campo: 'email', mensagem: 'O e-mail digitado não confere.' }],
+  });

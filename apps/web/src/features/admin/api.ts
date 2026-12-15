@@ -63,6 +63,13 @@ export function useAlterarPapel() {
   );
 }
 
+export function useExcluirUsuario() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.usuarios, (v: { id: string; email: string }) =>
+    api.requisitar<void>(`/admin/usuarios/${v.id}/excluir`, { metodo: 'POST', corpo: { email: v.email } }),
+  );
+}
+
 export function useLinkRedefinicao() {
   const api = useApi();
   const qc = useQueryClient();

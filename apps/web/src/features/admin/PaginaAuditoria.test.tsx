@@ -41,6 +41,22 @@ describe('PaginaAuditoria (S-25)', () => {
     );
   });
 
+  test('RF-USR-07: ator/alvo com nome vazio (usuário excluído) aparecem como "Usuário excluído"; null não mostra nada', async () => {
+    abrir({
+      itens: [
+        { ...EVENTO('2', 'USUARIO_BLOQUEADO'), alvo: { id: '9', nome: '' } },
+        { ...EVENTO('1', 'CONVITE_CRIADO'), ator: { id: '8', nome: '' }, alvo: null },
+        { ...EVENTO('3', 'AUTH_LOGIN_FALHA'), ator: null, alvo: { id: '3', nome: 'Léo' } },
+      ],
+      pagina: 1,
+      tamanho: 20,
+      total: 3,
+    });
+    await screen.findAllByText('Usuário excluído');
+    expect(screen.getAllByText('Usuário excluído')).toHaveLength(2);
+    expect(screen.getAllByText('Ana')).toHaveLength(1);
+  });
+
   test('total 25 habilita Próxima página e busca a página 2', async () => {
     const f = abrir({ itens: [EVENTO('1', 'USUARIO_BLOQUEADO')], pagina: 1, tamanho: 20, total: 25 });
     await screen.findByText('Usuário bloqueado');
