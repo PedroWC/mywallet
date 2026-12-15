@@ -6,13 +6,15 @@ const c = (m: number) => Competencia.de(2026, m);
 const linha = (
   m: number,
   receitas: number,
-  despesasDoMes: number,
+  despesasVariaveis: number,
   aportes: number,
   retiradasReserva = 0,
 ) => ({
   competencia: c(m),
   receitas,
-  despesasDoMes,
+  despesasFixas: 0,
+  despesasVariaveis,
+  estornos: 0,
   aportes,
   retiradasReserva,
 });

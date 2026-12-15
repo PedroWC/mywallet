@@ -97,6 +97,27 @@ describe('GET /relatorios/anual (HU-26, RF-REL-01, S-18 x S-04)', () => {
         categoriaId: l.mercado,
       });
     }
+    // Fixos: parcelamento (2 parcelas desde dez) e recorrência gerada em dezembro (RN-MES-02).
+    const parc = await l.pedir('POST', '/parcelamentos', {
+      estabelecimento: 'Geladeira',
+      valorParcela: 10000,
+      totalParcelas: 2,
+      dataCompra: '2026-12-01',
+      meioPagamentoId: l.contaPropria,
+      responsavelId: l.titular,
+    });
+    expect(parc.status).toBe(201);
+    const fixo = await l.pedir('POST', '/recorrencias', {
+      descricao: 'Internet',
+      valorPadrao: 9990,
+      diaMes: 10,
+      meioPagamentoId: l.contaPropria,
+      responsavelId: l.titular,
+      inicioCompetencia: '2026-12',
+    });
+    expect(fixo.status).toBe(201);
+    expect((await l.pedir('POST', '/recorrencias/geracao', { competencia: '2026-12' })).status).toBe(200);
+    expect((await resumo(l, '2026-12')).fixos).toBeGreaterThan(0);
     await terceiros(l, false);
     await conferir(l);
     const fora = (await anual(l)).meses.find((m) => m.competencia === '2026-07');

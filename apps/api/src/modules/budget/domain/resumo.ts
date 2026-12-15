@@ -28,6 +28,20 @@ function periodoDe(c: Competencia, hoje: DataCivil): Periodo {
   return cmp < 0 ? 'PASSADO' : cmp > 0 ? 'FUTURO' : 'ATUAL';
 }
 
+/** RN-MES-03/04: despesas = fixos + (variáveis − estornos); saldo = receitas − despesas − aportes. Fonte única. */
+export function despesasESaldo(a: {
+  receitas: Centavos;
+  despesasFixas: Centavos;
+  despesasVariaveis: Centavos;
+  estornos: Centavos;
+  aportes: Centavos;
+}): { fixos: Centavos; variaveis: Centavos; despesas: Centavos; saldo: Centavos } {
+  const fixos = a.despesasFixas;
+  const variaveis = a.despesasVariaveis - a.estornos;
+  const despesas = fixos + variaveis;
+  return { fixos, variaveis, despesas, saldo: a.receitas - despesas - a.aportes };
+}
+
 /**
  * `c.aReceber` vem do `settlement` (RN-ARE-02: soma dos saldos positivos, todas as competências).
  * RN-MES-03..05 / HU-16: despesas = fixos + (variáveis − estornos); saldo = receitas − despesas − aportes.
@@ -40,9 +54,7 @@ export function calcularResumo(
   a: AgregadosDoMes,
   c: { competencia: Competencia; hoje: DataCivil; aReceber: Centavos },
 ): ResumoMes {
-  const fixos = a.despesasFixas;
-  const variaveis = a.despesasVariaveis - a.estornos;
-  const despesas = fixos + variaveis;
+  const { fixos, variaveis, despesas, saldo } = despesasESaldo(a);
   const periodo = periodoDe(c.competencia, c.hoje);
   const diasDoMes = c.competencia.diasNoMes();
   let gastoPorDia: Centavos | null = null;
@@ -63,7 +75,7 @@ export function calcularResumo(
     fixos,
     variaveis,
     aportes: a.aportes,
-    saldo: a.receitas - despesas - a.aportes,
+    saldo,
     gastoPorDia,
     projecao,
     porMeio: a.porMeio,

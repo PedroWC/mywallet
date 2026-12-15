@@ -1,12 +1,15 @@
 import { type Centavos, Competencia } from '../../../shared-kernel';
 import { metaDoMes, metaVigenteEm, type RegistroMeta } from './reserva';
+import { despesasESaldo } from './resumo';
 
 /** Totais de um mês, na mesma semântica do resumo do mês (RN-MES-03/04); só meses com lançamentos. */
 export type LinhaMensal = {
   competencia: Competencia;
   receitas: Centavos;
-  /** Fixos + variáveis − estornos, sem despesas pagas com a reserva. */
-  despesasDoMes: Centavos;
+  /** Mesmas parcelas do resumo do mês (sem despesas pagas com a reserva). */
+  despesasFixas: Centavos;
+  despesasVariaveis: Centavos;
+  estornos: Centavos;
   aportes: Centavos;
   /** DESPESA com `pago_com_reserva = 1`, todos os responsáveis (RN-RES-02). */
   retiradasReserva: Centavos;
@@ -39,16 +42,22 @@ export function montarRelatorioAnual(
     const competencia = Competencia.de(ano, i + 1);
     const l = porMes.get(competencia.toString());
     const receitas = l?.receitas ?? 0;
-    const despesas = l?.despesasDoMes ?? 0;
     const aportes = l?.aportes ?? 0;
+    const { despesas, saldo } = despesasESaldo({
+      receitas,
+      despesasFixas: l?.despesasFixas ?? 0,
+      despesasVariaveis: l?.despesasVariaveis ?? 0,
+      estornos: l?.estornos ?? 0,
+      aportes,
+    });
     return {
       competencia,
       receitas,
       despesas,
       aportes,
       retiradasReserva: l?.retiradasReserva ?? 0,
-      saldo: receitas - despesas - aportes,
-      metaReserva: metaDoMes(metaVigenteEm([...registros], competencia), receitas),
+      saldo,
+      metaReserva: metaDoMes(metaVigenteEm(registros, competencia), receitas),
     };
   });
   const soma = (f: (m: MesRelatorio) => number): number => meses.reduce((s, m) => s + f(m), 0);
