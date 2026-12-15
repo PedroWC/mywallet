@@ -256,6 +256,9 @@ describe('PaginaUsuarios (S-23)', () => {
       // O anúncio é o último passo (depois da lista atualizada): esperá-lo evita updates fora de act.
       expect(await screen.findByText('Usuário excluído.')).toBeTruthy();
       expect(screen.queryByText('Léo · Administrador · Ativo')).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Usuários' })),
+      );
       const post = f.chamadas.find((c) => c.method === 'POST' && c.url.endsWith('/usuarios/3/excluir'));
       expect(JSON.parse((await post?.text()) ?? '{}')).toEqual({ email: 'Leo@X.com' });
       expect(screen.getByText('Ana · Usuário · Bloqueado')).toBeTruthy();
@@ -289,6 +292,60 @@ describe('PaginaUsuarios (S-23)', () => {
       expect((await screen.findByRole('alert')).textContent).toContain(
         'O sistema precisa de ao menos um administrador ativo.',
       );
+    });
+
+    test('qualquer 400 com erros[0].campo email aparece ligado ao campo', async () => {
+      await abrirExclusao({
+        'POST /api/v1/admin/usuarios/3/excluir': () =>
+          respostaProblema(400, 'ENTRADA_INVALIDA', 'x', {
+            erros: [{ campo: 'email', mensagem: 'E-mail inválido.' }],
+          }),
+      });
+      const campo = screen.getByLabelText('Digite o e-mail de Léo para confirmar');
+      fireEvent.change(campo, { target: { value: 'a@b.co' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
+      const msg = await screen.findByText('E-mail inválido.');
+      expect(campo.getAttribute('aria-describedby')).toBe(msg.id);
+    });
+
+    test('Esc e Cancelar ficam desabilitados enquanto a exclusão está pendente', async () => {
+      let liberar: () => void = () => {};
+      await abrirExclusao({
+        'POST /api/v1/admin/usuarios/3/excluir': () =>
+          new Promise<Response>((r) => {
+            liberar = () => r(new Response(null, { status: 204 }));
+          }),
+      });
+      fireEvent.change(screen.getByLabelText('Digite o e-mail de Léo para confirmar'), {
+        target: { value: 'leo@x.com' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
+      await waitFor(() =>
+        expect((screen.getByRole('button', { name: 'Cancelar' }) as HTMLButtonElement).disabled).toBe(true),
+      );
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+      expect(screen.getByRole('dialog')).toBeTruthy();
+      liberar();
+      await screen.findByText('Usuário excluído.');
+    });
+
+    test('o admin que exclui a si mesmo tem a sessão encerrada e vai para /entrar', async () => {
+      let lista = [{ ...USUARIOS.itens[1], id: '1', nome: 'Ana', email: 'ana@exemplo.com' }];
+      abrir({
+        'GET /api/v1/admin/usuarios': () => respostaJson(200, { itens: lista }),
+        'POST /api/v1/admin/usuarios/1/excluir': () => {
+          lista = [];
+          return new Response(null, { status: 204 });
+        },
+      });
+      await screen.findByText('Ana · Administrador · Ativo');
+      fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+      fireEvent.change(screen.getByLabelText('Digite o e-mail de Ana para confirmar'), {
+        target: { value: 'ana@exemplo.com' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
+      expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeTruthy();
     });
 
     test('Cancelar e Esc fecham e devolvem o foco ao botão ⋯', async () => {

@@ -1,6 +1,6 @@
 import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
@@ -8,6 +8,7 @@ import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { useControleSessao, useSessao } from '../auth/ProvedorSessao';
 import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUsuarios } from './api';
 import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { LinkCopiavel } from './LinkCopiavel';
@@ -23,7 +24,13 @@ function mensagemDaAcao(e: unknown): string {
   return mensagemDoErro(e);
 }
 
-function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
+function LinhaUsuario({
+  usuario,
+  onExcluido,
+}: {
+  usuario: UsuarioAdminDto;
+  onExcluido(u: UsuarioAdminDto): void;
+}) {
   const bloquear = useBloquear();
   const desbloquear = useDesbloquear();
   const alterarPapel = useAlterarPapel();
@@ -147,6 +154,7 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
       {excluindo && (
         <DialogoExcluirUsuario
           usuario={usuario}
+          onExcluido={onExcluido}
           onFechar={() => {
             setExcluindo(false);
             botaoMenu.current?.focus();
@@ -181,10 +189,28 @@ function LinhaUsuario({ usuario }: { usuario: UsuarioAdminDto }) {
 
 export function PaginaUsuarios() {
   const consulta = useUsuarios();
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const sessao = useControleSessao();
+  const estado = useSessao();
+  const navigate = useNavigate();
+
+  function aoExcluir(u: UsuarioAdminDto) {
+    if (estado.status === 'autenticado' && estado.usuario.id === u.id) {
+      // O admin excluiu a si mesmo: a sessão acabou.
+      sessao.limpar();
+      navigate('/entrar', { replace: true });
+      return;
+    }
+    // A linha some da lista: o foco vai para um alvo estável.
+    titulo.current?.focus();
+  }
+
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{textos.admin.usuarios}</h1>
+        <h1 ref={titulo} tabIndex={-1} className="text-xl font-semibold">
+          {textos.admin.usuarios}
+        </h1>
         <Link to="/mais/admin/convites" className={LINK} aria-label={textos.admin.adicionarConvite}>
           <span aria-hidden="true">[+]</span>
         </Link>
@@ -193,7 +219,7 @@ export function PaginaUsuarios() {
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.estado.vazio }}>
         <ul className="flex flex-col gap-3">
           {consulta.data?.itens.map((u) => (
-            <LinhaUsuario key={u.id} usuario={u} />
+            <LinhaUsuario key={u.id} usuario={u} onExcluido={aoExcluir} />
           ))}
         </ul>
       </EstadoConsulta>

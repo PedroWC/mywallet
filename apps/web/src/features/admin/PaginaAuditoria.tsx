@@ -22,7 +22,9 @@ export function PaginaAuditoria() {
               <p className="font-medium">{textos.admin.acoes[e.acao] ?? e.acao}</p>
               <p>{formatarDataHora(e.criadoEm)}</p>
               {e.ator && <p>{e.ator.nome || textos.admin.usuarioExcluido}</p>}
-              {e.alvo && <p>{e.alvo.nome || textos.admin.usuarioExcluido}</p>}
+              {e.alvo && (e.alvo.nome || e.acao !== 'USUARIO_EXCLUIDO') && (
+                <p>{e.alvo.nome || textos.admin.usuarioExcluido}</p>
+              )}
               {e.ip && <p>{e.ip}</p>}
             </li>
           ))}

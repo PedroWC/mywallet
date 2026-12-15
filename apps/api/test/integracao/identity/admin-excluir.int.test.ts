@@ -79,14 +79,13 @@ describe('admin exclui usuário (RF-USR-07, HU-05 #3 e #6, UC-04)', () => {
     expect((await pedirComo(m.app, m.b.token, { metodo: 'GET', caminho: '/eu' })).status).toBe(200);
   });
 
-  test('id inexistente ou malformado → 404 RECURSO_NAO_ENCONTRADO', async () => {
+  test('id inexistente → 404 RECURSO_NAO_ENCONTRADO; id malformado → 400 como as rotas vizinhas', async () => {
     const m = await montar();
     const inexistente = await excluirComo(m.app, m.adminC.token, 999_999_999, 'x@x.dev');
     expect(inexistente.status).toBe(404);
     expect((await problema(inexistente)).code).toBe('RECURSO_NAO_ENCONTRADO');
     const malformado = await excluirComo(m.app, m.adminC.token, 'abc', 'x@x.dev');
-    expect(malformado.status).toBe(404);
-    expect((await problema(malformado)).code).toBe('RECURSO_NAO_ENCONTRADO');
+    expect(malformado.status).toBe(400);
   });
 
   test('corpo sem e-mail válido → 400 de validação e nada muda', async () => {
@@ -124,6 +123,11 @@ describe('admin exclui usuário (RF-USR-07, HU-05 #3 e #6, UC-04)', () => {
     const terceiro = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN', nome: 'Terceiro Admin' });
     const r3 = await excluirComo(m.app, m.adminC.token, m.adminC.usuario.id, m.adminC.usuario.email);
     expect(r3.status).toBe(204);
+    const setCookie = r3.headers.get('set-cookie') ?? '';
+    expect(setCookie).toContain('extrato_refresh=;');
+    expect(setCookie).toContain('Max-Age=0');
+    expect(setCookie).toContain('Path=/api/v1/auth');
+    expect(r1.headers.get('set-cookie')).toBeNull();
     expect(await existe(m.pool, m.adminC.usuario.id)).toBe(false);
     expect(await existe(m.pool, terceiro.id)).toBe(true);
   });

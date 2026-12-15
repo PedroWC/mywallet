@@ -57,6 +57,16 @@ describe('PaginaAuditoria (S-25)', () => {
     expect(screen.getAllByText('Ana')).toHaveLength(1);
   });
 
+  test('USUARIO_EXCLUIDO com alvo sem nome não repete o texto: só o rótulo da ação', async () => {
+    abrir({
+      itens: [{ ...EVENTO('2', 'USUARIO_EXCLUIDO'), alvo: { id: '9', nome: '' } }],
+      pagina: 1,
+      tamanho: 20,
+      total: 1,
+    });
+    expect(await screen.findAllByText('Usuário excluído')).toHaveLength(1);
+  });
+
   test('total 25 habilita Próxima página e busca a página 2', async () => {
     const f = abrir({ itens: [EVENTO('1', 'USUARIO_BLOQUEADO')], pagina: 1, tamanho: 20, total: 25 });
     await screen.findByText('Usuário bloqueado');

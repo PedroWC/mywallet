@@ -15,8 +15,7 @@ import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { RotasV1 } from '../../../infra/http/app';
-import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
-import { naoEncontrado } from '../../../shared-kernel';
+import { ganchoValidacao } from '../../../infra/http/problema';
 import type { AlterarPapel } from '../application/alterar-papel';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
 import type { CriarConvite } from '../application/criar-convite';
@@ -29,6 +28,7 @@ import type { ListarUsuarios } from '../application/listar-usuarios';
 import type { ReemitirConvite } from '../application/reemitir-convite';
 import type { RevogarConvite } from '../application/revogar-convite';
 import { contextoDaRequisicao, responderResultado } from './contexto-http';
+import { limparCookieRefresh } from './cookie-refresh';
 import {
   paraConviteCriadoDto,
   paraConviteDto,
@@ -55,11 +55,6 @@ export type DepsRotasAdmin = {
 };
 
 const idParam = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), ganchoValidacao);
-
-/** Id malformado em recurso do usuário responde como inexistente (404), igual ao de outro usuário. */
-const idParamOu404 = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) => {
-  if (!r.success) return responderProblema(c, naoEncontrado());
-});
 
 export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.use('/admin/*', d.admin);
@@ -97,14 +92,17 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
 
   v1.post(
     '/admin/usuarios/:id/excluir',
-    idParamOu404,
+    idParam,
     zValidator('json', excluirUsuarioSchema, ganchoValidacao),
     async (c) => {
-      const r = await d.excluirUsuario.rodar(
-        { usuarioId: c.req.valid('param').id, email: c.req.valid('json').email },
-        contextoDaRequisicao(c),
-      );
-      return responderResultado(c, r, () => c.body(null, 204));
+      const ctx = contextoDaRequisicao(c);
+      const alvoId = c.req.valid('param').id;
+      const r = await d.excluirUsuario.rodar({ usuarioId: alvoId, email: c.req.valid('json').email }, ctx);
+      return responderResultado(c, r, () => {
+        // Admin que excluiu a si mesmo: o cookie de refresh dele não vale mais.
+        if (alvoId === ctx.usuarioId) limparCookieRefresh(c);
+        return c.body(null, 204);
+      });
     },
   );
 

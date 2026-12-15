@@ -17,7 +17,16 @@ const BOTAO_SECUNDARIO =
  * S-23: confirmação da exclusão definitiva de um usuário (RF-USR-07, HU-05 #6), digitando o e-mail
  * dele. Diálogo inline modal: foco no campo ao abrir, foco preso, Esc cancela.
  */
-export function DialogoExcluirUsuario({ usuario, onFechar }: { usuario: UsuarioAdminDto; onFechar(): void }) {
+export function DialogoExcluirUsuario({
+  usuario,
+  onFechar,
+  onExcluido,
+}: {
+  usuario: UsuarioAdminDto;
+  onFechar(): void;
+  /** Após o sucesso; a linha do usuário deixa de existir, então o foco é da página. */
+  onExcluido(usuario: UsuarioAdminDto): void;
+}) {
   const excluir = useExcluirUsuario();
   const { anunciar } = useAvisos();
   const idTitulo = useId();
@@ -34,7 +43,7 @@ export function DialogoExcluirUsuario({ usuario, onFechar }: { usuario: UsuarioA
   function aoTeclar(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Escape') {
       e.stopPropagation();
-      onFechar();
+      if (!excluir.isPending) onFechar();
       return;
     }
     if (e.key !== 'Tab' || !ref.current) return;
@@ -60,9 +69,11 @@ export function DialogoExcluirUsuario({ usuario, onFechar }: { usuario: UsuarioA
     try {
       await excluir.mutateAsync({ id: usuario.id, email: email.trim() });
       anunciar(textos.admin.usuarioExcluidoAnuncio);
+      onExcluido(usuario);
     } catch (falha) {
-      if (falha instanceof ErroApi && falha.code === CODIGOS.CONFIRMACAO_INVALIDA) {
-        setErroCampo(falha.erros[0]?.mensagem ?? textos.admin.emailNaoConfere);
+      const doCampo = falha instanceof ErroApi ? falha.erros.find((x) => x.campo === 'email') : undefined;
+      if (falha instanceof ErroApi && (doCampo || falha.code === CODIGOS.CONFIRMACAO_INVALIDA)) {
+        setErroCampo(doCampo?.mensagem ?? textos.admin.emailNaoConfere);
         campo.current?.focus();
       } else if (falha instanceof ErroApi && falha.code === CODIGOS.ULTIMO_ADMIN) {
         setErro(textos.admin.ultimoAdmin);
@@ -100,7 +111,7 @@ export function DialogoExcluirUsuario({ usuario, onFechar }: { usuario: UsuarioA
           <button type="submit" className={BOTAO_PRIMARIO} disabled={excluir.isPending}>
             {textos.admin.excluirDefinitivamente}
           </button>
-          <button type="button" className={BOTAO_SECUNDARIO} onClick={onFechar}>
+          <button type="button" className={BOTAO_SECUNDARIO} disabled={excluir.isPending} onClick={onFechar}>
             {textos.admin.cancelar}
           </button>
         </div>
