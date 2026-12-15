@@ -1,10 +1,10 @@
 import { parcelamentoAtualizacaoSchema, parcelamentoEntradaSchema } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
 import type { EntradaAtualizarParcelamento } from '../application/atualizar-parcelamento';
@@ -35,7 +35,7 @@ export type DepsRotasParcelamentos = {
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 
@@ -56,7 +56,7 @@ export function rotasParcelamentos(v1: RotasV1, d: DepsRotasParcelamentos): void
   v1.post(
     '/parcelamentos/previa',
     autenticado,
-    zValidator('json', parcelamentoEntradaSchema, ganchoValidacao),
+    validar('json', parcelamentoEntradaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.previa.rodar(c.req.valid('json'), contextoDaRequisicao(c));
       return responderResultado(c, r, (p) => c.json(paraPreviaParcelamentoDto(p)));
@@ -66,7 +66,7 @@ export function rotasParcelamentos(v1: RotasV1, d: DepsRotasParcelamentos): void
   v1.post(
     '/parcelamentos',
     autenticado,
-    zValidator('json', parcelamentoEntradaSchema, ganchoValidacao),
+    validar('json', parcelamentoEntradaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.criar.rodar(
         { dados: c.req.valid('json'), chaveIdempotencia: c.req.header('Idempotency-Key') ?? null },
@@ -88,7 +88,7 @@ export function rotasParcelamentos(v1: RotasV1, d: DepsRotasParcelamentos): void
     '/parcelamentos/:id',
     autenticado,
     idValido,
-    zValidator('json', parcelamentoAtualizacaoSchema, ganchoValidacao),
+    validar('json', parcelamentoAtualizacaoSchema, ganchoValidacao),
     async (c) => {
       const r = await d.atualizar.rodar(
         { id: c.req.valid('param').id, dados: c.req.valid('json') },

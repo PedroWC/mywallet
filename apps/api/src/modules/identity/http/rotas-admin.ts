@@ -11,11 +11,11 @@ import {
   reemitirConviteSchema,
   type UsuarioAdminDto,
 } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import type { AlterarPapel } from '../application/alterar-papel';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
 import type { CriarConvite } from '../application/criar-convite';
@@ -54,7 +54,7 @@ export type DepsRotasAdmin = {
   admin: MiddlewareHandler;
 };
 
-const idParam = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), ganchoValidacao);
+const idParam = validar('param', z.object({ id: z.coerce.number().int().positive() }), ganchoValidacao);
 
 export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.use('/admin/*', d.admin);
@@ -80,7 +80,7 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.put(
     '/admin/usuarios/:id/papel',
     idParam,
-    zValidator('json', alterarPapelSchema, ganchoValidacao),
+    validar('json', alterarPapelSchema, ganchoValidacao),
     async (c) => {
       const r = await d.alterarPapel.rodar(
         { usuarioId: c.req.valid('param').id, papel: c.req.valid('json').papel },
@@ -93,7 +93,7 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.post(
     '/admin/usuarios/:id/excluir',
     idParam,
-    zValidator('json', excluirUsuarioSchema, ganchoValidacao),
+    validar('json', excluirUsuarioSchema, ganchoValidacao),
     async (c) => {
       const ctx = contextoDaRequisicao(c);
       const alvoId = c.req.valid('param').id;
@@ -129,7 +129,7 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
     });
   });
 
-  v1.post('/admin/convites', zValidator('json', criarConviteSchema, ganchoValidacao), async (c) => {
+  v1.post('/admin/convites', validar('json', criarConviteSchema, ganchoValidacao), async (c) => {
     const r = await d.criarConvite.rodar(c.req.valid('json'), contextoDaRequisicao(c));
     return responderResultado(c, r, (e) => c.json(paraConviteCriadoDto(e), 201));
   });
@@ -142,7 +142,7 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.post(
     '/admin/convites/:id/reemitir',
     idParam,
-    zValidator('json', reemitirConviteSchema, ganchoValidacao),
+    validar('json', reemitirConviteSchema, ganchoValidacao),
     async (c) => {
       const r = await d.reemitirConvite.rodar(
         { conviteId: c.req.valid('param').id, validadeDias: c.req.valid('json').validadeDias },
@@ -152,7 +152,7 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
     },
   );
 
-  v1.get('/admin/auditoria', zValidator('query', paginacaoSchema, ganchoValidacao), async (c) => {
+  v1.get('/admin/auditoria', validar('query', paginacaoSchema, ganchoValidacao), async (c) => {
     const r = await d.listarAuditoria.rodar(c.req.valid('query'), contextoDaRequisicao(c));
     return responderResultado(c, r, (p) => {
       const dto: PaginaDto<EventoAuditoriaDto> = {

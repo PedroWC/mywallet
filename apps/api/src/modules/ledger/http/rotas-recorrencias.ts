@@ -4,12 +4,12 @@ import {
   type RecorrenciaEntrada,
   recorrenciaEntradaSchema,
 } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
 import type { EntradaAlterarSituacao } from '../application/alterar-situacao-recorrencia';
@@ -35,7 +35,7 @@ export type DepsRotasRecorrencias = {
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 
@@ -51,7 +51,7 @@ export function rotasRecorrencias(v1: RotasV1, d: DepsRotasRecorrencias): void {
   v1.post(
     '/recorrencias',
     autenticado,
-    zValidator('json', recorrenciaEntradaSchema, ganchoValidacao),
+    validar('json', recorrenciaEntradaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.criar.rodar(c.req.valid('json'), contextoDaRequisicao(c));
       return responderResultado(c, r, (v) => c.json(paraRecorrenciaDto(v), 201));
@@ -61,7 +61,7 @@ export function rotasRecorrencias(v1: RotasV1, d: DepsRotasRecorrencias): void {
   v1.get(
     '/recorrencias/geracao',
     autenticado,
-    zValidator('query', competenciaAlvoSchema, ganchoValidacao),
+    validar('query', competenciaAlvoSchema, ganchoValidacao),
     async (c) => {
       const r = await d.previa.rodar(c.req.valid('query'), contextoDaRequisicao(c));
       return responderResultado(c, r, (p) => c.json(paraPreviaDto(p)));
@@ -71,7 +71,7 @@ export function rotasRecorrencias(v1: RotasV1, d: DepsRotasRecorrencias): void {
   v1.post(
     '/recorrencias/geracao',
     autenticado,
-    zValidator('json', competenciaAlvoSchema, ganchoValidacao),
+    validar('json', competenciaAlvoSchema, ganchoValidacao),
     async (c) => {
       const r = await d.gerar.rodar(c.req.valid('json'), contextoDaRequisicao(c));
       return responderResultado(c, r, (v) => c.json(v));
@@ -82,7 +82,7 @@ export function rotasRecorrencias(v1: RotasV1, d: DepsRotasRecorrencias): void {
     '/recorrencias/:id',
     autenticado,
     idValido,
-    zValidator('json', recorrenciaEntradaSchema, ganchoValidacao),
+    validar('json', recorrenciaEntradaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.atualizar.rodar(
         { id: c.req.valid('param').id, dados: c.req.valid('json') },
@@ -106,7 +106,7 @@ export function rotasRecorrencias(v1: RotasV1, d: DepsRotasRecorrencias): void {
     '/recorrencias/:id/encerrar',
     autenticado,
     idValido,
-    zValidator('json', encerrarRecorrenciaSchema, ganchoValidacao),
+    validar('json', encerrarRecorrenciaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.encerrar.rodar(
         { id: c.req.valid('param').id, fimCompetencia: c.req.valid('json').fimCompetencia },
