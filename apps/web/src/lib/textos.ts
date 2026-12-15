@@ -278,6 +278,10 @@ export const textos = {
     },
     atingida: 'Meta atingida',
     abaixo: 'Abaixo da meta',
+    /** Meta em percentual num mês sem receita: a meta é R$ 0,00 (RF-RES-02). */
+    metaSemReceita: (p: number) => `${p}% da receita — sem receita neste mês.`,
+    metaPercentualSemReceita: 'Meta em % da receita — sem receita neste mês.',
+    situacaoSemReceita: 'Sem receita no mês',
     vazio: 'Nenhum aporte ainda.',
     doMes: 'Reserva do mês',
     realizadoDe: (r: string, m: string) => `${r} de ${m}`,

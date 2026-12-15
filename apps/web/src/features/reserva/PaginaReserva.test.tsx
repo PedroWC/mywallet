@@ -59,6 +59,23 @@ describe('PaginaReserva (S-17)', () => {
     await ocioso();
   });
 
+  test('meta percentual com receita 0: texto explicativo e situação sem receita, não Meta atingida', async () => {
+    abrirApp(
+      '/mais/reserva',
+      ROTA(
+        reserva(
+          { metaVigente: { tipo: 'PERCENTUAL', percentual: 10, desde: '2026-12' } },
+          { '2026-12': { aportes: 0, meta: 0 } },
+        ),
+      ),
+    );
+    expect(await screen.findByText('10% da receita — sem receita neste mês.')).toBeTruthy();
+    const tabela = screen.getByRole('table', { name: 'Evolução por mês' });
+    expect(within(tabela).getByText('Sem receita no mês')).toBeTruthy();
+    expect(within(tabela).queryByText('Meta atingida')).toBeNull();
+    await ocioso();
+  });
+
   test('sem nota quando o acumulado é igual ao saldo', async () => {
     abrirApp('/mais/reserva', ROTA(reserva({}, { '2026-12': { aportes: 60000, saldoAcumulado: 60000 } })));
     await screen.findByText('Saldo da reserva');
@@ -168,18 +185,34 @@ describe('PaginaReserva (S-17)', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
   });
 
-  test('percentual só aceita 1 a 3 dígitos (rejeita 1e1 e 0x10)', async () => {
-    const f = abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
-    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
-    fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'PERCENTUAL' } });
-    for (const v of ['1e1', '0x10']) {
-      fireEvent.change(screen.getByLabelText('Percentual da receita'), { target: { value: v } });
+  // T4: cada entrada inválida numa tela nova, para o erro de uma não mascarar a outra.
+  const INVALIDOS: [string, string][] = [
+    ['', 'Informe um percentual inteiro, como 10.'],
+    ['1e1', 'Informe um percentual inteiro, como 10.'],
+    ['0x10', 'Informe um percentual inteiro, como 10.'],
+    ['10.5', 'Informe um percentual inteiro, como 10.'],
+    ['10,5', 'Informe um percentual inteiro, como 10.'],
+    ['-1', 'Informe um percentual inteiro, como 10.'],
+    ['1000', 'Informe um percentual inteiro, como 10.'],
+    ['0', 'O percentual mínimo é 1%.'],
+    ['101', 'O percentual máximo é 100%.'],
+  ];
+  for (const [entrada, mensagem] of INVALIDOS) {
+    test(`RF-RES-02: percentual "${entrada}" é recusado com "${mensagem}" ligado ao campo e sem PUT`, async () => {
+      const f = abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
+      fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+      fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'PERCENTUAL' } });
+      fireEvent.change(screen.getByLabelText('Percentual da receita'), { target: { value: entrada } });
       fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
-      expect(await screen.findByText('Informe um percentual inteiro, como 10.')).toBeTruthy();
-    }
-    expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
-    await ocioso();
-  });
+      const campo = screen.getByLabelText('Percentual da receita');
+      await waitFor(() => expect(campo.getAttribute('aria-invalid')).toBe('true'));
+      const id = campo.getAttribute('aria-describedby') as string;
+      expect(document.getElementById(id)?.textContent).toBe(mensagem);
+      expect(document.activeElement === campo).toBe(true);
+      expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+      await ocioso();
+    });
+  }
 
   test('trocar o tipo limpa o erro do campo', async () => {
     abrirApp('/mais/reserva', { ...ROTA(), ...PUT });

@@ -120,6 +120,23 @@ describe('PaginaEntrar', () => {
     expect(sessao.obter().status).toBe('autenticado');
   });
 
+  test('HU-27 #2: o aviso de conta excluída é consumido uma vez e não volta ao navegar entre telas anônimas', async () => {
+    const { sessao } = renderizarComApp(undefined, {
+      rota: '/entrar',
+      fetch: criarFetchFalso({}).fetch,
+      sessaoInicial: null,
+    });
+    await screen.findByRole('heading', { name: 'Entrar' });
+    act(() => sessao.limpar({ motivo: 'conta-excluida' }));
+    expect(await screen.findByText('Sua conta foi excluída.')).toBeTruthy();
+    expect(sessao.obter()).toEqual({ status: 'anonimo' });
+    fireEvent.click(screen.getByRole('link', { name: 'Esqueci minha senha' }));
+    await screen.findByRole('heading', { name: 'Esqueci minha senha' });
+    fireEvent.click(screen.getByRole('link', { name: 'Entrar' }));
+    await screen.findByRole('heading', { name: 'Entrar' });
+    expect(screen.queryByText('Sua conta foi excluída.')).toBeNull();
+  });
+
   test('campos vazios mostram erro em pt-BR ligado ao campo e não chamam a API', async () => {
     const f = criarFetchFalso({});
     renderizarComApp(undefined, { rota: '/entrar', fetch: f.fetch, sessaoInicial: null });

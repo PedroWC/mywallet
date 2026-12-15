@@ -351,6 +351,13 @@ describe('PaginaMes (S-04)', () => {
 });
 
 describe('PaginaMes (S-04) — reserva do mês (HU-24)', () => {
+  test('HU-24 #2: meta percentual com receita 0 explica no cartão (sem receita neste mês)', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ metaReserva: 0, aportes: 0 })));
+    const cartao = await screen.findByRole('link', { name: /Reserva do mês/ });
+    expect(cartao.textContent).toContain('Meta em % da receita — sem receita neste mês.');
+    await ocioso();
+  });
+
   test('com meta: cartão Reserva do mês com realizado de meta e link', async () => {
     abrirApp('/mes', RESUMO(resumoMes({ metaReserva: 50000, aportes: 30000 })));
     expect(await screen.findByText('Reserva do mês')).toBeTruthy();
@@ -429,6 +436,24 @@ describe('PaginaMes (S-04) — reserva do mês (HU-24)', () => {
     expect(new URL(url).search).toBe('?competencia=2026-12');
     expect(await screen.findByText('Arquivo gerado.')).toBeTruthy();
     await ocioso();
+  });
+
+  test('RF-REL-02: o aviso Arquivo gerado some ao trocar de mês (exportar.reset)', async () => {
+    abrirApp('/mes', {
+      'GET /api/v1/mes/resumo': (req: Request) =>
+        respostaJson(
+          200,
+          resumoMes({ competencia: new URL(req.url).searchParams.get('competencia') ?? '2026-12' }),
+        ),
+      'GET /api/v1/lancamentos/exportar': () =>
+        new Response('\uFEFFData;\r\n', { status: 200, headers: { 'Content-Type': 'text/csv' } }),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Exportar CSV do mês' }));
+    expect(await screen.findByText('Arquivo gerado.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await screen.findByRole('heading', { level: 1, name: 'Novembro 2026' });
+    await ocioso();
+    expect(screen.queryByText('Arquivo gerado.') === null).toBe(true);
   });
 
   test('RF-REL-02: falha ao exportar mostra alerta', async () => {

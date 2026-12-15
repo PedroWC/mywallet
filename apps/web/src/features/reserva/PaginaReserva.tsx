@@ -19,8 +19,12 @@ function textoMeta(m: MetaReservaDto | null): string {
     : T.metaPercentual(m.percentual, desde);
 }
 
+/** Meta em valor é sempre > 0 (schema); meta 0 = percentual num mês sem receita. */
+const semReceita = (m: MesReservaDto | undefined) => m?.meta === 0;
+
 function situacao(m: MesReservaDto) {
   if (m.meta === null) return '—';
+  if (semReceita(m)) return <span>{T.situacaoSemReceita}</span>;
   return m.aportes >= m.meta ? (
     <>
       <span aria-hidden="true">✓ </span>
@@ -76,6 +80,9 @@ export function PaginaReserva() {
             </div>
             <div className="flex flex-col items-start gap-2">
               <p>{textoMeta(r.metaVigente)}</p>
+              {r.metaVigente?.tipo === 'PERCENTUAL' && semReceita(atual) && (
+                <p className="text-sm">{T.metaSemReceita(r.metaVigente.percentual)}</p>
+              )}
               {editando ? (
                 <FormMetaReserva aoConcluir={fechar} aoCancelar={fechar} />
               ) : (

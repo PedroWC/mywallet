@@ -1,6 +1,7 @@
 import { formatarBRL, type ResumoMesDto } from '@extrato/shared';
 import { formatarCompetenciaPorExtenso } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { mesVazio } from './mes-vazio';
 
 const T = textos.mes;
 
@@ -12,9 +13,6 @@ function diferenca(delta: number): { texto: string; icone: string } {
     : { texto: `−${formatarBRL(-delta)}`, icone: '▼' };
 }
 
-const semLancamentos = (r: ResumoMesDto) =>
-  r.receitas === 0 && r.despesas === 0 && r.aportes === 0 && r.porMeio.length === 0;
-
 /** RF-MES-07: receitas, despesas e saldo contra o mês anterior. Sem o anterior (falha ou carregando), nada. */
 export function ComparacaoMesAnterior({
   atual,
@@ -25,7 +23,7 @@ export function ComparacaoMesAnterior({
 }) {
   if (!anterior) return null;
   const mes = formatarCompetenciaPorExtenso(anterior.competencia);
-  if (semLancamentos(anterior)) return <p className="text-sm">{T.semAnterior(mes)}</p>;
+  if (mesVazio(anterior)) return <p className="text-sm">{T.semAnterior(mes)}</p>;
   const linhas = [
     { chave: 'receitas', rotulo: T.receitasRotulo, delta: atual.receitas - anterior.receitas },
     { chave: 'despesas', rotulo: T.despesasRotulo, delta: atual.despesas - anterior.despesas },

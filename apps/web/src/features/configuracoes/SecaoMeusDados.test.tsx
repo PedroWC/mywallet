@@ -234,7 +234,8 @@ describe('SecaoMeusDados', () => {
     senha('senha-correta');
     confirmar();
     expect(await screen.findByText('Sua conta foi excluída.')).toBeTruthy();
-    expect(sessao.obter()).toEqual({ status: 'anonimo', motivo: 'conta-excluida' });
+    // A tela de entrada mostrou o aviso e consumiu o motivo (não reaparece entre telas anônimas).
+    expect(sessao.obter()).toEqual({ status: 'anonimo' });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });

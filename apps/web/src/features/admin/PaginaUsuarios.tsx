@@ -27,9 +27,14 @@ function mensagemDaAcao(e: unknown): string {
 function LinhaUsuario({
   usuario,
   onExcluido,
+  excluindo,
+  onAlternarExclusao,
 }: {
   usuario: UsuarioAdminDto;
   onExcluido(u: UsuarioAdminDto): void;
+  /** O diálogo de exclusão desta linha está aberto (um por vez na página). */
+  excluindo: boolean;
+  onAlternarExclusao(aberto: boolean): void;
 }) {
   const bloquear = useBloquear();
   const desbloquear = useDesbloquear();
@@ -37,7 +42,6 @@ function LinhaUsuario({
   const linkRedefinicao = useLinkRedefinicao();
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
-  const [excluindo, setExcluindo] = useState(false);
   const botaoMenu = useRef<HTMLButtonElement>(null);
   const [link, setLink] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -143,7 +147,7 @@ function LinhaUsuario({
               disabled={ocupado}
               onClick={() => {
                 setMenuAberto(false);
-                setExcluindo(true);
+                onAlternarExclusao(true);
               }}
             >
               {textos.admin.excluir}
@@ -156,7 +160,7 @@ function LinhaUsuario({
           usuario={usuario}
           onExcluido={onExcluido}
           onFechar={() => {
-            setExcluindo(false);
+            onAlternarExclusao(false);
             botaoMenu.current?.focus();
           }}
         />
@@ -192,8 +196,11 @@ export function PaginaUsuarios() {
   const titulo = useRef<HTMLHeadingElement>(null);
   const sessao = useControleSessao();
   const estado = useSessao();
+  // S-23: um diálogo de exclusão por vez; abrir o de outra linha fecha o anterior.
+  const [excluindoId, setExcluindoId] = useState<string | null>(null);
 
   function aoExcluir(u: UsuarioAdminDto) {
+    setExcluindoId(null);
     if (estado.status === 'autenticado' && estado.usuario.id === u.id) {
       // O admin excluiu a si mesmo: a sessão acabou.
       sessao.limpar({ motivo: 'conta-excluida' });
@@ -217,7 +224,15 @@ export function PaginaUsuarios() {
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.estado.vazio }}>
         <ul className="flex flex-col gap-3">
           {consulta.data?.itens.map((u) => (
-            <LinhaUsuario key={u.id} usuario={u} onExcluido={aoExcluir} />
+            <LinhaUsuario
+              key={u.id}
+              usuario={u}
+              onExcluido={aoExcluir}
+              excluindo={excluindoId === u.id}
+              onAlternarExclusao={(aberto) =>
+                setExcluindoId((atual) => (aberto ? u.id : atual === u.id ? null : atual))
+              }
+            />
           ))}
         </ul>
       </EstadoConsulta>

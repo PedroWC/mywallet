@@ -374,6 +374,19 @@ describe('PaginaUsuarios (S-23)', () => {
       expect(document.activeElement).toBe(menu);
     });
 
+    test('S-23: um diálogo de exclusão por vez; abrir o de Ana fecha o de Léo', async () => {
+      await abrirExclusao();
+      expect(screen.getAllByRole('dialog')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+      const dialogos = screen.getAllByRole('dialog');
+      expect(dialogos).toHaveLength(1);
+      expect(dialogos[0]?.textContent).toContain('Isto remove Ana');
+      const campo = screen.getByLabelText('Digite o e-mail de Ana para confirmar');
+      expect(document.activeElement === campo).toBe(true);
+      await act(async () => {});
+    });
+
     test('Tab no último controle volta ao primeiro (foco preso)', async () => {
       await abrirExclusao();
       const campo = screen.getByLabelText('Digite o e-mail de Léo para confirmar');

@@ -1,7 +1,7 @@
 import { loginEntradaSchema, type SessaoDto } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
@@ -20,7 +20,14 @@ export function PaginaEntrar() {
   const sessao = useControleSessao();
   const queryClient = useQueryClient();
   const estado = useSessao();
-  const contaExcluida = estado.status === 'anonimo' && estado.motivo === 'conta-excluida';
+  const motivoContaExcluida = estado.status === 'anonimo' && estado.motivo === 'conta-excluida';
+  // HU-27 #2: o aviso é consumido uma vez; fica nesta tela, mas não volta ao navegar entre telas anônimas.
+  const [contaExcluida, setContaExcluida] = useState(false);
+  useEffect(() => {
+    if (!motivoContaExcluida) return;
+    setContaExcluida(true);
+    sessao.descartarMotivo();
+  }, [motivoContaExcluida, sessao]);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const {
     register,

@@ -17,6 +17,8 @@ export function CartaoReserva({ aportes, meta }: { aportes: number; meta: number
       <span className="tabular-nums">
         {meta === null ? realizado : T.realizadoDe(realizado, formatarBRL(meta))}
       </span>
+      {/* Meta em valor é sempre > 0; meta 0 = percentual num mês sem receita. */}
+      {meta === 0 && <span className="text-sm">{T.metaPercentualSemReceita}</span>}
     </Link>
   );
 }

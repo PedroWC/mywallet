@@ -1,6 +1,6 @@
 import { competenciaSchema, LIMITE_MESES_GERACAO } from '@extrato/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
@@ -20,6 +20,7 @@ import { CartaoReserva } from './CartaoReserva';
 import { CartaoSaldo } from './CartaoSaldo';
 import { ComparacaoMesAnterior } from './ComparacaoMesAnterior';
 import { ListaTotais } from './ListaTotais';
+import { mesVazio } from './mes-vazio';
 
 const T = textos.mes;
 const BOTAO_MES =
@@ -54,13 +55,17 @@ export function PaginaMes() {
     mutationFn: async (c: string) => ({ c, ...(await api.baixar(`/lancamentos/exportar?competencia=${c}`)) }),
     onSuccess: ({ c, blob, nomeArquivo }) => salvarArquivo(blob, nomeArquivo ?? `lancamentos-${c}.csv`),
   });
+  // O aviso de sucesso/erro da exportação é do mês em que foi pedida: some ao trocar de mês.
+  const { reset: limparExportacao } = exportar;
+  useEffect(() => {
+    if (competencia) limparExportacao();
+  }, [competencia, limparExportacao]);
   const qc = useQueryClient();
   const { anunciar } = useAvisos();
   const [gerando, setGerando] = useState(false);
 
   const r = resumo.data;
-  const vazio =
-    r !== undefined && r.receitas === 0 && r.despesas === 0 && r.aportes === 0 && r.porMeio.length === 0;
+  const vazio = r !== undefined && mesVazio(r);
   const podeGerar =
     competencia !== undefined &&
     mesDeHoje !== undefined &&
