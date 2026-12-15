@@ -34,12 +34,13 @@ export class EncerrarSessao<Cx> extends CasoDeUsoIdentity<Entrada, { atual: bool
     );
     if (n === 0) return falha(naoEncontrado());
     const atual = await familiaDoCookie(this.deps, repos, entrada.refreshToken, usuario.id);
+    const ehAtual = atual === entrada.familiaId;
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.AUTH_SESSAO_ENCERRADA,
       atorId: usuario.id,
       alvoId: usuario.id,
-      detalhe: { quantidade: 1 },
+      detalhe: { quantidade: 1, atual: ehAtual },
     });
-    return ok({ atual: atual === entrada.familiaId });
+    return ok({ atual: ehAtual });
   }
 }

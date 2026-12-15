@@ -12,6 +12,20 @@ type Linha = {
   USER_AGENT: string | null;
 };
 
+/** Remove caracteres de controle (C0, DEL e C1) e corta em 300; vazio vira null. */
+function normalizarUserAgent(ua: string | null): string | null {
+  if (ua === null) return null;
+  const limpo = [...ua]
+    .filter((c) => {
+      const n = c.charCodeAt(0);
+      return n >= 32 && n !== 127 && !(n >= 128 && n <= 159);
+    })
+    .join('')
+    .trim()
+    .slice(0, 300);
+  return limpo === '' ? null : limpo;
+}
+
 export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
   constructor(private readonly cx: Conexao) {}
 
@@ -31,7 +45,7 @@ export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
         familiaId: d.familiaId,
         tokenHash: d.tokenHash,
         expiraEm: d.expiraEm,
-        userAgent: d.userAgent?.slice(0, 300) ?? null,
+        userAgent: normalizarUserAgent(d.userAgent),
         ip: d.ip,
       },
     );
@@ -116,6 +130,15 @@ export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
   }
 
   async revogarFamiliaDoUsuario(usuarioId: number, familiaId: string, agora: Date): Promise<number> {
+    // Só família com token vivo (mesmo critério da listagem); expirada ou já encerrada = 0.
+    const viva = await this.cx.execute(
+      `SELECT 1 FROM refresh_token
+       WHERE usuario_id = :usuarioId AND familia_id = :familiaId
+         AND usado_em IS NULL AND revogado_em IS NULL AND expira_em > :agora
+       FETCH FIRST 1 ROWS ONLY`,
+      { usuarioId, familiaId, agora },
+    );
+    if ((viva.rows?.length ?? 0) === 0) return 0;
     const r = await this.cx.execute(
       `UPDATE refresh_token SET revogado_em = :agora
        WHERE usuario_id = :usuarioId AND familia_id = :familiaId AND revogado_em IS NULL`,

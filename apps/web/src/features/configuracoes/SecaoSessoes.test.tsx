@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { criarFetchFalso, renderizarComApp, respostaJson, sessaoDto } from '../../../test/utilitarios';
+import {
+  criarFetchFalso,
+  renderizarComApp,
+  respostaJson,
+  respostaProblema,
+  sessaoDto,
+} from '../../../test/utilitarios';
 import { ocioso } from '../lancamentos/testes-lancamentos';
 
 const PREFS = {
@@ -80,9 +86,45 @@ describe('SecaoSessoes (RF-AUT-08)', () => {
   test('cancelar a confirmação não encerra nada', async () => {
     const f = await abrir({ 'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [atual, outra] }) });
     fireEvent.click(await screen.findByRole('button', { name: 'Encerrar' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sim, encerrar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(screen.getByRole('button', { name: 'Encerrar' })).toBeTruthy();
+    const botao = screen.getByRole('button', { name: 'Encerrar' });
+    await waitFor(() => expect(document.activeElement).toBe(botao));
     expect(f.chamadas.some((c) => c.method === 'DELETE')).toBe(false);
+    await ocioso();
+  });
+
+  test('404 ao encerrar (já encerrada em outro aparelho) mostra o erro, tira o item e devolve o foco', async () => {
+    let vivas = [atual, outra];
+    await abrir({
+      'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: vivas }),
+      'DELETE /api/v1/auth/sessoes/s2': () => {
+        vivas = [atual];
+        return respostaProblema(404, 'RECURSO_NAO_ENCONTRADO', 'Não encontrado.');
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Encerrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, encerrar' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Sessões ativas' })),
+    );
+    await ocioso();
+  });
+
+  test('erro de rede no encerramento devolve o foco ao Encerrar do item', async () => {
+    await abrir({
+      'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [atual, outra] }),
+      'DELETE /api/v1/auth/sessoes/s2': () => {
+        throw new TypeError('rede');
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Encerrar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sim, encerrar' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    const botao = await screen.findByRole('button', { name: 'Encerrar' });
+    await waitFor(() => expect(document.activeElement).toBe(botao));
     await ocioso();
   });
 

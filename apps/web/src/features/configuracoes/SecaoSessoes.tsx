@@ -1,5 +1,5 @@
 import type { SessaoAtivaDto } from '@extrato/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { BOTAO_PRIMARIO } from '../../components/classes';
@@ -28,6 +28,18 @@ export function SecaoSessoes() {
   const [confirmando, setConfirmando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const botoesEncerrar = useRef(new Map<string, HTMLButtonElement>());
+  const botaoConfirmar = useRef<HTMLButtonElement>(null);
+
+  // Ao abrir a confirmação, o foco vai ao botão de confirmar.
+  useEffect(() => {
+    if (confirmando !== null) botaoConfirmar.current?.focus();
+  }, [confirmando]);
+
+  /** Depois do próximo commit: foca o "Encerrar" do item, ou o título se o item sumiu. */
+  function devolverFoco(id: string) {
+    setTimeout(() => (botoesEncerrar.current.get(id) ?? titulo.current)?.focus(), 0);
+  }
 
   const itens = consulta.data?.itens ?? [];
   const haOutras = itens.some((s) => !s.atual);
@@ -48,6 +60,7 @@ export function SecaoSessoes() {
       onError: (e) => {
         setConfirmando(null);
         setErro(mensagemDoErro(e));
+        devolverFoco(s.id);
       },
     });
   }
@@ -88,6 +101,7 @@ export function SecaoSessoes() {
                   <fieldset className="m-0 flex min-w-0 gap-2 border-0 p-0">
                     <legend className="sr-only">{textos.sessoes.confirmarEncerrar}</legend>
                     <button
+                      ref={botaoConfirmar}
                       type="button"
                       className={BOTAO_PRIMARIO}
                       disabled={encerrar.isPending}
@@ -99,7 +113,10 @@ export function SecaoSessoes() {
                       type="button"
                       className={BOTAO_SECUNDARIO}
                       disabled={encerrar.isPending}
-                      onClick={() => setConfirmando(null)}
+                      onClick={() => {
+                        setConfirmando(null);
+                        devolverFoco(s.id);
+                      }}
                     >
                       {textos.sessoes.cancelar}
                     </button>

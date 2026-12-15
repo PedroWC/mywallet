@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import type { SessaoAtivaDto } from '@extrato/shared';
 import type { AppHono } from '../../../src/infra/http/app';
+import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { RefreshTokenRepositorioOracle } from '../../../src/modules/identity/infra/refresh-token-repositorio-oracle';
+import { ok } from '../../../src/shared-kernel';
 import { corpoDoProblema, usuariosComOnboarding } from '../../support/isolamento';
 import { consultar, obterOracleDeTeste } from '../../support/oracle';
 import { criarAppDeTeste, errosDoApp, SENHA_PADRAO_TESTE } from '../../support/usuarios';
@@ -74,7 +77,7 @@ describe('sessões ativas (RF-AUT-08)', () => {
     const { app, a } = await montar();
     const c1 = await entrar(app, a.usuario.email, 'Navegador-Um/1.0');
     await pausa(1100);
-    const c2 = await entrar(app, a.usuario.email, 'Navegador-Dois/2.0');
+    await entrar(app, a.usuario.email, 'Navegador-Dois/2.0');
     await pausa(1100);
     const r = await refresh(app, c1);
     expect(r.status).toBe(200);
@@ -95,7 +98,6 @@ describe('sessões ativas (RF-AUT-08)', () => {
     expect(itens[0]?.id).toBe(atual.id);
     expect(JSON.stringify(itens)).not.toContain('198.51.100');
     expect(Object.keys(atual).sort()).toEqual(['atual', 'criadaEm', 'id', 'ultimoUsoEm', 'userAgent']);
-    void c2;
   });
 
   test('RF-AUT-08: sem cookie nenhuma sessão é a atual', async () => {
@@ -126,6 +128,60 @@ describe('sessões ativas (RF-AUT-08)', () => {
       { id: a.usuario.id },
     );
     expect(aud.map((l) => l.Q)).toEqual([1]);
+    const det = await consultar<{ A: string }>(
+      pool,
+      `SELECT JSON_VALUE(detalhe, '$.atual') AS a FROM auditoria
+       WHERE acao = 'AUTH_SESSAO_ENCERRADA' AND ator_id = :id`,
+      { id: a.usuario.id },
+    );
+    expect(det.map((l) => l.A)).toEqual(['false']);
+  });
+
+  test('RF-AUT-08: família com token expirado dá 404 e encerrar-outras sem outras não audita', async () => {
+    const { app, pool, a } = await montar();
+    const c1 = await entrar(app, a.usuario.email, 'Um/1');
+    await entrar(app, a.usuario.email, 'Dois/2');
+    const outra = (await listar(app, a.token, c1)).find((i) => !i.atual);
+    await consultar(
+      pool,
+      "UPDATE refresh_token SET expira_em = SYSTIMESTAMP - INTERVAL '1' DAY WHERE familia_id = :f",
+      { f: outra?.id ?? '' },
+    );
+    const res = await pedir(app, 'DELETE', `/auth/sessoes/${outra?.id}`, a.token, c1);
+    expect(res.status).toBe(404);
+    const vazio = await pedir(app, 'POST', '/auth/sessoes/encerrar-outras', a.token, c1);
+    expect(await vazio.json()).toEqual({ encerradas: 0 });
+    const aud = await consultar(
+      pool,
+      "SELECT id FROM auditoria WHERE acao = 'AUTH_SESSAO_ENCERRADA' AND ator_id = :id",
+      {
+        id: a.usuario.id,
+      },
+    );
+    expect(aud).toEqual([]);
+  });
+
+  test('RNF-09: o user agent gravado perde caracteres de controle e é cortado em 300', async () => {
+    const { pool, a } = await montar();
+    const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
+      await new RefreshTokenRepositorioOracle(cx).criar({
+        usuarioId: a.usuario.id,
+        familiaId: crypto.randomUUID(),
+        tokenHash: crypto.randomUUID().replaceAll('-', '').padEnd(64, '0'),
+        expiraEm: new Date(Date.now() + 60_000),
+        userAgent: `Bom\u0001/\u007f1\u0085.0${'x'.repeat(400)}`,
+        ip: null,
+      });
+      return ok(undefined);
+    });
+    expect(r.ok).toBe(true);
+    const [l] = await consultar<{ UA: string }>(
+      pool,
+      'SELECT user_agent AS ua FROM refresh_token WHERE usuario_id = :id',
+      { id: a.usuario.id },
+    );
+    expect(l?.UA.startsWith('Bom/1.0xxx')).toBe(true);
+    expect(l?.UA.length).toBe(300);
   });
 
   test('RF-AUT-08: encerrar a própria sessão pelo DELETE limpa o cookie', async () => {

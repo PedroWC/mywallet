@@ -32,12 +32,14 @@ export class EncerrarOutrasSessoes<Cx> extends CasoDeUsoIdentity<Entrada, { ence
       atual ? { familiaId: atual } : undefined,
     );
     const encerradas = vivas.filter((s) => s.familiaId !== atual).length;
-    await this.auditar(cx, ctx, {
-      acao: ACOES_AUDITORIA.AUTH_SESSAO_ENCERRADA,
-      atorId: usuario.id,
-      alvoId: usuario.id,
-      detalhe: { quantidade: encerradas },
-    });
+    if (encerradas > 0) {
+      await this.auditar(cx, ctx, {
+        acao: ACOES_AUDITORIA.AUTH_SESSAO_ENCERRADA,
+        atorId: usuario.id,
+        alvoId: usuario.id,
+        detalhe: { quantidade: encerradas },
+      });
+    }
     return ok({ encerradas });
   }
 }

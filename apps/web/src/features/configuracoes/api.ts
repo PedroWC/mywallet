@@ -42,7 +42,8 @@ export function useEncerrarSessao() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => api.requisitar<void>(`/auth/sessoes/${id}`, { metodo: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_SESSOES }),
+    // Também no erro: um 404 (já encerrada em outro aparelho) tem de tirar o item da lista.
+    onSettled: () => qc.invalidateQueries({ queryKey: CHAVE_SESSOES }),
   });
 }
 
