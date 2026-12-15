@@ -37,8 +37,8 @@
 - **RN-LAN-05** Alterar a data ou o meio de pagamento recalcula a competência, exceto se for manual.
 - **RN-LAN-06** Lançamento sem categoria é válido e aparece em "Pendentes de classificação".
 - **RN-LAN-07** Possível duplicidade: mesmo usuário, mesma data, mesmo valor e mesmo estabelecimento normalizado. O app alerta e o usuário decide.
-- **RN-LAN-08** Lançamento conferido exige confirmação extra para alterar valor, data ou meio, e exclusão.
-- **RN-LAN-09** Lançamento de fatura fechada não aceita alteração de valor, data, meio nem exclusão, até a reabertura da fatura.
+- **RN-LAN-08** Lançamento conferido exige confirmação extra para alterar valor, data, meio, competência ou tipo, e exclusão; confirmada a alteração, o vínculo com o item da fatura é desfeito (decisão da Fase 4).
+- **RN-LAN-09** Lançamento de fatura fechada não aceita alteração de valor, data, meio, competência ou tipo, nem exclusão, até a reabertura da fatura (decisão da Fase 4).
 - **RN-LAN-10** A data não pode estar mais de 366 dias à frente de hoje. Parcelas futuras geradas pelo sistema ficam isentas.
 - **RN-LAN-11** O estabelecimento é normalizado para busca e sugestão: minúsculas, sem acento, sem pontuação, sem espaços duplicados.
 
