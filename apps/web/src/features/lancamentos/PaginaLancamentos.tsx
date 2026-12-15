@@ -42,6 +42,14 @@ export function PaginaLancamentos() {
 
   const mes = competencia ?? padroes.data?.hoje.slice(0, 7) ?? '';
 
+  // A seleção vale só para a lista à vista: mudar mês ou filtros (a busca entra via filtros) a limpa.
+  useEffect(() => {
+    void mes;
+    void filtros;
+    setMarcados((a) => (a.size === 0 ? a : new Set()));
+    setLimite(false);
+  }, [mes, filtros]);
+
   // Busca com debounce de 300 ms.
   useEffect(() => {
     const t = setTimeout(() => {

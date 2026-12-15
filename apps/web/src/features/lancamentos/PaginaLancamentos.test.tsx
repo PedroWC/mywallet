@@ -392,4 +392,47 @@ describe('PaginaLancamentos (S-06)', () => {
     expect(document.activeElement === screen.getByRole('button', { name: 'Selecionar' })).toBe(true);
     await ocioso();
   });
+
+  test('RF-LAN-11: mudar o mês limpa a seleção e a barra não envia nada', async () => {
+    const f = abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': LISTA,
+      'PUT /api/v1/lancamentos/lote': () => respostaJson(200, { atualizados: 1 }),
+    });
+    await screen.findByText('Padaria');
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
+    const caixa = () =>
+      screen.getByRole('checkbox', { name: 'Selecionar Comper de 07/12' }) as HTMLInputElement;
+    fireEvent.click(caixa());
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await waitFor(() => expect(listagens(f).some((p) => p.get('competencia') === '2026-11')).toBe(true));
+    await screen.findByText('Comper');
+    expect(screen.queryByText('1 selecionado')).toBeNull();
+    expect(caixa().checked).toBe(false);
+    fireEvent.change(await screen.findByLabelText('Categoria', { selector: 'select' }), {
+      target: { value: '7' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+    await ocioso();
+  });
+
+  test('RF-LAN-11: caixas com alvo de toque de 44 px e foco no botão Selecionar após aplicar', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': LISTA,
+      'PUT /api/v1/lancamentos/lote': () => respostaJson(200, { atualizados: 1 }),
+    });
+    await screen.findByText('Padaria');
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
+    const caixa = screen.getByRole('checkbox', { name: 'Selecionar Comper de 07/12' });
+    expect(caixa.parentElement?.className).toContain('min-h-11');
+    expect(caixa.parentElement?.className).toContain('min-w-11');
+    fireEvent.click(caixa);
+    await screen.findByRole('option', { name: 'Mercado' });
+    fireEvent.change(screen.getByLabelText('Categoria', { selector: 'select' }), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull());
+    expect(document.activeElement === screen.getByRole('button', { name: 'Selecionar' })).toBe(true);
+    await ocioso();
+  });
 });

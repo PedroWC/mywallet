@@ -177,4 +177,36 @@ describe('PaginaDetalheLancamento (S-07)', () => {
     expect(post?.headers.get('Idempotency-Key')).toBeTruthy();
     await ocioso();
   });
+
+  test('RF-LAN-10: duplicar com meio e categoria inativos não os pré-seleciona', async () => {
+    abrirApp('/lancamentos/7', {
+      ...BASE,
+      'GET /api/v1/lancamentos/7': () =>
+        respostaJson(
+          200,
+          lancamento({
+            meioPagamento: { id: 99, nome: 'Cartão antigo' },
+            categoria: { id: 98, nome: 'Antiga', grupoOrcamento: null },
+          }),
+        ),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Duplicar' }));
+    const folha = await screen.findByRole('dialog', { name: 'Duplicar lançamento' });
+    await ocioso();
+    await waitFor(() =>
+      expect((within(folha).getByLabelText('Meio') as HTMLSelectElement).value).not.toBe('99'),
+    );
+    expect(within(folha).queryByRole('option', { name: 'Cartão antigo' })).toBeNull();
+    expect((within(folha).getByLabelText('Categoria') as HTMLSelectElement).value).toBe('');
+    await ocioso();
+  });
+
+  test('RF-LAN-10: falha ao carregar os padrões na folha mostra erro e tentar de novo', async () => {
+    await abrirDetalhe({ 'GET /api/v1/lancamentos/padroes': () => respostaJson(500, {}) });
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicar' }));
+    const folha = await screen.findByRole('dialog', { name: 'Duplicar lançamento' });
+    expect((await within(folha).findByRole('alert')).textContent).toContain('Algo deu errado');
+    expect(within(folha).getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    await ocioso();
+  });
 });

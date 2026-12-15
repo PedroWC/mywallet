@@ -58,13 +58,15 @@ export function ItemLancamento({
     >
       <div className="flex items-center">
         {selecao && (
-          <input
-            type="checkbox"
-            aria-label={T.selecionarItem(l.estabelecimento, ddmm(l.data))}
-            checked={selecao.marcado}
-            onChange={selecao.aoAlternar}
-            className="mr-2 h-6 w-6 min-w-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
-          />
+          <label className="flex min-h-11 min-w-11 items-center justify-center">
+            <input
+              type="checkbox"
+              aria-label={T.selecionarItem(l.estabelecimento, ddmm(l.data))}
+              checked={selecao.marcado}
+              onChange={selecao.aoAlternar}
+              className="h-6 w-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            />
+          </label>
         )}
         <Link to={`/lancamentos/${l.id}`} className="flex min-h-11 flex-1 items-center gap-3 py-2">
           <span className="w-11 text-sm text-slate-600 dark:text-slate-300">{ddmm(l.data)}</span>

@@ -53,8 +53,9 @@ export function BarraEdicaoEmLote({
       aria-label={T.edicaoEmLote}
       className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 mx-auto flex max-w-3xl flex-col gap-2 border-t border-slate-300 bg-white p-3 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
     >
-      <p role="status" className="font-medium">
-        {T.selecionados(ids.length)}
+      {/* Região viva presente desde o início; só recebe texto depois da primeira seleção. */}
+      <p role="status" className="min-h-6 font-medium">
+        {ids.length > 0 ? T.selecionados(ids.length) : ''}
       </p>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       <div className="grid grid-cols-2 gap-2">

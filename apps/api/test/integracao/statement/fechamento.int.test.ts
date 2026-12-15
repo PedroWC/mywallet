@@ -423,6 +423,17 @@ describe('alterar lançamento vinculado desfaz o vínculo do item (RN-LAN-08, Re
     expect((await m.lancamento(comper)).conferido).toBe(true);
   });
 
+  test('RF-LAN-11: lote de categoria e responsável em lançamento conferido mantém o item vinculado', async () => {
+    const m = await montar();
+    const { comper, c } = await faturaConferida(m);
+    const r = await m.u.pedir('PUT', '/lancamentos/lote', { ids: [comper], categoriaId: m.u.mercado });
+    expect(r.status).toBe(200);
+    const f = await m.fatura(c.fatura.id);
+    expect(item(f, 'COMPER').status).toBe('CONFERIDO');
+    expect(item(f, 'COMPER').lancamento?.id).toBe(comper);
+    expect((await m.lancamento(comper)).conferido).toBe(true);
+  });
+
   test('parcelamento: mudar o valor ou cancelar com parcela futura vinculada (fatura aberta) → item SO_NA_FATURA', async () => {
     const m = await montar();
     const parc = await corpo<ParcelamentoDetalheDto>(

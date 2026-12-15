@@ -1,6 +1,8 @@
 import { type KeyboardEvent, useId, useRef } from 'react';
 import type { OrigemFolha } from '../../app/provedores';
+import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
+import { BOTAO_PRIMARIO } from '../../components/classes';
 import { textos } from '../../lib/textos';
 import { FormCriarDoItem } from '../faturas/FormCriarDoItem';
 import { usePadroes } from './api';
@@ -84,6 +86,13 @@ export function FolhaLancamento({
               doItem.aoConcluir?.();
             }}
           />
+        ) : duplicando && padroes.isError ? (
+          <div className="flex flex-col items-start gap-3">
+            <Aviso tom="erro">{textos.estado.erro}</Aviso>
+            <button type="button" className={BOTAO_PRIMARIO} onClick={() => void padroes.refetch()}>
+              {textos.estado.tentarDeNovo}
+            </button>
+          </div>
         ) : duplicando && !padroes.data ? (
           <p aria-busy="true">{textos.estado.carregando}</p>
         ) : (

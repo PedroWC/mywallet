@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { AReceberDto, ExtratoResponsavelDto } from '@extrato/shared';
+import type { AReceberDto, ExtratoResponsavelDto, ResumoMesDto } from '@extrato/shared';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
 import { montarLedger } from '../../support/ledger-http';
 import { consultar } from '../../support/oracle';
@@ -138,5 +138,36 @@ describe('Edição em lote (RF-LAN-11)', () => {
     const [x] = await tres(l);
     const res = await l.pedir('PUT', '/lancamentos/lote', { ids: [x], categoriaId: l.mercado });
     expect(res.status).toBe(200);
+  });
+
+  test('terceiro para o titular: o saldo a receber do terceiro cai a zero', async () => {
+    const l = await montarLedger();
+    const mae = (await corpo<{ id: number }>(await l.pedir('POST', '/responsaveis', { nome: 'Mãe' }))).id;
+    const ids = await Promise.all(
+      [1000, 2000].map((valor) =>
+        inserirLancamentoDireto(l.pool, l.u.id, { meioId: l.contaPropria, responsavelId: mae, valor }),
+      ),
+    );
+    expect((await corpo<ExtratoResponsavelDto>(await l.pedir('GET', `/a-receber/${mae}`))).saldo).toBe(3000);
+    expect((await l.pedir('PUT', '/lancamentos/lote', { ids, responsavelId: l.titular })).status).toBe(200);
+    expect((await corpo<ExtratoResponsavelDto>(await l.pedir('GET', `/a-receber/${mae}`))).saldo).toBe(0);
+  });
+
+  test('50/30/20 ligado: trocar a categoria move o consumo entre grupos no resumo do mês', async () => {
+    const l = await montarLedger();
+    const prefs = await corpo<Record<string, unknown>>(await l.pedir('GET', '/preferencias'));
+    expect((await l.pedir('PUT', '/preferencias', { ...prefs, modoOrcamento: true })).status).toBe(200);
+    const ids = await tres(l, { categoriaId: l.mercado });
+    const consumo = async (g: string) => {
+      const r = await corpo<ResumoMesDto>(await l.pedir('GET', '/mes/resumo?competencia=2026-12'));
+      return r.orcamento?.grupos.find((x) => x.grupo === g)?.consumo;
+    };
+    expect(await consumo('NECESSIDADES')).toBe(6000);
+    expect(await consumo('DESEJOS')).toBe(0);
+    expect((await l.pedir('PUT', '/lancamentos/lote', { ids, categoriaId: l.restaurantes })).status).toBe(
+      200,
+    );
+    expect(await consumo('NECESSIDADES')).toBe(0);
+    expect(await consumo('DESEJOS')).toBe(6000);
   });
 });

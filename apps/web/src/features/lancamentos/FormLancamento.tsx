@@ -110,9 +110,12 @@ export function FormLancamento({
   onParcelado,
   travado = false,
 }: FormLancamentoProps) {
-  const meios = useMeios(false).data?.itens ?? [];
-  const responsaveis = useResponsaveis(false).data?.itens ?? [];
-  const categorias = useCategorias(false).data?.itens ?? [];
+  const meiosAtivos = useMeios(false).data;
+  const responsaveisAtivos = useResponsaveis(false).data;
+  const categoriasAtivas = useCategorias(false).data;
+  const meios = meiosAtivos?.itens ?? [];
+  const responsaveis = responsaveisAtivos?.itens ?? [];
+  const categorias = categoriasAtivas?.itens ?? [];
   const padroes = usePadroes();
   const criar = useCriarLancamento();
   const atualizar = useAtualizarLancamento();
@@ -173,6 +176,22 @@ export function FormLancamento({
   useEffect(() => {
     refValor.current?.focus();
   }, []);
+
+  // Duplicar (RF-LAN-10): cadastro inativo não vem pré-selecionado; o usuário escolhe outro.
+  useEffect(() => {
+    if (modo !== 'novo' || !inicial) return;
+    const limpar = (
+      campo: 'meioPagamentoId' | 'responsavelId' | 'categoriaId',
+      ativos?: { id: number }[],
+    ) => {
+      if (ativos && getValues(campo) !== '' && !ativos.some((i) => String(i.id) === getValues(campo))) {
+        setValue(campo, '');
+      }
+    };
+    limpar('meioPagamentoId', meiosAtivos?.itens);
+    limpar('responsavelId', responsaveisAtivos?.itens);
+    limpar('categoriaId', categoriasAtivas?.itens);
+  }, [modo, inicial, meiosAtivos, responsaveisAtivos, categoriasAtivas, getValues, setValue]);
 
   // Padrões (HU-09): meio, titular e hoje — só preenchem o que estiver vazio.
   useEffect(() => {
@@ -565,7 +584,7 @@ export function FormLancamento({
                 {m.nome}
               </option>
             ))}
-            {inicial && !meios.some((m) => m.id === inicial.meioPagamento.id) && (
+            {modo === 'edicao' && inicial && !meios.some((m) => m.id === inicial.meioPagamento.id) && (
               <option value={inicial.meioPagamento.id}>{inicial.meioPagamento.nome}</option>
             )}
           </CampoSelect>
@@ -590,7 +609,7 @@ export function FormLancamento({
                 {r.nome}
               </option>
             ))}
-            {inicial && !responsaveis.some((r) => r.id === inicial.responsavel.id) && (
+            {modo === 'edicao' && inicial && !responsaveis.some((r) => r.id === inicial.responsavel.id) && (
               <option value={inicial.responsavel.id}>{inicial.responsavel.nome}</option>
             )}
           </CampoSelect>
@@ -620,9 +639,11 @@ export function FormLancamento({
                 {c.nome}
               </option>
             ))}
-            {inicial?.categoria && !categorias.some((c) => c.id === inicial.categoria?.id) && (
-              <option value={inicial.categoria.id}>{inicial.categoria.nome}</option>
-            )}
+            {modo === 'edicao' &&
+              inicial?.categoria &&
+              !categorias.some((c) => c.id === inicial.categoria?.id) && (
+                <option value={inicial.categoria.id}>{inicial.categoria.nome}</option>
+              )}
           </CampoSelect>
         )}
       />
