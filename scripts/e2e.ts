@@ -15,9 +15,15 @@
  */
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { removerContaPorId } from '../apps/api/src/composicao';
 import { executarCriarAdmin } from '../apps/api/src/modules/identity/cli/criar-admin';
 import { relogioDoSistema } from '../apps/api/src/shared-kernel';
-import { IMAGEM_ORACLE, obterOracleDeTeste, pararOracleDeTeste } from '../apps/api/test/support/oracle';
+import {
+  consultar,
+  IMAGEM_ORACLE,
+  obterOracleDeTeste,
+  pararOracleDeTeste,
+} from '../apps/api/test/support/oracle';
 import { validarBancoDeE2e } from './banco-e2e';
 
 const RAIZ = join(import.meta.dir, '..');
@@ -62,23 +68,17 @@ async function esperarPronto(nome: string, url: string, processo: Processo, praz
 
 type PoolDeTeste = Awaited<ReturnType<typeof obterOracleDeTeste>>['pool'];
 
-/** Remove o usuário e2e (e o que não cai em cascata) de um banco que não é descartável. */
+/**
+ * Remove o usuário e2e de um banco que não é descartável, pelo mesmo caminho da exclusão de conta
+ * (`removerContaPorId`: todos os módulos, sessões, links, convites e o usuário, numa transação).
+ */
 async function removerUsuarioE2e(pool: PoolDeTeste, email: string): Promise<void> {
-  const cx = await pool.getConnection();
-  try {
-    const r = await cx.execute<{ ID: number }>('SELECT id FROM usuario WHERE email = :email', { email });
-    const id = r.rows?.[0]?.ID;
-    if (id === undefined) return;
-    // acerto e fatura (com fatura_item em cascata) referenciam lançamentos e meios do usuário.
-    await cx.execute('DELETE FROM acerto WHERE usuario_id = :id', { id });
-    await cx.execute('DELETE FROM fatura WHERE usuario_id = :id', { id });
-    await cx.execute('DELETE FROM lancamento WHERE usuario_id = :id', { id });
-    await cx.execute('DELETE FROM convite WHERE criado_por = :id', { id });
-    await cx.execute('DELETE FROM usuario WHERE id = :id', { id });
-    await cx.commit();
-  } finally {
-    await cx.close();
-  }
+  const linhas = await consultar<{ ID: number }>(pool, 'SELECT id FROM usuario WHERE email = :email', {
+    email,
+  });
+  const id = linhas[0]?.ID;
+  if (id === undefined) return;
+  await removerContaPorId(pool, id);
 }
 
 async function encerrar(processo: Processo | undefined): Promise<void> {

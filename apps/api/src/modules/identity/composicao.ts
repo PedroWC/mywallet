@@ -1,7 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
-import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
+import type { DadosDoUsuarioDoModulo, RemovedorDeDados } from '../../application/dados-do-usuario';
 import type { MailSender } from '../../application/mail';
 import type { OnboardingFinanceiro } from '../../application/onboarding';
 import type { Ambiente } from '../../config/ambiente';
@@ -12,7 +12,7 @@ import { AuditorOracle } from '../../infra/oracle/auditor-oracle';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
-import type { Relogio } from '../../shared-kernel';
+import { ok, type Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
 import { AlterarPapel } from './application/alterar-papel';
 import { BloquearUsuario } from './application/bloquear-usuario';
@@ -23,6 +23,7 @@ import { CriarConvite } from './application/criar-convite';
 import type { DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { Entrar } from './application/entrar';
+import { ExcluirMinhaConta } from './application/excluir-minha-conta';
 import { ExportarMeusDados } from './application/exportar-meus-dados';
 import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
 import { ListarAuditoria } from './application/listar-auditoria';
@@ -30,6 +31,7 @@ import { ListarConvites } from './application/listar-convites';
 import { ListarUsuarios } from './application/listar-usuarios';
 import { RedefinirSenha } from './application/redefinir-senha';
 import { ReemitirConvite } from './application/reemitir-convite';
+import { removerConta } from './application/remocao-de-conta';
 import { RenovarSessao } from './application/renovar-sessao';
 import { RevogarConvite } from './application/revogar-convite';
 import { Sair } from './application/sair';
@@ -163,6 +165,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         trocarSenha: new TrocarSenha(uow, auditor, deps),
         consultarEu: new ConsultarEu(uow, auditor, deps),
         exportarMeusDados: new ExportarMeusDados(uow, auditor, deps),
+        excluirMinhaConta: new ExcluirMinhaConta(uow, auditor, deps),
         limiteExportacao,
         mail: d.mail,
         limiteLogin,
@@ -190,4 +193,24 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
       });
     },
   };
+}
+
+/**
+ * Remove a conta pelo id, numa transação, pelo mesmo caminho da exclusão pela API (`removerConta`),
+ * sem confirmação de senha nem checagem de último admin: uso operacional (limpeza do e2e).
+ * Devolve `false` se o usuário não existe.
+ */
+export async function removerContaPorId(
+  pool: Pool,
+  usuarioId: number,
+  dadosDoUsuario: readonly RemovedorDeDados<Conexao>[],
+): Promise<boolean> {
+  const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
+    const repos = criarRepositoriosOracle(cx);
+    const usuario = await repos.usuarios.buscarPorIdParaAtualizar(usuarioId);
+    if (!usuario) return ok(false);
+    await removerConta(cx, usuario, { repos, dadosDoUsuario });
+    return ok(true);
+  });
+  return r.ok && r.valor;
 }

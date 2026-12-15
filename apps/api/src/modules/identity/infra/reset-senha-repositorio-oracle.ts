@@ -39,4 +39,8 @@ export class ResetSenhaRepositorioOracle implements RepositorioResetSenha {
     );
     return (r.rowsAffected ?? 0) > 0;
   }
+
+  async excluirDoUsuario(usuarioId: number): Promise<void> {
+    await this.cx.execute('DELETE FROM reset_senha_token WHERE usuario_id = :usuarioId', { usuarioId });
+  }
 }

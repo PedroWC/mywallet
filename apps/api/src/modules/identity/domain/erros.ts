@@ -25,6 +25,11 @@ export const senhaAtualIncorreta = () =>
     erros: [{ campo: 'senhaAtual', mensagem: 'Senha atual incorreta.' }],
   });
 
+export const senhaIncorreta = () =>
+  new ErroDeNegocio('VALIDACAO', 'SENHA_INCORRETA', 'Senha incorreta.', {
+    erros: [{ campo: 'senha', mensagem: 'Senha incorreta.' }],
+  });
+
 export const linkInvalido = () =>
   new ErroDeNegocio('NAO_ENCONTRADO', 'LINK_INVALIDO', 'Este link é inválido, expirou ou já foi usado.');
 

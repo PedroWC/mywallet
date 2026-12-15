@@ -1,4 +1,5 @@
 import type { Logger } from 'pino';
+import type { DadosDoUsuarioDoModulo } from '../../src/application/dados-do-usuario';
 import type { MailSender } from '../../src/application/mail';
 import { criarModulos } from '../../src/composicao';
 import { carregarAmbiente } from '../../src/config/ambiente';
@@ -83,6 +84,8 @@ export async function criarAppDeTeste(
     relogio?: Relogio;
     mail?: MailSender;
     faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
+    /** Portas de dados dos módulos (ex.: um removedor que falha, para o rollback). */
+    dadosDoUsuario?: readonly DadosDoUsuarioDoModulo<Conexao>[];
     /** Logger próprio (ex.: capturando a saída para provar o que vai ao log). */
     logger?: Logger;
   } = {},
@@ -98,6 +101,7 @@ export async function criarAppDeTeste(
     mail: opcoes.mail ?? new MailFalso(),
     logger,
     ...(opcoes.faturaFechada ? { faturaFechada: opcoes.faturaFechada } : {}),
+    ...(opcoes.dadosDoUsuario ? { dadosDoUsuario: opcoes.dadosDoUsuario } : {}),
   });
   return criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: modulos.montarRotasV1 });
 }

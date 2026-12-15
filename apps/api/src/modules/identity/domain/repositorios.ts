@@ -23,6 +23,8 @@ export interface RepositorioUsuarios {
   atualizarPapel(id: number, papel: Papel, agora: Date): Promise<void>;
   /** Ordenado por nome. */
   listar(): Promise<Usuario[]>;
+  /** RF-CFG-03: remove a linha; as FKs restantes caem em cascata ou viram NULL. */
+  excluir(id: number): Promise<void>;
 }
 
 export interface RepositorioConvites {
@@ -45,6 +47,8 @@ export interface RepositorioConvites {
   reemitir(id: number, d: { tokenHash: string; expiraEm: Date }): Promise<Convite>;
   /** Só se `usado_em IS NULL AND revogado_em IS NULL`; devolve se marcou. */
   marcarUsado(id: number, usuarioId: number, agora: Date): Promise<boolean>;
+  /** RF-CFG-03: o convite aceito pelo usuário e os demais para o e-mail dele (`usuario_id = :id OR email = :email`). */
+  excluirDoUsuario(usuarioId: number, email: string): Promise<void>;
 }
 
 export interface RefreshToken {
@@ -71,6 +75,7 @@ export interface RepositorioRefreshTokens {
   consumir(id: number, agora: Date): Promise<boolean>;
   revogarFamilia(familiaId: string, agora: Date): Promise<number>;
   revogarTodasDoUsuario(usuarioId: number, agora: Date, exceto?: { familiaId: string }): Promise<number>;
+  excluirDoUsuario(usuarioId: number): Promise<void>;
 }
 
 export interface ResetSenha {
@@ -85,6 +90,7 @@ export interface RepositorioResetSenha {
   invalidarPendentes(usuarioId: number, agora: Date): Promise<void>;
   buscarPorHash(hash: string): Promise<ResetSenha | null>;
   consumir(id: number, agora: Date): Promise<boolean>;
+  excluirDoUsuario(usuarioId: number): Promise<void>;
 }
 
 export interface RegistroAuditoria {

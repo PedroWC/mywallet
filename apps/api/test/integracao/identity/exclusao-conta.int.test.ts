@@ -1,0 +1,365 @@
+import { describe, expect, test } from 'bun:test';
+import type { EventoAuditoriaDto, PaginaDto } from '@extrato/shared';
+import type { DadosDoUsuarioDoModulo } from '../../../src/application/dados-do-usuario';
+import { dadosDoUsuarioDosModulos } from '../../../src/composicao';
+import type { AppHono } from '../../../src/infra/http/app';
+import type { Conexao } from '../../../src/infra/oracle/conexao';
+import type { Pool } from '../../../src/infra/oracle/pool';
+import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { ConviteRepositorioOracle } from '../../../src/modules/identity/infra/convite-repositorio-oracle';
+import { ResetSenhaRepositorioOracle } from '../../../src/modules/identity/infra/reset-senha-repositorio-oracle';
+import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
+import { ok } from '../../../src/shared-kernel';
+import { pedirComo, type UsuarioComToken, usuariosComOnboarding } from '../../support/isolamento';
+import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { importarPlanilha, povoar } from '../../support/povoamento';
+import { linhasDoUsuario } from '../../support/residuos';
+import {
+  criarAppDeTeste,
+  criarUsuarioDeTeste,
+  emitirAccessToken,
+  errosDoApp,
+  SENHA_PADRAO_TESTE,
+  type UsuarioDeTeste,
+} from '../../support/usuarios';
+
+const DIA_MS = 86_400_000;
+let ipSeq = 0;
+/** IP novo por requisição pública: o limite de login por IP não interfere nos testes. */
+const ipNovo = () => `203.0.113.${(ipSeq++ % 250) + 1}`;
+
+/** `POST /auth/conta/excluir`; um 500 inesperado mostra os erros do app desde a requisição. */
+async function excluir(
+  app: AppHono,
+  token: string,
+  senha: string,
+  opcoes: { cookie?: string; esperar500?: boolean } = {},
+): Promise<Response> {
+  const antes = errosDoApp().length;
+  const res = await app.request('/api/v1/auth/conta/excluir', {
+    method: 'POST',
+    headers: {
+      'X-Real-IP': '198.51.100.81',
+      Authorization: `Bearer ${token}`,
+      'content-type': 'application/json',
+      ...(opcoes.cookie ? { Cookie: opcoes.cookie } : {}),
+    },
+    body: JSON.stringify({ senha }),
+  });
+  if (res.status === 500 && !opcoes.esperar500) {
+    throw new Error(`500 em POST /auth/conta/excluir: ${errosDoApp().slice(antes)}`);
+  }
+  return res;
+}
+
+/** Login real: devolve a resposta e o cookie de refresh (`nome=valor`). */
+async function entrar(app: AppHono, email: string, senha = SENHA_PADRAO_TESTE) {
+  const res = await app.request('/api/v1/auth/login', {
+    method: 'POST',
+    headers: { 'X-Real-IP': ipNovo(), 'content-type': 'application/json' },
+    body: JSON.stringify({ email, senha }),
+  });
+  const cookie = (res.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+  return { res, cookie };
+}
+
+async function naTransacao(pool: Pool, fn: (cx: Conexao) => Promise<void>): Promise<void> {
+  const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
+    await fn(cx);
+    return ok(undefined);
+  });
+  if (!r.ok) throw r.erro;
+}
+
+const hashFalso = () => (crypto.randomUUID() + crypto.randomUUID()).replaceAll('-', '').slice(0, 64);
+
+async function existeUsuario(pool: Pool, id: number): Promise<boolean> {
+  return (await consultar(pool, 'SELECT id FROM usuario WHERE id = :id', { id })).length > 0;
+}
+
+async function codigo(res: Response): Promise<Record<string, unknown>> {
+  return (await res.json()) as Record<string, unknown>;
+}
+
+async function montar(opcoes: Parameters<typeof criarAppDeTeste>[0] = {}) {
+  const { pool } = await obterOracleDeTeste();
+  const app = await criarAppDeTeste(opcoes);
+  return { app, pool, ...(await usuariosComOnboarding(app, pool)) };
+}
+
+type Extras = { conviteAceito: number; conviteCriado: number | null; cookie: string };
+
+/**
+ * Povoa todas as tabelas de A (como na exportação, Task 7) e ainda: chave de idempotência,
+ * sessão ativa, link de redefinição pendente, convite aceito por A e, se `admin`, convite criado
+ * por A para outro e-mail.
+ */
+async function povoarTudo(
+  app: AppHono,
+  pool: Pool,
+  a: UsuarioComToken,
+  criadorDoConvite: number,
+  admin: boolean,
+): Promise<Extras> {
+  await povoar(app, a);
+  await importarPlanilha(app, a);
+  const comChave = await pedirComo(
+    app,
+    a.token,
+    {
+      metodo: 'POST',
+      caminho: '/lancamentos',
+      corpo: {
+        valor: 100,
+        estabelecimento: 'Idempotente',
+        data: '2026-12-06',
+        competencia: '2026-12',
+        meioPagamentoId: a.meio,
+        responsavelId: a.titular,
+        categoriaId: a.categoria,
+      },
+    },
+    { 'Idempotency-Key': `exclusao-${crypto.randomUUID()}` },
+  );
+  expect(comChave.status).toBe(201);
+  const { res, cookie } = await entrar(app, a.usuario.email);
+  expect(res.status).toBe(200);
+
+  let conviteAceito = 0;
+  let conviteCriado: number | null = null;
+  await naTransacao(pool, async (cx) => {
+    await new ResetSenhaRepositorioOracle(cx).criar({
+      usuarioId: a.usuario.id,
+      tokenHash: hashFalso(),
+      expiraEm: new Date(Date.now() + DIA_MS),
+    });
+    const convites = new ConviteRepositorioOracle(cx);
+    const aceito = await convites.criar({
+      email: a.usuario.email,
+      papel: a.usuario.papel,
+      tokenHash: hashFalso(),
+      expiraEm: new Date(Date.now() + DIA_MS),
+      criadoPor: criadorDoConvite,
+    });
+    await convites.marcarUsado(aceito.id, a.usuario.id, new Date());
+    conviteAceito = aceito.id;
+    if (admin) {
+      const outro = await convites.criar({
+        email: `convidado-${crypto.randomUUID().slice(0, 8)}@teste.dev`,
+        papel: 'USER',
+        tokenHash: hashFalso(),
+        expiraEm: new Date(Date.now() + DIA_MS),
+        criadoPor: a.usuario.id,
+      });
+      conviteCriado = outro.id;
+    }
+  });
+  return { conviteAceito, conviteCriado, cookie };
+}
+
+/** Torna A administrador (com token novo, papel ADMIN). */
+async function promover(pool: Pool, a: UsuarioComToken): Promise<UsuarioComToken> {
+  await consultar(pool, "UPDATE usuario SET papel = 'ADMIN' WHERE id = :id", { id: a.usuario.id });
+  const usuario: UsuarioDeTeste = { ...a.usuario, papel: 'ADMIN' };
+  return { ...a, usuario, token: await emitirAccessToken(usuario) };
+}
+
+async function adminComOnboarding(pool: Pool): Promise<UsuarioDeTeste & { token: string }> {
+  const u = await criarUsuarioDeTeste(pool, { papel: 'ADMIN', nome: 'Admin Exclusão' });
+  await naTransacao(pool, async (cx) => void (await new OnboardingOracle().garantir(cx, u.id, u.nome)));
+  return { ...u, token: await emitirAccessToken(u) };
+}
+
+const naoZeradas = (linhas: Record<string, number>) => Object.entries(linhas).filter(([, n]) => n !== 0);
+
+describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
+  for (const papel of ['USER', 'ADMIN'] as const) {
+    test(`HU-27 #2 (${papel}): remove tudo de A, sem resíduo em nenhuma tabela, e B fica intocado`, async () => {
+      const m = await montar();
+      const a = papel === 'ADMIN' ? await promover(m.pool, m.a) : m.a;
+      const extras = await povoarTudo(m.app, m.pool, a, m.adminC.usuario.id, papel === 'ADMIN');
+      await povoar(m.app, m.b);
+      const deB = await linhasDoUsuario(m.pool, m.b.usuario.id);
+
+      const antes = await linhasDoUsuario(m.pool, a.usuario.id);
+      // Toda coluna que aponta para usuário precisa estar povoada: tabela nova sem povoamento falha aqui.
+      const vazias = Object.entries(antes)
+        .filter(([chave, n]) => n === 0 && !(papel === 'USER' && chave === 'CONVITE.CRIADO_POR'))
+        .map(([chave]) => chave);
+      expect(vazias, 'povoe estas colunas no teste').toEqual([]);
+
+      const res = await excluir(m.app, a.token, SENHA_PADRAO_TESTE, { cookie: extras.cookie });
+      expect(res.status).toBe(204);
+      const setCookie = res.headers.get('set-cookie') ?? '';
+      expect(setCookie).toContain('extrato_refresh=;');
+      expect(setCookie).toContain('Max-Age=0');
+      expect(setCookie).toContain('Path=/api/v1/auth');
+
+      expect(naoZeradas(await linhasDoUsuario(m.pool, a.usuario.id))).toEqual([]);
+      expect(await existeUsuario(m.pool, a.usuario.id)).toBe(false);
+      expect(
+        await consultar(m.pool, 'SELECT id FROM convite WHERE id = :id', { id: extras.conviteAceito }),
+      ).toEqual([]);
+      if (extras.conviteCriado !== null) {
+        const [convite] = await consultar<{ CRIADO_POR: number | null }>(
+          m.pool,
+          'SELECT criado_por FROM convite WHERE id = :id',
+          { id: extras.conviteCriado },
+        );
+        expect(convite).toEqual({ CRIADO_POR: null });
+      }
+      expect(await linhasDoUsuario(m.pool, m.b.usuario.id)).toEqual(deB);
+    });
+  }
+
+  test('Review Focus 3: depois de excluir, o access token antigo e o refresh antigo respondem 401', async () => {
+    const m = await montar();
+    const { res: login, cookie } = await entrar(m.app, m.a.usuario.email);
+    expect(login.status).toBe(200);
+    expect((await excluir(m.app, m.a.token, SENHA_PADRAO_TESTE, { cookie })).status).toBe(204);
+
+    const eu = await pedirComo(m.app, m.a.token, { metodo: 'GET', caminho: '/eu' });
+    expect(eu.status).toBe(401);
+    const refresh = await m.app.request('/api/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'X-Real-IP': ipNovo(), Cookie: cookie },
+    });
+    expect(refresh.status).toBe(401);
+  });
+
+  test('Review Focus 3 / RN-USR-10: senha errada → 400 SENHA_INCORRETA sem remover nada; a 6ª tentativa é 423', async () => {
+    const m = await montar();
+    await povoar(m.app, m.a);
+    const antes = await linhasDoUsuario(m.pool, m.a.usuario.id);
+
+    const primeira = await excluir(m.app, m.a.token, 'senha-errada-000');
+    expect(primeira.status).toBe(400);
+    const corpo = await codigo(primeira);
+    expect(corpo.code).toBe('SENHA_INCORRETA');
+    expect(corpo.erros).toEqual([{ campo: 'senha', mensagem: 'Senha incorreta.' }]);
+    expect(await linhasDoUsuario(m.pool, m.a.usuario.id)).toEqual(antes);
+    expect(await existeUsuario(m.pool, m.a.usuario.id)).toBe(true);
+
+    for (let i = 2; i <= 5; i++) {
+      const res = await excluir(m.app, m.a.token, 'senha-errada-000');
+      expect(res.status, `tentativa ${i}`).toBe(400);
+    }
+    const sexta = await excluir(m.app, m.a.token, SENHA_PADRAO_TESTE);
+    expect(sexta.status).toBe(423);
+    expect(typeof (await codigo(sexta)).segundosRestantes).toBe('number');
+    expect((await entrar(m.app, m.a.usuario.email)).res.status).toBe(423);
+    expect(await linhasDoUsuario(m.pool, m.a.usuario.id)).toEqual(antes);
+  });
+
+  test('Review Focus 2 / RN-USR-07: o único ADMIN ativo não exclui a própria conta (422 ULTIMO_ADMIN)', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const app = await criarAppDeTeste();
+    await consultar(pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
+    const admin = await adminComOnboarding(pool);
+    const antes = await linhasDoUsuario(pool, admin.id);
+
+    const res = await excluir(app, admin.token, SENHA_PADRAO_TESTE);
+    expect(res.status).toBe(422);
+    expect((await codigo(res)).code).toBe('ULTIMO_ADMIN');
+    expect(await existeUsuario(pool, admin.id)).toBe(true);
+    expect(await linhasDoUsuario(pool, admin.id)).toEqual(antes);
+  });
+
+  test('Review Focus 2: dois admins se excluindo em paralelo → um 204, outro 422 ULTIMO_ADMIN; resta um ADMIN', async () => {
+    const { pool } = await obterOracleDeTeste();
+    const app = await criarAppDeTeste();
+    await consultar(pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
+    const x = await adminComOnboarding(pool);
+    const y = await adminComOnboarding(pool);
+
+    const respostas = await Promise.all([
+      excluir(app, x.token, SENHA_PADRAO_TESTE),
+      excluir(app, y.token, SENHA_PADRAO_TESTE),
+    ]);
+    expect(respostas.map((r) => r.status).sort()).toEqual([204, 422]);
+    const recusada = respostas.find((r) => r.status === 422) as Response;
+    expect((await codigo(recusada)).code).toBe('ULTIMO_ADMIN');
+    const [ativos] = await consultar<{ N: number }>(
+      pool,
+      "SELECT COUNT(*) AS n FROM usuario WHERE papel = 'ADMIN' AND status = 'ATIVO'",
+    );
+    expect(ativos?.N).toBe(1);
+  });
+
+  test('RNF-20: um removedor que falha depois do ledger desfaz tudo (500) e não grava a auditoria', async () => {
+    const reais = dadosDoUsuarioDosModulos();
+    const falho: DadosDoUsuarioDoModulo<Conexao> = {
+      exportar: async () => ({}),
+      remover: async () => {
+        throw new Error('falha simulada na remoção');
+      },
+    };
+    // Ordem real: statement, settlement, ledger, importing, budget, registry → falha após o ledger.
+    const portas = [...reais.slice(0, 3), falho, ...reais.slice(3)];
+    const m = await montar({ dadosDoUsuario: portas });
+    await povoar(m.app, m.a);
+    await importarPlanilha(m.app, m.a);
+    const antes = await linhasDoUsuario(m.pool, m.a.usuario.id);
+
+    const res = await excluir(m.app, m.a.token, SENHA_PADRAO_TESTE, { esperar500: true });
+    expect(res.status).toBe(500);
+    expect(await linhasDoUsuario(m.pool, m.a.usuario.id)).toEqual(antes);
+    expect(await existeUsuario(m.pool, m.a.usuario.id)).toBe(true);
+    const auditoria = await consultar(
+      m.pool,
+      "SELECT id FROM auditoria WHERE acao = 'CONTA_EXCLUIDA' AND ator_id = :id",
+      { id: m.a.usuario.id },
+    );
+    expect(auditoria).toEqual([]);
+  });
+
+  test('auditoria: CONTA_EXCLUIDA aparece ao admin só com ids no banco, alvo null e sem e-mail', async () => {
+    const m = await montar();
+    expect((await excluir(m.app, m.a.token, SENHA_PADRAO_TESTE)).status).toBe(204);
+
+    const [linha] = await consultar<{ ID: number; ATOR_ID: number; ALVO_ID: number; DETALHE: string | null }>(
+      m.pool,
+      "SELECT id, ator_id, alvo_id, detalhe FROM auditoria WHERE acao = 'CONTA_EXCLUIDA' AND ator_id = :id",
+      { id: m.a.usuario.id },
+    );
+    expect(linha).toMatchObject({ ATOR_ID: m.a.usuario.id, ALVO_ID: m.a.usuario.id, DETALHE: null });
+
+    const res = await pedirComo(m.app, m.adminC.token, {
+      metodo: 'GET',
+      caminho: '/admin/auditoria?pagina=1&tamanho=100',
+    });
+    expect(res.status).toBe(200);
+    const { itens } = (await res.json()) as PaginaDto<EventoAuditoriaDto>;
+    const evento = itens.find((e) => e.id === String(linha?.ID));
+    expect(evento).toBeDefined();
+    expect(evento?.acao).toBe('CONTA_EXCLUIDA');
+    expect(evento?.alvo).toBeNull();
+    expect(evento?.detalhe).toBeNull();
+    expect(JSON.stringify(evento)).not.toContain(m.a.usuario.email);
+  });
+
+  test('sem token: 401; rota sem id na URL', async () => {
+    const m = await montar();
+    const res = await m.app.request('/api/v1/auth/conta/excluir', {
+      method: 'POST',
+      headers: { 'X-Real-IP': '198.51.100.82', 'content-type': 'application/json' },
+      body: JSON.stringify({ senha: SENHA_PADRAO_TESTE }),
+    });
+    expect(res.status).toBe(401);
+    const comId = await pedirComo(m.app, m.b.token, {
+      metodo: 'POST',
+      caminho: `/auth/conta/excluir/${m.a.usuario.id}`,
+      corpo: { senha: SENHA_PADRAO_TESTE },
+    });
+    expect(comId.status).toBe(404);
+    expect(await existeUsuario(m.pool, m.a.usuario.id)).toBe(true);
+  });
+
+  test('senha vazia: 400 ENTRADA_INVALIDA com "Informe a senha."', async () => {
+    const m = await montar();
+    const res = await excluir(m.app, m.a.token, '');
+    expect(res.status).toBe(400);
+    const corpo = await codigo(res);
+    expect(corpo.erros).toEqual([{ campo: 'senha', mensagem: 'Informe a senha.' }]);
+  });
+});

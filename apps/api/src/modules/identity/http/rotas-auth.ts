@@ -1,4 +1,5 @@
 import {
+  excluirContaSchema,
   loginEntradaSchema,
   type RespostaGenericaDto,
   redefinirSenhaSchema,
@@ -16,6 +17,7 @@ import { ganchoValidacao, responderProblema } from '../../../infra/http/problema
 import type { ConsultarEu } from '../application/consultar-eu';
 import type { ConsultarRedefinicao } from '../application/consultar-redefinicao';
 import type { Entrar } from '../application/entrar';
+import type { ExcluirMinhaConta } from '../application/excluir-minha-conta';
 import type { ExportarMeusDados } from '../application/exportar-meus-dados';
 import type { RedefinirSenha } from '../application/redefinir-senha';
 import type { RenovarSessao } from '../application/renovar-sessao';
@@ -46,6 +48,7 @@ export type DepsRotasAuth = {
   trocarSenha: Caso<TrocarSenha<unknown>>;
   consultarEu: Caso<ConsultarEu<unknown>>;
   exportarMeusDados: Caso<ExportarMeusDados<unknown>>;
+  excluirMinhaConta: Caso<ExcluirMinhaConta<unknown>>;
   mail: Pick<MailSender, 'disponivel'>;
   limiteLogin: MiddlewareHandler;
   /** Só `POST /auth/refresh` (logout fica fora de qualquer limite). */
@@ -172,4 +175,21 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
       return c.json(dados);
     });
   });
+
+  // HU-27 #2: só a conta do token, confirmada pela senha. Sob /auth para o cookie de refresh
+  // (Path=/api/v1/auth) chegar e ser limpo na resposta.
+  v1.post(
+    '/auth/conta/excluir',
+    d.autenticado,
+    zValidator('json', excluirContaSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.excluirMinhaConta.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+      return responderResultado(c, r, (desfecho) =>
+        responderDesfecho(c, desfecho, () => {
+          limparCookieRefresh(c);
+          return c.body(null, 204);
+        }),
+      );
+    },
+  );
 }

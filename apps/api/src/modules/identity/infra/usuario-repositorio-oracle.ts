@@ -151,4 +151,8 @@ export class UsuarioRepositorioOracle implements RepositorioUsuarios {
     const r = await this.cx.execute<Linha>(`SELECT ${COLUNAS} FROM usuario ORDER BY nome, id`);
     return (r.rows ?? []).map(paraUsuario);
   }
+
+  async excluir(id: number): Promise<void> {
+    await this.cx.execute('DELETE FROM usuario WHERE id = :id', { id });
+  }
 }

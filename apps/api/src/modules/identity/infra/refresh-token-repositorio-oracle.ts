@@ -85,4 +85,8 @@ export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
     );
     return r.rowsAffected ?? 0;
   }
+
+  async excluirDoUsuario(usuarioId: number): Promise<void> {
+    await this.cx.execute('DELETE FROM refresh_token WHERE usuario_id = :usuarioId', { usuarioId });
+  }
 }

@@ -1,0 +1,22 @@
+import type { RemovedorDeDados } from '../../../application/dados-do-usuario';
+import type { RepositoriosIdentity } from '../domain/repositorios';
+import type { Usuario } from '../domain/usuario';
+
+/**
+ * Remoção definitiva da conta (RF-CFG-03), dentro da transação do chamador: qualquer erro desfaz
+ * tudo (RNF-20). Primeiro os módulos financeiros, na ordem dada (filhos antes dos pais; as FKs
+ * entre tabelas financeiras não têm CASCADE), depois sessões, links de redefinição, convites do
+ * usuário (o aceito por ele e os destinados ao e-mail dele) e, por fim, o `usuario`. Os convites
+ * criados por ele ficam com `criado_por` NULL (FK ON DELETE SET NULL); a auditoria guarda só ids.
+ */
+export async function removerConta<Cx>(
+  cx: Cx,
+  alvo: Pick<Usuario, 'id' | 'email'>,
+  d: { repos: RepositoriosIdentity; dadosDoUsuario: readonly RemovedorDeDados<Cx>[] },
+): Promise<void> {
+  for (const modulo of d.dadosDoUsuario) await modulo.remover(cx, alvo.id);
+  await d.repos.refreshTokens.excluirDoUsuario(alvo.id);
+  await d.repos.resetSenha.excluirDoUsuario(alvo.id);
+  await d.repos.convites.excluirDoUsuario(alvo.id, alvo.email);
+  await d.repos.usuarios.excluir(alvo.id);
+}

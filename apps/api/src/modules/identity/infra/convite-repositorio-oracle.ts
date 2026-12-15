@@ -122,4 +122,11 @@ export class ConviteRepositorioOracle implements RepositorioConvites {
     );
     return (r.rowsAffected ?? 0) > 0;
   }
+
+  async excluirDoUsuario(usuarioId: number, email: string): Promise<void> {
+    await this.cx.execute('DELETE FROM convite WHERE usuario_id = :usuarioId OR email = :email', {
+      usuarioId,
+      email,
+    });
+  }
 }

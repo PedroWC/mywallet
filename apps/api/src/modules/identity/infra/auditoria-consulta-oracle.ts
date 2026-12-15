@@ -21,8 +21,9 @@ const FILTRO_ACOES = `acao IN (${NOMES_BIND.map((n) => `:${n}`).join(', ')})`;
 const bindsDasAcoes = (): Record<string, string> =>
   Object.fromEntries(ACOES_DE_CONTA.map((acao, i) => [NOMES_BIND[i] as string, acao]));
 
+/** Sem nome, o usuário não existe mais (conta excluída): a referência some da listagem. */
 function referencia(id: number | null, nome: string | null): { id: number; nome: string } | null {
-  return id === null ? null : { id, nome: nome ?? '' };
+  return id === null || nome === null ? null : { id, nome };
 }
 
 export class AuditoriaConsultaOracle implements ConsultaAuditoria {
