@@ -6,6 +6,7 @@ import type {
   TipoRecorrencia,
 } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
 
 export const CHAVE_RECORRENCIAS = ['recorrencias'] as const;
@@ -31,17 +32,13 @@ export function useRecorrencias() {
   });
 }
 
-/** Toda mutação muda fixos, lançamentos gerados e o resumo do mês. */
+/** Toda mutação muda fixos e os lançamentos gerados (e tudo o que deriva deles). */
 function useMutacao<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: CHAVE_RECORRENCIAS }),
-        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
-      ]),
+      Promise.all([qc.invalidateQueries({ queryKey: CHAVE_RECORRENCIAS }), invalidarFinanceiro(qc)]),
   });
 }
 

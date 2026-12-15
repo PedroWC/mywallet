@@ -6,6 +6,7 @@ import type {
   ListaFaturasDto,
 } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
 
 export const useFaturas = () => {
@@ -49,30 +50,15 @@ export function useImportarFatura() {
     },
     onSuccess: (conferencia) => {
       qc.setQueryData(['fatura', conferencia.fatura.id], conferencia);
-      return Promise.all([
-        qc.invalidateQueries({ queryKey: ['faturas'] }),
-        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
-      ]);
+      return invalidarFinanceiro(qc, { manterFatura: conferencia.fatura.id });
     },
   });
 }
-
-const useInvalidarDerivados = () => {
-  const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: ['faturas'] }),
-      qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-      qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
-    ]);
-};
 
 /** HU-20: cada ação devolve a conferência inteira; o cache é substituído sem novo GET. */
 export function useResolverItem(faturaId: number) {
   const api = useApi();
   const qc = useQueryClient();
-  const invalidar = useInvalidarDerivados();
   return useMutation({
     mutationFn: (v: { itemId: number; corpo: Record<string, unknown> }) =>
       api.requisitar<ConferenciaDto>(`/faturas/${faturaId}/itens/${v.itemId}`, {
@@ -81,10 +67,8 @@ export function useResolverItem(faturaId: number) {
       }),
     onSuccess: (conferencia) => {
       qc.setQueryData(['fatura', faturaId], conferencia);
-      return Promise.all([
-        qc.invalidateQueries({ queryKey: ['fatura', faturaId, 'candidatos'] }),
-        invalidar(),
-      ]);
+      // Os candidatos (['fatura', id, 'candidatos', …]) são invalidados; a conferência gravada, não.
+      return invalidarFinanceiro(qc, { manterFatura: faturaId });
     },
   });
 }
@@ -102,12 +86,11 @@ export function useCandidatos(faturaId: number, itemId: number, habilitado: bool
 export function useReprocessar(faturaId: number) {
   const api = useApi();
   const qc = useQueryClient();
-  const invalidar = useInvalidarDerivados();
   return useMutation({
     mutationFn: () => api.requisitar<ConferenciaDto>(`/faturas/${faturaId}/reprocessar`, { metodo: 'POST' }),
     onSuccess: (conferencia) => {
       qc.setQueryData(['fatura', faturaId], conferencia);
-      return invalidar();
+      return invalidarFinanceiro(qc, { manterFatura: faturaId });
     },
   });
 }
@@ -124,13 +107,7 @@ export function useMoverCompetencia() {
           ? { competencia: v.competencia, confirmarConferido: true }
           : { competencia: v.competencia },
       }),
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ['fatura'] }),
-        qc.invalidateQueries({ queryKey: ['faturas'] }),
-        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
-      ]),
+    onSuccess: () => invalidarFinanceiro(qc),
   });
 }
 
@@ -145,11 +122,7 @@ function useMutacaoDeFechamento(faturaId: number, acao: 'fechar' | 'reabrir') {
       }),
     onSuccess: (conferencia) => {
       qc.setQueryData(['fatura', faturaId], conferencia);
-      return Promise.all([
-        qc.invalidateQueries({ queryKey: ['faturas'] }),
-        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
-      ]);
+      return invalidarFinanceiro(qc, { manterFatura: faturaId });
     },
   });
 }
@@ -168,11 +141,7 @@ export function useExcluirFatura(faturaId: number) {
     mutationFn: () => api.requisitar<void>(`/faturas/${faturaId}`, { metodo: 'DELETE' }),
     onSuccess: () => {
       qc.removeQueries({ queryKey: ['fatura', faturaId] });
-      return Promise.all([
-        qc.invalidateQueries({ queryKey: ['faturas'] }),
-        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
-      ]);
+      return invalidarFinanceiro(qc);
     },
   });
 }

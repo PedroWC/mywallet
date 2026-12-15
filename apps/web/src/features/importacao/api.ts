@@ -1,5 +1,6 @@
 import type { MapeamentoPlanilha, PreviaPlanilhaDto, ResultadoImportacaoDto } from '@extrato/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
 
 export interface VarsPlanilha {
@@ -34,10 +35,6 @@ export function useImportarPlanilha() {
         metodo: 'POST',
         corpo: formulario(v),
       }),
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
-      ]),
+    onSuccess: () => invalidarFinanceiro(qc),
   });
 }

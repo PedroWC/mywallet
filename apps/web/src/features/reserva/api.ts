@@ -13,7 +13,7 @@ export const useReserva = () => {
   });
 };
 
-/** HU-24 #3: a meta nova vale desde o mês atual; invalida a reserva e o resumo do mês. */
+/** HU-24 #3: a meta nova vale desde o mês atual; invalida a reserva, o resumo do mês e o relatório anual. */
 export function useDefinirMeta() {
   const api = useApi();
   const qc = useQueryClient();
@@ -24,6 +24,7 @@ export function useDefinirMeta() {
       Promise.all([
         qc.invalidateQueries({ queryKey: CHAVE_RESERVA }),
         qc.invalidateQueries({ queryKey: CHAVE_RESUMO_MES }),
+        qc.invalidateQueries({ queryKey: ['relatorio-anual'] }),
       ]),
   });
 }

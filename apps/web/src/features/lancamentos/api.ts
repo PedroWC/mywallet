@@ -8,9 +8,8 @@ import type {
 } from '@extrato/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
-import { CHAVE_RESUMO_MES } from '../mes/api';
-import { CHAVE_PARCELAMENTOS } from '../parcelas/api';
 
 export const CHAVE_LANCAMENTOS = ['lancamentos'] as const;
 
@@ -79,17 +78,7 @@ export function useLancamento(id: number | null) {
  */
 function useInvalidar() {
   const qc = useQueryClient();
-  return () =>
-    Promise.all([
-      qc.invalidateQueries({ queryKey: CHAVE_LANCAMENTOS }),
-      qc.invalidateQueries({ queryKey: CHAVE_RESUMO_MES }),
-      qc.invalidateQueries({ queryKey: CHAVE_PARCELAMENTOS }),
-      qc.invalidateQueries({ queryKey: ['fatura'] }),
-      qc.invalidateQueries({ queryKey: ['faturas'] }),
-      qc.invalidateQueries({ queryKey: ['a-receber'] }),
-      qc.invalidateQueries({ queryKey: ['reserva'] }),
-      qc.invalidateQueries({ queryKey: ['relatorio-anual'] }),
-    ]);
+  return () => invalidarFinanceiro(qc);
 }
 
 export function useCriarLancamento() {

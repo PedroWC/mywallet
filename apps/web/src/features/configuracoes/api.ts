@@ -1,5 +1,6 @@
 import type { PreferenciasDto, PreferenciasEntrada, SessaoAtivaDto } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { invalidarCifrasDePreferencia } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
 import { CHAVE_LANCAMENTOS } from '../lancamentos/api';
 
@@ -23,6 +24,8 @@ export function useSalvarPreferencias() {
       qc.setQueryData(CHAVE_PREFERENCIAS, salvas);
       // O fuso define o "hoje" dos padrões do formulário e as datas da lista.
       void qc.invalidateQueries({ queryKey: CHAVE_LANCAMENTOS });
+      // `incluirTerceirosNoSaldo` (RN-ARE-04) muda as cifras de resumo, anual, a receber e reserva.
+      void invalidarCifrasDePreferencia(qc);
     },
   });
 }
