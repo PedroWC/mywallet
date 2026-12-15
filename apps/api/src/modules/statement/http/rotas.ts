@@ -30,6 +30,8 @@ type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>>
 
 export type DepsRotasStatement = {
   autenticado: MiddlewareHandler;
+  /** RNF-08: limite próprio da importação por usuário (além do geral de `autenticado`). */
+  limiteImportacao: MiddlewareHandler;
   importar: Caso<EntradaImportarFatura, ConferenciaVisao>;
   listar: Caso<undefined, FaturaResumo[]>;
   consultar: Caso<{ faturaId: number }, ConferenciaVisao>;
@@ -103,7 +105,7 @@ async function lerUpload(c: ContextoHttp): Promise<Result<EntradaImportarFatura>
 export function rotasStatement(v1: RotasV1, d: DepsRotasStatement): void {
   const { autenticado } = d;
 
-  v1.post('/faturas/importar', autenticado, limiteDoCorpo, async (c) => {
+  v1.post('/faturas/importar', autenticado, d.limiteImportacao, limiteDoCorpo, async (c) => {
     const upload = await lerUpload(c);
     if (!upload.ok) return responderProblema(c, upload.erro);
     const r = await d.importar.rodar(upload.valor, contextoDaRequisicao(c));

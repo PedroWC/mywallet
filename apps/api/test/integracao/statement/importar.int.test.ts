@@ -364,3 +364,24 @@ describe('importação do PDF da fatura (HU-18, UC-10, RN-FAT-01..03/18)', () =>
     expect(await m.conferido(comper)).toBe(false);
   });
 });
+
+describe('RNF-08: limite da importação de PDF', () => {
+  test('6 importações por minuto por usuário; a 7ª responde 429 MUITAS_REQUISICOES; outro usuário segue livre', async () => {
+    const m = await montar();
+    const lixo = () => new TextEncoder().encode('%PDF-1.4\nlixo');
+    for (let i = 0; i < 6; i++) await esperarProblema(await m.importar(lixo()), 422, 'PDF_INVALIDO');
+    const bloqueada = await m.importar(lixo());
+    await esperarProblema(bloqueada, 429, 'MUITAS_REQUISICOES');
+    expect(Number(bloqueada.headers.get('Retry-After'))).toBeGreaterThan(0);
+    // Outras rotas do mesmo usuário continuam (o limite é só da importação).
+    expect((await m.u.pedir('GET', '/faturas')).status).toBe(200);
+    const outro = await m.l.novoUsuario('Outro Importador');
+    const r = await outro.pedir(
+      'POST',
+      '/faturas/importar',
+      formularioDaFatura(lixo(), { meioPagamentoId: m.credito }),
+    );
+    // Não é 429: o cartão é de outro usuário (404), mas o limite dele está intacto.
+    await esperarProblema(r, 404, 'RECURSO_NAO_ENCONTRADO');
+  });
+});

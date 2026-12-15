@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import type { RotasV1 } from '../../infra/http/app';
+import { limitarTaxa } from '../../infra/http/limite-de-taxa';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
 import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
@@ -20,9 +21,12 @@ import { ReprocessarFatura } from './application/reprocessar-fatura';
 import { ResolverItem } from './application/resolver-item';
 import { type ExtratorTextoPdf, ParserGenerico, ParserRegistry } from './domain';
 import { rotasStatement } from './http/rotas';
+import { ExtratorComFila } from './infra/extrator-com-fila';
 import { ExtratorUnpdf } from './infra/extrator-unpdf';
 import { FaturaRepositorioOracle } from './infra/fatura-repositorio-oracle';
 import { FaturaFechadaOracle, VinculoFaturaOracle } from './infra/gateways-fatura-oracle';
+
+export const LIMITE_IMPORTACOES_POR_MINUTO = 6;
 
 export type ModuloStatement = { montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void };
 
@@ -50,7 +54,8 @@ export function criarGatewaysFatura(): {
 
 export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
   return {
-    extrator: d.extrator ?? new ExtratorUnpdf(),
+    // RNF-08: no máximo 2 extrações simultâneas no processo; a próxima espera até 10 s (senão 429).
+    extrator: d.extrator ?? new ExtratorComFila(new ExtratorUnpdf()),
     // Q-01: sem parsers específicos ainda; o genérico é o fallback de todos os emissores.
     parsers: new ParserRegistry([], new ParserGenerico()),
     faturas: (cx, usuarioId) => new FaturaRepositorioOracle(cx, usuarioId, () => d.relogio.agora()),
@@ -64,10 +69,20 @@ export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
 export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloStatement {
   const uow = new UnitOfWorkOracle(d.pool);
   const deps = criarDepsStatement(d);
+  // RNF-08: 6 importações por minuto por usuário (o PDF custa CPU), além dos 100/min gerais.
+  const limiteImportacao = limitarTaxa({
+    janelaMs: 60_000,
+    maximo: LIMITE_IMPORTACOES_POR_MINUTO,
+    chave: (c) => {
+      const id = c.get('contexto')?.usuarioId;
+      return id === undefined ? null : `importar-fatura:${id}`;
+    },
+  });
   return {
     montarRotas(v1, autenticado) {
       rotasStatement(v1, {
         autenticado,
+        limiteImportacao,
         importar: new ImportarFatura(uow, deps),
         listar: new ListarFaturas(uow, deps),
         consultar: new ConsultarConferencia(uow, deps),

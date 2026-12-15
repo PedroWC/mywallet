@@ -10,6 +10,33 @@ import {
 } from '../domain';
 
 type Documento = Awaited<ReturnType<typeof getDocumentProxy>>;
+/** Abre o documento (substituível em teste por um falso lento). */
+export type AbrirDocumento = (bytes: Uint8Array, senha?: string) => Promise<Documento>;
+
+export interface OpcoesExtrator {
+  /** RNF-08: tempo máximo de abertura + leitura (padrão 20 s). */
+  timeoutMs?: number;
+  /** RNF-08: teto de caracteres extraídos (padrão 2.000.000). */
+  maxCaracteres?: number;
+  abrir?: AbrirDocumento;
+}
+
+const TIMEOUT_PADRAO_MS = 20_000;
+const MAX_CARACTERES_PADRAO = 2_000_000;
+/** Tolerância vertical para itens de uma mesma linha visual (subpixel/arredondamento). */
+const TOLERANCIA_Y = 1;
+
+/**
+ * `verbosity: 0`: só erros do pdf.js no console (nada do conteúdo em avisos). `disableFontFace`: não
+ * converte fontes embutidas (só o texto interessa). `isEvalSupported` não existe nesta versão do pdf.js.
+ */
+const abrirComUnpdf: AbrirDocumento = (bytes, senha) =>
+  getDocumentProxy(bytes, {
+    verbosity: 0,
+    disableFontFace: true,
+    ...(senha === undefined ? {} : { password: senha }),
+  });
+
 interface ItemTexto {
   readonly str: string;
   readonly x: number;
@@ -32,19 +59,21 @@ function erroDeSenha(e: unknown): Result<never> | null {
   return null;
 }
 
-/** Itens agrupados por y arredondado (de cima para baixo) e, em cada linha, por x. */
-function linhasDaPagina(itens: ItemTexto[]): string[] {
-  const porY = new Map<number, ItemTexto[]>();
-  for (const it of itens) {
-    const y = Math.round(it.y);
-    const linha = porY.get(y);
-    if (linha) linha.push(it);
-    else porY.set(y, [it]);
+/**
+ * Itens agrupados em linhas (de cima para baixo) com tolerância de ±1 no y em relação ao primeiro
+ * item da linha e, em cada linha, ordenados por x.
+ */
+export function linhasDaPagina(itens: ItemTexto[]): string[] {
+  const ordenados = [...itens].sort((a, b) => b.y - a.y);
+  const linhas: { y: number; itens: ItemTexto[] }[] = [];
+  for (const it of ordenados) {
+    const atual = linhas.at(-1);
+    if (atual && Math.abs(atual.y - it.y) <= TOLERANCIA_Y) atual.itens.push(it);
+    else linhas.push({ y: it.y, itens: [it] });
   }
-  return [...porY.entries()]
-    .sort(([a], [b]) => b - a)
-    .map(([, l]) =>
-      l
+  return linhas
+    .map((l) =>
+      l.itens
         .sort((a, b) => a.x - b.x)
         .map((i) => i.str)
         .join(' ')
@@ -53,8 +82,10 @@ function linhasDaPagina(itens: ItemTexto[]): string[] {
     .filter((l) => l.length > 0);
 }
 
-async function lerTexto(doc: Documento): Promise<string> {
+/** `null` quando o texto passa de `maxCaracteres` (para de ler na hora). */
+async function lerTexto(doc: Documento, maxCaracteres: number): Promise<string | null> {
   const linhas: string[] = [];
+  let total = 0;
   for (let n = 1; n <= doc.numPages; n++) {
     const pagina = await doc.getPage(n);
     const conteudo = await pagina.getTextContent();
@@ -63,31 +94,72 @@ async function lerTexto(doc: Documento): Promise<string> {
       if (!('str' in it) || it.str.length === 0) continue;
       itens.push({ str: it.str, x: Number(it.transform[4]), y: Number(it.transform[5]) });
     }
-    linhas.push(...linhasDaPagina(itens));
+    for (const l of linhasDaPagina(itens)) {
+      total += l.length + 1;
+      if (total > maxCaracteres) return null;
+      linhas.push(l);
+    }
   }
   return linhas.join('\n');
 }
 
-/** Lê o PDF só em memória com `unpdf` (pdf.js); bytes e texto nunca vão para log (D-06, RNF-09). */
+const EXPIROU = Symbol('expirou');
+
+/**
+ * Lê o PDF só em memória com `unpdf` (pdf.js); bytes e texto nunca vão para log (D-06, RNF-09).
+ * RNF-08: abertura + leitura limitadas a `timeoutMs` (ao estourar, o documento é destruído e a
+ * resposta é `PDF_INVALIDO`) e o texto a `maxCaracteres` (`PDF_MUITO_GRANDE`).
+ */
 export class ExtratorUnpdf implements ExtratorTextoPdf {
+  private readonly timeoutMs: number;
+  private readonly maxCaracteres: number;
+  private readonly abrir: AbrirDocumento;
+
+  constructor(o: OpcoesExtrator = {}) {
+    this.timeoutMs = o.timeoutMs ?? TIMEOUT_PADRAO_MS;
+    this.maxCaracteres = o.maxCaracteres ?? MAX_CARACTERES_PADRAO;
+    this.abrir = o.abrir ?? abrirComUnpdf;
+  }
+
   async extrair(bytes: Uint8Array, senha?: string): Promise<Result<string>> {
     if (bytes.byteLength > TAMANHO_MAXIMO_PDF) return falha(pdfGrandeDemais());
     if (!temAssinatura(bytes)) return falha(pdfInvalido());
     let doc: Documento | null = null;
+    let expirou = false;
+    const destruir = (d: Documento | null) => d?.loadingTask.destroy().catch(() => undefined);
+    const trabalho = (async (): Promise<Result<string>> => {
+      // A ÚNICA cópia do buffer: o pdf.js transfere/neutraliza o que recebe, e o chamador (hash,
+      // testes) continua com os bytes intactos. A rota não copia (lê o arquivo uma vez).
+      const aberto = await this.abrir(bytes.slice(), senha);
+      doc = aberto;
+      // Abriu depois do prazo: ninguém mais espera; libera já.
+      if (expirou) {
+        await destruir(aberto);
+        return falha(pdfInvalido());
+      }
+      if (aberto.numPages > PAGINAS_MAXIMAS_PDF) return falha(pdfGrandeDemais());
+      const texto = await lerTexto(aberto, this.maxCaracteres);
+      return texto === null ? falha(pdfGrandeDemais()) : ok(texto);
+    })();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const prazo = new Promise<typeof EXPIROU>((resolve) => {
+      timer = setTimeout(() => resolve(EXPIROU), this.timeoutMs);
+    });
     try {
-      // `slice()`: o pdf.js transfere/neutraliza o buffer recebido.
-      // `verbosity: 0`: só erros do pdf.js no console (nada do conteúdo em avisos).
-      doc = await getDocumentProxy(bytes.slice(), {
-        verbosity: 0,
-        ...(senha === undefined ? {} : { password: senha }),
-      });
-      if (doc.numPages > PAGINAS_MAXIMAS_PDF) return falha(pdfGrandeDemais());
-      return ok(await lerTexto(doc));
+      const r = await Promise.race([trabalho, prazo]);
+      if (r === EXPIROU) {
+        expirou = true;
+        // A leitura pendente rejeita ao destruir; o resultado já não importa.
+        trabalho.catch(() => undefined);
+        return falha(pdfInvalido());
+      }
+      return r;
     } catch (e) {
       return erroDeSenha(e) ?? falha(pdfInvalido());
     } finally {
+      clearTimeout(timer);
       // Em falha de abertura o próprio `getDocumentProxy` destrói a tarefa.
-      await doc?.loadingTask.destroy().catch(() => undefined);
+      await destruir(doc);
     }
   }
 }

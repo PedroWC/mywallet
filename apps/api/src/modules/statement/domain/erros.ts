@@ -74,3 +74,7 @@ export const lancamentoIncompativel = () =>
     'LANCAMENTO_INCOMPATIVEL',
     'Escolha um lançamento deste cartão, desta fatura e do mesmo tipo.',
   );
+
+/** RNF-08: extrações de PDF simultâneas no limite e a espera passou do prazo (429). */
+export const extracoesOcupadas = () =>
+  new ErroDeNegocio('LIMITE', 'MUITAS_REQUISICOES', 'Muitas requisições. Tente de novo em instantes.');
