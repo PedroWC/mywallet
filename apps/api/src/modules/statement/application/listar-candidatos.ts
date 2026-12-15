@@ -41,7 +41,7 @@ export class ListarCandidatos<Cx> extends CasoDeUsoFinanceiro<
     );
     const valorItem = Math.abs(item.valor);
     const candidatos = (await candidatosDaFatura(this.deps, cx, usuarioId, fatura))
-      .filter((c) => !ocupados.has(c.id) && tipoCompativel(item.categoria, c.tipo))
+      .filter((c) => !ocupados.has(c.id) && tipoCompativel(item.valor, c.tipo))
       .map((c) => ({
         ...c,
         diferencaDias: Math.abs(diasEntre(item.data, c.data)),

@@ -57,7 +57,8 @@ describe('casarItens (RN-FAT-04/05/14)', () => {
 
   test('RN-FAT-04: lançamento reservado por item com decisão não é candidato; o item decidido não muda', () => {
     const decidido = item(1, { decisaoUsuario: true, status: 'CONFERIDO', lancamentoId: 10 });
-    const r = casarItens([decidido, item(2)], [cand(10)], ctx);
+    // Item 2 em outro dia (mesmo dia seria DUPLICADO do decidido, RN-FAT-10).
+    const r = casarItens([decidido, item(2, { data: '2026-12-16' })], [cand(10)], ctx);
     expect(r.atualizacoes.map((a) => [a.id, a.status, a.lancamentoId])).toEqual([[2, 'SO_NA_FATURA', null]]);
     expect(r.marcar).toEqual([]);
     expect(r.desmarcar).toEqual([]);
@@ -75,5 +76,21 @@ describe('casarItens (RN-FAT-04/05/14)', () => {
     const r = casarItens([antes], [cand(10)], ctx);
     expect(r.marcar).toEqual([10]);
     expect(r.desmarcar).toEqual([]);
+  });
+
+  test('RN-FAT-10: A e B idênticos, A ignorado pelo usuário → ao reprocessar B continua DUPLICADO', () => {
+    const a = item(1, { decisaoUsuario: true, status: 'IGNORADO' });
+    const b = item(2, { status: 'DUPLICADO' });
+    const r = casarItens([a, b], [cand(10)], ctx);
+    expect(r.atualizacoes).toEqual([
+      { id: 2, status: 'DUPLICADO', lancamentoId: null, pontuacao: null, decisaoUsuario: false, nota: null },
+    ]);
+  });
+
+  test('RN-FAT-10: DESFAZER do duplicado (outros itens da fatura fora da lista) volta a DUPLICADO', () => {
+    const a = item(1, { status: 'CONFERIDO', lancamentoId: 10 });
+    const b = item(2);
+    const r = casarItens([b], [cand(11)], ctx, [a]);
+    expect(r.atualizacoes[0]?.status).toBe('DUPLICADO');
   });
 });

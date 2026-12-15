@@ -39,11 +39,16 @@ export function inferirData(dataTexto: string, competencia: Competencia): DataCi
   return ehDataCivil(iso) ? iso : null;
 }
 
-/** RN-FAT-13, sobre a descrição normalizada. */
+/**
+ * RN-FAT-13, sobre a descrição normalizada. PAGAMENTO só com valor ≤ 0 (ou "saldo anterior"): uma
+ * compra com "PGTO"/"PAGAMENTO" no nome segue para a conferência. Todo crédito que não é pagamento é
+ * ESTORNO (RN-LAN-01/02), mesmo com "anuidade", "IOF" ou "juros" no texto; o rótulo fica só na descrição.
+ */
 export function categorizar(descricao: string, valor: Centavos): CategoriaItem {
   const n = normalizarEstabelecimento(descricao);
-  if (/\b(pagamento|pgto)\b|saldo anterior/.test(n)) return 'PAGAMENTO';
+  if (/saldo anterior/.test(n) || (valor <= 0 && /\b(pagamento|pgto)\b/.test(n))) return 'PAGAMENTO';
+  if (valor < 0) return 'ESTORNO';
   if (/juros|multa|\biof\b|encargo/.test(n)) return 'ENCARGO';
   if (/anuidade/.test(n)) return 'ANUIDADE';
-  return valor < 0 ? 'ESTORNO' : 'COMPRA';
+  return 'COMPRA';
 }

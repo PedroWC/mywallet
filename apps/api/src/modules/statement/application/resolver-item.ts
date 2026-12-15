@@ -12,6 +12,7 @@ import {
   lancamentoJaVinculado,
   type PlanoResolucao,
   planejarResolucao,
+  tipoDoItem,
 } from '../domain';
 import type { DepsStatement } from './deps';
 import {
@@ -114,7 +115,7 @@ export class ResolverItem<Cx> extends CasoDeUsoFinanceiro<EntradaResolverItem, C
 
     if (p.criarLancamento && a.acao === 'CRIAR_LANCAMENTO') {
       const criado = await lancamentos.criarDoItem({
-        tipo: item.categoria === 'ESTORNO' ? 'ESTORNO' : 'DESPESA',
+        tipo: tipoDoItem(item.valor),
         data: item.data,
         valor: Math.abs(item.valor),
         estabelecimento: a.estabelecimento ?? item.descricaoOriginal,
@@ -171,7 +172,8 @@ export class ResolverItem<Cx> extends CasoDeUsoFinanceiro<EntradaResolverItem, C
       (c) => c.id !== semLancamentoId && !ocupados.has(c.id),
     );
     const aberto: FaturaItem = { ...item, ...p.item };
-    const r = casarItens([aberto], livres, await contextoCasamento(this.deps, cx, usuarioId));
+    const outros = itens.filter((i) => i.id !== item.id);
+    const r = casarItens([aberto], livres, await contextoCasamento(this.deps, cx, usuarioId), outros);
     const atualizacao = r.atualizacoes[0];
     if (!atualizacao) throw new Error('Item sem resultado no casamento');
     return { atualizacao, marcar: r.marcar };

@@ -59,6 +59,23 @@ describe('RegraExata (RN-FAT-05)', () => {
   test('item de compra não casa com lançamento ESTORNO', () => {
     expect(exata.tentar(i, [cand(10, '2026-12-09', 'Drogaria', 1250, { tipo: 'ESTORNO' })], CTX)).toBeNull();
   });
+  test('RN-FAT-13: crédito decide pelo sinal, não pela categoria (ESTORNO ANUIDADE, CRED IOF, ESTORNO DE JUROS)', () => {
+    for (const [desc, valor] of [
+      ['ESTORNO ANUIDADE', -3990],
+      ['CRED IOF', -123],
+      ['ESTORNO DE JUROS', -1200],
+    ] as const) {
+      // Itens gravados antes da correção podiam vir como ANUIDADE/ENCARGO com valor negativo.
+      for (const categoriaItem of ['ESTORNO', 'ANUIDADE', 'ENCARGO'] as const) {
+        const e = item(1, '2026-12-09', desc, valor, { categoriaItem });
+        const abs = Math.abs(valor);
+        expect(exata.tentar(e, [cand(10, '2026-12-09', desc, abs)], CTX)).toBeNull();
+        expect(
+          exata.tentar(e, [cand(11, '2026-12-09', desc, abs, { tipo: 'ESTORNO' })], CTX)?.lancamentoId,
+        ).toBe(11);
+      }
+    }
+  });
   test('ENCARGO casa com DESPESA', () => {
     const enc = item(1, '2026-12-09', 'IOF', 120, { categoriaItem: 'ENCARGO' });
     expect(exata.tentar(enc, [cand(10, '2026-12-09', 'IOF', 120)], CTX)?.status).toBe('CONFERIDO');

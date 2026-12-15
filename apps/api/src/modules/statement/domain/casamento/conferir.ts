@@ -43,8 +43,9 @@ function classificar(regra: RegraDeCasamento, par: Par, ctx: ContextoCasamento):
 
 const porId = <T extends { id: number }>(a: T, b: T) => a.id - b.id;
 
+/** RN-FAT-10: mesma data, descrição normalizada, valor e parcela n/N. */
 function chaveDuplicado(i: ItemFatura): string {
-  return `${i.data}|${i.descricaoNormalizada}|${i.valor}`;
+  return `${i.data}|${i.descricaoNormalizada}|${i.valor}|${i.parcelaNumero ?? ''}/${i.parcelaTotal ?? ''}`;
 }
 
 /**
@@ -54,17 +55,28 @@ function chaveDuplicado(i: ItemFatura): string {
  * Dentro de cada regra, os pares aceitos são ordenados pelo desempate de RN-FAT-09 (menor
  * diferença de dias, maior similaridade, maior pontuação, menor id do candidato, menor id do item)
  * e ligados de forma gulosa, um para um. Custo O(N·M·log(N·M)).
+ *
+ * `ocupantes`: itens da mesma fatura que ficam fora do casamento (decididos pelo usuário ou, no
+ * DESFAZER, os demais). RN-FAT-10: o duplicado é o de maior id; um ocupante de id menor com a mesma
+ * chave faz o item aberto continuar DUPLICADO (reprocessar e desfazer mantêm o duplicado).
  */
 export function conferir(
   itens: readonly ItemFatura[],
   candidatos: readonly LancamentoCandidato[],
   ctx: ContextoCasamento,
   regras: readonly RegraDeCasamento[] = REGRAS_PADRAO,
+  ocupantes: readonly ItemFatura[] = [],
 ): Map<number, ResultadoCasamento> {
   const ordenados = [...itens].sort(porId);
   const resultado = new Map<number, ResultadoCasamento>();
   const restantes: ItemFatura[] = [];
   const vistos = new Set<string>();
+  const menorOcupante = new Map<string, number>();
+  for (const o of ocupantes) {
+    if (o.categoriaItem === 'PAGAMENTO') continue;
+    const chave = chaveDuplicado(o);
+    menorOcupante.set(chave, Math.min(o.id, menorOcupante.get(chave) ?? Number.POSITIVE_INFINITY));
+  }
 
   for (const i of ordenados) {
     if (i.categoriaItem === 'PAGAMENTO') {
@@ -72,7 +84,7 @@ export function conferir(
       continue;
     }
     const chave = chaveDuplicado(i);
-    if (vistos.has(chave)) {
+    if (vistos.has(chave) || (menorOcupante.get(chave) ?? Number.POSITIVE_INFINITY) < i.id) {
       resultado.set(i.id, SEM_VINCULO('DUPLICADO'));
       continue;
     }
@@ -85,7 +97,7 @@ export function conferir(
   const livres = [...candidatos].sort(porId);
   for (const item of restantes) {
     for (const c of livres) {
-      if (tipoCompativel(item.categoriaItem, c.tipo)) pares.push({ item, aval: avaliar(item, c) });
+      if (tipoCompativel(item.valor, c.tipo)) pares.push({ item, aval: avaliar(item, c) });
     }
   }
 

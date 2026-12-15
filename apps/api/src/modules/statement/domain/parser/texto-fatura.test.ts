@@ -48,4 +48,15 @@ describe('categorizar (RN-FAT-13)', () => {
     expect(categorizar('ESTORNO LOJA', -2000)).toBe('ESTORNO');
     expect(categorizar('COMPER', 4590)).toBe('COMPRA');
   });
+  test('RN-FAT-13: crédito que não é pagamento vira ESTORNO, qualquer que seja o rótulo', () => {
+    expect(categorizar('ESTORNO ANUIDADE', -3990)).toBe('ESTORNO');
+    expect(categorizar('CRED IOF', -123)).toBe('ESTORNO');
+    expect(categorizar('ESTORNO DE JUROS', -1200)).toBe('ESTORNO');
+  });
+  test('RN-FAT-13: PAGAMENTO só com valor ≤ 0 (ou saldo anterior); compra com PGTO no nome é compra', () => {
+    expect(categorizar('PGTO CONTA LUZ', 15000)).toBe('COMPRA');
+    expect(categorizar('PAGAMENTO EFETUADO LOJA', 2500)).toBe('COMPRA');
+    expect(categorizar('PGTO DEBITO AUTOMATICO', -50000)).toBe('PAGAMENTO');
+    expect(categorizar('SALDO ANTERIOR', -100)).toBe('PAGAMENTO');
+  });
 });

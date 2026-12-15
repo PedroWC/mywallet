@@ -86,18 +86,22 @@ const paraItemFatura = (i: FaturaItem): ItemFatura => ({
 
 /**
  * Casa os itens SEM decisão do usuário com os candidatos livres (os reservados por itens com decisão
- * ficam fora, RN-FAT-04). Usado por importar, reprocessar e desfazer.
+ * ficam fora, RN-FAT-04). Usado por importar, reprocessar e desfazer. Os decididos e os `outros`
+ * (itens da fatura fora da lista, no DESFAZER) ocupam a chave de duplicado (RN-FAT-10): o item
+ * aberto que repete um deles de id menor continua DUPLICADO.
  */
 export function casarItens(
   itens: readonly FaturaItem[],
   candidatos: readonly CandidatoDaFatura[],
   ctx: ContextoCasamento,
+  outros: readonly FaturaItem[] = [],
 ): CasamentoDosItens {
   const decididos = itens.filter((i) => i.decisaoUsuario);
   const reservados = new Set(decididos.map((i) => i.lancamentoId).filter((id) => id !== null));
   const abertos = itens.filter((i) => !i.decisaoUsuario);
   const livres = candidatos.filter((c) => !reservados.has(c.id));
-  const resultado = conferir(abertos.map(paraItemFatura), livres, ctx);
+  const ocupantes = [...decididos, ...outros].map(paraItemFatura);
+  const resultado = conferir(abertos.map(paraItemFatura), livres, ctx, undefined, ocupantes);
 
   const atualizacoes: AtualizacaoItem[] = [];
   const marcar: number[] = [];

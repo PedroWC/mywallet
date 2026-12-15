@@ -452,4 +452,57 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     expect(item(lida, 'FOOD TO SAVE').status).toBe('SO_NA_FATURA');
     expect(item(lida, 'COMPER').status).toBe('CONFERIDO');
   });
+
+  test('RN-FAT-13, RN-LAN-01/02: créditos rotulados como anuidade/IOF/juros são ESTORNO e criam ESTORNO', async () => {
+    const m = await montar();
+    const c = await m.importar(
+      [
+        '15/12 COMPER 45,90',
+        '16/12 ESTORNO ANUIDADE -39,90',
+        '16/12 CRED IOF -1,23',
+        '17/12 ESTORNO DE JUROS -12,00',
+      ],
+      '-7,23',
+    );
+    for (const d of ['ESTORNO ANUIDADE', 'CRED IOF', 'ESTORNO DE JUROS']) {
+      expect(item(c, d)).toMatchObject({ categoria: 'ESTORNO', status: 'SO_NA_FATURA' });
+    }
+    // Uma DESPESA de mesmo valor não é candidata; um ESTORNO é.
+    const despesa = await m.lancar('Cred IOF', 123, '2026-12-16');
+    const estorno = await m.lancar('Cred IOF', 123, '2026-12-16', { tipo: 'ESTORNO' });
+    const cs = await corpo<CandidatoItemDto[]>(
+      await m.u.pedir('GET', `/faturas/${c.fatura.id}/itens/${item(c, 'CRED IOF').id}/candidatos`),
+    );
+    expect(cs.map((x) => x.id)).toContain(estorno);
+    expect(cs.map((x) => x.id)).not.toContain(despesa);
+    const d = await m.resolver(c, 'ESTORNO ANUIDADE', {
+      acao: 'CRIAR_LANCAMENTO',
+      responsavelId: m.u.titular,
+    });
+    const criado = item(d, 'ESTORNO ANUIDADE').lancamento;
+    expect(criado).toMatchObject({ tipo: 'ESTORNO', valor: 3990 });
+    expect((await m.lancamento(criado?.id as number)).tipo).toBe('ESTORNO');
+  });
+
+  test('RN-FAT-10: A e B idênticos, IGNORAR A, reprocessar → B continua DUPLICADO; LOJA 1/3 e 2/3 não', async () => {
+    const m = await montar();
+    const c = await m.importar(
+      ['15/12 IFOOD 45,90', '15/12 IFOOD 45,90', '16/12 LOJA 01/03 30,00', '16/12 LOJA 02/03 30,00'],
+      '151,80',
+    );
+    expect(item(c, 'IFOOD', 1).status).toBe('DUPLICADO');
+    expect(item(c, 'LOJA 01/03').status).toBe('SO_NA_FATURA');
+    expect(item(c, 'LOJA 02/03').status).toBe('SO_NA_FATURA');
+    const d = await m.resolver(c, 'IFOOD', { acao: 'IGNORAR', nota: null });
+    expect(item(d, 'IFOOD', 1).status).toBe('DUPLICADO');
+    const r = await m.u.pedir('POST', `/faturas/${c.fatura.id}/reprocessar`);
+    expect(r.status).toBe(200);
+    const e = await corpo<ConferenciaDto>(r);
+    expect(item(e, 'IFOOD', 0).status).toBe('IGNORADO');
+    expect(item(e, 'IFOOD', 1).status).toBe('DUPLICADO');
+    // DESFAZER no primeiro: o segundo continua duplicado e o primeiro volta ao casamento.
+    const f = await m.resolver(e, 'IFOOD', { acao: 'DESFAZER' });
+    expect(item(f, 'IFOOD', 0).status).toBe('SO_NA_FATURA');
+    expect(item(f, 'IFOOD', 1).status).toBe('DUPLICADO');
+  });
 });

@@ -38,6 +38,11 @@ export interface Casamento {
   readonly pontuacao: number;
 }
 
+/**
+ * Strategy de `docs/06` §6. Uma regra que implemente só `tentar` funciona: o `conferir` a chama com um
+ * candidato por vez (e só com candidatos de tipo compatível) e aceita o casamento se ela devolver esse
+ * candidato. Regras com `classificar` (`RegraClassificadora`) evitam reavaliar o par.
+ */
 export interface RegraDeCasamento {
   readonly nome: string;
   readonly prioridade: number;
@@ -51,9 +56,18 @@ export interface RegraDeCasamento {
 /** RN-FAT-06: limite superior de dias da regra provável. */
 const DIAS_MAXIMOS_PROVAVEL = 10;
 
-/** RN-FAT-13: estorno do PDF só casa com lançamento ESTORNO; o resto, com DESPESA. */
-export function tipoCompativel(categoria: CategoriaItem, tipo: LancamentoCandidato['tipo']): boolean {
-  return categoria === 'ESTORNO' ? tipo === 'ESTORNO' : tipo === 'DESPESA';
+/**
+ * RN-FAT-13, RN-LAN-01/02: o tipo do lançamento correspondente sai do SINAL do item, não da categoria
+ * (crédito → ESTORNO; débito → DESPESA). Vale também para itens gravados antes da categorização por
+ * sinal (ex.: ANUIDADE com valor negativo).
+ */
+export function tipoDoItem(valorItem: Centavos): LancamentoCandidato['tipo'] {
+  return valorItem < 0 ? 'ESTORNO' : 'DESPESA';
+}
+
+/** RN-FAT-13: crédito do PDF só casa com lançamento ESTORNO; débito, com DESPESA. */
+export function tipoCompativel(valorItem: Centavos, tipo: LancamentoCandidato['tipo']): boolean {
+  return tipoDoItem(valorItem) === tipo;
 }
 
 /** Compara o item (com sinal) com o lançamento (positivo) pelo valor absoluto. */
@@ -130,7 +144,7 @@ abstract class RegraBase implements RegraClassificadora {
   ): Casamento | null {
     let melhor: { a: Avaliacao; status: Casamento['status'] } | null = null;
     for (const c of candidatos) {
-      if (!tipoCompativel(item.categoriaItem, c.tipo)) continue;
+      if (!tipoCompativel(item.valor, c.tipo)) continue;
       const a = avaliar(item, c);
       const status = this.classificar(item, a, ctx);
       if (status && (!melhor || compararAvaliacoes(a, melhor.a) < 0)) melhor = { a, status };

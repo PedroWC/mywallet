@@ -72,7 +72,7 @@ export function planejarResolucao(item: FaturaItem, acao: AcaoResolucao): Result
         return falha(acaoInvalidaParaItem());
       }
       const l = acao.lancamento;
-      if (!tipoCompativel(item.categoria, l.tipo)) return falha(lancamentoIncompativel());
+      if (!tipoCompativel(item.valor, l.tipo)) return falha(lancamentoIncompativel());
       return mesmoValor(item.valor, l.valor)
         ? plano(decidido('CONFERIDO', l.id, null), { conferir: [l.id] })
         : plano(decidido('DIVERGENTE', l.id, null));
