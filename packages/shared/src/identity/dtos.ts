@@ -83,6 +83,8 @@ export interface ProblemaDto {
   erros?: { campo: string; mensagem: string }[];
   segundosRestantes?: number;
   duplicados?: LancamentoDto[];
+  /** Em `FATURA_JA_IMPORTADA`: a fatura que já contém este PDF. */
+  faturaId?: number;
 }
 
 export interface RespostaGenericaDto {

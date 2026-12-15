@@ -54,6 +54,12 @@ const PaginaImportarPlanilha = lazy(() =>
   })),
 );
 
+const PaginaImportarFatura = lazy(() =>
+  import('../features/faturas/PaginaImportarFatura').then((m) => ({
+    default: m.PaginaImportarFatura,
+  })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -110,6 +116,14 @@ export function Rotas() {
           }
         />
         <Route path="faturas" element={<PaginaFaturas />} />
+        <Route
+          path="faturas/importar"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaImportarFatura />
+            </Suspense>
+          }
+        />
         <Route path="mais" element={<PaginaMais />} />
         <Route
           path="mais/cadastros"
