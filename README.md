@@ -38,11 +38,27 @@ Para garantir titular, "Conta própria (Pix/débito)" e as 12 categorias sugerid
 bun run onboarding:garantir
 ```
 
+## Manutenção
+
+```sh
+bun run db:expurgar   # remove registros de idempotência com mais de 30 dias
+```
+
+O expurgo também roda sozinho uma vez por dia dentro do processo da API. O comando exige o `.env` completo.
+
 ## Importar a planilha antiga
 
 Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
 
 Limites: 5 MB, 5.000 linhas por aba e 20.000 linhas no total; arquivos com conteúdo descompactado grande demais também são recusados (`413 PLANILHA_MUITO_GRANDE`). A Fase 3 não adicionou comandos novos; a migração `005_fixos_parcelas_importacao.sql` roda sozinha em `bun run db:migrate` (e ao subir a API).
+
+## Estado do MVP
+
+Entregue (Fases 0 a 5): acesso e administração (convites, bloqueio, sessões ativas, exclusão de conta); cadastros; lançamentos (duplicar, edição em lote, exportar o mês em CSV); fixos e parcelas; mês com 50/30/20 opcional e comparação com o mês anterior; importação da planilha; faturas em PDF com conferência; a receber (copiar e enviar o resumo); reserva com meta e evolução (S-17); relatório anual com CSV (S-18); meus dados (exportação JSON e exclusão definitiva).
+
+Privacidade: o administrador não vê dados financeiros de outros usuários; o PDF da fatura é processado em memória e descartado; ao excluir a conta, os dados são removidos e a auditoria é anonimizada.
+
+Fora do MVP: TOTP (RF-AUT-07), fallback LLM (bloqueado por Q-07), parsers por emissor C6, PicPay e Mercado Pago (bloqueado por Q-01, há só o parser genérico), modo offline e importação OFX/CSV. Ações pendentes do usuário: ajustes no `.env.example`.
 
 ## Testes
 

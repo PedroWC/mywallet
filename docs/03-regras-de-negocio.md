@@ -13,6 +13,7 @@
 - **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail.
 - **RN-USR-10** Cinco falhas de senha seguidas bloqueiam o login por 15 minutos. Login correto zera o contador.
 - **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão.
+- **RN-USR-12** Excluir a conta (pelo próprio usuário, com senha, ou pelo administrador, com o e-mail) remove todos os dados financeiros, sessões, links e o convite aceito; convites criados pela conta ficam sem autor. A auditoria guarda só ids: o e-mail no detalhe dos eventos de convite é anulado, e o IP é anulado onde a conta excluída é a autora ou o alvo de evento sem autor (o IP do administrador é preservado) (decisão da Fase 5).
 
 ## Isolamento (RN-ISO)
 
@@ -48,7 +49,8 @@
 - **RN-RES-02** Despesa com `pago_com_reserva = 1` diminui o saldo da reserva.
 - **RN-RES-03** Despesa paga com a reserva entra nos totais por categoria e por responsável, e sai do saldo do mês, pois não consome a renda do mês.
 - **RN-RES-04** Aporte é saída de caixa do mês, mas não entra como despesa nos totais de consumo. No 50/30/20 o aporte conta em Poupança/Dívidas, conforme RN-ORC-04.
-- **RN-RES-05** Saldo da reserva = soma dos aportes − soma das despesas pagas com a reserva, até a data de consulta.
+- **RN-RES-05** Saldo da reserva = soma dos aportes − soma das despesas pagas com a reserva, até a data de consulta. O saldo é por data do lançamento; a evolução mensal é por competência (decisão da Fase 5).
+- **RN-RES-06** A meta da reserva vale a partir da competência em que é definida (valor ou percentual inteiro da receita do mês) até a próxima definição; "sem meta" também é uma definição. Realizado do mês = aportes da competência (decisão da Fase 5).
 
 ## Fixos e parcelas (RN-REC, RN-PAR)
 
