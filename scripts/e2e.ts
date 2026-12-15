@@ -91,7 +91,17 @@ async function encerrar(processo: Processo | undefined): Promise<void> {
   }
 }
 
-export async function main(): Promise<number> {
+export type OpcoesE2e = {
+  /** Configuração do Playwright, relativa à raiz do repositório. */
+  config?: string;
+  /** Nome do comando nas mensagens de erro. */
+  rotulo?: string;
+};
+
+export async function main({
+  config = 'apps/web/playwright.config.ts',
+  rotulo = 'test:e2e',
+}: OpcoesE2e = {}): Promise<number> {
   const processos: Processo[] = [];
   let playwright: Processo | undefined;
   let interrompido = false;
@@ -172,17 +182,14 @@ export async function main(): Promise<number> {
     await esperarPronto('Vite', URL_WEB, web, 60_000);
     if (interrompido) return 130;
 
-    playwright = Bun.spawn(
-      [join(RAIZ, 'node_modules/.bin/playwright'), 'test', '-c', 'apps/web/playwright.config.ts'],
-      {
-        cwd: RAIZ,
-        env: { ...process.env, E2E_BASE_URL: URL_WEB, E2E_EMAIL: email, E2E_SENHA: senha },
-        stdio: ['inherit', 'inherit', 'inherit'],
-      },
-    );
+    playwright = Bun.spawn([join(RAIZ, 'node_modules/.bin/playwright'), 'test', '-c', config], {
+      cwd: RAIZ,
+      env: { ...process.env, E2E_BASE_URL: URL_WEB, E2E_EMAIL: email, E2E_SENHA: senha },
+      stdio: ['inherit', 'inherit', 'inherit'],
+    });
     return await playwright.exited;
   } catch (e) {
-    console.error('test:e2e falhou:', e instanceof Error ? e.message : e);
+    console.error(`${rotulo} falhou:`, e instanceof Error ? e.message : e);
     return 1;
   } finally {
     await encerrar(playwright);

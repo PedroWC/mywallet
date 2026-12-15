@@ -1,127 +1,221 @@
 # Extrato
 
-PWA de orçamento pessoal em pt-BR: lançamentos, faturas de cartão, metas e relatórios, com dados isolados por usuário.
+**PWA de orçamento pessoal e familiar que substitui a planilha do mês: lança gastos em segundos, gera fixos e parcelas sozinho, confere a fatura do cartão pelo PDF e mostra quanto cada pessoa da casa deve.**
 
-Monorepo Bun com três pacotes: `apps/api` (Hono + Oracle), `apps/web` (React + Vite, PWA) e `packages/shared` (tipos e regras comuns).
+[![CI](https://github.com/PedroWC/mywallet/actions/workflows/ci.yml/badge.svg)](https://github.com/PedroWC/mywallet/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+![Bun 1.4](https://img.shields.io/badge/Bun-1.4-black?logo=bun)
+![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
+![Oracle Free](https://img.shields.io/badge/Oracle-Free%2023-f80000?logo=oracle&logoColor=white)
 
-## Pré-requisitos
+## Demonstração
 
-- Bun 1.4.2
-- Docker com Docker Compose v2 (Oracle, testes de integração e subida em servidor)
+As telas abaixo foram geradas automaticamente com dados fictícios (`bun run telas`), num celular de 390 × 844.
 
-## Desenvolvimento local
+|                                                         Resumo do mês                                                          |                                             Lançamento rápido                                             |                                                       Conferência da fatura                                                        |
+| :----------------------------------------------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------------------------: |
+| <img src="docs/imagens/mes.png" width="240" alt="Resumo do mês com receitas, despesas, saldo e comparação com o mês anterior"> | <img src="docs/imagens/lancamento-rapido.png" width="240" alt="Formulário de novo lançamento preenchido"> | <img src="docs/imagens/fatura-conferencia.png" width="240" alt="Conferência da fatura do cartão com itens casados e divergências"> |
+|                                                         **A receber**                                                          |                                                **Reserva**                                                |                                                        **Relatório anual**                                                         |
+|                   <img src="docs/imagens/a-receber.png" width="240" alt="Resumo do que um responsável deve">                   |   <img src="docs/imagens/reserva.png" width="240" alt="Saldo da reserva, meta e evolução de 12 meses">    |                           <img src="docs/imagens/anual.png" width="240" alt="Relatório anual mês a mês">                           |
+|                                                        **Lançamentos**                                                         |                                           **Fixos e parcelas**                                            |                                                        **Usuários (admin)**                                                        |
+|                     <img src="docs/imagens/lancamentos.png" width="240" alt="Lista de lançamentos do mês">                     |         <img src="docs/imagens/fixos-parcelas.png" width="240" alt="Fixos e compras parceladas">          |                      <img src="docs/imagens/admin-usuarios.png" width="240" alt="Administração de usuários">                       |
 
-```sh
+## O problema
+
+O controle da casa vivia numa planilha com uma aba por mês. Fixos e parcelas eram recopiados à mão ("parcela moto 15"). A mesma coluna misturava quem gastou com o cartão usado. A fatura era conferida linha a linha, marcando "pg". As fórmulas do rodapé quebravam com frequência. E editar célula no celular é ruim.
+
+O Extrato guarda os mesmos dados de forma estruturada, por usuário. As metas: registrar um gasto em até 10 segundos e conferir uma fatura em até 5 minutos.
+
+## Funcionalidades
+
+- **Lançamentos rápidos** de despesa, receita e aporte na reserva, com categoria, responsável e meio de pagamento. Também duplica um lançamento, edita vários de uma vez e exporta o mês em CSV.
+- **Fixos e parcelas** gerados sozinhos: a recorrência cria o lançamento do mês e a compra parcelada cria todas as parcelas de uma vez.
+- **Competência do cartão:** a compra feita depois do fechamento cai no mês seguinte, como na fatura.
+- **Resumo do mês:** receitas, despesas, saldo, por categoria e por responsável, e comparação com o mês anterior. O modo **50/30/20** é opcional; desligado, não aparece em lugar nenhum.
+- **Conferência da fatura em PDF:** o PDF é lido no servidor, cada item é casado com os lançamentos e as diferenças aparecem antes de fechar. O arquivo é descartado logo depois.
+- **A receber:** quanto cada responsável (Ana, Pai…) deve, com registro de acertos (recebido ou pago) e um resumo pronto para copiar ou enviar pelo celular.
+- **Reserva** com saldo, meta em valor ou em percentual da receita e evolução de 12 meses.
+- **Relatório anual** mês a mês, com CSV.
+- **Importação da planilha antiga** (`.xlsx`) com prévia e sem duplicar ao reimportar.
+- **Acesso por convite:** o administrador convida, bloqueia e exclui usuários, mas **não vê os dados financeiros** de ninguém. Cada usuário vê as próprias sessões abertas, exporta os dados em JSON e pode excluir a própria conta.
+
+## Stack e decisões
+
+| Tecnologia                           | Por quê                                                                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Bun**                              | Runtime, gerenciador de pacotes e test runner num binário só; sobe rápido e roda TypeScript sem build.                                                        |
+| **Hono** + zod                       | Rotas pequenas e tipadas; os mesmos schemas zod validam a entrada na API e os formulários no web (`packages/shared`).                                         |
+| **Oracle Free** via `oracledb` Thin  | Banco relacional robusto e gratuito, sem cliente nativo instalado. SQL explícito com bind variables, sem ORM (ADR-02): controle total de transações e travas. |
+| **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `NUMBER(14,2)` só no banco (ADR-03).                                                                                |
+| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~133 KB gzip.                                  |
+| **PWA** (`vite-plugin-pwa`)          | Instala no celular como app, sem loja; o modo offline ficou para depois (ADR-08).                                                                             |
+| **`jose` + argon2id**                | Access token curto em memória e refresh em cookie `HttpOnly` (ADR-09); senhas com `Bun.password`.                                                             |
+| **`unpdf`**                          | Extrai o texto da fatura localmente; nada é enviado a terceiros (ADR-05, ADR-06).                                                                             |
+| **Testcontainers + Playwright**      | Integração contra um Oracle de verdade e ponta a ponta num Chromium de celular, com verificação de acessibilidade (axe).                                      |
+| **Docker Compose**                   | Oracle, API, nginx e backup diário sobem com um comando.                                                                                                      |
+
+As decisões completas estão em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) (ADRs).
+
+## Arquitetura
+
+Monólito modular (ADR-01): um processo, um banco, sete módulos que só conversam por portas.
+
+```mermaid
+flowchart LR
+    subgraph Navegador["Celular / navegador"]
+        PWA["PWA React<br/>TanStack Query"]
+    end
+    subgraph Servidor["Docker Compose"]
+        NGINX["nginx<br/>estáticos + /api"]
+        subgraph API["API Bun + Hono"]
+            HTTP["http<br/>rotas, zod, RFC 7807"] --> APP["application<br/>casos de uso + Unit of Work"]
+            APP --> DOM["domain<br/>regras puras"]
+            INFRA["infra<br/>SQL Oracle, PDF, e-mail"] --> DOM
+            APP -.portas.-> INFRA
+        end
+        ORA[("Oracle Free")]
+        BKP["backup<br/>Data Pump diário"]
+    end
+    PWA -->|HTTPS| NGINX --> HTTP
+    INFRA --> ORA
+    BKP --> ORA
+```
+
+- **http → application → domain** e **infra → domain**: o domínio não conhece banco nem HTTP.
+- **Módulos:** `identity` (acesso, sessões, auditoria), `registry` (categorias, responsáveis, meios), `ledger` (lançamentos, fixos, parcelas), `budget` (mês, reserva, anual), `statement` (faturas), `settlement` (acertos), `importing` (planilha).
+- **Isolamento:** todo SQL filtra pelo `usuario_id` do token. Recurso de outro usuário responde 404, igual ao inexistente, e isso é testado em cada endpoint.
+- **Uma transação por caso de uso**; erros de negócio viram `Result` e saem como RFC 7807 com `code` estável.
+
+## Como rodar
+
+Pré-requisitos: **Docker** com ~3 GiB livres para o Oracle e, para o modo de desenvolvimento, **[Bun 1.4](https://bun.sh)**.
+
+```bash
+git clone https://github.com/PedroWC/mywallet.git && cd mywallet
+cp .env.example .env    # troque senhas e JWT_SECRET (veja abaixo)
+```
+
+No `.env`, preencha pelo menos:
+
+| Variável                               | Valor                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------- |
+| `ORACLE_PASSWORD`, `APP_USER_PASSWORD` | Senhas só com letras e números.                                                 |
+| `APP_USER`                             | Usuário do app no Oracle (ex.: `extrato`).                                      |
+| `JWT_SECRET`                           | 32 caracteres ou mais: `openssl rand -base64 48`.                               |
+| `DATABASE_URL`                         | Só no modo Bun: `oracle://extrato:<APP_USER_PASSWORD>@localhost:1521/FREEPDB1`. |
+
+E-mail (SMTP), backup externo e proxy são opcionais; todas as variáveis estão comentadas no [`.env.example`](.env.example).
+
+### Com Docker (tudo pronto)
+
+```bash
+docker compose up -d --build                # Oracle, API, nginx e backup
+curl -fsS http://localhost:8080/health      # {"status":"ok"}
+```
+
+Abra **http://localhost:8080**. A primeira subida do Oracle leva alguns minutos; as migrações rodam sozinhas quando a API sobe.
+
+### Com Bun (desenvolvimento)
+
+```bash
 bun install
-cp .env.example .env          # troque as senhas
-docker compose up -d oracle   # aguarde ficar "healthy"
-bun run db:migrate            # lê DATABASE_URL do ambiente (ex.: export $(grep -v '^#' .env | xargs))
-bun run dev                   # api em :3000, web em :5173 (proxy de /api)
+docker compose up -d oracle                 # só o banco; espere "healthy" em docker compose ps
+export $(grep -v '^#' .env | xargs)         # NODE_ENV=development no .env
+bun run db:migrate
+bun run dev                                 # API em :3000, web em :5173 com recarga
 ```
 
-O Oracle fica exposto apenas em `127.0.0.1:1521`, serviço `FREEPDB1`.
+Abra **http://localhost:5173**.
 
-## Primeiro administrador
+### Criar usuários
 
-Depois de `bun run db:migrate`, crie o primeiro ADMIN (a senha vem de `ADMIN_SENHA` ou da primeira linha do stdin e nunca é impressa):
+O primeiro acesso é de um **administrador**, criado pela linha de comando. A senha vem de `ADMIN_SENHA` (ou da primeira linha do stdin) e nunca é impressa.
 
-```sh
+```bash
+# Docker
+docker compose exec -e ADMIN_SENHA='uma-senha-longa-123' api \
+  bun apps/api/src/modules/identity/cli/criar-admin.ts --email voce@exemplo.com --nome "Seu Nome"
+
+# Bun
 ADMIN_SENHA='uma-senha-longa-123' bun run admin:criar -- --email voce@exemplo.com --nome "Seu Nome"
-# ou: printf '%s\n' 'uma-senha-longa-123' | bun run admin:criar -- --email voce@exemplo.com --nome "Seu Nome"
 ```
 
-Se já existe um administrador, o comando recusa; use `--forcar` para criar outro. Requer `DATABASE_URL` no ambiente.
+Se já existe um administrador, o comando recusa; use `--forcar` para criar outro.
 
-Para garantir titular, "Conta própria (Pix/débito)" e as 12 categorias sugeridas em usuários criados antes do onboarding (idempotente):
+Os demais usuários entram **por convite**: em **Mais › Admin › Convites**, informe o e-mail e envie. Com SMTP configurado o convite vai por e-mail; sem SMTP, a tela mostra o link para copiar e mandar ao convidado. O mesmo vale para redefinir senha (**Mais › Admin › Usuários**).
 
-```sh
-bun run onboarding:garantir
+### Outros comandos úteis
+
+| Comando                                           | Para quê                                                                                                                                                                                       |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run onboarding:garantir`                     | Cria titular, "Conta própria" e as 12 categorias sugeridas para usuários antigos (idempotente). Docker: `docker compose exec api bun apps/api/src/modules/registry/cli/garantir-onboarding.ts` |
+| `bun run db:expurgar`                             | Remove chaves de idempotência com mais de 30 dias (a API já faz isso uma vez por dia).                                                                                                         |
+| `docker compose run --rm backup /backup.sh agora` | Backup do banco com Data Pump agora (o automático roda às 03:00).                                                                                                                              |
+| `docker compose logs -f api`                      | Acompanha os logs da API (sem senhas, tokens ou valores).                                                                                                                                      |
+| `git pull && docker compose up -d --build`        | Atualiza; as migrações rodam sozinhas.                                                                                                                                                         |
+| `bun run telas`                                   | Regenera as imagens deste README com dados fictícios.                                                                                                                                          |
+| `docker compose down`                             | Para tudo (os dados ficam no volume `oracle-dados`).                                                                                                                                           |
+
+Implantação em servidor com TLS, restauração de backup e recuperação de migração estão em [`docs/operacao.md`](docs/operacao.md).
+
+## Como testar
+
+```bash
+bun run lint && bun run typecheck && bun run test
 ```
 
-## Manutenção
+| Suíte         | Comando            | O que cobre                                                                                                    |
+| ------------- | ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Unidade       | `bun run test`     | ~600 testes da API e do domínio + ~460 do web (Testing Library).                                               |
+| Integração    | `bun run test:int` | ~440 testes contra um Oracle Free real (Testcontainers), incluindo isolamento entre usuários em cada endpoint. |
+| Ponta a ponta | `bun run test:e2e` | Playwright num Chromium 390 × 844, com axe; sobe Oracle, API e web sozinho.                                    |
 
-```sh
-bun run db:expurgar   # remove registros de idempotência com mais de 30 dias
+Antes do primeiro e2e: `bunx playwright install chromium`. Não rode `test:int` e `test:e2e` ao mesmo tempo (são dois Oracles). A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9).
+
+## Estrutura de pastas
+
+```text
+mywallet/
+├── apps/
+│   ├── api/                    # API Bun + Hono
+│   │   ├── src/
+│   │   │   ├── modules/        # identity, registry, ledger, budget, statement, settlement, importing
+│   │   │   │   └── <modulo>/{domain,application,infra,http}/
+│   │   │   ├── shared-kernel/  # Result, Centavos, Competencia, relógio
+│   │   │   ├── infra/          # Oracle (pool, migrações, UoW), HTTP, e-mail
+│   │   │   └── main.ts
+│   │   └── test/               # integração (Testcontainers) e apoio
+│   └── web/                    # PWA React + Vite
+│       ├── src/{app,features,components,lib}/
+│       ├── e2e/                # specs Playwright
+│       └── telas/              # captura das imagens do README
+├── packages/shared/            # schemas zod e tipos de contrato API ↔ web
+├── db/migrations/              # 001_schema.sql, 002_… (versionadas, nunca editadas)
+├── docker/                     # Dockerfiles, nginx, backup, init do Oracle
+├── docs/                       # especificação: requisitos, regras, casos de uso, telas, arquitetura
+├── scripts/                    # e2e, captura de telas
+└── docker-compose.yml
 ```
 
-O expurgo também roda sozinho uma vez por dia dentro do processo da API. O comando exige o `.env` completo.
+## Roadmap e limitações conhecidas
 
-## Importar a planilha antiga
+O MVP (fases 0 a 5) está completo. Ficaram de fora, por decisão:
 
-Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
+- **Login em duas etapas (TOTP):** muda o fluxo de login e exige segredo cifrado e códigos de recuperação.
+- **Leitura de fatura por banco:** há um leitor genérico (`dd/mm descrição valor`); leitores específicos de C6, PicPay e Mercado Pago aguardam faturas de exemplo.
+- **Leitura de fatura com IA:** prevista como alternativa opcional, não habilitada.
+- **Modo offline** e **importação de extrato** OFX/CSV para Pix e débito.
+- **Open Finance**, investimentos e múltiplas moedas estão fora do escopo.
 
-Limites: 5 MB, 5.000 linhas por aba e 20.000 linhas no total; arquivos com conteúdo descompactado grande demais também são recusados (`413 PLANILHA_MUITO_GRANDE`). A Fase 3 não adicionou comandos novos; a migração `005_fixos_parcelas_importacao.sql` roda sozinha em `bun run db:migrate` (e ao subir a API).
+Limitações e riscos aceitos:
 
-## Estado do MVP
+- Feito para **uma instância** (família ou poucos usuários): limites de requisição ficam em memória.
+- O administrador exclui um usuário confirmando o e-mail dele, sem pedir a própria senha de novo; quem roubar uma sessão de admin tem ~15 minutos para fazer estrago.
+- Errar a senha de propósito na exclusão de conta conta para o bloqueio de login (15 min), mesmo com uma sessão roubada.
+- Se uma migração falhar no meio, a recuperação é manual (o DDL do Oracle faz commit implícito); veja [`docs/operacao.md`](docs/operacao.md).
 
-Entregue (Fases 0 a 5): acesso e administração (convites, bloqueio, sessões ativas, exclusão de conta); cadastros; lançamentos (duplicar, edição em lote, exportar o mês em CSV); fixos e parcelas; mês com 50/30/20 opcional e comparação com o mês anterior; importação da planilha; faturas em PDF com conferência; a receber (copiar e enviar o resumo); reserva com meta e evolução (S-17); relatório anual com CSV (S-18); meus dados (exportação JSON e exclusão definitiva).
+## Licença e contato
 
-Privacidade: o administrador não vê dados financeiros de outros usuários; o PDF da fatura é processado em memória e descartado; ao excluir a conta, os dados são removidos e a auditoria é anonimizada.
+Distribuído sob a licença [MIT](LICENSE).
 
-Fora do MVP: TOTP (RF-AUT-07), fallback LLM (bloqueado por Q-07), parsers por emissor C6, PicPay e Mercado Pago (bloqueado por Q-01, há só o parser genérico), modo offline e importação OFX/CSV. Ações pendentes do usuário: ajustes no `.env.example`.
-
-## Testes
-
-```sh
-bun run lint
-bun run typecheck
-bun run test        # unitários
-bun run test:int    # integração; usa testcontainers e precisa de Docker
-bun run test:e2e    # ponta a ponta (Playwright, Chromium 390x844, axe); precisa de Docker
-```
-
-`bun run test:int` sobe um único Oracle Free por execução (cerca de 2 GiB de memória no Docker) e o remove no fim. Para reaproveitar um Oracle já ligado, defina `ORACLE_TEST_URL` (ex.: `oracle://extrato:extrato@localhost:1521/FREEPDB1`); a suíte pode rodar várias vezes seguidas no mesmo banco, mas duas execuções simultâneas contra o mesmo banco não são suportadas (testes que mexem em dados globais, como admins e auditoria, interferem entre si). Argumentos extras vão para o `bun test` (`bun run test:int -- apps/api/test/integracao/ledger`).
-
-`bun run test:e2e` sobe um Oracle de teste (ou usa `ORACLE_TEST_URL`), cria um admin descartável, sobe a API real (`apps/api/src/main.ts`) em `:3100` com `NODE_ENV=test` e o Vite em `:5174`, roda os specs de `apps/web/e2e` e encerra tudo no fim (inclusive com Ctrl+C). Antes da primeira execução, instale o navegador: `bunx playwright install chromium`. Não rode `test:int` e `test:e2e` ao mesmo tempo (dois Oracles não cabem em ~4 GiB de Docker). Em falha, o trace fica em `apps/web/test-results` (`bunx playwright show-trace <arquivo>`).
-
-`LIMITE_LOGIN_TESTE` (inteiro ≥ 1) amplia o limite de 10 logins por IP em 15 min apenas quando `NODE_ENV=test`; em qualquer outro ambiente é ignorada e a API registra um aviso.
-
-`LIMITE_REQUISICOES_TESTE` (inteiro ≥ 1) amplia o limite de 100 requisições por usuário por minuto apenas quando `NODE_ENV=test`; em qualquer outro ambiente é ignorada e a API registra um aviso.
-
-A CI (`.github/workflows/ci.yml`) roda tudo isso (o e2e num job próprio, que guarda `apps/web/test-results` em falha), mais build do web, `verificar-bundle`, gitleaks e Lighthouse CI (performance e acessibilidade >= 0,9).
-
-## Subida do zero em um servidor (RNF-27)
-
-1. Instale Docker e o plugin Compose; clone o repositório.
-2. `cp .env.example .env` e preencha: `ORACLE_PASSWORD`, `APP_USER_PASSWORD` (apenas letras e números), `APP_URL` (URL pública), `TZ`, e SMTP/IA/`BACKUP_COPIA_CMD` se for usar. O `.env` nunca é versionado.
-3. `docker compose up -d --build`.
-   - `oracle` cria o usuário do app na primeira partida (pode levar alguns minutos).
-   - `api` espera o Oracle ficar saudável, aplica as migrações e sobe na porta interna 3000.
-   - `web` (nginx) serve o PWA e repassa `/api/` e `/health` para a API; fica em `http://servidor:8080`. Coloque um proxy com TLS (Caddy, Traefik, nginx) na frente.
-   - `WEB_BIND` (padrão `127.0.0.1`) define em qual interface o `web` publica a porta 8080; o padrão só aceita conexões locais, ou seja, o proxy TLS na mesma máquina. Use `0.0.0.0` só se o proxy estiver em outro host.
-   - `NGINX_PROXY_CONFIAVEL` (padrão `127.0.0.1`) é o IP/CIDR do proxy TLS cujo `X-Forwarded-For` o nginx aceita para descobrir o IP real do cliente (limite de taxa e auditoria). Ele precisa ser o IP/sub-rede **de onde o proxy TLS chega ao container**, visto de dentro dele: com port-mapping (`WEB_BIND:8080`), a conexão costuma chegar pelo gateway da bridge do Docker, não por `127.0.0.1` — nesse caso use a sub-rede da bridge (ex.: `172.16.0.0/12`). Se o valor não casar, o nginx ignora o `X-Forwarded-For`, todo mundo aparece com o IP do proxy e **todos os usuários dividem os mesmos limites por IP** (login 10/15 min, refresh 300/15 min, rotas públicas 30/15 min). Confira o IP que chega com `docker compose logs web` depois de um acesso. Um valor largo demais deixa clientes forjarem o IP.
-   - O proxy TLS na frente deve emitir `Strict-Transport-Security` (RNF-06); o nginx do `web` não faz TLS.
-   - Importação de fatura em PDF: o parser genérico lê linhas `dd/mm descrição valor` e o total da fatura; aceita até 10 MB e 50 páginas, com teto de 2 milhões de caracteres extraídos. O PDF é processado em memória e descartado; a senha, se houver, só é usada na leitura e nunca é gravada. Não há envio a terceiros (LLM desligado).
-   - Tempos da importação de fatura (RNF-08): a extração do PDF tem teto de 20 s e no máximo 2 extrações simultâneas (a terceira espera até 10 s, senão 429); cada usuário importa até 6 PDFs por minuto. A conexão HTTP da API fica ociosa no máximo 120 s (`idleTimeout` do Bun) e o nginx espera a resposta por 125 s (`proxy_read_timeout`/`proxy_send_timeout`), um pouco acima da API, para o erro vir dela e não do proxy. Se o proxy TLS na frente tiver timeout próprio, deixe-o ≥ 125 s.
-   - `backup` roda `expdp` todo dia às 03:00 (`TZ`).
-4. Confira: `curl -fsS http://localhost:8080/health` devolve `{"status":"ok"}`.
-
-Se uma migração falhar no meio (o DDL do Oracle faz commit implícito, então ela fica parcialmente aplicada e `schema_version` não registra a versão), a API não sobe e reexecutar a mesma migração falha em "objeto já existe". Corrigir só na próxima migração não basta: a falha trava o executor antes dela. Recupere à mão e reinicie:
-
-- Dropar os objetos que a migração com falha chegou a criar (tabelas, índices, constraints) e corrigir o arquivo `NNN_*.sql` que nunca foi registrado; ou
-- se você já completou o estado manualmente, registrar a versão: `INSERT INTO schema_version (versao, descricao) VALUES (NNN, '<descricao>'); COMMIT;`.
-
-Atualizar: `git pull && docker compose up -d --build` (migrações rodam sozinhas ao subir a API).
-
-## Backup e restauração (RNF-23)
-
-O serviço `backup` exporta o schema do app com Data Pump para o volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor.
-
-Como funciona: o `DATA_PUMP_DIR` do PDB fica dentro de `/opt/oracle/admin/FREE/dpdump`, montado no volume `backups` nos serviços `oracle` e `backup`. O script `docker/oracle-init.sh` (montado em `startdb.d`) concede `READ, WRITE` nesse diretório ao usuário do app a cada partida.
-
-Backup manual agora:
-
-```sh
-docker compose run --rm backup /backup.sh agora
-docker compose run --rm --entrypoint "" backup find /opt/oracle/admin/FREE/dpdump -name 'extrato_*.dmp'
-```
-
-Restaurar (o dump precisa estar no volume `backups`; se veio de fora, copie-o para dentro do `DATA_PUMP_DIR` do serviço `oracle`, ex. com `docker compose cp`):
-
-```sh
-docker compose exec oracle sh -c 'impdp "$APP_USER/$APP_USER_PASSWORD@localhost:1521/FREEPDB1" \
-  schemas="$APP_USER" directory=DATA_PUMP_DIR dumpfile=extrato_AAAAMMDD_HHMMSS.dmp \
-  logfile=restauracao.log table_exists_action=replace'
-```
-
-Para restaurar em um banco novo, suba só o `oracle` (`docker compose up -d oracle`), rode o `impdp` acima e então `docker compose up -d`. Teste a restauração periodicamente.
+Feito por **Pedro Carvalhaes** ([@PedroWC](https://github.com/PedroWC)). Sugestões e problemas: abra uma [issue](https://github.com/PedroWC/mywallet/issues).
