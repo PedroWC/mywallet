@@ -18,7 +18,10 @@ const PREFS = {
   pctDesejos: 30,
   pctPoupanca: 20,
 };
-const prefsFalsas = { 'GET /api/v1/preferencias': () => respostaJson(200, PREFS) };
+const prefsFalsas = {
+  'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+  'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
+};
 
 /** Espera o formulário de preferências montar (a consulta resolve dentro do `waitFor`, sem avisos de act). */
 const aguardarPreferencias = () => screen.findByLabelText('Tolerância de dias na conferência');

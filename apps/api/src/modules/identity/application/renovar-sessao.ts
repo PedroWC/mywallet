@@ -50,7 +50,8 @@ export class RenovarSessao<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<Sessa
 
     await repos.usuarios.registrarAcesso(usuario.id, agora);
     const sessao = await emitirSessao(repos, this.deps, usuario, rt.familiaId, {
-      userAgent: entrada.userAgent,
+      // O token novo herda o user agent do anterior se a renovação não trouxer um (RF-AUT-08).
+      userAgent: entrada.userAgent ?? rt.userAgent,
       ip: ctx.ip ?? null,
     });
     return ok(sucesso(sessao));

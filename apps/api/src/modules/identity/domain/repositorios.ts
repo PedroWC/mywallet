@@ -59,6 +59,15 @@ export interface RefreshToken {
   readonly expiraEm: Date;
   readonly usadoEm: Date | null;
   readonly revogadoEm: Date | null;
+  readonly userAgent: string | null;
+}
+
+/** RF-AUT-08: uma sessão = uma família de refresh tokens (o token vivo da família dá o último uso). */
+export interface SessaoAtivaLinha {
+  familiaId: string;
+  criadaEm: Date;
+  ultimoUsoEm: Date;
+  userAgent: string | null;
 }
 
 export interface RepositorioRefreshTokens {
@@ -76,6 +85,10 @@ export interface RepositorioRefreshTokens {
   revogarFamilia(familiaId: string, agora: Date): Promise<number>;
   revogarTodasDoUsuario(usuarioId: number, agora: Date, exceto?: { familiaId: string }): Promise<number>;
   excluirDoUsuario(usuarioId: number): Promise<void>;
+  /** Uma por família com token vivo (`usado_em` e `revogado_em` nulos, não expirado); `ultimoUsoEm DESC`. */
+  listarAtivasDoUsuario(usuarioId: number, agora: Date): Promise<SessaoAtivaLinha[]>;
+  /** Só famílias do usuário: 0 linhas = inexistente, alheia ou já encerrada. */
+  revogarFamiliaDoUsuario(usuarioId: number, familiaId: string, agora: Date): Promise<number>;
 }
 
 export interface ResetSenha {

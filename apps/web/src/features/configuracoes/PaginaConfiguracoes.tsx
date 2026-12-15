@@ -15,6 +15,7 @@ import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from '../auth/ProvedorSessao';
 import { SecaoMeusDados } from './SecaoMeusDados';
 import { SecaoPreferencias } from './SecaoPreferencias';
+import { SecaoSessoes } from './SecaoSessoes';
 
 type Saida = { senhaAtual: string; novaSenha: string; confirmacao: string };
 
@@ -109,6 +110,7 @@ export function PaginaConfiguracoes() {
           </button>
         </form>
       </section>
+      <SecaoSessoes />
       <div>
         <button type="button" className={BOTAO_PRIMARIO} onClick={() => void sair()}>
           {textos.auth.sair}

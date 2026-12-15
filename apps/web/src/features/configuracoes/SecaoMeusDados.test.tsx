@@ -21,7 +21,10 @@ const PREFS = {
   pctDesejos: 30,
   pctPoupanca: 20,
 };
-const base = { 'GET /api/v1/preferencias': () => respostaJson(200, PREFS) };
+const base = {
+  'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+  'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
+};
 const arquivo = (nome: string | null = 'extrato-meus-dados-2026-12-15.json') =>
   new Response('{"a":1}', {
     status: 200,
@@ -214,6 +217,7 @@ describe('SecaoMeusDados', () => {
         gets++;
         return gets === 1 ? respostaJson(200, PREFS) : respostaProblema(401, 'NAO_AUTENTICADO', 'x');
       },
+      'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
       'POST /api/v1/auth/conta/excluir': () => {
         posts++;
         return respostaJson(204);
@@ -238,6 +242,8 @@ describe('SecaoMeusDados', () => {
     expect(gets).toBe(1);
     expect(sessao.obter().status).toBe('anonimo');
     expect(screen.queryByText('Sua sessão expirou. Entre novamente.')).toBeNull();
-    expect(f.chamadas.filter((c) => c.method === 'GET').length).toBe(1);
+    // Só a carga inicial: nenhuma consulta é refeita depois da exclusão (a de sessões foi uma só).
+    expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.includes('preferencias')).length).toBe(1);
+    expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.includes('sessoes')).length).toBe(1);
   });
 });

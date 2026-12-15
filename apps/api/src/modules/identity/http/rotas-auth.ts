@@ -1,8 +1,10 @@
 import {
   excluirContaSchema,
+  familiaSessaoSchema,
   loginEntradaSchema,
   type RespostaGenericaDto,
   redefinirSenhaSchema,
+  type SessaoAtivaDto,
   solicitarRedefinicaoSchema,
   tokenSchema,
   trocarSenhaSchema,
@@ -14,11 +16,15 @@ import { z } from 'zod';
 import type { MailSender } from '../../../application/mail';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { naoEncontrado } from '../../../shared-kernel';
 import type { ConsultarEu } from '../application/consultar-eu';
 import type { ConsultarRedefinicao } from '../application/consultar-redefinicao';
+import type { EncerrarOutrasSessoes } from '../application/encerrar-outras-sessoes';
+import type { EncerrarSessao } from '../application/encerrar-sessao';
 import type { Entrar } from '../application/entrar';
 import type { ExcluirMinhaConta } from '../application/excluir-minha-conta';
 import type { ExportarMeusDados } from '../application/exportar-meus-dados';
+import type { ListarSessoes } from '../application/listar-sessoes';
 import type { RedefinirSenha } from '../application/redefinir-senha';
 import type { RenovarSessao } from '../application/renovar-sessao';
 import type { Sair } from '../application/sair';
@@ -49,6 +55,9 @@ export type DepsRotasAuth = {
   consultarEu: Caso<ConsultarEu<unknown>>;
   exportarMeusDados: Caso<ExportarMeusDados<unknown>>;
   excluirMinhaConta: Caso<ExcluirMinhaConta<unknown>>;
+  listarSessoes: Caso<ListarSessoes<unknown>>;
+  encerrarSessao: Caso<EncerrarSessao<unknown>>;
+  encerrarOutrasSessoes: Caso<EncerrarOutrasSessoes<unknown>>;
   mail: Pick<MailSender, 'disponivel'>;
   limiteLogin: MiddlewareHandler;
   /** Só `POST /auth/refresh` (logout fica fora de qualquer limite). */
@@ -192,4 +201,41 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
       );
     },
   );
+
+  // RF-AUT-08: sob /auth para o cookie de refresh (Path=/api/v1/auth) chegar e identificar a sessão atual.
+  v1.get('/auth/sessoes', d.autenticado, async (c) => {
+    const r = await d.listarSessoes.rodar({ refreshToken: lerCookieRefresh(c) }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (sessoes) => {
+      const itens: SessaoAtivaDto[] = sessoes.map((s) => ({
+        id: s.familiaId,
+        criadaEm: s.criadaEm.toISOString(),
+        ultimoUsoEm: s.ultimoUsoEm.toISOString(),
+        userAgent: s.userAgent,
+        atual: s.atual,
+      }));
+      return c.json({ itens });
+    });
+  });
+
+  v1.post('/auth/sessoes/encerrar-outras', d.autenticado, async (c) => {
+    const r = await d.encerrarOutrasSessoes.rodar(
+      { refreshToken: lerCookieRefresh(c) },
+      contextoDaRequisicao(c),
+    );
+    return responderResultado(c, r, (v) => c.json({ encerradas: v.encerradas }));
+  });
+
+  v1.delete('/auth/sessoes/:id', d.autenticado, async (c) => {
+    // Id malformado = mesmo 404 do inexistente (RN-ISO-03).
+    const id = familiaSessaoSchema.safeParse(c.req.param('id'));
+    if (!id.success) return responderProblema(c, naoEncontrado());
+    const r = await d.encerrarSessao.rodar(
+      { familiaId: id.data, refreshToken: lerCookieRefresh(c) },
+      contextoDaRequisicao(c),
+    );
+    return responderResultado(c, r, (v) => {
+      if (v.atual) limparCookieRefresh(c);
+      return c.body(null, 204);
+    });
+  });
 }

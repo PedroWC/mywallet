@@ -1,5 +1,5 @@
 import type { Conexao } from '../../../infra/oracle/conexao';
-import type { RefreshToken, RepositorioRefreshTokens } from '../domain/repositorios';
+import type { RefreshToken, RepositorioRefreshTokens, SessaoAtivaLinha } from '../domain/repositorios';
 
 type Linha = {
   ID: number;
@@ -9,6 +9,7 @@ type Linha = {
   EXPIRA_EM: Date;
   USADO_EM: Date | null;
   REVOGADO_EM: Date | null;
+  USER_AGENT: string | null;
 };
 
 export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
@@ -38,7 +39,7 @@ export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
 
   async buscarPorHash(hash: string): Promise<RefreshToken | null> {
     const r = await this.cx.execute<Linha>(
-      `SELECT id, usuario_id, familia_id, token_hash, expira_em, usado_em, revogado_em
+      `SELECT id, usuario_id, familia_id, token_hash, expira_em, usado_em, revogado_em, user_agent
        FROM refresh_token WHERE token_hash = :hash`,
       { hash },
     );
@@ -52,6 +53,7 @@ export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
       expiraEm: l.EXPIRA_EM,
       usadoEm: l.USADO_EM,
       revogadoEm: l.REVOGADO_EM,
+      userAgent: l.USER_AGENT,
     };
   }
 
@@ -88,5 +90,37 @@ export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {
 
   async excluirDoUsuario(usuarioId: number): Promise<void> {
     await this.cx.execute('DELETE FROM refresh_token WHERE usuario_id = :usuarioId', { usuarioId });
+  }
+
+  async listarAtivasDoUsuario(usuarioId: number, agora: Date): Promise<SessaoAtivaLinha[]> {
+    const r = await this.cx.execute<{
+      FAMILIA_ID: string;
+      CRIADA_EM: Date;
+      ULTIMO_USO_EM: Date;
+      USER_AGENT: string | null;
+    }>(
+      `SELECT t.familia_id, t.criado_em AS ultimo_uso_em, t.user_agent,
+              (SELECT MIN(x.criado_em) FROM refresh_token x WHERE x.familia_id = t.familia_id) AS criada_em
+       FROM refresh_token t
+       WHERE t.usuario_id = :usuarioId AND t.usado_em IS NULL AND t.revogado_em IS NULL
+         AND t.expira_em > :agora
+       ORDER BY t.criado_em DESC, t.id DESC`,
+      { usuarioId, agora },
+    );
+    return (r.rows ?? []).map((l) => ({
+      familiaId: l.FAMILIA_ID,
+      criadaEm: l.CRIADA_EM,
+      ultimoUsoEm: l.ULTIMO_USO_EM,
+      userAgent: l.USER_AGENT,
+    }));
+  }
+
+  async revogarFamiliaDoUsuario(usuarioId: number, familiaId: string, agora: Date): Promise<number> {
+    const r = await this.cx.execute(
+      `UPDATE refresh_token SET revogado_em = :agora
+       WHERE usuario_id = :usuarioId AND familia_id = :familiaId AND revogado_em IS NULL`,
+      { agora, usuarioId, familiaId },
+    );
+    return r.rowsAffected ?? 0;
   }
 }

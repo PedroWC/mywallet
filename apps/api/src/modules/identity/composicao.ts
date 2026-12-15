@@ -22,6 +22,8 @@ import { ConsultarRedefinicao } from './application/consultar-redefinicao';
 import { CriarConvite } from './application/criar-convite';
 import type { DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
+import { EncerrarOutrasSessoes } from './application/encerrar-outras-sessoes';
+import { EncerrarSessao } from './application/encerrar-sessao';
 import { Entrar } from './application/entrar';
 import { ExcluirMinhaConta } from './application/excluir-minha-conta';
 import { ExcluirUsuario } from './application/excluir-usuario';
@@ -29,6 +31,7 @@ import { ExportarMeusDados } from './application/exportar-meus-dados';
 import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
 import { ListarAuditoria } from './application/listar-auditoria';
 import { ListarConvites } from './application/listar-convites';
+import { ListarSessoes } from './application/listar-sessoes';
 import { ListarUsuarios } from './application/listar-usuarios';
 import { RedefinirSenha } from './application/redefinir-senha';
 import { ReemitirConvite } from './application/reemitir-convite';
@@ -167,6 +170,9 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         consultarEu: new ConsultarEu(uow, auditor, deps),
         exportarMeusDados: new ExportarMeusDados(uow, auditor, deps),
         excluirMinhaConta: new ExcluirMinhaConta(uow, auditor, deps),
+        listarSessoes: new ListarSessoes(uow, auditor, deps),
+        encerrarSessao: new EncerrarSessao(uow, auditor, deps),
+        encerrarOutrasSessoes: new EncerrarOutrasSessoes(uow, auditor, deps),
         limiteExportacao,
         mail: d.mail,
         limiteLogin,
