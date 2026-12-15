@@ -261,6 +261,7 @@ export const textos = {
     confirmarExclusao: 'Excluir este acerto?',
     semMovimentos: 'Nenhum lançamento ou acerto ainda.',
     truncado: 'Mostrando os 200 movimentos mais recentes.',
+    saldoAnterior: 'Saldo anterior',
     total: 'Total a receber',
     inativo: '(inativo)',
     valorInvalido: 'Informe um valor válido, como 100,00.',

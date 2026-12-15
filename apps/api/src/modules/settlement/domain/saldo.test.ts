@@ -48,6 +48,21 @@ describe('mesclarExtrato (UC-13 passo 2)', () => {
     ]);
   });
 
+  test('empate de data: acerto antes do lançamento (na lista decrescente), id decrescente dentro da origem', () => {
+    // Ids altos no lançamento para provar que a origem decide antes do id.
+    const r = mesclarExtrato(
+      [lanc(90, '2026-12-05'), lanc(91, '2026-12-05')],
+      [acerto(2, '2026-12-05'), acerto(1, '2026-12-05')],
+      10,
+    );
+    expect(r.movimentos.map((m) => `${m.origem}${m.id}`)).toEqual([
+      'ACERTO2',
+      'ACERTO1',
+      'LANCAMENTO91',
+      'LANCAMENTO90',
+    ]);
+  });
+
   test('marca truncado quando passa do limite e corta nele', () => {
     const r = mesclarExtrato([lanc(1, '2026-12-01'), lanc(2, '2026-12-02')], [acerto(3, '2026-12-03')], 2);
     expect(r.truncado).toBe(true);

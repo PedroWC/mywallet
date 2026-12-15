@@ -39,17 +39,33 @@ export type MovimentoAcerto = {
 
 export type Movimento = MovimentoLancamento | MovimentoAcerto;
 
-/** Extrato: data decrescente, depois id decrescente (acerto antes de lançamento no empate total). */
+/**
+ * Ordem cronológica de um mesmo dia: os lançamentos vêm antes dos acertos (o acerto do dia quita o
+ * que foi gasto até ele). Ids de origens diferentes não se comparam.
+ */
+const ORDEM_NO_DIA: Record<Movimento['origem'], number> = { LANCAMENTO: 0, ACERTO: 1 };
+
+/**
+ * Compara dois movimentos na ordem cronológica (data, origem no dia, id dentro da origem). O resumo
+ * copiável usa a mesma chave para cortar "depois do último acerto".
+ */
+export function compararMovimentos(
+  a: Pick<Movimento, 'data' | 'origem' | 'id'>,
+  b: Pick<Movimento, 'data' | 'origem' | 'id'>,
+): number {
+  return (
+    (a.data < b.data ? -1 : a.data > b.data ? 1 : 0) ||
+    ORDEM_NO_DIA[a.origem] - ORDEM_NO_DIA[b.origem] ||
+    a.id - b.id
+  );
+}
+
+/** Extrato: o mais recente primeiro (inverso de `compararMovimentos`; no mesmo dia, acerto acima). */
 export function mesclarExtrato(
   lancamentos: MovimentoLancamento[],
   acertos: MovimentoAcerto[],
   limite: number,
 ): { movimentos: Movimento[]; truncado: boolean } {
-  const todos: Movimento[] = [...lancamentos, ...acertos].sort(
-    (a, b) =>
-      (a.data < b.data ? 1 : a.data > b.data ? -1 : 0) ||
-      b.id - a.id ||
-      (a.origem === b.origem ? 0 : a.origem === 'ACERTO' ? -1 : 1),
-  );
+  const todos: Movimento[] = [...lancamentos, ...acertos].sort((a, b) => compararMovimentos(b, a));
   return { movimentos: todos.slice(0, limite), truncado: todos.length > limite };
 }
