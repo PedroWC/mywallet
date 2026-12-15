@@ -63,11 +63,24 @@ export function useAlterarPapel() {
   );
 }
 
+/**
+ * `proprio`: o admin exclui a si mesmo; a sessão acaba, então nenhuma consulta é invalidada ou
+ * refeita (o refetch receberia 401).
+ */
 export function useExcluirUsuario() {
   const api = useApi();
-  return useAcaoUsuario(CHAVES.usuarios, (v: { id: string; email: string }) =>
-    api.requisitar<void>(`/admin/usuarios/${v.id}/excluir`, { metodo: 'POST', corpo: { email: v.email } }),
-  );
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; email: string; proprio?: boolean }) =>
+      api.requisitar<void>(`/admin/usuarios/${v.id}/excluir`, { metodo: 'POST', corpo: { email: v.email } }),
+    onSuccess: (_r, v) => {
+      if (v.proprio) return;
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: CHAVES.usuarios }),
+        qc.invalidateQueries({ queryKey: CHAVES.auditoria }),
+      ]);
+    },
+  });
 }
 
 export function useLinkRedefinicao() {

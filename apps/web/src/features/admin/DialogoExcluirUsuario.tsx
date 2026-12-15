@@ -7,6 +7,7 @@ import { BOTAO_PRIMARIO } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
+import { useSessao } from '../auth/ProvedorSessao';
 import { useExcluirUsuario } from './api';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -29,6 +30,8 @@ export function DialogoExcluirUsuario({
 }) {
   const excluir = useExcluirUsuario();
   const { anunciar } = useAvisos();
+  const estado = useSessao();
+  const proprio = estado.status === 'autenticado' && estado.usuario.id === usuario.id;
   const idTitulo = useId();
   const ref = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -67,8 +70,8 @@ export function DialogoExcluirUsuario({
     setErroCampo(undefined);
     setErro(null);
     try {
-      await excluir.mutateAsync({ id: usuario.id, email: email.trim() });
-      anunciar(textos.admin.usuarioExcluidoAnuncio);
+      await excluir.mutateAsync({ id: usuario.id, email: email.trim(), proprio });
+      if (!proprio) anunciar(textos.admin.usuarioExcluidoAnuncio);
       onExcluido(usuario);
     } catch (falha) {
       const doCampo = falha instanceof ErroApi ? falha.erros.find((x) => x.campo === 'email') : undefined;

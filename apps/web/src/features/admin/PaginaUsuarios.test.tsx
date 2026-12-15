@@ -329,12 +329,20 @@ describe('PaginaUsuarios (S-23)', () => {
       await screen.findByText('Usuário excluído.');
     });
 
-    test('o admin que exclui a si mesmo tem a sessão encerrada e vai para /entrar', async () => {
-      let lista = [{ ...USUARIOS.itens[1], id: '1', nome: 'Ana', email: 'ana@exemplo.com' }];
-      abrir({
-        'GET /api/v1/admin/usuarios': () => respostaJson(200, { itens: lista }),
+    test('o admin que exclui a si mesmo não refaz consultas, sem alerta, e vai para /entrar', async () => {
+      let excluido = false;
+      let gets = 0;
+      const f = abrir({
+        'GET /api/v1/admin/usuarios': () => {
+          gets += 1;
+          return excluido
+            ? respostaProblema(401, 'SESSAO_INVALIDA', 'x')
+            : respostaJson(200, {
+                itens: [{ ...USUARIOS.itens[1], id: '1', nome: 'Ana', email: 'ana@exemplo.com' }],
+              });
+        },
         'POST /api/v1/admin/usuarios/1/excluir': () => {
-          lista = [];
+          excluido = true;
           return new Response(null, { status: 204 });
         },
       });
@@ -346,6 +354,9 @@ describe('PaginaUsuarios (S-23)', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));
       expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeTruthy();
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(gets).toBe(1);
+      expect(f.chamadas.filter((c) => c.url.includes('/auth/refresh'))).toHaveLength(0);
     });
 
     test('Cancelar e Esc fecham e devolvem o foco ao botão ⋯', async () => {
