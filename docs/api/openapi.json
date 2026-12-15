@@ -1082,7 +1082,7 @@
         "tags": [
           "Administração"
         ],
-        "summary": "Altera o papel (ADMIN ou USUARIO)",
+        "summary": "Altera o papel (ADMIN ou USER)",
         "parameters": [
           {
             "name": "id",

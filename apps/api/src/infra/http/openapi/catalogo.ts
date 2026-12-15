@@ -82,7 +82,7 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'GET /admin/usuarios': { resumo: 'Lista os usuários' },
   'POST /admin/usuarios/:id/bloquear': { resumo: 'Bloqueia um usuário' },
   'POST /admin/usuarios/:id/desbloquear': { resumo: 'Desbloqueia um usuário' },
-  'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN ou USUARIO)' },
+  'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN ou USER)' },
   'POST /admin/usuarios/:id/excluir': {
     resumo: 'Exclui um usuário e os dados dele',
     descricao: 'Exige a confirmação do e-mail do usuário. Recusa excluir o último administrador.',
