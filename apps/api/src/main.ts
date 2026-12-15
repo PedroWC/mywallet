@@ -30,7 +30,8 @@ const modulos = criarModulos({
 });
 const app = criarApp({ logger, prontidao, relogio, montarRotasV1: modulos.montarRotasV1 });
 // idleTimeout (s): a importação da fatura extrai o PDF antes de responder (padrão do Bun: 10 s).
-const servidor = Bun.serve({ port: ambiente.PORT, fetch: app.fetch, idleTimeout: 60 });
+// Coerente com o nginx (proxy_read_timeout 125 s) e com o teto da extração (20 s + 10 s na fila).
+const servidor = Bun.serve({ port: ambiente.PORT, fetch: app.fetch, idleTimeout: 120 });
 logger.info({ port: servidor.port }, 'api no ar');
 
 let encerrando = false;
