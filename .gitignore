@@ -4,7 +4,7 @@ dist/
 .env.*
 !.env.example
 coverage/
-.idea/workspace.xml
+.idea/
 *.log
 .DS_Store
 apps/web/test-results/
