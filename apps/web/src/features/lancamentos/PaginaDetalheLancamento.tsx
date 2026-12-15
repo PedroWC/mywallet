@@ -50,8 +50,19 @@ export function PaginaDetalheLancamento() {
                 </Link>
               </div>
             )}
-            <FormLancamento modo="edicao" inicial={consulta.data} onSalvo={voltar} />
-            {excluindo ? (
+            {consulta.data.emFaturaFechada && (
+              <p role="note" className="flex gap-2 rounded-md border border-slate-500 p-3 text-sm">
+                <span aria-hidden="true">🔒</span>
+                {textos.lancamento.faturaFechada}
+              </p>
+            )}
+            <FormLancamento
+              modo="edicao"
+              inicial={consulta.data}
+              onSalvo={voltar}
+              travado={consulta.data.emFaturaFechada}
+            />
+            {consulta.data.emFaturaFechada ? null : excluindo ? (
               <ConfirmarExclusao
                 id={consulta.data.id}
                 onExcluido={voltar}

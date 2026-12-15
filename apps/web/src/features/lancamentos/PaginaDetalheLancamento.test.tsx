@@ -103,4 +103,25 @@ describe('PaginaDetalheLancamento (S-07)', () => {
     expect(screen.queryByRole('link', { name: 'Ver parcelamento' })).toBeNull();
     await ocioso();
   });
+
+  test('RN-LAN-09: em fatura fechada, aviso literal, campos travados, sem Excluir; categoria salva', async () => {
+    const f = await abrirDetalhe({
+      'GET /api/v1/lancamentos/7': () => respostaJson(200, lancamento({ emFaturaFechada: true })),
+      'PUT /api/v1/lancamentos/7': () => respostaJson(200, lancamento({ emFaturaFechada: true })),
+    });
+    expect(screen.getByRole('note').textContent).toContain(
+      'Fatura fechada. Reabra para editar este lançamento.',
+    );
+    expect((screen.getByLabelText('Valor') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Data') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText('Meio') as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'editar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Excluir' })).toBeNull();
+    expect((screen.getByLabelText('Categoria') as HTMLSelectElement).disabled).toBe(false);
+    fireEvent.change(screen.getByLabelText('Categoria'), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(puts(f)).toHaveLength(1));
+    await screen.findByRole('heading', { name: 'Lançamentos' });
+    await ocioso();
+  });
 });

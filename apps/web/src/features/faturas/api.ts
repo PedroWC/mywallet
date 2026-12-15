@@ -117,10 +117,12 @@ export function useMoverCompetencia() {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (v: { lancamentoId: number; competencia: string }) =>
+    mutationFn: (v: { lancamentoId: number; competencia: string; confirmarConferido?: boolean }) =>
       api.requisitar<LancamentoDto>(`/lancamentos/${v.lancamentoId}/competencia`, {
         metodo: 'PUT',
-        corpo: { competencia: v.competencia },
+        corpo: v.confirmarConferido
+          ? { competencia: v.competencia, confirmarConferido: true }
+          : { competencia: v.competencia },
       }),
     onSuccess: () =>
       Promise.all([
@@ -131,3 +133,29 @@ export function useMoverCompetencia() {
       ]),
   });
 }
+
+function useMutacaoDeFechamento(faturaId: number, acao: 'fechar' | 'reabrir') {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (corpo?: { nota: string | null }) =>
+      api.requisitar<ConferenciaDto>(`/faturas/${faturaId}/${acao}`, {
+        metodo: 'POST',
+        ...(corpo ? { corpo } : {}),
+      }),
+    onSuccess: (conferencia) => {
+      qc.setQueryData(['fatura', faturaId], conferencia);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ['faturas'] }),
+        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
+        qc.invalidateQueries({ queryKey: ['resumo-mes'] }),
+      ]);
+    },
+  });
+}
+
+/** HU-22: fechar a fatura (nota obrigatória quando a diferença ≠ 0). */
+export const useFecharFatura = (id: number) => useMutacaoDeFechamento(id, 'fechar');
+
+/** HU-22 #4: reabrir a fatura fechada. */
+export const useReabrirFatura = (id: number) => useMutacaoDeFechamento(id, 'reabrir');

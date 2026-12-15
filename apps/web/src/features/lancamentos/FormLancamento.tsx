@@ -59,6 +59,8 @@ interface Campos {
 type CampoComErro = 'valor' | 'estabelecimento' | 'meioPagamentoId' | 'responsavelId' | 'data';
 
 export interface FormLancamentoProps {
+  /** RN-LAN-09: lançamento em fatura fechada; valor, data, meio e competência não editam. */
+  travado?: boolean;
   inicial?: LancamentoDto | undefined;
   modo: 'novo' | 'edicao';
   onSalvo(l: LancamentoDto, opcoes: { novo: boolean }): void;
@@ -101,7 +103,13 @@ const idOuNulo = (v: string) => (v === '' ? null : Number(v));
 const ddmm = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}`;
 
 /** S-05 (novo) e S-07 (edição): RF-LAN-01..08, HU-09, HU-10. */
-export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLancamentoProps) {
+export function FormLancamento({
+  inicial,
+  modo,
+  onSalvo,
+  onParcelado,
+  travado = false,
+}: FormLancamentoProps) {
   const meios = useMeios(false).data?.itens ?? [];
   const responsaveis = useResponsaveis(false).data?.itens ?? [];
   const categorias = useCategorias(false).data?.itens ?? [];
@@ -461,6 +469,7 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
         rotulo={parcelando ? TP.valorParcela : T.valor}
         // Sem teclado nativo: o valor entra pelo TecladoValor; teclas físicas seguem via aplicarTeclaValor.
         inputMode="none"
+        disabled={travado}
         autoComplete="off"
         value={exibirBuffer(buffer)}
         onKeyDown={aoTeclarValor}
@@ -541,6 +550,7 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
         render={({ field: { ref: _ref, ...field } }) => (
           <CampoSelect
             rotulo={T.meio}
+            disabled={travado}
             erro={erros.meioPagamentoId}
             {...field}
             onChange={(v) => {
@@ -589,6 +599,7 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
         <CampoTexto
           rotulo={T.data}
           type="date"
+          disabled={travado}
           erro={erros.data}
           {...register('data', { onChange: () => limparErro('data') })}
         />
@@ -620,6 +631,7 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
           <CampoTexto
             rotulo={T.mesCompetencia}
             type="month"
+            disabled={travado}
             {...register('competencia', { onChange: () => setCompetenciaTocada(true) })}
           />
           <p className="text-sm text-slate-600 dark:text-slate-300">{T.competenciaManual}</p>
@@ -632,17 +644,19 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
                 ? T.faturaDe(formatarCompetenciaCurta(competenciaCalculada))
                 : T.competencia(formatarCompetenciaCurta(competenciaCalculada))}
             </span>
-            <button
-              type="button"
-              className="min-h-11 px-2 text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:text-blue-300"
-              onClick={() => {
-                setValue('competencia', competenciaCalculada);
-                setCompetenciaEditada(true);
-                setCompetenciaTocada(true);
-              }}
-            >
-              {T.editarCompetencia}
-            </button>
+            {!travado && (
+              <button
+                type="button"
+                className="min-h-11 px-2 text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:text-blue-300"
+                onClick={() => {
+                  setValue('competencia', competenciaCalculada);
+                  setCompetenciaEditada(true);
+                  setCompetenciaTocada(true);
+                }}
+              >
+                {T.editarCompetencia}
+              </button>
+            )}
           </p>
         )
       )}
@@ -698,7 +712,7 @@ export function FormLancamento({ inicial, modo, onSalvo, onParcelado }: FormLanc
         )}
       </div>
 
-      <TecladoValor onTecla={tecla} />
+      {!travado && <TecladoValor onTecla={tecla} />}
     </form>
   );
 }

@@ -2,7 +2,8 @@ import { descricaoComParcela, formatarBRL, type LancamentoNaFaturaDto } from '@e
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useMoverCompetencia } from './api';
@@ -26,6 +27,19 @@ export function NaoApareceu({ competencia, lancamentos, somenteLeitura, aoEsvazi
   // Tamanho da lista no momento em que um lançamento foi movido; o foco só se resolve quando ela encolhe.
   const [movidoDe, setMovidoDe] = useState<number | null>(null);
   const total = lancamentos.length;
+  // RN-LAN-06: lançamento já conferido só muda de fatura com confirmação explícita.
+  const [confirmar, setConfirmar] = useState<{ lancamentoId: number; detail: string } | null>(null);
+  const aposMover = (antes: number) => ({
+    onSuccess: () => {
+      setConfirmar(null);
+      setMovidoDe(antes);
+    },
+    onError: (e: unknown, v: { lancamentoId: number }) => {
+      if (e instanceof ErroApi && e.code === 'CONFIRMACAO_CONFERIDO_NECESSARIA')
+        setConfirmar({ lancamentoId: v.lancamentoId, detail: e.detail });
+      else setConfirmar(null);
+    },
+  });
   useEffect(() => {
     if (movidoDe === null || total >= movidoDe) return;
     setMovidoDe(null);
@@ -46,7 +60,31 @@ export function NaoApareceu({ competencia, lancamentos, somenteLeitura, aoEsvazi
       </button>
       {aberta && (
         <>
-          {mover.isError && <Aviso tom="erro">{mensagemDoErro(mover.error)}</Aviso>}
+          {confirmar && (
+            <Aviso tom="info">
+              <p>{confirmar.detail}</p>
+              <div className="mt-2">
+                <button
+                  type="button"
+                  className={BOTAO_PRIMARIO}
+                  disabled={mover.isPending}
+                  onClick={() =>
+                    mover.mutate(
+                      {
+                        lancamentoId: confirmar.lancamentoId,
+                        competencia: competenciaSeguinte(competencia),
+                        confirmarConferido: true,
+                      },
+                      aposMover(lancamentos.length),
+                    )
+                  }
+                >
+                  {T.confirmarAlteracao}
+                </button>
+              </div>
+            </Aviso>
+          )}
+          {mover.isError && !confirmar && <Aviso tom="erro">{mensagemDoErro(mover.error)}</Aviso>}
           <ul className="flex flex-col gap-2">
             {lancamentos.map((l) => (
               <li
@@ -70,7 +108,7 @@ export function NaoApareceu({ competencia, lancamentos, somenteLeitura, aoEsvazi
                         const antes = lancamentos.length;
                         mover.mutate(
                           { lancamentoId: l.id, competencia: competenciaSeguinte(competencia) },
-                          { onSuccess: () => setMovidoDe(antes) },
+                          aposMover(antes),
                         );
                       }}
                     >

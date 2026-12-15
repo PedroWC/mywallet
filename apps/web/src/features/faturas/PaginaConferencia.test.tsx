@@ -374,4 +374,173 @@ describe('PaginaConferencia (S-12)', () => {
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
     await ocioso();
   });
+
+  describe('fechar e reabrir (HU-22)', () => {
+    const FECHADA_EM = '2026-12-20T15:00:00Z';
+    const posts = (f: { chamadas: Request[] }) => f.chamadas.filter((c) => c.method === 'POST');
+
+    test('HU-22 #3: com pendência, Fechar fatura fica aria-disabled e lista o que falta, sem POST', async () => {
+      const f = abrirApp(
+        '/faturas/9',
+        rotaGet(() =>
+          conferenciaComItens([PROVAVEL], {}, { totalFatura: 3000, totalLancado: 3000, diferenca: 0 }),
+        ),
+      );
+      await screen.findByText('MERCADO');
+      const botao = screen.getByRole('button', { name: 'Fechar fatura' });
+      expect(botao.getAttribute('aria-disabled')).toBe('true');
+      fireEvent.click(botao);
+      expect(screen.getByText('Ainda falta resolver:')).toBeTruthy();
+      expect(screen.getByText('Provável: 1')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Confirmar fechamento' })).toBeNull();
+      expect(posts(f)).toHaveLength(0);
+      await ocioso();
+    });
+
+    test('HU-22 #3: 409 FATURA_COM_PENDENCIAS mostra a lista vinda da API', async () => {
+      abrirApp('/faturas/9', {
+        ...rotaGet(() =>
+          conferenciaComItens([itemFatura()], {}, { totalFatura: 4590, totalLancado: 4590, diferenca: 0 }),
+        ),
+        'POST /api/v1/faturas/9/fechar': () =>
+          respostaProblema(409, 'FATURA_COM_PENDENCIAS', 'Resolva os itens pendentes antes de fechar.', {
+            pendencias: [{ status: 'DIVERGENTE', quantidade: 2 }],
+          }),
+      });
+      await screen.findByText('COMPER');
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar fatura' }));
+      await act(async () => {
+        fireEvent.click(await screen.findByRole('button', { name: 'Confirmar fechamento' }));
+      });
+      expect(await screen.findByText('Ainda falta resolver:')).toBeTruthy();
+      expect(screen.getByText('Divergente: 2')).toBeTruthy();
+      await ocioso();
+    });
+
+    test('HU-22 #1: sem pendências e diferença 0, fecha com nota nula e mostra Fechada em', async () => {
+      const aberta = conferenciaComItens(
+        [itemFatura()],
+        {},
+        { totalFatura: 4590, totalLancado: 4590, diferenca: 0 },
+      );
+      const fechada = conferenciaComItens(
+        [itemFatura()],
+        {},
+        { totalFatura: 4590, totalLancado: 4590, diferenca: 0, status: 'FECHADA', fechadaEm: FECHADA_EM },
+      );
+      const f = abrirApp('/faturas/9', {
+        ...rotaGet(() => aberta),
+        'POST /api/v1/faturas/9/fechar': () => respostaJson(200, fechada),
+      });
+      await screen.findByText('COMPER');
+      const botao = screen.getByRole('button', { name: 'Fechar fatura' });
+      expect(botao.getAttribute('aria-disabled')).toBeNull();
+      fireEvent.click(botao);
+      expect(screen.getByText('Resumo final')).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar fechamento' }));
+      });
+      expect(await screen.findByText('Fechada em 20/12/2026')).toBeTruthy();
+      await ocioso();
+      expect(await corpoDe(posts(f)[0])).toEqual({ nota: null });
+      expect(screen.getByRole('button', { name: 'Reabrir fatura' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Fechar fatura' })).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reabrir fatura' })),
+      );
+    });
+
+    test('HU-22 #2: diferença sem nota mostra o erro no campo e não envia; com nota envia', async () => {
+      const aberta = conferenciaComItens(
+        [itemFatura()],
+        {},
+        { totalFatura: 7891, totalLancado: 5340, diferenca: 2551 },
+      );
+      const f = abrirApp('/faturas/9', {
+        ...rotaGet(() => aberta),
+        'POST /api/v1/faturas/9/fechar': () =>
+          respostaJson(200, {
+            ...aberta,
+            fatura: { ...aberta.fatura, status: 'FECHADA', fechadaEm: FECHADA_EM },
+          }),
+      });
+      await screen.findByText('COMPER');
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar fatura' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar fechamento' }));
+      const campo = screen.getByLabelText('Nota de fechamento');
+      const erro = screen.getByText('Explique a diferença na nota de fechamento.');
+      expect(campo.getAttribute('aria-describedby')).toBe(erro.id);
+      expect(campo.getAttribute('aria-invalid')).toBe('true');
+      expect(posts(f)).toHaveLength(0);
+      await waitFor(() => expect(document.activeElement).toBe(campo));
+      fireEvent.change(campo, { target: { value: 'Compra da próxima fatura' } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar fechamento' }));
+      });
+      await screen.findByText('Fechada em 20/12/2026');
+      await ocioso();
+      expect(await corpoDe(posts(f)[0])).toEqual({ nota: 'Compra da próxima fatura' });
+    });
+
+    test('HU-22 #4: Reabrir fatura pede confirmação, faz POST e as ações voltam', async () => {
+      const fechada = conferenciaComItens(
+        [SO_FATURA],
+        {},
+        { status: 'FECHADA', fechadaEm: FECHADA_EM, totalFatura: 2051, totalLancado: 2051, diferenca: 0 },
+      );
+      const aberta = conferenciaComItens(
+        [SO_FATURA],
+        {},
+        { totalFatura: 2051, totalLancado: 2051, diferenca: 0 },
+      );
+      const f = abrirApp('/faturas/9', {
+        ...rotaGet(() => fechada),
+        'POST /api/v1/faturas/9/reabrir': () => respostaJson(200, aberta),
+      });
+      await screen.findByText('FOOD TO SAVE');
+      expect(screen.queryByRole('button', { name: 'Criar lançamento' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Reabrir fatura' }));
+      expect(posts(f)).toHaveLength(0);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      });
+      expect(await screen.findByRole('button', { name: 'Criar lançamento' })).toBeTruthy();
+      await ocioso();
+      expect(posts(f)).toHaveLength(1);
+      expect(screen.queryByText(/Fechada em/)).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Fechar fatura' })),
+      );
+    });
+
+    test('HU-21: Mover para a próxima fatura trata 409 de conferido e reenvia com confirmação', async () => {
+      let n = 0;
+      const f = abrirApp('/faturas/9', {
+        ...rotaGet(() =>
+          conferenciaComItens([itemFatura()], { naoApareceram: [lancamentoNaFatura({ conferido: true })] }),
+        ),
+        'PUT /api/v1/lancamentos/40/competencia': () =>
+          ++n === 1
+            ? respostaProblema(
+                409,
+                'CONFIRMACAO_CONFERIDO_NECESSARIA',
+                'Este lançamento já foi conferido. Mover para 01/2027?',
+              )
+            : respostaJson(200, {}),
+      });
+      await screen.findByText('COMPER');
+      fireEvent.click(screen.getByRole('button', { name: /Não apareceu/ }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Mover para a próxima fatura' }));
+      });
+      expect(await screen.findByText('Este lançamento já foi conferido. Mover para 01/2027?')).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar alteração' }));
+      });
+      await ocioso();
+      const puts = f.chamadas.filter((c) => c.method === 'PUT');
+      expect(puts).toHaveLength(2);
+      expect(await corpoDe(puts[1])).toEqual({ competencia: '2027-01', confirmarConferido: true });
+    });
+  });
 });

@@ -63,6 +63,12 @@ export function ItemLancamento({ l, mostrarGrupo }: { l: LancamentoDto; mostrarG
                   <span className="sr-only">{T.conferido}</span>
                 </>
               )}
+              {l.emFaturaFechada && (
+                <>
+                  <span aria-hidden="true">🔒</span>
+                  <span className="sr-only">{textos.lancamento.emFaturaFechada}</span>
+                </>
+              )}
               {l.aConfirmar && (
                 <>
                   <span aria-hidden="true">⏳</span> <span>{T.aConfirmar}</span>

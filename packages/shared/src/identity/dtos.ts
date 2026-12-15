@@ -85,6 +85,8 @@ export interface ProblemaDto {
   duplicados?: LancamentoDto[];
   /** Em `FATURA_JA_IMPORTADA`: a fatura que já contém este PDF. */
   faturaId?: number;
+  /** Em `FATURA_COM_PENDENCIAS`: o que ainda impede o fechamento. */
+  pendencias?: { status: string; quantidade: number }[];
 }
 
 export interface RespostaGenericaDto {

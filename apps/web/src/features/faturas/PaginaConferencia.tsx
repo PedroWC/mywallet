@@ -9,6 +9,7 @@ import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useConferencia, useReprocessar, useResolverItem } from './api';
+import { FecharFatura } from './FecharFatura';
 import { ItemConferencia } from './ItemConferencia';
 import { NaoApareceu } from './NaoApareceu';
 import { type FiltroStatus, ResumoConferencia } from './ResumoConferencia';
@@ -108,6 +109,7 @@ export function PaginaConferencia() {
         {dados && (
           <>
             <ResumoConferencia conferencia={dados} filtro={efetivo} onFiltro={setFiltro} />
+            <FecharFatura conferencia={dados} />
             {erro && <Aviso tom="erro">{erro}</Aviso>}
             {ignorado !== null && (
               <Aviso tom="info">

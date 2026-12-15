@@ -103,6 +103,21 @@ describe('PaginaLancamentos (S-06)', () => {
     await ocioso();
   });
 
+  test('RN-LAN-09: lançamento em fatura fechada mostra o cadeado com texto', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': () =>
+        respostaJson(
+          200,
+          pagina([lancamento({ emFaturaFechada: true }), lancamento({ id: 8, estabelecimento: 'Padaria' })]),
+        ),
+    });
+    const comper = (await screen.findByText('Comper')).closest('li') as HTMLElement;
+    expect(within(comper).getByText('em fatura fechada')).toBeTruthy();
+    const padaria = screen.getByText('Padaria').closest('li') as HTMLElement;
+    expect(within(padaria).queryByText('em fatura fechada')).toBeNull();
+    await ocioso();
+  });
+
   test('HU-12 #3: Carregar mais busca a página 2 e mostra as duas', async () => {
     const f = abrirApp('/lancamentos', {
       'GET /api/v1/lancamentos': (req) => {
