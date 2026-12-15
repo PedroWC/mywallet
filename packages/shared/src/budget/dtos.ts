@@ -35,4 +35,44 @@ export interface ResumoMesDto {
   fixosPendentes: number;
   pendentesClassificacao: number;
   orcamento: OrcamentoDto | null;
+  /** Meta de aporte vigente na competência (realizado = `aportes`); null sem meta (HU-24). */
+  metaReserva: Centavos | null;
+}
+
+export type MetaReservaDto = (
+  | { tipo: 'VALOR'; valor: Centavos }
+  | { tipo: 'PERCENTUAL'; percentual: number }
+) & { desde: string };
+
+export interface MesReservaDto {
+  competencia: string;
+  aportes: Centavos;
+  retiradas: Centavos;
+  saldoAcumulado: Centavos;
+  meta: Centavos | null;
+}
+
+export interface ReservaDto {
+  saldo: Centavos;
+  hoje: string;
+  metaVigente: MetaReservaDto | null;
+  /** 12 meses, crescente, terminando na competência de hoje. */
+  evolucao: MesReservaDto[];
+}
+
+export interface MesRelatorioDto {
+  competencia: string;
+  receitas: Centavos;
+  despesas: Centavos;
+  aportes: Centavos;
+  retiradasReserva: Centavos;
+  saldo: Centavos;
+  metaReserva: Centavos | null;
+}
+
+export interface RelatorioAnualDto {
+  ano: number;
+  /** 12 meses. */
+  meses: MesRelatorioDto[];
+  totais: Omit<MesRelatorioDto, 'competencia'>;
 }

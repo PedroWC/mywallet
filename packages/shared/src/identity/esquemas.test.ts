@@ -5,6 +5,9 @@ import {
   alterarPapelSchema,
   criarConviteSchema,
   emailSchema,
+  excluirContaSchema,
+  excluirUsuarioSchema,
+  familiaSessaoSchema,
   loginEntradaSchema,
   paginacaoSchema,
   redefinirSenhaSchema,
@@ -153,5 +156,18 @@ describe('erros de tipo e ausência em pt-BR', () => {
   }
   it('papel inválido tem a mensagem literal', () => {
     expect(alterarPapelSchema.safeParse({ papel: 'ROOT' }).error?.issues[0]?.message).toBe('Papel inválido.');
+  });
+});
+
+describe('conta e sessões (Fase 5)', () => {
+  it('excluirContaSchema exige a senha', () => {
+    expect(excluirContaSchema.safeParse({ senha: '' }).error?.issues[0]?.message).toBe('Informe a senha.');
+  });
+  it('excluirUsuarioSchema normaliza o e-mail', () => {
+    expect(excluirUsuarioSchema.parse({ email: ' Ana@X.dev ' })).toEqual({ email: 'ana@x.dev' });
+  });
+  it('familiaSessaoSchema recusa não-uuid', () => {
+    expect(familiaSessaoSchema.safeParse('1').success).toBe(false);
+    expect(familiaSessaoSchema.safeParse(crypto.randomUUID()).success).toBe(true);
   });
 });

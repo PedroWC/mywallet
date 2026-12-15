@@ -120,3 +120,21 @@ export const moverCompetenciaSchema = z.object({
   competencia: competenciaSchema,
   confirmarConferido: z.boolean().default(false),
 });
+
+/** Edição em lote de categoria e/ou responsável (até 100 lançamentos). */
+export const edicaoEmLoteSchema = z
+  .object({
+    ids: z
+      .array(idSchema)
+      .min(1, 'Selecione ao menos um lançamento.')
+      .max(100, 'Selecione no máximo 100 lançamentos.')
+      .refine((a) => new Set(a).size === a.length, 'Lançamentos repetidos.'),
+    categoriaId: idSchema.optional(),
+    responsavelId: idSchema.optional(),
+  })
+  .refine(
+    (v) => v.categoriaId !== undefined || v.responsavelId !== undefined,
+    'Escolha a categoria ou o responsável.',
+  );
+
+export const exportarMesQuerySchema = z.object({ competencia: competenciaSchema });

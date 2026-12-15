@@ -29,6 +29,7 @@ export function resumoMes(extra: Partial<ResumoMesDto> = {}): ResumoMesDto {
     fixosPendentes: 0,
     pendentesClassificacao: 0,
     orcamento: null,
+    metaReserva: null,
     ...extra,
   };
 }

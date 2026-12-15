@@ -92,3 +92,33 @@ export interface ProblemaDto {
 export interface RespostaGenericaDto {
   mensagem: string;
 }
+
+export interface SessaoAtivaDto {
+  id: string;
+  criadaEm: string;
+  ultimoUsoEm: string;
+  userAgent: string | null;
+  atual: boolean;
+}
+
+export type SecaoExportacao =
+  | 'preferencias'
+  | 'meiosPagamento'
+  | 'responsaveis'
+  | 'categorias'
+  | 'lancamentos'
+  | 'recorrencias'
+  | 'parcelamentos'
+  | 'faturas'
+  | 'acertos'
+  | 'metasReserva'
+  | 'importacoes';
+
+export interface ExportacaoDadosDto {
+  formato: 'extrato-meus-dados';
+  versao: 1;
+  geradoEm: string;
+  valoresEm: 'centavos';
+  conta: { nome: string; email: string; papel: Papel; criadoEm: string };
+  dados: Record<SecaoExportacao, unknown[]>;
+}

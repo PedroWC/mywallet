@@ -103,3 +103,11 @@ export const trocarSenhaFormSchema = trocarSenhaSchema
     message: MSG_CONFIRMACAO,
     path: ['confirmacao'],
   });
+
+export const excluirContaSchema = z.object({
+  senha: z.string().min(1, 'Informe a senha.').max(128, 'A senha pode ter no máximo 128 caracteres.'),
+});
+
+export const excluirUsuarioSchema = z.object({ email: emailSchema });
+
+export const familiaSessaoSchema = z.string().uuid('Sessão inválida.');

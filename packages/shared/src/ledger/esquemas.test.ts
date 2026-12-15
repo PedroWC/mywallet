@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
   dataCivilSchema,
+  edicaoEmLoteSchema,
+  exportarMesQuerySchema,
   filtroLancamentosSchema,
   lancamentoAtualizacaoSchema,
   lancamentoEntradaSchema,
@@ -94,5 +96,30 @@ describe('moverCompetenciaSchema (HU-21 #2)', () => {
       confirmarConferido: false,
     });
     expect(moverCompetenciaSchema.safeParse({ competencia: '2027-13' }).success).toBe(false);
+  });
+});
+
+describe('edicaoEmLoteSchema (Fase 5)', () => {
+  const msg = (v: unknown) => edicaoEmLoteSchema.safeParse(v).error?.issues[0]?.message;
+  test('aceita ids únicos com categoria', () => {
+    expect(edicaoEmLoteSchema.safeParse({ ids: [1, 2], categoriaId: 3 }).success).toBe(true);
+  });
+  test('ids repetidos', () => {
+    expect(msg({ ids: [1, 1], categoriaId: 3 })).toBe('Lançamentos repetidos.');
+  });
+  test('exige categoria ou responsável', () => {
+    expect(msg({ ids: [1] })).toBe('Escolha a categoria ou o responsável.');
+  });
+  test('limites de quantidade', () => {
+    const muitos = Array.from({ length: 101 }, (_, i) => i + 1);
+    expect(edicaoEmLoteSchema.safeParse({ ids: muitos, categoriaId: 1 }).success).toBe(false);
+    expect(msg({ ids: [], categoriaId: 1 })).toBe('Selecione ao menos um lançamento.');
+  });
+});
+
+describe('exportarMesQuerySchema', () => {
+  test('exige competência válida', () => {
+    expect(exportarMesQuerySchema.safeParse({ competencia: '2026-12' }).success).toBe(true);
+    expect(exportarMesQuerySchema.safeParse({}).success).toBe(false);
   });
 });

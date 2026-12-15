@@ -38,4 +38,5 @@ export const paraResumoMesDto = (r: SaidaResumoMes): ResumoMesDto => ({
   fixosPendentes: r.fixosPendentes,
   pendentesClassificacao: r.pendentesClassificacao,
   orcamento: r.orcamento === null ? null : paraOrcamentoDto(r.orcamento),
+  metaReserva: null,
 });
