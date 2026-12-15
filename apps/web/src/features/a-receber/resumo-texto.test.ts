@@ -48,4 +48,9 @@ describe('montarResumoAReceber (HU-23 #5)', () => {
     const t = montarResumoAReceber(extrato({ saldo: 0, situacao: 'QUITADO', movimentos: [] }));
     expect(t.split('\n').at(-1)).toBe('Nada a acertar com Mãe.');
   });
+
+  test('truncado: avisa que mostra só os 200 movimentos mais recentes', () => {
+    const linhas = montarResumoAReceber(extrato({ truncado: true })).split('\n');
+    expect(linhas[1]).toBe('Mostrando os 200 movimentos mais recentes.');
+  });
 });

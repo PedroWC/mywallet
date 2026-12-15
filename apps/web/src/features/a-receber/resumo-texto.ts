@@ -11,6 +11,7 @@ export function montarResumoAReceber(e: ExtratoResponsavelDto): string {
   const indiceAcerto = e.movimentos.findIndex((m) => m.origem === 'ACERTO');
   const recentes = indiceAcerto === -1 ? e.movimentos : e.movimentos.slice(0, indiceAcerto);
   const linhas = [`Resumo de ${nome}`];
+  if (e.truncado) linhas.push(T.truncado);
   for (const m of [...recentes].reverse()) {
     if (m.origem !== 'LANCAMENTO') continue;
     const descricao = descricaoComParcela(m.descricao, m.parcela);

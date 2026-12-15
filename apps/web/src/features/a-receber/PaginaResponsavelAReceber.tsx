@@ -1,5 +1,5 @@
 import { descricaoComParcela, formatarBRL, type MovimentoAReceberDto } from '@extrato/shared';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
@@ -28,6 +28,14 @@ function LinhaAcerto({
   const [confirmando, setConfirmando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
+  const focarBotao = useRef(false);
+
+  useEffect(() => {
+    if (!confirmando && focarBotao.current) {
+      focarBotao.current = false;
+      botao.current?.focus();
+    }
+  }, [confirmando]);
 
   async function confirmar() {
     setErro(null);
@@ -39,8 +47,8 @@ function LinhaAcerto({
     }
   }
   function cancelar() {
+    focarBotao.current = true;
     setConfirmando(false);
-    setTimeout(() => botao.current?.focus(), 0);
   }
 
   return (
@@ -96,6 +104,14 @@ export function PaginaResponsavelAReceber() {
   const [falhaCopia, setFalhaCopia] = useState(false);
   const titulo = useRef<HTMLHeadingElement>(null);
   const botaoRegistrar = useRef<HTMLButtonElement>(null);
+  const focarRegistrar = useRef(false);
+
+  useEffect(() => {
+    if (!registrando && focarRegistrar.current) {
+      focarRegistrar.current = false;
+      botaoRegistrar.current?.focus();
+    }
+  }, [registrando]);
 
   if (
     !Number.isInteger(id) ||
@@ -127,8 +143,8 @@ export function PaginaResponsavelAReceber() {
   }
 
   function depoisDoAcerto() {
+    focarRegistrar.current = true;
     setRegistrando(false);
-    setTimeout(() => botaoRegistrar.current?.focus(), 0);
   }
 
   return (
@@ -161,6 +177,7 @@ export function PaginaResponsavelAReceber() {
                   ref={botaoRegistrar}
                   type="button"
                   className={BOTAO_PRIMARIO}
+                  disabled={padroes.isPending}
                   onClick={() => setRegistrando(true)}
                 >
                   {T.registrar}

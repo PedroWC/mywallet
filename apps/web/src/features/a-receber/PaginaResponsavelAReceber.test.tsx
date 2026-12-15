@@ -128,4 +128,100 @@ describe('PaginaResponsavelAReceber (S-16)', () => {
     await ocioso();
     expect(within(document.body).queryAllByRole('listitem').length).toBeGreaterThan(0);
   });
+
+  test('HU-23 #3: a data nasce com hoje dos padrões do usuário', async () => {
+    const f = abrirApp(ROTA, { ...GET, 'POST /api/v1/a-receber/4/acertos': () => respostaJson(201, ACERTO) });
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar acerto' }));
+    const data = (await screen.findByLabelText('Data')) as HTMLInputElement;
+    expect(data.value).toBe('2026-12-07');
+    fireEvent.change(screen.getByLabelText('Valor'), { target: { value: '10,00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar acerto' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'POST')).toBe(true));
+    expect((await corpoDe(f.chamadas.find((c) => c.method === 'POST'))).data).toBe('2026-12-07');
+    await ocioso();
+  });
+
+  test('Registrar acerto fica desabilitado enquanto os padrões carregam', async () => {
+    let liberar: () => void = () => {};
+    const espera = new Promise<void>((r) => {
+      liberar = r;
+    });
+    abrirApp(ROTA, {
+      ...GET,
+      'GET /api/v1/lancamentos/padroes': async () => {
+        await espera;
+        return respostaJson(200, { meioPagamentoId: 2, responsavelId: 1, hoje: '2026-12-07' });
+      },
+    });
+    const botao = (await screen.findByRole('button', { name: 'Registrar acerto' })) as HTMLButtonElement;
+    expect(botao.disabled).toBe(true);
+    liberar();
+    await waitFor(() => expect(botao.disabled).toBe(false));
+    await ocioso();
+  });
+
+  test('duplo envio: dois cliques geram um único POST', async () => {
+    let n = 0;
+    const f = abrirApp(ROTA, {
+      ...GET,
+      'POST /api/v1/a-receber/4/acertos': async () => {
+        n += 1;
+        await new Promise((r) => setTimeout(r, 30));
+        return respostaJson(201, ACERTO);
+      },
+    });
+    await preencherEEnviar('10,00');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar acerto' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'POST')).toBe(true));
+    await ocioso();
+    expect(n).toBe(1);
+  });
+
+  test('repete a mesma Idempotency-Key após falha e renova após sucesso', async () => {
+    let tentativa = 0;
+    const f = abrirApp(ROTA, {
+      ...GET,
+      'POST /api/v1/a-receber/4/acertos': () =>
+        ++tentativa === 1 ? respostaProblema(500, 'ERRO_INTERNO', 'Falha.') : respostaJson(201, ACERTO),
+    });
+    await preencherEEnviar('10,00');
+    await screen.findByText('Algo deu errado.');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar acerto' }));
+    await waitFor(() => expect(f.chamadas.filter((c) => c.method === 'POST').length).toBe(2));
+    const [a, b] = f.chamadas.filter((c) => c.method === 'POST');
+    expect(a?.headers.get('Idempotency-Key')).toBe(b?.headers.get('Idempotency-Key') as string);
+    await ocioso();
+  });
+
+  test('foco: volta ao Registrar acerto ao cancelar e ao Excluir acerto ao cancelar a exclusão', async () => {
+    abrirApp(ROTA, GET);
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar acerto' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Registrar acerto' })),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Excluir acerto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Excluir acerto' })),
+    );
+    await ocioso();
+  });
+
+  test('foco após excluir vai ao título; erro na exclusão aparece na linha', async () => {
+    let falha = true;
+    abrirApp(ROTA, {
+      ...GET,
+      'DELETE /api/v1/a-receber/acertos/9': () =>
+        falha ? respostaProblema(500, 'ERRO_INTERNO', 'Falha.') : respostaJson(204),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Excluir acerto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    const alerta = await screen.findByRole('alert');
+    expect(alerta.closest('li')?.textContent).toContain('Excluir este acerto?');
+    falha = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })));
+    await ocioso();
+  });
 });

@@ -41,10 +41,16 @@ export function FormAcerto({
     handleSubmit,
     setError,
     setFocus,
+    setValue,
+    getValues,
     formState: { errors },
   } = useForm<Campos>({ defaultValues: { valor: '', data: hoje, sentido: 'RECEBIDO', observacao: '' } });
 
   useEffect(() => setFocus('valor'), [setFocus]);
+  // `hoje` pode chegar depois da montagem: só preenche se o campo ainda estiver vazio.
+  useEffect(() => {
+    if (hoje !== '' && getValues('data') === '') setValue('data', hoje);
+  }, [hoje, getValues, setValue]);
 
   async function enviar(d: Campos) {
     if (enviando.current) return;
