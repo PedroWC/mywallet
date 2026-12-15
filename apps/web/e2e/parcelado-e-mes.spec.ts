@@ -61,6 +61,8 @@ test('HU-15 #1/#2, HU-16 #1/#2: compra parcelada aparece no resumo deste mês e 
   }
   await expect(valor).toHaveValue('R$ 112,47');
   await page.getByLabel('Estabelecimento').fill('Capacete E2E');
+  // O meio padrão é o último usado (outros specs criam cartões): fixa o meio esperado.
+  await page.getByLabel('Meio', { exact: true }).selectOption({ label: MEIO });
   await page.getByRole('button', { name: 'Mais opções' }).click();
   await page.getByLabel('Parcelar').check();
   await page.getByLabel('Número de parcelas').fill('4');

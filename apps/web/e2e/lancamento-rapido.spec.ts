@@ -26,6 +26,8 @@ test('HU-09 #1/#2, HU-12 #1: lançamento rápido pela barra inferior aparece na 
 
   await nav.getByRole('link', { name: 'Lançamentos' }).click();
   await expect(page).toHaveURL(/\/lancamentos/);
+  // Os specs compartilham usuário e mês: restringe o total ao próprio lançamento.
+  await page.getByLabel('Buscar').fill('Padaria Pão Quente');
   const item = page.getByRole('listitem').filter({ hasText: 'Padaria Pão Quente' });
   await expect(item).toBeVisible();
   await expect(item).toContainText('R$ 45,90');
