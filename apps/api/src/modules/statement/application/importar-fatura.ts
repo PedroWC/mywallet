@@ -197,7 +197,8 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
       if (conferidos.length > 0) {
         await this.deps.lancamentos(cx, usuarioId).marcarConferido(conferidos, false);
       }
-      await faturas.substituirCabecalho(existente.id, cabecalho);
+      const substituido = await faturas.substituirCabecalho(existente.id, cabecalho);
+      if (!substituido.ok) return this.comDataDaCorrida(cx, usuarioId, e.hash, substituido.erro);
       return ok(existente.id);
     }
     const criada = await faturas.criar({
@@ -205,8 +206,18 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
       competencia: e.competencia,
       ...cabecalho,
     });
-    if (criada.ok || criada.erro.code !== 'FATURA_JA_IMPORTADA') return criada;
-    // Corrida com outra importação do mesmo PDF: a mensagem leva a data dela.
-    return falha((await this.jaImportada(cx, usuarioId, e.hash)) ?? criada.erro);
+    if (criada.ok) return criada;
+    return this.comDataDaCorrida(cx, usuarioId, e.hash, criada.erro);
+  }
+
+  /** Corrida com outra importação do mesmo PDF (ORA-00001 do hash): a mensagem leva a data dela. */
+  private async comDataDaCorrida(
+    cx: Cx,
+    usuarioId: number,
+    hash: string,
+    erro: ErroDeNegocio,
+  ): Promise<Result<never>> {
+    if (erro.code !== 'FATURA_JA_IMPORTADA') return falha(erro);
+    return falha((await this.jaImportada(cx, usuarioId, hash)) ?? erro);
   }
 }

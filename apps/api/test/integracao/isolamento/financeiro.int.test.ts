@@ -510,4 +510,22 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
       await esperarNaoEncontradoIndistinguivel(app, intruso.token, rotas, faturaA);
     expect((await ler()).fatura.status).toBe('FECHADA');
   });
+
+  test('excluir fatura: DELETE da fatura de A responde 404 indistinguível para B e ADMIN C e nada muda', async () => {
+    const { app, a, b, adminC } = await montar();
+    const recurso = RECURSOS_FINANCEIROS.find(
+      (r) => r.nome === 'fatura',
+    ) as (typeof RECURSOS_FINANCEIROS)[number];
+    const faturaA = await recurso.criar(app, a.token);
+    const antes = await json(await pedirComo(app, a.token, recurso.ler(faturaA)));
+    const rotas = (id: number): RequisicaoDeTeste[] => [{ metodo: 'DELETE', caminho: `/faturas/${id}` }];
+    for (const intruso of [b, adminC])
+      await esperarNaoEncontradoIndistinguivel(app, intruso.token, rotas, faturaA);
+    expect(await json(await pedirComo(app, a.token, recurso.ler(faturaA)))).toEqual(antes);
+    // Controle positivo: A exclui.
+    expect((await pedirComo(app, a.token, { metodo: 'DELETE', caminho: `/faturas/${faturaA}` })).status).toBe(
+      204,
+    );
+    expect((await pedirComo(app, a.token, recurso.ler(faturaA))).status).toBe(404);
+  });
 });

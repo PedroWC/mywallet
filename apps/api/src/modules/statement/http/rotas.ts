@@ -38,6 +38,7 @@ export type DepsRotasStatement = {
   reprocessar: Caso<{ faturaId: number }, ConferenciaVisao>;
   fechar: Caso<EntradaFecharFatura, ConferenciaVisao>;
   reabrir: Caso<{ faturaId: number }, ConferenciaVisao>;
+  excluir: Caso<{ faturaId: number }, void>;
 };
 
 const entradaInvalida = () => new ErroDeNegocio('VALIDACAO', 'ENTRADA_INVALIDA', 'Dados inválidos.');
@@ -186,6 +187,14 @@ export function rotasStatement(v1: RotasV1, d: DepsRotasStatement): void {
     return responderResultado(c, r, (v) => {
       logarConferencia(c, v, 'fatura reaberta');
       return c.json(paraConferenciaDto(v));
+    });
+  });
+
+  v1.delete('/faturas/:id', autenticado, idValido, async (c) => {
+    const r = await d.excluir.rodar({ faturaId: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responderResultado(c, r, () => {
+      c.get('logger').info('fatura excluída');
+      return c.body(null, 204);
     });
   });
 }

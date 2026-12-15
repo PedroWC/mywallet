@@ -272,7 +272,7 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     expect((await m.lancamento(criado.lancamento?.id as number)).conferido).toBe(false);
   });
 
-  test('substituição desmarca lançamento conferido ligado a item não CONFERIDO (removerItens)', async () => {
+  test('RN-FAT-14: substituição não desmarca o conferido de lançamento ligado a item não CONFERIDO (removerItens)', async () => {
     const m = await montar();
     const c = await m.importar();
     const outro = await m.lancar('Outro', 2000, '2026-12-28');
@@ -280,7 +280,8 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     await consultar(m.l.pool, 'UPDATE lancamento SET conferido = 1 WHERE id = :id', { id: outro });
     expect((await m.lancamento(outro)).conferido).toBe(true);
     await m.importar(['06/12 OUTRA COISA 99,00'], '99,00', { substituir: true });
-    expect((await m.lancamento(outro)).conferido).toBe(false);
+    // Item DIVERGENTE não marcou o lançamento; o conferido veio de outro lugar e fica.
+    expect((await m.lancamento(outro)).conferido).toBe(true);
   });
 
   test('HU-21 #1: lançamento do C6 em 12/2026 sem item aparece em naoApareceram; o de 01/2027 não', async () => {

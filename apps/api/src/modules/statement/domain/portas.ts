@@ -33,12 +33,23 @@ export interface RepositorioFaturas {
   buscarParaAtualizar(id: number): Promise<Fatura | null>;
   /** Competência desc, depois nome do meio. */
   listar(): Promise<FaturaListada[]>;
-  /** ORA-00001 de hash ou competência → `faturaJaImportada` (achou o hash) ou `faturaExistente`. */
+  /**
+   * ORA-00001 de hash ou competência → `faturaJaImportada` (achou o hash; sem data, que depende do
+   * fuso: o caso de uso completa) ou `faturaExistente`.
+   */
   criar(d: NovaFatura): Promise<Result<number>>;
-  /** Total, datas, hash, diferença e `importada_em` (substituição, RN-FAT-01). */
-  substituirCabecalho(id: number, d: CabecalhoFatura): Promise<void>;
-  /** Remove os itens; devolve os `lancamento_id` de todos os itens removidos que tinham vínculo. */
+  /**
+   * Total, datas, hash, diferença e `importada_em` (substituição, RN-FAT-01). ORA-00001 do hash
+   * (corrida com outra importação do mesmo PDF) → `faturaJaImportada` sem data, como em `criar`.
+   */
+  substituirCabecalho(id: number, d: CabecalhoFatura): Promise<Result<void>>;
+  /**
+   * Remove os itens; devolve os `lancamento_id` dos itens `CONFERIDO` (os únicos que marcaram o
+   * lançamento, RN-FAT-14). Sugestões PROVAVEL/DIVERGENTE não desmarcam um `conferido` vindo de outro lugar.
+   */
   removerItens(faturaId: number): Promise<number[]>;
+  /** Apaga a fatura (os itens vão em cascata). Use `removerItens` antes para desmarcar os conferidos. */
+  excluir(id: number): Promise<void>;
   inserirItens(faturaId: number, itens: Omit<FaturaItem, 'id'>[]): Promise<void>;
   /** Itens por `ordem`. */
   itens(faturaId: number): Promise<FaturaItem[]>;

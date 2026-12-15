@@ -227,31 +227,46 @@ export class FaturaRepositorioOracle implements RepositorioFaturas {
     }
   }
 
-  async substituirCabecalho(id: number, d: CabecalhoFatura): Promise<void> {
-    await this.cx.execute(
-      `UPDATE fatura SET total_fatura = (:total / 100), data_fechamento = TO_DATE(:fechamento, 'YYYY-MM-DD'),
+  async substituirCabecalho(id: number, d: CabecalhoFatura): Promise<Result<void>> {
+    try {
+      await this.cx.execute(
+        `UPDATE fatura SET total_fatura = (:total / 100), data_fechamento = TO_DATE(:fechamento, 'YYYY-MM-DD'),
          data_vencimento = TO_DATE(:vencimento, 'YYYY-MM-DD'), hash_arquivo = :hash,
          diferenca_extracao = (:diferenca / 100), importada_em = :importadaEm
        WHERE id = :id AND usuario_id = :usuarioId`,
-      {
-        total: d.totalFatura,
-        fechamento: d.dataFechamento,
-        vencimento: d.dataVencimento,
-        hash: d.hashArquivo,
-        diferenca: d.diferencaExtracao,
-        importadaEm: { val: this.agora(), type: oracledb.DB_TYPE_TIMESTAMP_TZ },
-        id,
-        usuarioId: this.usuarioId,
-      },
-    );
+        {
+          total: d.totalFatura,
+          fechamento: d.dataFechamento,
+          vencimento: d.dataVencimento,
+          hash: d.hashArquivo,
+          diferenca: d.diferencaExtracao,
+          importadaEm: { val: this.agora(), type: oracledb.DB_TYPE_TIMESTAMP_TZ },
+          id,
+          usuarioId: this.usuarioId,
+        },
+      );
+    } catch (e) {
+      if (!ehViolacaoDoIndice(e, INDICE_HASH)) throw e;
+      const porHash = await this.buscarPorHash(d.hashArquivo);
+      return falha(faturaJaImportada(porHash?.id ?? 0, ''));
+    }
+    return ok(undefined);
+  }
+
+  async excluir(id: number): Promise<void> {
+    await this.cx.execute(`DELETE FROM fatura WHERE id = :id AND usuario_id = :usuarioId`, {
+      id,
+      usuarioId: this.usuarioId,
+    });
   }
 
   async removerItens(faturaId: number): Promise<number[]> {
-    // Todo lançamento ligado a item, qualquer que seja o status (o chamador desmarca; inofensivo
-    // para quem não estava conferido). O statement não lê `lancamento`.
+    // Só os itens CONFERIDO marcaram o lançamento (RN-FAT-14); o chamador os desmarca. Sugestões
+    // PROVAVEL/DIVERGENTE ficam de fora para não apagar um `conferido` vindo da planilha.
     const r = await this.cx.execute<{ LANCAMENTO_ID: number }>(
       `SELECT lancamento_id FROM fatura_item
-        WHERE usuario_id = :usuarioId AND fatura_id = :faturaId AND lancamento_id IS NOT NULL`,
+        WHERE usuario_id = :usuarioId AND fatura_id = :faturaId AND lancamento_id IS NOT NULL
+          AND status = 'CONFERIDO'`,
       { usuarioId: this.usuarioId, faturaId },
     );
     await this.cx.execute(`DELETE FROM fatura_item WHERE usuario_id = :usuarioId AND fatura_id = :faturaId`, {

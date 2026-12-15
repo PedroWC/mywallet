@@ -10,6 +10,7 @@ import type { LancamentoGateway } from '../ledger/application/lancamento-gateway
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import { ConsultarConferencia } from './application/consultar-conferencia';
 import type { DepsStatement } from './application/deps';
+import { ExcluirFatura } from './application/excluir-fatura';
 import { FecharFatura } from './application/fechar-fatura';
 import { ImportarFatura } from './application/importar-fatura';
 import { ListarCandidatos } from './application/listar-candidatos';
@@ -75,6 +76,7 @@ export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloSt
         reprocessar: new ReprocessarFatura(uow, deps),
         fechar: new FecharFatura(uow, deps),
         reabrir: new ReabrirFatura(uow, deps),
+        excluir: new ExcluirFatura(uow, deps),
       });
     },
   };

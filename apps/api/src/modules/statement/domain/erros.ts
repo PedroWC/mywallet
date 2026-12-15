@@ -1,10 +1,14 @@
 import { ErroDeNegocio } from '../../../shared-kernel';
 import type { StatusItem } from './fatura';
 
+/** `importadaEm` vazio (corrida em que a outra fatura sumiu) → mensagem sem data. */
 export const faturaJaImportada = (faturaId: number, importadaEm: string) =>
-  new ErroDeNegocio('CONFLITO', 'FATURA_JA_IMPORTADA', `Este PDF já foi importado em ${importadaEm}.`, {
-    faturaId,
-  });
+  new ErroDeNegocio(
+    'CONFLITO',
+    'FATURA_JA_IMPORTADA',
+    importadaEm === '' ? 'Este PDF já foi importado.' : `Este PDF já foi importado em ${importadaEm}.`,
+    { faturaId },
+  );
 
 export const faturaExistente = (faturaId: number) =>
   new ErroDeNegocio(
