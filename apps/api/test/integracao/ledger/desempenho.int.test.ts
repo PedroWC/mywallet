@@ -63,4 +63,19 @@ describe('Desempenho (RNF-12)', () => {
     },
     300_000,
   );
+
+  test.skipIf(!process.env.MEDIR_DESEMPENHO)(
+    'RNF-12: GET /relatorios/anual e GET /reserva com 20 000 lançamentos têm p95 < 300 ms',
+    async () => {
+      const l = await comVinteMil();
+      const anual = await p95(l, '/relatorios/anual?ano=2025', 20);
+      const reserva = await p95(l, '/reserva', 20);
+      console.log(
+        `RNF-12 /relatorios/anual p95 = ${anual.toFixed(1)} ms; /reserva p95 = ${reserva.toFixed(1)} ms`,
+      );
+      expect(anual).toBeLessThan(300);
+      expect(reserva).toBeLessThan(300);
+    },
+    300_000,
+  );
 });

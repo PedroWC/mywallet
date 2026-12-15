@@ -1,7 +1,14 @@
-import type { MetaReservaDto, OrcamentoDto, ReservaDto, ResumoMesDto } from '@extrato/shared';
+import type {
+  MesRelatorioDto,
+  MetaReservaDto,
+  OrcamentoDto,
+  RelatorioAnualDto,
+  ReservaDto,
+  ResumoMesDto,
+} from '@extrato/shared';
 import type { SaidaReserva } from '../application/consultar-reserva';
 import type { SaidaResumoMes } from '../application/consultar-resumo-mes';
-import type { MetaVigente, OrcamentoAvaliado } from '../domain';
+import type { MesRelatorio, MetaVigente, OrcamentoAvaliado, RelatorioAnual } from '../domain';
 
 const paraOrcamentoDto = (o: OrcamentoAvaliado): OrcamentoDto => ({
   grupos: o.grupos.map((g) => ({
@@ -58,4 +65,27 @@ export const paraReservaDto = (r: SaidaReserva): ReservaDto => ({
     saldoAcumulado: m.saldoAcumulado,
     meta: m.meta,
   })),
+});
+
+const paraMesRelatorioDto = (m: MesRelatorio): MesRelatorioDto => ({
+  competencia: m.competencia.toString(),
+  receitas: m.receitas,
+  despesas: m.despesas,
+  aportes: m.aportes,
+  retiradasReserva: m.retiradasReserva,
+  saldo: m.saldo,
+  metaReserva: m.metaReserva,
+});
+
+export const paraRelatorioAnualDto = (r: RelatorioAnual): RelatorioAnualDto => ({
+  ano: r.ano,
+  meses: r.meses.map(paraMesRelatorioDto),
+  totais: {
+    receitas: r.totais.receitas,
+    despesas: r.totais.despesas,
+    aportes: r.totais.aportes,
+    retiradasReserva: r.totais.retiradasReserva,
+    saldo: r.totais.saldo,
+    metaReserva: r.totais.metaReserva,
+  },
 });

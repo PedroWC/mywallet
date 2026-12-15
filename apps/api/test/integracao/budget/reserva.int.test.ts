@@ -192,6 +192,9 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
       reserva: () => {
         throw new Error('falha depois do definir');
       },
+      anual: () => {
+        throw new Error('não usado');
+      },
       metas: (cx, usuarioId) => new RepositorioMetasOracle(cx, usuarioId),
       relogio: relogioFixo('2026-12-15T15:00:00Z'),
     });

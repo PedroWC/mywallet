@@ -297,6 +297,42 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     expect(depois).toMatchObject({ saldo: 7000, metaVigente: { valor: 50000 } });
   });
 
+  test('relatório anual (HU-26): B e ADMIN C veem todos os meses zerados; o de A não (RN-ISO-01)', async () => {
+    const { app, a, b, adminC } = await montar();
+    await pedirComo(
+      app,
+      a.token,
+      lancamento(a, {
+        tipo: 'RECEITA',
+        estabelecimento: 'Salário Anual',
+        data: '2026-03-05',
+        competencia: '2026-03',
+      }),
+    );
+    await pedirComo(app, a.token, lancamento(a, { data: '2026-04-05', competencia: '2026-04' }));
+    await pedirComo(
+      app,
+      a.token,
+      lancamento(a, { tipo: 'APORTE_RESERVA', valor: 7000, data: '2026-05-05', competencia: '2026-05' }),
+    );
+    type Anual = { meses: Record<string, number | null>[]; totais: Record<string, number | null> };
+    const ler = { metodo: 'GET' as const, caminho: '/relatorios/anual?ano=2026' };
+    const deA = await json<Anual>(await pedirComo(app, a.token, ler));
+    expect(deA.totais.receitas).toBe(100);
+    expect(deA.totais.despesas).toBe(100);
+    expect(deA.totais.aportes).toBe(7000);
+    for (const u of [b, adminC]) {
+      const r = await pedirComo(app, u.token, ler);
+      expect(r.status).toBe(200);
+      const d = await json<Anual>(r);
+      expect(d.meses).toHaveLength(12);
+      for (const m of d.meses) {
+        expect(m).toMatchObject({ receitas: 0, despesas: 0, aportes: 0, retiradasReserva: 0, saldo: 0 });
+      }
+      expect(d.totais).toMatchObject({ receitas: 0, despesas: 0, aportes: 0, saldo: 0 });
+    }
+  });
+
   test('Idempotency-Key igual em A e B gera dois lançamentos, sem 409', async () => {
     const { app, a, b } = await montar();
     const chave = { 'Idempotency-Key': `chave-${crypto.randomUUID()}` };

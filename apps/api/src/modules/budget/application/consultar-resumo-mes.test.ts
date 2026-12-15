@@ -36,6 +36,9 @@ describe('ConsultarResumoMes', () => {
     };
     const caso = new ConsultarResumoMes(uow, {
       consulta: () => consulta,
+      anual: () => {
+        throw new Error('não usado');
+      },
       cadastros: () => ({
         preferencias: async () => {
           ordem.push('preferencias');

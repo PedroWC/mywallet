@@ -6,11 +6,13 @@ import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import type { ConsultaAReceber } from '../settlement/application/consulta-a-receber';
+import { ConsultarRelatorioAnual } from './application/consultar-relatorio-anual';
 import { ConsultarReserva } from './application/consultar-reserva';
 import { ConsultarResumoMes } from './application/consultar-resumo-mes';
 import { DefinirMetaReserva } from './application/definir-meta-reserva';
 import type { DepsBudget } from './application/deps';
 import { rotasBudget } from './http/rotas';
+import { ConsultaAnualOracle } from './infra/consulta-anual-oracle';
 import { ConsultaReservaOracle } from './infra/consulta-reserva-oracle';
 import { ConsultaResumoOracle } from './infra/consulta-resumo-oracle';
 import { RepositorioMetasOracle } from './infra/meta-repositorio-oracle';
@@ -30,6 +32,7 @@ export function criarModuloBudget(d: {
     cadastros: d.consultaCadastros,
     aReceber: d.consultaAReceber,
     reserva: (cx, usuarioId) => new ConsultaReservaOracle(cx, usuarioId),
+    anual: (cx, usuarioId) => new ConsultaAnualOracle(cx, usuarioId),
     metas: (cx, usuarioId) => new RepositorioMetasOracle(cx, usuarioId),
     relogio: d.relogio,
   };
@@ -39,6 +42,7 @@ export function criarModuloBudget(d: {
         autenticado,
         resumo: new ConsultarResumoMes(uow, deps),
         reserva: new ConsultarReserva(uow, deps),
+        relatorioAnual: new ConsultarRelatorioAnual(uow, deps),
         definirMeta: new DefinirMetaReserva(uow, deps),
       });
     },
