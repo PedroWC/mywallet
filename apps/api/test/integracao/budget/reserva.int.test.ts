@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { ReservaDto, ResumoMesDto } from '@extrato/shared';
+import type { RelatorioAnualDto, ReservaDto, ResumoMesDto } from '@extrato/shared';
 import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
 import { DefinirMetaReserva } from '../../../src/modules/budget/application/definir-meta-reserva';
 import { RepositorioMetasOracle } from '../../../src/modules/budget/infra/meta-repositorio-oracle';
@@ -65,6 +65,35 @@ async function resumo(l: Ledger, comp: string): Promise<ResumoMesDto> {
 
 const mes = (r: ReservaDto, c: string) => r.evolucao.find((m) => m.competencia === c);
 
+async function anual(l: Ledger, ano = 2026): Promise<RelatorioAnualDto> {
+  const res = await l.pedir('GET', `/relatorios/anual?ano=${ano}`);
+  expect(res.status).toBe(200);
+  return corpo<RelatorioAnualDto>(res);
+}
+
+async function terceiros(l: Ledger, incluir: boolean): Promise<void> {
+  const atual = await corpo<Record<string, unknown>>(await l.pedir('GET', '/preferencias'));
+  const res = await l.pedir('PUT', '/preferencias', { ...atual, incluirTerceirosNoSaldo: incluir });
+  expect(res.status).toBe(200);
+}
+
+/** S-17 x S-18: a evolução da reserva e o relatório anual mostram as mesmas cifras, mês a mês. */
+async function cruzarReservaEAnual(l: Ledger): Promise<void> {
+  const r = await reserva(l);
+  const a = await anual(l);
+  expect(r.evolucao.map((m) => m.competencia)).toEqual(a.meses.map((m) => m.competencia));
+  for (const [i, m] of r.evolucao.entries()) {
+    const n = a.meses[i];
+    if (!n) throw new Error(`anual sem o mês ${i}`);
+    expect({ c: m.competencia, aportes: m.aportes, retiradas: m.retiradas, meta: m.meta }).toEqual({
+      c: n.competencia,
+      aportes: n.aportes,
+      retiradas: n.retiradasReserva,
+      meta: n.metaReserva,
+    });
+  }
+}
+
 describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
   test('RN-RES-05: saldo = aportes - despesas pagas com reserva até hoje; aporte futuro só entra na evolução', async () => {
     const l = await montar();
@@ -113,6 +142,72 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
     const r = await reserva(l);
     expect(r.saldo).toBe(-100000);
     expect(mes(r, '2026-12')?.saldoAcumulado).toBe(-100000);
+  });
+
+  test('RF-RES-02 x RF-REL-01: /reserva e /relatorios/anual iguais mês a mês (aportes, retiradas, meta)', async () => {
+    const l = await montar();
+    const mae = await corpo<{ id: number }>(await l.pedir('POST', '/responsaveis', { nome: 'Mãe' }));
+    await consultar(
+      l.pool,
+      `INSERT INTO meta_mensal (usuario_id, competencia, valor_meta)
+       VALUES (:usuario, TO_DATE('2026-02-01', 'YYYY-MM-DD'), 300)`,
+      { usuario: l.u.id },
+    );
+    await consultar(
+      l.pool,
+      `INSERT INTO meta_mensal (usuario_id, competencia, pct_receita)
+       VALUES (:usuario, TO_DATE('2026-06-01', 'YYYY-MM-DD'), 15)`,
+      { usuario: l.u.id },
+    );
+    for (const [i, c] of ['2026-01', '2026-03', '2026-06', '2026-09', '2026-12'].entries()) {
+      await lancar(l, { tipo: 'RECEITA', valor: 400000 + i * 1111, data: `${c}-04`, competencia: c });
+      await aporte(l, 20000 + i * 333, `${c}-06`);
+      await comReserva(l, 4500 + i * 77, `${c}-08`);
+      // Despesa de terceiro paga com a reserva também é retirada (RN-RES-02 não depende do responsável).
+      await lancar(l, {
+        valor: 1234,
+        data: `${c}-09`,
+        competencia: c,
+        pagoComReserva: true,
+        responsavelId: mae.id,
+        categoriaId: l.mercado,
+      });
+    }
+    await aporte(l, 9900, '2026-12-28'); // data futura: entra pela competência nas duas telas
+    await terceiros(l, false);
+    await cruzarReservaEAnual(l);
+    await terceiros(l, true);
+    await cruzarReservaEAnual(l);
+    expect(mes(await reserva(l), '2026-12')).toMatchObject({ aportes: 21332 + 9900, retiradas: 4808 + 1234 });
+  });
+
+  test('RN-ARE-04: receita de terceiro com incluirTerceiros = 0 entra na meta percentual igual em reserva, resumo e anual', async () => {
+    const l = await montar();
+    const mae = await corpo<{ id: number }>(await l.pedir('POST', '/responsaveis', { nome: 'Mãe' }));
+    await terceiros(l, false);
+    await lancar(l, { tipo: 'RECEITA', valor: 300000, data: '2026-12-02', competencia: '2026-12' });
+    await lancar(l, {
+      tipo: 'RECEITA',
+      valor: 100000,
+      data: '2026-12-03',
+      competencia: '2026-12',
+      responsavelId: mae.id,
+    });
+    expect((await l.pedir('PUT', '/reserva/meta', { tipo: 'PERCENTUAL', percentual: 10 })).status).toBe(200);
+    const esperado = 40000; // 10% de (3.000,00 + 1.000,00): a receita não depende de incluir terceiros
+    expect(mes(await reserva(l), '2026-12')?.meta).toBe(esperado);
+    expect((await resumo(l, '2026-12')).metaReserva).toBe(esperado);
+    expect((await anual(l)).meses.find((m) => m.competencia === '2026-12')?.metaReserva).toBe(esperado);
+  });
+
+  test('RN-RES-03: despesa paga com a reserva aparece em porCategoria e porResponsavel do resumo', async () => {
+    const l = await montar();
+    await aporte(l, 30000, '2026-12-03');
+    await comReserva(l, 12345, '2026-12-05');
+    const s = await resumo(l, '2026-12');
+    expect(s.despesas).toBe(0);
+    expect(s.porCategoria.find((c) => c.id === l.mercado)?.total).toBe(12345);
+    expect(s.porResponsavel.find((r) => r.id === l.titular)?.total).toBe(12345);
   });
 
   test('PUT /reserva/meta VALOR: vale desde a competência de hoje e aparece no resumo do mês, não no anterior', async () => {

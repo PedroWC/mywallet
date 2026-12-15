@@ -1,6 +1,7 @@
 import type { Conexao } from '../../../infra/oracle/conexao';
 import { type Centavos, Competencia, type DataCivil, deDecimalOracle } from '../../../shared-kernel';
 import type { ConsultaReserva, MovimentoReserva, RegistroMeta } from '../domain';
+import { type TotaisDaCompetencia, totaisPorCompetencia } from './consulta-resumo-oracle';
 
 type Decimal = number | null;
 const cent = (v: Decimal | undefined): Centavos => deDecimalOracle(v ?? 0);
@@ -20,27 +21,13 @@ const SQL_SALDO_ANTES = `
   WHERE l.usuario_id = :usuarioId AND ${MOVIMENTO}
     AND l.competencia < TO_DATE(:comp, 'YYYY-MM-DD')`;
 
-const SQL_MOVIMENTOS = `
-  SELECT TO_CHAR(l.competencia, 'YYYY-MM') AS comp,
-         SUM(CASE WHEN l.tipo = 'APORTE_RESERVA' THEN l.valor END) AS aportes,
-         SUM(CASE WHEN l.tipo = 'DESPESA' THEN l.valor END) AS retiradas
-  FROM lancamento l
-  WHERE l.usuario_id = :usuarioId AND ${MOVIMENTO}
-    AND l.competencia BETWEEN TO_DATE(:de, 'YYYY-MM-DD') AND TO_DATE(:ate, 'YYYY-MM-DD')
-  GROUP BY TO_CHAR(l.competencia, 'YYYY-MM')`;
-
-const SQL_RECEITAS = `
-  SELECT TO_CHAR(l.competencia, 'YYYY-MM') AS comp, SUM(l.valor) AS total
-  FROM lancamento l
-  WHERE l.usuario_id = :usuarioId AND l.tipo = 'RECEITA'
-    AND l.competencia BETWEEN TO_DATE(:de, 'YYYY-MM-DD') AND TO_DATE(:ate, 'YYYY-MM-DD')
-  GROUP BY TO_CHAR(l.competencia, 'YYYY-MM')`;
-
 const SQL_METAS = `
   SELECT TO_CHAR(m.competencia, 'YYYY-MM') AS comp, m.valor_meta, m.pct_receita
   FROM meta_mensal m WHERE m.usuario_id = :usuarioId ORDER BY m.competencia`;
 
 export class ConsultaReservaOracle implements ConsultaReserva {
+  private readonly cacheTotais = new Map<string, Promise<Map<string, TotaisDaCompetencia>>>();
+
   constructor(
     private readonly cx: Conexao,
     private readonly usuarioId: number,
@@ -64,25 +51,33 @@ export class ConsultaReservaOracle implements ConsultaReserva {
   }
 
   async movimentos(de: Competencia, ate: Competencia): Promise<MovimentoReserva[]> {
-    const r = await this.cx.execute<{ COMP: string; APORTES: Decimal; RETIRADAS: Decimal }>(SQL_MOVIMENTOS, {
-      usuarioId: this.usuarioId,
-      de: de.primeiroDia(),
-      ate: ate.primeiroDia(),
-    });
-    return (r.rows ?? []).map((x) => ({
-      competencia: comp(x.COMP),
-      aportes: cent(x.APORTES),
-      retiradas: cent(x.RETIRADAS),
+    return [...(await this.totais(de, ate))].map(([c, t]) => ({
+      competencia: comp(c),
+      aportes: t.aportes,
+      retiradas: t.retiradasReserva,
     }));
   }
 
   async receitas(de: Competencia, ate: Competencia): Promise<Map<string, Centavos>> {
-    const r = await this.cx.execute<{ COMP: string; TOTAL: Decimal }>(SQL_RECEITAS, {
-      usuarioId: this.usuarioId,
-      de: de.primeiroDia(),
-      ate: ate.primeiroDia(),
-    });
-    return new Map((r.rows ?? []).map((x) => [x.COMP, cent(x.TOTAL)]));
+    return new Map([...(await this.totais(de, ate))].map(([c, t]) => [c, t.receitas]));
+  }
+
+  /**
+   * Mesma fonte do resumo do mês e do relatório anual (`totaisPorCompetencia`), para as três telas não
+   * divergirem. Aportes, retiradas e receitas não dependem de `incluirTerceiros` nem de `hoje`; a leitura é
+   * feita uma vez por intervalo dentro da transação.
+   */
+  private totais(de: Competencia, ate: Competencia): Promise<Map<string, TotaisDaCompetencia>> {
+    const chave = `${de.toString()}|${ate.toString()}`;
+    let t = this.cacheTotais.get(chave);
+    if (!t) {
+      t = totaisPorCompetencia(this.cx, this.usuarioId, de, ate, {
+        hoje: ate.primeiroDia(),
+        incluirTerceiros: false,
+      });
+      this.cacheTotais.set(chave, t);
+    }
+    return t;
   }
 
   async registrosDeMeta(): Promise<RegistroMeta[]> {

@@ -49,6 +49,16 @@ describe('PaginaReserva (S-17)', () => {
     await ocioso();
   });
 
+  test('regra 10, RN-ORC-01: com o modo 50/30/20 desligado a S-17 não o menciona', async () => {
+    abrirApp(
+      '/mais/reserva',
+      ROTA(reserva({ metaVigente: { tipo: 'PERCENTUAL', percentual: 20, desde: '2026-12' } })),
+    );
+    await screen.findByText('Saldo da reserva');
+    expect(screen.getByRole('main').textContent).not.toMatch(/50\/30\/20|Necessidades|Desejos|Poupança/);
+    await ocioso();
+  });
+
   test('sem nota quando o acumulado é igual ao saldo', async () => {
     abrirApp('/mais/reserva', ROTA(reserva({}, { '2026-12': { aportes: 60000, saldoAcumulado: 60000 } })));
     await screen.findByText('Saldo da reserva');

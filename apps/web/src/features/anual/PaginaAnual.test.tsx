@@ -27,6 +27,13 @@ describe('PaginaAnual (S-18)', () => {
     await ocioso();
   });
 
+  test('regra 10, RN-ORC-01: com o modo 50/30/20 desligado a S-18 não o menciona', async () => {
+    abrirApp('/mais/anual', ROTA());
+    await screen.findByRole('table', { name: 'Relatório anual 2026' });
+    expect(screen.getByRole('main').textContent).not.toMatch(/50\/30\/20|Necessidades|Desejos|Poupança/);
+    await ocioso();
+  });
+
   test('HU-26 #1: setas trocam o ano e a URL; ano inválido vale o de hoje', async () => {
     const f = abrirApp('/mais/anual?ano=abc', ROTA());
     await screen.findByRole('table');

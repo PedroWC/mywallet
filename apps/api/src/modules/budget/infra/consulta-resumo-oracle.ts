@@ -38,6 +38,8 @@ const cent = (v: Decimal | undefined): Centavos => deDecimalOracle(v ?? 0);
  */
 const SQL_TOTAIS = `
   SELECT TO_CHAR(x.competencia, 'YYYY-MM') AS comp,
+    -- Receita de todos os responsáveis: NÃO depende de incluir_terceiros_no_saldo (RN-ARE-04 só fala de
+    -- despesas). A meta percentual (reserva, resumo e anual) usa esta soma.
     SUM(CASE WHEN x.tipo = 'RECEITA' THEN x.valor END) AS receitas,
     SUM(CASE WHEN x.tipo = 'DESPESA' AND x.conta = 1 AND x.pago_com_reserva = 0 AND x.fixo = 1
              THEN x.valor END) AS despesas_fixas,
