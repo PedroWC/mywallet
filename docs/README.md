@@ -16,13 +16,14 @@ Nome provisório: **Extrato**. App web mobile (PWA) que substitui a planilha `ex
 | [07-fluxos.md](07-fluxos.md) | Diagramas Mermaid dos fluxos principais |
 | [08-telas.md](08-telas.md) | Mapa de navegação, telas, estados e wireframes |
 | [09-modelo-de-dados.md](09-modelo-de-dados.md) | Diagrama ER e dicionário de dados (Oracle) |
-| [10-api.md](10-api.md) | Contrato da API REST |
-| [11-plano-de-entrega.md](11-plano-de-entrega.md) | Fases, backlog, definição de pronto, riscos |
+| [api/openapi.json](api/openapi.json) | Contrato OpenAPI 3.1, gerado do código (`bun run openapi`) |
+| [adr/](adr/README.md) | Uma decisão de arquitetura por arquivo (ADR-01 a ADR-12) |
+| [operacao.md](operacao.md) | Implantação com TLS, backup, restauração e recuperação de migração |
 | [db/migrations/001_schema.sql](../db/migrations/001_schema.sql) | DDL Oracle completo |
 
 ## Ordem de leitura
 
-00 → 03 → 05 → 04 → 06 → 09 → 10 → 08 → 07 → 11.
+00 → 03 → 05 → 04 → 06 → adr → 09 → api → 08 → 07 → roadmap.
 
 ## Convenções
 
