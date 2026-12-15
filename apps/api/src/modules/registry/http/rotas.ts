@@ -5,12 +5,12 @@ import {
   preferenciasSchema,
   responsavelEntradaSchema,
 } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
 import type { DadosCategoria, DadosMeio, DadosResponsavel } from '../domain';
@@ -40,10 +40,10 @@ export type DepsRotasRegistry = {
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
-const queryLista = zValidator('query', listarCadastrosQuerySchema, ganchoValidacao);
+const queryLista = validar('query', listarCadastrosQuerySchema, ganchoValidacao);
 
 function montarRecurso<Dados, Dominio>(
   v1: RotasV1,
@@ -53,7 +53,7 @@ function montarRecurso<Dados, Dominio>(
   paraDto: (d: Dominio) => unknown,
   casos: CasosRecurso<Dados, Dominio>,
 ): void {
-  const corpo = zValidator('json', esquema, ganchoValidacao);
+  const corpo = validar('json', esquema, ganchoValidacao);
 
   v1.get(caminho, autenticado, queryLista, async (c) => {
     const r = await casos.listar.rodar(c.req.valid('query'), contextoDaRequisicao(c));
@@ -105,7 +105,7 @@ export function rotasRegistry(v1: RotasV1, d: DepsRotasRegistry): void {
     const r = await d.consultarPreferencias.rodar({}, contextoDaRequisicao(c));
     return responderResultado(c, r, (p) => c.json(paraPreferenciasDto(p)));
   });
-  v1.put('/preferencias', autenticado, zValidator('json', preferenciasSchema, ganchoValidacao), async (c) => {
+  v1.put('/preferencias', autenticado, validar('json', preferenciasSchema, ganchoValidacao), async (c) => {
     const r = await d.atualizarPreferencias.rodar(
       { preferencias: c.req.valid('json') },
       contextoDaRequisicao(c),

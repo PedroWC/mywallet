@@ -9,12 +9,12 @@ import {
   moverCompetenciaSchema,
   sugestoesQuerySchema,
 } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { type ContextoHttp, contextoDaRequisicao } from '../../identity/http/contexto-http';
 import type { EntradaAtualizarLancamento } from '../application/atualizar-lancamento';
@@ -47,7 +47,7 @@ export type DepsRotasLedger = {
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 
@@ -61,7 +61,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
   v1.post(
     '/lancamentos',
     autenticado,
-    zValidator('json', lancamentoEntradaSchema, ganchoValidacao),
+    validar('json', lancamentoEntradaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.criar.rodar(
         { dados: c.req.valid('json'), chaveIdempotencia: c.req.header('Idempotency-Key') ?? null },
@@ -77,7 +77,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
   v1.get(
     '/lancamentos',
     autenticado,
-    zValidator('query', filtroLancamentosSchema, ganchoValidacao),
+    validar('query', filtroLancamentosSchema, ganchoValidacao),
     async (c) => {
       const { pagina, tamanho, semCategoria, ...resto } = c.req.valid('query');
       const filtro = { ...resto, ...(semCategoria ? { semCategoria: true } : {}) };
@@ -98,7 +98,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
   v1.get(
     '/lancamentos/sugestoes',
     autenticado,
-    zValidator('query', sugestoesQuerySchema, ganchoValidacao),
+    validar('query', sugestoesQuerySchema, ganchoValidacao),
     async (c) => {
       const r = await d.sugerir.rodar(c.req.valid('query'), contextoDaRequisicao(c));
       return responder(c, r, (itens) => c.json({ itens: itens.map(paraSugestaoDto) }));
@@ -109,7 +109,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
   v1.get(
     '/lancamentos/exportar',
     autenticado,
-    zValidator('query', exportarMesQuerySchema, ganchoValidacao),
+    validar('query', exportarMesQuerySchema, ganchoValidacao),
     async (c) => {
       const { competencia } = c.req.valid('query');
       const r = await d.exportar.rodar({ competencia }, contextoDaRequisicao(c));
@@ -138,7 +138,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
   v1.put(
     '/lancamentos/lote',
     autenticado,
-    zValidator('json', edicaoEmLoteSchema, ganchoValidacao),
+    validar('json', edicaoEmLoteSchema, ganchoValidacao),
     async (c) => {
       const r = await d.editarEmLote.rodar(c.req.valid('json'), contextoDaRequisicao(c));
       return responder(c, r, (v) => c.json(v));
@@ -154,7 +154,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     '/lancamentos/:id',
     autenticado,
     idValido,
-    zValidator('json', lancamentoAtualizacaoSchema, ganchoValidacao),
+    validar('json', lancamentoAtualizacaoSchema, ganchoValidacao),
     async (c) => {
       const r = await d.atualizar.rodar(
         { id: c.req.valid('param').id, dados: c.req.valid('json') },
@@ -168,7 +168,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     '/lancamentos/:id/categoria',
     autenticado,
     idValido,
-    zValidator('json', classificarLancamentoSchema, ganchoValidacao),
+    validar('json', classificarLancamentoSchema, ganchoValidacao),
     async (c) => {
       const r = await d.classificar.rodar(
         { id: c.req.valid('param').id, categoriaId: c.req.valid('json').categoriaId },
@@ -183,7 +183,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     '/lancamentos/:id/competencia',
     autenticado,
     idValido,
-    zValidator('json', moverCompetenciaSchema, ganchoValidacao),
+    validar('json', moverCompetenciaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.moverCompetencia.rodar(
         { id: c.req.valid('param').id, ...c.req.valid('json') },
@@ -197,7 +197,7 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     '/lancamentos/:id',
     autenticado,
     idValido,
-    zValidator('query', excluirLancamentoQuerySchema, ganchoValidacao),
+    validar('query', excluirLancamentoQuerySchema, ganchoValidacao),
     async (c) => {
       const r = await d.excluir.rodar(
         { id: c.req.valid('param').id, confirmarConferido: c.req.valid('query').confirmarConferido },

@@ -4,13 +4,13 @@ import {
   fecharFaturaSchema,
   TAMANHO_MAXIMO_PDF,
 } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import { Competencia, ErroDeNegocio, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import {
   type ContextoHttp,
@@ -52,11 +52,11 @@ const limiteDoCorpo = bodyLimit({
 });
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = zValidator('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 
-const itemValido = zValidator(
+const itemValido = validar(
   'param',
   z.object({ id: z.coerce.number().int().positive(), itemId: z.coerce.number().int().positive() }),
   (r, c) => (r.success ? undefined : responderProblema(c, naoEncontrado())),
@@ -145,7 +145,7 @@ export function rotasStatement(v1: RotasV1, d: DepsRotasStatement): void {
     '/faturas/:id/itens/:itemId',
     autenticado,
     itemValido,
-    zValidator('json', acaoItemSchema, ganchoValidacao),
+    validar('json', acaoItemSchema, ganchoValidacao),
     async (c) => {
       const { id, itemId } = c.req.valid('param');
       const r = await d.resolver.rodar(
@@ -171,7 +171,7 @@ export function rotasStatement(v1: RotasV1, d: DepsRotasStatement): void {
     '/faturas/:id/fechar',
     autenticado,
     idValido,
-    zValidator('json', fecharFaturaSchema, ganchoValidacao),
+    validar('json', fecharFaturaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.fechar.rodar(
         { faturaId: c.req.valid('param').id, nota: c.req.valid('json').nota },

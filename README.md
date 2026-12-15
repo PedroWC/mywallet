@@ -172,6 +172,12 @@ bun run lint && bun run typecheck && bun run test
 
 Antes do primeiro e2e: `bunx playwright install chromium`. Não rode `test:int` e `test:e2e` ao mesmo tempo (são dois Oracles). A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9).
 
+## Documentação da API
+
+O contrato OpenAPI 3.1 está em [`docs/api/openapi.json`](docs/api/openapi.json): 94 operações, com corpo, consulta, parâmetros, exigência de login ou de administrador e erros em Problem Details. Abra no [Swagger Editor](https://editor.swagger.io), no Insomnia ou no Postman.
+
+Ele é **gerado do código**: caminhos, parâmetros e corpos saem das rotas e dos mesmos schemas zod que o servidor aplica, e só os resumos ficam em [`catalogo.ts`](apps/api/src/infra/http/openapi/catalogo.ts). Depois de mudar uma rota, rode `bun run openapi`; a suíte (`bun run test`) falha se o arquivo estiver desatualizado, se uma rota não tiver entrada no catálogo ou se uma rota ficar pública sem querer. Os corpos das respostas de sucesso ainda não têm schema: o formato está nos DTOs de `packages/shared/src/<módulo>/dtos.ts`.
+
 ## Estrutura de pastas
 
 ```text

@@ -13,6 +13,8 @@
     "test:int": "bun apps/api/test/support/rodar-integracao.ts",
     "test:e2e": "bun scripts/e2e.ts",
     "telas": "bun scripts/capturar-telas.ts",
+    "openapi": "bun apps/api/src/infra/http/openapi/cli-gerar.ts",
+    "openapi:verificar": "bun apps/api/src/infra/http/openapi/cli-gerar.ts --verificar",
     "db:migrate": "bun apps/api/src/infra/oracle/cli-migrar.ts",
     "db:expurgar": "bun apps/api/src/infra/oracle/cli-expurgar.ts",
     "onboarding:garantir": "bun apps/api/src/modules/registry/cli/garantir-onboarding.ts",

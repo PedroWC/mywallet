@@ -1,0 +1,249 @@
+import { camposImportacaoFaturaSchema, mapeamentoPlanilhaSchema } from '@extrato/shared';
+import type { z } from 'zod';
+
+/** Upload `multipart/form-data`: o servidor lê o formulário à mão, sem validador zod na rota. */
+export type Multipart = {
+  /** Descrição do campo `arquivo`. */
+  arquivo: string;
+  /** Campos de texto validados por schema zod (entram como propriedades do formulário). */
+  campos?: z.ZodType;
+  /** Campos de texto extras; `schema` descreve o JSON que vai dentro do campo. */
+  extras?: Record<string, { descricao: string; obrigatorio: boolean; schema?: z.ZodType }>;
+};
+
+export type EntradaCatalogo = {
+  resumo: string;
+  /** Detalhe que não cabe no resumo (cookies, efeitos colaterais, limites). */
+  descricao?: string;
+  /** Status de sucesso quando diferente de 200. */
+  status?: 201 | 202 | 204;
+  /** Aceita o cabeçalho `Idempotency-Key`: repetir a mesma chave devolve o resultado anterior (RNF-21). */
+  idempotente?: true;
+  multipart?: Multipart;
+};
+
+/**
+ * Descrição humana de cada operação, por `MÉTODO caminho` (sem o prefixo `/api/v1`, com `:param`).
+ * O que vem do código (caminho, parâmetros, corpo, query, exigência de login ou de ADMIN) o gerador
+ * lê das rotas e dos schemas; aqui entra só o que o código não diz. Um teste garante que toda rota
+ * registrada tem entrada neste catálogo e que nenhuma entrada ficou órfã.
+ */
+export const CATALOGO: Record<string, EntradaCatalogo> = {
+  // Operação (fora de /api/v1)
+  'GET /health': { resumo: 'Processo no ar (liveness)' },
+  'GET /ready': { resumo: 'Banco de dados acessível (readiness)' },
+
+  // Autenticação e conta
+  'POST /auth/login': {
+    resumo: 'Entra com e-mail e senha',
+    descricao:
+      'Devolve o access token no corpo e define o refresh token em cookie `HttpOnly`, `Secure`, `SameSite=Strict`. A 5ª falha seguida responde 401 e a 6ª, 423, com os segundos restantes do bloqueio.',
+  },
+  'POST /auth/refresh': {
+    resumo: 'Renova a sessão com o cookie de refresh',
+    descricao: 'O refresh token é rotativo; reutilizar um token já trocado revoga a família de sessões.',
+  },
+  'POST /auth/logout': { resumo: 'Encerra a sessão atual e limpa o cookie', status: 204 },
+  'POST /auth/senha/esqueci': {
+    resumo: 'Pede o link de redefinição de senha',
+    descricao: 'Responde 202 com a mesma mensagem exista ou não a conta, para não revelar cadastros.',
+    status: 202,
+  },
+  'GET /auth/senha/redefinir/:token': { resumo: 'Confere se o link de redefinição ainda vale', status: 204 },
+  'POST /auth/senha/redefinir': { resumo: 'Define a nova senha a partir do link', status: 204 },
+  'PUT /auth/senha': {
+    resumo: 'Troca a própria senha',
+    descricao: 'Encerra as outras sessões. A senha atual errada conta no bloqueio de login.',
+    status: 204,
+  },
+  'GET /eu': { resumo: 'Dados da sessão atual (usuário e papel)' },
+  'GET /eu/exportacao': {
+    resumo: 'Exporta todos os dados do usuário em JSON',
+    descricao: 'Limitado a 5 por hora.',
+  },
+  'POST /auth/conta/excluir': {
+    resumo: 'Exclui a própria conta e todos os dados',
+    descricao: 'Pede a senha de novo. Remove os dados financeiros e a conta numa única transação.',
+    status: 204,
+  },
+  'GET /auth/sessoes': { resumo: 'Lista as sessões abertas do usuário' },
+  'POST /auth/sessoes/encerrar-outras': { resumo: 'Encerra todas as sessões, menos a atual' },
+  'DELETE /auth/sessoes/:id': { resumo: 'Encerra uma sessão', status: 204 },
+
+  // Convites
+  'GET /convites/:token': { resumo: 'Consulta um convite pelo link' },
+  'POST /convites/:token/aceitar': {
+    resumo: 'Aceita o convite e cria a conta',
+    descricao: 'Cria o titular, a "Conta própria" e as categorias sugeridas, e já abre a sessão.',
+    status: 201,
+  },
+
+  // Administração (só dados de conta; nunca dados financeiros)
+  'GET /admin/usuarios': { resumo: 'Lista os usuários' },
+  'POST /admin/usuarios/:id/bloquear': { resumo: 'Bloqueia um usuário' },
+  'POST /admin/usuarios/:id/desbloquear': { resumo: 'Desbloqueia um usuário' },
+  'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN ou USUARIO)' },
+  'POST /admin/usuarios/:id/excluir': {
+    resumo: 'Exclui um usuário e os dados dele',
+    descricao: 'Exige a confirmação do e-mail do usuário. Recusa excluir o último administrador.',
+    status: 204,
+  },
+  'POST /admin/usuarios/:id/link-redefinicao': {
+    resumo: 'Gera um link de redefinição de senha (vale 1 hora)',
+    status: 201,
+  },
+  'GET /admin/convites': { resumo: 'Lista os convites' },
+  'POST /admin/convites': { resumo: 'Cria um convite', status: 201 },
+  'POST /admin/convites/:id/revogar': { resumo: 'Revoga um convite pendente' },
+  'POST /admin/convites/:id/reemitir': { resumo: 'Reemite um convite', status: 201 },
+  'GET /admin/auditoria': { resumo: 'Lista a auditoria de ações de conta e segurança' },
+
+  // Cadastros
+  'GET /meios-pagamento': { resumo: 'Lista os meios de pagamento' },
+  'POST /meios-pagamento': { resumo: 'Cria um meio de pagamento', status: 201 },
+  'PUT /meios-pagamento/:id': { resumo: 'Atualiza um meio de pagamento' },
+  'POST /meios-pagamento/:id/inativar': { resumo: 'Inativa um meio de pagamento' },
+  'POST /meios-pagamento/:id/reativar': { resumo: 'Reativa um meio de pagamento' },
+  'DELETE /meios-pagamento/:id': {
+    resumo: 'Exclui um meio de pagamento',
+    descricao: 'Recusa com CADASTRO_EM_USO se houver lançamentos.',
+    status: 204,
+  },
+  'GET /responsaveis': { resumo: 'Lista os responsáveis' },
+  'POST /responsaveis': { resumo: 'Cria um responsável', status: 201 },
+  'PUT /responsaveis/:id': { resumo: 'Atualiza um responsável' },
+  'POST /responsaveis/:id/inativar': { resumo: 'Inativa um responsável' },
+  'POST /responsaveis/:id/reativar': { resumo: 'Reativa um responsável' },
+  'DELETE /responsaveis/:id': {
+    resumo: 'Exclui um responsável',
+    descricao: 'Recusa com CADASTRO_EM_USO se houver lançamentos; o titular é protegido.',
+    status: 204,
+  },
+  'GET /categorias': { resumo: 'Lista as categorias' },
+  'POST /categorias': { resumo: 'Cria uma categoria', status: 201 },
+  'PUT /categorias/:id': { resumo: 'Atualiza uma categoria' },
+  'POST /categorias/:id/inativar': { resumo: 'Inativa uma categoria' },
+  'POST /categorias/:id/reativar': { resumo: 'Reativa uma categoria' },
+  'DELETE /categorias/:id': {
+    resumo: 'Exclui uma categoria',
+    descricao: 'Recusa com CADASTRO_EM_USO se houver lançamentos.',
+    status: 204,
+  },
+  'GET /preferencias': { resumo: 'Consulta as preferências (fuso, tolerância, modo 50/30/20)' },
+  'PUT /preferencias': { resumo: 'Atualiza as preferências' },
+
+  // Lançamentos
+  'POST /lancamentos': {
+    resumo: 'Cria um lançamento',
+    descricao:
+      'A competência é calculada pelo fechamento do cartão. Valores em centavos inteiros. Recusa possível duplicidade (POSSIVEL_DUPLICIDADE) até o cliente confirmar.',
+    status: 201,
+    idempotente: true,
+  },
+  'GET /lancamentos': { resumo: 'Lista os lançamentos de um mês, com filtros' },
+  'GET /lancamentos/sugestoes': { resumo: 'Sugere descrições a partir do histórico' },
+  'GET /lancamentos/exportar': { resumo: 'Exporta o mês em CSV' },
+  'GET /lancamentos/padroes': { resumo: 'Valores padrão do formulário de lançamento rápido' },
+  'PUT /lancamentos/lote': { resumo: 'Edita vários lançamentos de uma vez' },
+  'GET /lancamentos/:id': { resumo: 'Detalha um lançamento' },
+  'PUT /lancamentos/:id': { resumo: 'Atualiza um lançamento' },
+  'PUT /lancamentos/:id/categoria': { resumo: 'Classifica um lançamento em uma categoria' },
+  'PUT /lancamentos/:id/competencia': { resumo: 'Move um lançamento para outra competência' },
+  'DELETE /lancamentos/:id': { resumo: 'Exclui um lançamento', status: 204 },
+
+  // Fixos (recorrências)
+  'GET /recorrencias': { resumo: 'Lista os lançamentos fixos' },
+  'POST /recorrencias': { resumo: 'Cria um lançamento fixo', status: 201 },
+  'GET /recorrencias/geracao': { resumo: 'Prévia do que a geração do mês criaria' },
+  'POST /recorrencias/geracao': {
+    resumo: 'Gera os lançamentos fixos do mês',
+    descricao: 'A chave (recorrência, competência) é única: gerar de novo não duplica (RN-REC-01).',
+  },
+  'PUT /recorrencias/:id': { resumo: 'Atualiza um lançamento fixo' },
+  'POST /recorrencias/:id/pausar': { resumo: 'Pausa um fixo; os já gerados não mudam', status: 204 },
+  'POST /recorrencias/:id/retomar': { resumo: 'Retoma um fixo pausado', status: 204 },
+  'POST /recorrencias/:id/encerrar': { resumo: 'Encerra um fixo (define a competência final)', status: 204 },
+  'DELETE /recorrencias/:id': { resumo: 'Exclui um lançamento fixo', status: 204 },
+
+  // Parcelas
+  'GET /parcelamentos': { resumo: 'Lista as compras parceladas' },
+  'GET /parcelamentos/a-vencer': { resumo: 'Parcelas a vencer nos próximos meses' },
+  'POST /parcelamentos/previa': { resumo: 'Prévia das parcelas, sem gravar' },
+  'POST /parcelamentos': {
+    resumo: 'Cria uma compra parcelada e todas as parcelas de uma vez',
+    status: 201,
+    idempotente: true,
+  },
+  'GET /parcelamentos/:id': { resumo: 'Detalha uma compra parcelada e suas parcelas' },
+  'PUT /parcelamentos/:id': { resumo: 'Atualiza uma compra parcelada' },
+  'POST /parcelamentos/:id/cancelar': {
+    resumo: 'Cancela a compra parcelada',
+    descricao: 'Remove as parcelas futuras ainda não conferidas; as já conferidas permanecem (RN-PAR-03).',
+  },
+
+  // A receber
+  'GET /a-receber': { resumo: 'Quanto cada responsável deve' },
+  'GET /a-receber/:responsavelId': { resumo: 'Detalha o que um responsável deve, com os acertos' },
+  'POST /a-receber/:responsavelId/acertos': {
+    resumo: 'Registra um acerto (recebido ou pago)',
+    status: 201,
+    idempotente: true,
+  },
+  'DELETE /a-receber/acertos/:id': { resumo: 'Exclui um acerto', status: 204 },
+
+  // Orçamento
+  'GET /mes/resumo': { resumo: 'Resumo do mês: receitas, despesas, saldo, categorias e comparação' },
+  'GET /reserva': { resumo: 'Saldo da reserva, meta e evolução de 12 meses' },
+  'PUT /reserva/meta': { resumo: 'Define a meta da reserva (valor ou percentual da receita)' },
+  'GET /relatorios/anual': { resumo: 'Relatório anual mês a mês' },
+
+  // Importação de planilha
+  'POST /importacoes/planilha/previa': {
+    resumo: 'Prévia da importação da planilha antiga (.xlsx), sem gravar',
+    descricao: 'O arquivo é lido só em memória (até 5 MB).',
+    multipart: {
+      arquivo: 'Planilha `.xlsx` (até 5 MB)',
+      extras: {
+        mapeamento: {
+          descricao: 'Mapeamento em JSON; sem ele vale o padrão.',
+          obrigatorio: false,
+          schema: mapeamentoPlanilhaSchema,
+        },
+      },
+    },
+  },
+  'POST /importacoes/planilha': {
+    resumo: 'Importa a planilha antiga (.xlsx) sem duplicar ao reimportar',
+    multipart: {
+      arquivo: 'Planilha `.xlsx` (até 5 MB)',
+      extras: {
+        mapeamento: {
+          descricao: 'Mapeamento em JSON.',
+          obrigatorio: true,
+          schema: mapeamentoPlanilhaSchema,
+        },
+      },
+    },
+    status: 201,
+  },
+
+  // Faturas
+  'POST /faturas/importar': {
+    resumo: 'Importa o PDF da fatura e devolve a conferência',
+    descricao:
+      'O PDF (até 10 MB) é processado em memória e descartado; nem o arquivo nem a senha vão ao log.',
+    multipart: { arquivo: 'PDF da fatura (até 10 MB)', campos: camposImportacaoFaturaSchema },
+    status: 201,
+  },
+  'GET /faturas': { resumo: 'Lista as faturas importadas' },
+  'GET /faturas/:id': { resumo: 'Abre a conferência de uma fatura' },
+  'GET /faturas/:id/itens/:itemId/candidatos': { resumo: 'Lançamentos candidatos para casar com um item' },
+  'PATCH /faturas/:id/itens/:itemId': {
+    resumo: 'Aplica uma ação a um item da fatura',
+    descricao: 'Ações: CONFIRMAR, VINCULAR, CRIAR_LANCAMENTO, AJUSTAR, IGNORAR e DESFAZER.',
+  },
+  'POST /faturas/:id/reprocessar': { resumo: 'Refaz o casamento dos itens pendentes' },
+  'POST /faturas/:id/fechar': { resumo: 'Fecha a conferência da fatura' },
+  'POST /faturas/:id/reabrir': { resumo: 'Reabre uma fatura fechada' },
+  'DELETE /faturas/:id': { resumo: 'Exclui a fatura importada', status: 204 },
+};
