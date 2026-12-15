@@ -142,7 +142,7 @@ describe('PaginaDetalheLancamento (S-07)', () => {
     const qc = f.queryClient;
     const chaves: unknown[] = [];
     const original = qc.invalidateQueries.bind(qc);
-    qc.invalidateQueries = ((filtro?: { queryKey?: unknown }) => {
+    qc.invalidateQueries = ((filtro?: Parameters<typeof original>[0]) => {
       chaves.push(filtro?.queryKey);
       return original(filtro);
     }) as typeof qc.invalidateQueries;
