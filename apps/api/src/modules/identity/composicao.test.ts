@@ -5,7 +5,7 @@ import { criarLogger } from '../../infra/logger';
 import { MailSenderNulo } from '../../infra/mail/mail-nulo';
 import type { Pool } from '../../infra/oracle/pool';
 import { relogioFixo } from '../../shared-kernel';
-import { criarModuloIdentity, limiteDeLoginEfetivo } from './composicao';
+import { criarModuloIdentity, limiteDeLoginEfetivo, limiteDeRequisicoesEfetivo } from './composicao';
 import { EmissorJwt } from './infra/jwt-jose';
 
 const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -127,5 +127,23 @@ describe('limiteDeLoginEfetivo (RNF-04: knob só em NODE_ENV=test)', () => {
 
   test('test sem LIMITE_LOGIN_TESTE: 10', () => {
     expect(limiteDeLoginEfetivo({ NODE_ENV: 'test', LIMITE_LOGIN_TESTE: undefined })).toBe(10);
+  });
+});
+
+describe('limiteDeRequisicoesEfetivo (knob só em NODE_ENV=test)', () => {
+  test('production ignora LIMITE_REQUISICOES_TESTE: 100', () => {
+    expect(limiteDeRequisicoesEfetivo({ NODE_ENV: 'production', LIMITE_REQUISICOES_TESTE: 1000 })).toBe(100);
+  });
+
+  test('development ignora LIMITE_REQUISICOES_TESTE: 100', () => {
+    expect(limiteDeRequisicoesEfetivo({ NODE_ENV: 'development', LIMITE_REQUISICOES_TESTE: 1000 })).toBe(100);
+  });
+
+  test('test com LIMITE_REQUISICOES_TESTE usa o valor', () => {
+    expect(limiteDeRequisicoesEfetivo({ NODE_ENV: 'test', LIMITE_REQUISICOES_TESTE: 1000 })).toBe(1000);
+  });
+
+  test('test sem LIMITE_REQUISICOES_TESTE: 100', () => {
+    expect(limiteDeRequisicoesEfetivo({ NODE_ENV: 'test', LIMITE_REQUISICOES_TESTE: undefined })).toBe(100);
   });
 });

@@ -3,7 +3,7 @@
  *
  * 1. Sobe UM Oracle de teste (ou usa `ORACLE_TEST_URL`) e aplica as migrações.
  * 2. Cria um ADMIN descartável (com onboarding) e repassa e-mail/senha aos specs por variáveis.
- * 3. API em :3100 com NODE_ENV=test e LIMITE_LOGIN_TESTE=1000; Vite em :5174 com proxy para ela.
+ * 3. API em :3100 com NODE_ENV=test e LIMITE_LOGIN_TESTE=1000 e LIMITE_REQUISICOES_TESTE=1000; Vite em :5174 com proxy para ela.
  * 4. Roda o Playwright e sai com o código dele.
  * 5. Em `finally` (inclusive Ctrl+C) mata os processos, fecha o pool e para o contêiner.
  *
@@ -149,6 +149,7 @@ export async function main(): Promise<number> {
         JWT_SECRET: randomBytes(36).toString('base64url'), // 48 caracteres
         NODE_ENV: 'test',
         LIMITE_LOGIN_TESTE: '1000',
+        LIMITE_REQUISICOES_TESTE: '1000',
         PORT: String(PORTA_API),
         APP_URL: URL_WEB,
         LOG_LEVEL: 'warn',

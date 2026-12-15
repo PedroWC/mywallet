@@ -60,6 +60,8 @@ bun run test:e2e    # ponta a ponta (Playwright, Chromium 390x844, axe); precisa
 
 `LIMITE_LOGIN_TESTE` (inteiro ≥ 1) amplia o limite de 10 logins por IP em 15 min apenas quando `NODE_ENV=test`; em qualquer outro ambiente é ignorada e a API registra um aviso.
 
+`LIMITE_REQUISICOES_TESTE` (inteiro ≥ 1) amplia o limite de 100 requisições por usuário por minuto apenas quando `NODE_ENV=test`; em qualquer outro ambiente é ignorada e a API registra um aviso.
+
 A CI (`.github/workflows/ci.yml`) roda tudo isso (o e2e num job próprio, que guarda `apps/web/test-results` em falha), mais build do web, `verificar-bundle`, gitleaks e Lighthouse CI (performance e acessibilidade >= 0,9).
 
 ## Subida do zero em um servidor (RNF-27)

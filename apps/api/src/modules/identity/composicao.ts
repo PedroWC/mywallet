@@ -62,6 +62,17 @@ export function limiteDeLoginEfetivo(a: Pick<Ambiente, 'NODE_ENV' | 'LIMITE_LOGI
     : LIMITE_LOGIN_PADRAO;
 }
 
+const LIMITE_REQUISICOES_PADRAO = 100;
+
+/** 100 requisições por usuário por minuto. `LIMITE_REQUISICOES_TESTE` só é honrada com NODE_ENV=test (e2e). */
+export function limiteDeRequisicoesEfetivo(
+  a: Pick<Ambiente, 'NODE_ENV' | 'LIMITE_REQUISICOES_TESTE'>,
+): number {
+  return a.NODE_ENV === 'test' && a.LIMITE_REQUISICOES_TESTE !== undefined
+    ? a.LIMITE_REQUISICOES_TESTE
+    : LIMITE_REQUISICOES_PADRAO;
+}
+
 export type ModuloIdentity = {
   montarRotas(v1: RotasV1): void;
   /**
@@ -101,6 +112,9 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
   if (d.ambiente.LIMITE_LOGIN_TESTE !== undefined && d.ambiente.NODE_ENV !== 'test') {
     d.logger.warn('LIMITE_LOGIN_TESTE ignorada fora de NODE_ENV=test');
   }
+  if (d.ambiente.LIMITE_REQUISICOES_TESTE !== undefined && d.ambiente.NODE_ENV !== 'test') {
+    d.logger.warn('LIMITE_REQUISICOES_TESTE ignorada fora de NODE_ENV=test');
+  }
   const limiteLogin = limitarTaxa({
     janelaMs: QUINZE_MIN_MS,
     maximo: limiteDeLoginEfetivo(d.ambiente),
@@ -111,7 +125,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
   const limiteRefresh = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 300, chave: chaveDoIp('refresh') });
   const limiteUsuario = limitarTaxa({
     janelaMs: 60_000,
-    maximo: 100,
+    maximo: limiteDeRequisicoesEfetivo(d.ambiente),
     chave: (c) => {
       const id = c.get('contexto')?.usuarioId;
       return id === undefined ? null : `u:${id}`;

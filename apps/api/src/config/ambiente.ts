@@ -24,6 +24,11 @@ const esquema = z
       (v) => (v === '' ? undefined : v),
       z.coerce.number().int().min(1).optional(),
     ),
+    /** Só vale com NODE_ENV=test (e2e): amplia o limite de requisições por usuário. Ver `limiteDeRequisicoesEfetivo`. */
+    LIMITE_REQUISICOES_TESTE: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.coerce.number().int().min(1).optional(),
+    ),
   })
   .refine((e) => e.SMTP_HOST === undefined || e.SMTP_FROM !== undefined, {
     path: ['SMTP_FROM'],

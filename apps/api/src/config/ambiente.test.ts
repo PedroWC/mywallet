@@ -74,3 +74,30 @@ describe('carregarAmbiente: LIMITE_LOGIN_TESTE', () => {
     expect(() => carregarAmbiente({ ...base, LIMITE_LOGIN_TESTE: '0' })).toThrow(/LIMITE_LOGIN_TESTE/);
   });
 });
+
+describe('carregarAmbiente: LIMITE_REQUISICOES_TESTE', () => {
+  const base = {
+    DATABASE_URL: 'oracle://nao-usado',
+    JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres',
+    APP_URL: 'http://app.teste',
+  };
+
+  test('ausente ou vazia vale undefined', () => {
+    expect(carregarAmbiente(base).LIMITE_REQUISICOES_TESTE).toBeUndefined();
+    expect(
+      carregarAmbiente({ ...base, LIMITE_REQUISICOES_TESTE: '' }).LIMITE_REQUISICOES_TESTE,
+    ).toBeUndefined();
+  });
+
+  test("'1000' vira 1000", () => {
+    expect(carregarAmbiente({ ...base, LIMITE_REQUISICOES_TESTE: '1000' }).LIMITE_REQUISICOES_TESTE).toBe(
+      1000,
+    );
+  });
+
+  test("'0' lança citando LIMITE_REQUISICOES_TESTE", () => {
+    expect(() => carregarAmbiente({ ...base, LIMITE_REQUISICOES_TESTE: '0' })).toThrow(
+      /LIMITE_REQUISICOES_TESTE/,
+    );
+  });
+});
