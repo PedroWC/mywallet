@@ -35,9 +35,12 @@ async function preencherEEnviar() {
 }
 
 describe('PaginaImportarFatura (S-11)', () => {
-  // A rota /faturas/:id (conferência) chega na Task 12; aqui só se confirma a navegação.
+  // A rota /faturas/:id (conferência) chega na Task 12; só esse aviso do router é filtrado.
+  const avisar = console.warn;
   beforeEach(() => {
-    spyOn(console, 'warn').mockImplementation(() => {});
+    spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+      if (!String(a[0]).includes('No routes matched')) avisar(...a);
+    });
   });
   afterEach(() => {
     (console.warn as unknown as { mockRestore(): void }).mockRestore();
@@ -73,7 +76,7 @@ describe('PaginaImportarFatura (S-11)', () => {
     expect(form.get('substituir')).toBe('false');
     expect((form.get('arquivo') as File).name).toBe('fatura.pdf');
     expect(form.get('senha')).toBeNull();
-    await waitFor(() => expect(f.chamadas.length).toBeGreaterThan(0));
+    expect(posts(f).length).toBe(1);
   });
 
   test('sem cartão de crédito: orienta o cadastro', async () => {
@@ -102,7 +105,9 @@ describe('PaginaImportarFatura (S-11)', () => {
     });
     await preencherEEnviar();
     expect(await screen.findByText('Este PDF já foi importado em 20/12/2026.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Abrir conferência' }).getAttribute('href')).toBe('/faturas/5');
+    const link = screen.getByRole('link', { name: 'Abrir conferência' });
+    expect(link.getAttribute('href')).toBe('/faturas/5');
+    await waitFor(() => expect(document.activeElement).toBe(link));
   });
 
   test('HU-18 #3: PDF com senha foca o campo e reenvia com a senha', async () => {
@@ -137,6 +142,9 @@ describe('PaginaImportarFatura (S-11)', () => {
     });
     await preencherEEnviar();
     expect(await screen.findByText(/Deseja substituir os itens\?/)).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Substituir itens' })),
+    );
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Substituir itens' }));
     });
@@ -154,5 +162,55 @@ describe('PaginaImportarFatura (S-11)', () => {
     expect(alerta.textContent).toContain(
       'Não foi possível ler os itens desta fatura. Nada foi enviado a terceiros.',
     );
+  });
+
+  test('carregando e erro dos meios: esqueleto e Tentar de novo', async () => {
+    abrirApp('/faturas/importar', {
+      'GET /api/v1/meios-pagamento': () => respostaProblema(500, 'ERRO_INTERNO', 'Falha.'),
+    });
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    expect(screen.queryByLabelText('Cartão')).toBeNull();
+    await ocioso();
+  });
+
+  test('cartão e mês sem preenchimento: erro ligado ao campo', async () => {
+    const f = await abrir();
+    fireEvent.change(screen.getByLabelText('Mês da fatura'), { target: { value: '' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
+    });
+    const cartao = screen.getByLabelText('Cartão');
+    expect(cartao.getAttribute('aria-invalid')).toBe('true');
+    const id = cartao.getAttribute('aria-describedby') as string;
+    expect(document.getElementById(id)?.textContent).toBe('Escolha o cartão.');
+    fireEvent.change(cartao, { target: { value: '3' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
+    });
+    const mes = screen.getByLabelText('Mês da fatura');
+    expect(document.getElementById(mes.getAttribute('aria-describedby') as string)?.textContent).toBe(
+      'Informe o mês da fatura.',
+    );
+    expect(posts(f).length).toBe(0);
+  });
+
+  test('PDF acima de 10 MB: erro no campo, sem enviar', async () => {
+    const f = await abrir();
+    const grande = new File(['x'], 'fatura.pdf');
+    Object.defineProperty(grande, 'size', { value: 10 * 1024 * 1024 + 1 });
+    fireEvent.change(screen.getByLabelText('Arquivo PDF'), { target: { files: [grande] } });
+    expect(screen.getByText('O PDF pode ter no máximo 10 MB.')).toBeTruthy();
+    expect(posts(f).length).toBe(0);
+  });
+
+  test('HU-18 #3: senha incorreta mantém o campo, mostra o erro e foca', async () => {
+    await abrir({
+      'POST /api/v1/faturas/importar': () =>
+        respostaProblema(422, 'SENHA_PDF_INCORRETA', 'Senha do PDF incorreta.'),
+    });
+    await preencherEEnviar();
+    const campo = await screen.findByLabelText('Senha do PDF');
+    expect(await screen.findByText('Senha do PDF incorreta.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(campo));
   });
 });

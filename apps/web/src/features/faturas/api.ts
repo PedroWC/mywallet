@@ -30,6 +30,7 @@ export function useImportarFatura() {
   const api = useApi();
   const qc = useQueryClient();
   return useMutation({
+    gcTime: 0, // não reter arquivo/senha no MutationCache
     mutationFn: (v: VarsImportarFatura) => {
       const form = new FormData();
       form.append('arquivo', v.arquivo);

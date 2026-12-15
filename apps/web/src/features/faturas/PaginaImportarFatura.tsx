@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT, LINK } from '../../components/classes';
+import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -28,7 +29,8 @@ export function PaginaImportarFatura() {
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [erroArquivo, setErroArquivo] = useState<string | null>(null);
-  const [erroCampos, setErroCampos] = useState<string | null>(null);
+  const [erroCartao, setErroCartao] = useState<string | null>(null);
+  const [erroMes, setErroMes] = useState<string | null>(null);
   const [senha, setSenha] = useState('');
   const [pedeSenha, setPedeSenha] = useState(false);
   const [erroSenha, setErroSenha] = useState<string | null>(null);
@@ -37,16 +39,23 @@ export function PaginaImportarFatura() {
   const [erro, setErro] = useState<string | null>(null);
   const enviando = useRef(false);
   const senhaRef = useRef<HTMLInputElement>(null);
+  const substituirRef = useRef<HTMLButtonElement>(null);
+  const linkRef = useRef<HTMLAnchorElement>(null);
 
   const mes = mesEscolhido ?? padroes.data?.hoje.slice(0, 7) ?? '';
   const creditos = (meios.data?.itens ?? []).filter((m) => m.tipo === 'CREDITO' && m.ativo);
-  const semCredito = meios.isSuccess && creditos.length === 0;
 
   const [pedidosDeSenha, setPedidosDeSenha] = useState(0);
   // Cada pedido de senha (inclusive repetido) devolve o foco ao campo.
   useEffect(() => {
     if (pedidosDeSenha > 0) senhaRef.current?.focus();
   }, [pedidosDeSenha]);
+  useEffect(() => {
+    if (pedeSubstituir) substituirRef.current?.focus();
+  }, [pedeSubstituir]);
+  useEffect(() => {
+    if (jaImportada) (linkRef.current ?? document.getElementById('fat-ja-importada'))?.focus();
+  }, [jaImportada]);
 
   function limparAvisos() {
     setErro(null);
@@ -57,9 +66,16 @@ export function PaginaImportarFatura() {
 
   async function enviar(substituir: boolean) {
     if (enviando.current) return;
-    setErroCampos(null);
-    if (!cartao) return setErroCampos(T.selecioneCartao);
-    if (!mes) return setErroCampos(T.informeMes);
+    setErroCartao(null);
+    setErroMes(null);
+    if (!cartao) {
+      setErroCartao(T.selecioneCartao);
+      return document.getElementById('fat-cartao')?.focus();
+    }
+    if (!mes) {
+      setErroMes(T.informeMes);
+      return document.getElementById('fat-mes')?.focus();
+    }
     if (!arquivo) return setErroArquivo((e) => e ?? T.selecioneArquivo);
     limparAvisos();
     enviando.current = true;
@@ -117,14 +133,22 @@ export function PaginaImportarFatura() {
   return (
     <section className="flex flex-col gap-4">
       <h1 className="text-xl font-semibold">{T.importar}</h1>
-      {semCredito ? (
-        <div className="flex flex-col items-start gap-2">
-          <Aviso tom="info">{T.semCredito}</Aviso>
-          <Link to="/mais/cadastros" className={LINK}>
-            {T.irParaCadastros}
-          </Link>
-        </div>
-      ) : (
+      <EstadoConsulta
+        consulta={{
+          isPending: meios.isPending,
+          isError: meios.isError,
+          data: creditos,
+          refetch: meios.refetch,
+        }}
+        vazio={{
+          mensagem: T.semCredito,
+          acao: (
+            <Link to="/mais/cadastros" className={LINK}>
+              {T.irParaCadastros}
+            </Link>
+          ),
+        }}
+      >
         <form noValidate onSubmit={aoEnviar} className="flex max-w-sm flex-col gap-4">
           <div className="flex flex-col gap-2">
             <label htmlFor="fat-cartao" className="text-sm font-medium">
@@ -133,8 +157,11 @@ export function PaginaImportarFatura() {
             <select
               id="fat-cartao"
               value={cartao}
+              aria-invalid={erroCartao ? true : undefined}
+              aria-describedby={erroCartao ? 'fat-cartao-erro' : undefined}
               onChange={(ev) => {
                 setCartao(ev.target.value);
+                setErroCartao(null);
                 limparAvisos();
               }}
               className={CLASSE_SELECT}
@@ -146,6 +173,11 @@ export function PaginaImportarFatura() {
                 </option>
               ))}
             </select>
+            {erroCartao && (
+              <p id="fat-cartao-erro" className="text-sm text-red-700 dark:text-red-400">
+                {erroCartao}
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="fat-mes" className="text-sm font-medium">
@@ -155,12 +187,20 @@ export function PaginaImportarFatura() {
               id="fat-mes"
               type="month"
               value={mes}
+              aria-invalid={erroMes ? true : undefined}
+              aria-describedby={erroMes ? 'fat-mes-erro' : undefined}
               onChange={(ev) => {
                 setMesEscolhido(ev.target.value);
+                setErroMes(null);
                 limparAvisos();
               }}
               className={CLASSE_SELECT}
             />
+            {erroMes && (
+              <p id="fat-mes-erro" className="text-sm text-red-700 dark:text-red-400">
+                {erroMes}
+              </p>
+            )}
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="fat-arquivo" className="text-sm font-medium">
@@ -204,13 +244,16 @@ export function PaginaImportarFatura() {
               )}
             </div>
           )}
-          {erroCampos && <Aviso tom="erro">{erroCampos}</Aviso>}
           {erro && <Aviso tom="erro">{erro}</Aviso>}
           {jaImportada && (
             <div className="flex flex-col items-start gap-2">
               <Aviso tom="erro">{jaImportada.detail}</Aviso>
-              {jaImportada.faturaId !== null && (
-                <Link to={`/faturas/${jaImportada.faturaId}`} className={LINK}>
+              {jaImportada.faturaId === null ? (
+                <p id="fat-ja-importada" tabIndex={-1} className="sr-only">
+                  {jaImportada.detail}
+                </p>
+              ) : (
+                <Link ref={linkRef} to={`/faturas/${jaImportada.faturaId}`} className={LINK}>
                   {T.abrirConferencia}
                 </Link>
               )}
@@ -220,6 +263,7 @@ export function PaginaImportarFatura() {
             <div className="flex flex-col items-start gap-2">
               <Aviso tom="info">{T.substituirPergunta}</Aviso>
               <button
+                ref={substituirRef}
                 type="button"
                 className={BOTAO_SECUNDARIO}
                 aria-disabled={ocupado}
@@ -233,7 +277,7 @@ export function PaginaImportarFatura() {
             {ocupado ? T.enviando : T.enviar}
           </button>
         </form>
-      )}
+      </EstadoConsulta>
     </section>
   );
 }
