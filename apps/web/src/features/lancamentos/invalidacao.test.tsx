@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { criarFetchFalso, renderizarComApp, respostaJson } from '../../../test/utilitarios';
+import { criarFetchFalso, renderizarComApp, respostaJson, sessaoDto } from '../../../test/utilitarios';
 import { useCriarLancamento } from './api';
 import { lancamento } from './testes-lancamentos';
 
