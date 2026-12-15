@@ -1,2 +1,4 @@
 [test]
+# Na CI (Linux x64) vários testes de tela levam de 4 a 8 s e estouravam o limite padrão de 5 s.
+timeout = 20000
 preload = ["./test/setup.ts"]
