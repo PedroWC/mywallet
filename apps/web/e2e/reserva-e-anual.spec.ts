@@ -26,7 +26,10 @@ async function lerSaldoReserva(page: Page): Promise<number> {
   return emCentavos((await saldo.textContent()) ?? '');
 }
 
+test.use({ timezoneId: 'America/Campo_Grande' });
+
 test('HU-24 #1/#3/#4, HU-26 #1/#2: aporte, meta, relatório anual e CSV', async ({ page }) => {
+  test.setTimeout(120_000);
   const { email, senha } = credenciais();
   await entrar(page, email, senha);
   await expect(page).toHaveURL(/\/mes$/);
@@ -71,11 +74,18 @@ test('HU-24 #1/#3/#4, HU-26 #1/#2: aporte, meta, relatório anual e CSV', async 
   await irParaMais(page, 'Relatório anual');
   await expect(page).toHaveURL(/\/mais\/anual$/);
   const tabela = page.getByRole('table', { name: /^Relatório anual \d{4}$/ });
-  await expect(tabela).toBeVisible();
+  // Os specs compartilham o limite de 100 req/min por usuário: se a API responder 429, espera a janela e repete.
+  await expect(async () => {
+    const nova = page.getByRole('button', { name: 'Tentar de novo' });
+    if (await nova.isVisible()) await nova.click();
+    await expect(tabela).toBeVisible({ timeout: 3000 });
+  }).toPass({ intervals: [2000, 5000, 10_000], timeout: 90_000 });
   const agora = new Date();
   const mes = String(agora.getMonth() + 1).padStart(2, '0');
   const linha = tabela.getByRole('row', { name: new RegExp(`^${mes}/${agora.getFullYear()}`) });
-  await expect(linha).toContainText('50,00');
+  const colunaMeta = (await tabela.getByRole('columnheader').allTextContents()).indexOf('Meta da reserva');
+  expect(colunaMeta).toBeGreaterThan(0);
+  await expect(linha.getByRole('cell').nth(colunaMeta - 1)).toHaveText('R$ 50,00');
   await verificarAcessibilidade(page);
 
   const [download] = await Promise.all([

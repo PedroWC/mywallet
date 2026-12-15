@@ -10,6 +10,9 @@ import { useRelatorioAnual } from './api';
 import { montarCsvAnual, nomeArquivoAnual } from './csv-anual';
 
 const T = textos.anual;
+/** Mesmos limites de `relatorioAnualQuerySchema`. */
+const ANO_MIN = 2000;
+const ANO_MAX = 2100;
 const BOTAO_ANO =
   'flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
 
@@ -36,7 +39,8 @@ export function PaginaAnual() {
   const [params, setParams] = useSearchParams();
   const anoDeHoje = padroes.data ? Number(padroes.data.hoje.slice(0, 4)) : undefined;
   const daUrl = params.get('ano');
-  const valido = daUrl !== null && /^\d{4}$/.test(daUrl) && Number(daUrl) >= 2000 && Number(daUrl) <= 2100;
+  const valido =
+    daUrl !== null && /^\d{4}$/.test(daUrl) && Number(daUrl) >= ANO_MIN && Number(daUrl) <= ANO_MAX;
   const ano = valido ? Number(daUrl) : anoDeHoje;
   const consulta = useRelatorioAnual(ano);
   const r = consulta.data;
@@ -58,7 +62,7 @@ export function PaginaAnual() {
         <button
           type="button"
           aria-label={T.anoAnterior}
-          disabled={ano === undefined}
+          disabled={ano === undefined || ano <= ANO_MIN}
           onClick={() => irPara(-1)}
           className={BOTAO_ANO}
         >
@@ -68,7 +72,7 @@ export function PaginaAnual() {
         <button
           type="button"
           aria-label={T.proximoAno}
-          disabled={ano === undefined}
+          disabled={ano === undefined || ano >= ANO_MAX}
           onClick={() => irPara(1)}
           className={BOTAO_ANO}
         >

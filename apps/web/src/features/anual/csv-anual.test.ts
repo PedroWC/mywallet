@@ -15,6 +15,15 @@ describe('montarCsvAnual (HU-26 #2)', () => {
     expect(linhas[13]?.startsWith('Total;6802,50;')).toBe(true);
   });
 
+  test('saldo negativo e meta não nula', () => {
+    const r = relatorio();
+    r.meses = r.meses.map((m) =>
+      m.competencia === '2026-12' ? { ...m, saldo: -5000, metaReserva: 50000 } : m,
+    );
+    const linhas = montarCsvAnual(r).replace('\uFEFF', '').trim().split('\r\n');
+    expect(linhas[12]).toBe('12/2026;6802,50;3000,00;123,40;0,00;-50,00;500,00');
+  });
+
   test('nome do arquivo', () => {
     expect(nomeArquivoAnual(2026)).toBe('relatorio-anual-2026.csv');
   });

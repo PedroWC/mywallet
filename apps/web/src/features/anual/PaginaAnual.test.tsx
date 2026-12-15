@@ -86,4 +86,45 @@ describe('PaginaAnual (S-18)', () => {
     expect(await screen.findByRole('table')).toBeTruthy();
     await ocioso();
   });
+
+  test('limites: seta anterior desabilitada em 2000 e próxima em 2100', async () => {
+    abrirApp('/mais/anual?ano=2000', ROTA());
+    await screen.findByRole('table', { name: 'Relatório anual 2000' });
+    expect((screen.getByRole('button', { name: 'Ano anterior' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Próximo ano' }) as HTMLButtonElement).disabled).toBe(false);
+    await ocioso();
+  });
+
+  test('limites: próxima desabilitada em 2100', async () => {
+    abrirApp('/mais/anual?ano=2100', ROTA());
+    await screen.findByRole('table', { name: 'Relatório anual 2100' });
+    expect((screen.getByRole('button', { name: 'Próximo ano' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Ano anterior' }) as HTMLButtonElement).disabled).toBe(false);
+    await ocioso();
+  });
+
+  test('troca de ano não mostra dados do ano anterior e o foco fica na seta', async () => {
+    let liberar: () => void = () => {};
+    const espera = new Promise<void>((r) => {
+      liberar = r;
+    });
+    abrirApp('/mais/anual', {
+      'GET /api/v1/relatorios/anual': async (req: Request) => {
+        const ano = Number(new URL(req.url).searchParams.get('ano'));
+        if (ano === 2025) await espera;
+        return respostaJson(200, { ...relatorio(), ano });
+      },
+    });
+    await screen.findByRole('table', { name: 'Relatório anual 2026' });
+    const ant = screen.getByRole('button', { name: 'Ano anterior' });
+    ant.focus();
+    fireEvent.click(ant);
+    await waitFor(() => expect(screen.queryByRole('table')).toBeNull());
+    expect(screen.queryByRole('table', { name: 'Relatório anual 2026' })).toBeNull();
+    expect(document.activeElement).toBe(ant);
+    liberar();
+    await screen.findByRole('table', { name: 'Relatório anual 2025' });
+    expect(document.activeElement).toBe(ant);
+    await ocioso();
+  });
 });
