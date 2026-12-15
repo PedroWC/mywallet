@@ -93,6 +93,8 @@ export function PaginaImportarFatura() {
       tratar(e);
     } finally {
       enviando.current = false;
+      // Arquivo e senha não ficam no estado da mutation (nem em `variables`) depois da resposta.
+      importar.reset();
     }
   }
 

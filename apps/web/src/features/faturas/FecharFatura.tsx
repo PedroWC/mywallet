@@ -20,7 +20,13 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
   const fechar = useFecharFatura(fatura.id);
   const reabrir = useReabrirFatura(fatura.id);
   const [resumo, setResumo] = useState(false);
-  const [faltas, setFaltas] = useState<Pendencia[] | null>(null);
+  // "Ainda falta resolver": a lista sai das contagens ATUAIS (resolver um item a atualiza). A lista
+  // de um 409 FATURA_COM_PENDENCIAS vale só até a conferência mudar.
+  const [mostrarFaltas, setMostrarFaltas] = useState(false);
+  const [faltasDaApi, setFaltasDaApi] = useState<{
+    de: ConferenciaDto['contagem'];
+    lista: Pendencia[];
+  } | null>(null);
   const [nota, setNota] = useState('');
   const [erroNota, setErroNota] = useState<string | null>(null);
   const [confirmandoReabrir, setConfirmandoReabrir] = useState(false);
@@ -37,6 +43,11 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
     quantidade: contagem[status],
   }));
   const fechada = fatura.status === 'FECHADA';
+  const faltas = mostrarFaltas
+    ? faltasDaApi && faltasDaApi.de === contagem
+      ? faltasDaApi.lista
+      : pendentes
+    : null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fechada` reexecuta quando o botão de destino passa a existir.
   useEffect(() => {
@@ -50,11 +61,12 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
 
   function tocarFechar() {
     setErro(null);
+    setFaltasDaApi(null);
     if (pendentes.length > 0) {
-      setFaltas(pendentes);
+      setMostrarFaltas(true);
       return;
     }
-    setFaltas(null);
+    setMostrarFaltas(false);
     setResumo(true);
   }
 
@@ -74,7 +86,8 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
       setFoco('reabrir');
     } catch (e) {
       if (e instanceof ErroApi && e.code === 'FATURA_COM_PENDENCIAS') {
-        setFaltas(e.dados?.pendencias ?? []);
+        setFaltasDaApi({ de: contagem, lista: e.dados?.pendencias ?? [] });
+        setMostrarFaltas(true);
         setResumo(false);
         return;
       }

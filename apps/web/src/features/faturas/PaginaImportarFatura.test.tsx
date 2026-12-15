@@ -121,6 +121,32 @@ describe('PaginaImportarFatura (S-11)', () => {
     expect((await formDe(posts(f)[1])).get('senha')).toBe('segredo');
   });
 
+  test('RN-FAT-18: depois da resposta (erro ou sucesso) a mutation não guarda arquivo nem senha', async () => {
+    let n = 0;
+    const f = await abrir({
+      'POST /api/v1/faturas/importar': () =>
+        n++ === 0
+          ? respostaProblema(422, 'SENHA_PDF_INCORRETA', 'Senha do PDF incorreta.')
+          : respostaJson(201, conferencia()),
+    });
+    const guardados = () =>
+      f.queryClient
+        .getMutationCache()
+        .getAll()
+        .filter((m) => m.state.variables !== undefined);
+    await preencherEEnviar();
+    await screen.findByLabelText('Senha do PDF');
+    await ocioso();
+    expect(guardados()).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Senha do PDF'), { target: { value: 'segredo' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
+    });
+    await ocioso();
+    expect(posts(f)).toHaveLength(2);
+    expect(guardados()).toHaveLength(0);
+  });
+
   test('UC-10 A3: fatura existente pede confirmação e reenvia com substituir', async () => {
     let n = 0;
     const f = await abrir({

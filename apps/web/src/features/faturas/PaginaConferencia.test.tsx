@@ -448,6 +448,38 @@ describe('PaginaConferencia (S-12)', () => {
       await ocioso();
     });
 
+    test('HU-22 #3: "Ainda falta resolver" acompanha as contagens atuais depois de resolver um item', async () => {
+      abrirApp('/faturas/9', {
+        ...rotaGet(() =>
+          conferenciaComItens(
+            [PROVAVEL, SO_FATURA],
+            {},
+            { totalFatura: 5051, totalLancado: 3000, diferenca: 2051 },
+          ),
+        ),
+        'PATCH /api/v1/faturas/9/itens/4': () =>
+          respostaJson(
+            200,
+            conferenciaComItens(
+              [{ ...PROVAVEL, status: 'CONFERIDO', decisaoUsuario: true }, SO_FATURA],
+              {},
+              { totalFatura: 5051, totalLancado: 3000, diferenca: 2051 },
+            ),
+          ),
+      });
+      await screen.findByText('MERCADO');
+      fireEvent.click(screen.getByRole('button', { name: 'Fechar fatura' }));
+      expect(screen.getByText('Provável: 1')).toBeTruthy();
+      expect(screen.getByText('Só na fatura: 1')).toBeTruthy();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      });
+      await ocioso();
+      expect(screen.queryByText('Provável: 1')).toBeNull();
+      expect(screen.getByText('Só na fatura: 1')).toBeTruthy();
+      await ocioso();
+    });
+
     test('HU-22 #3: 409 FATURA_COM_PENDENCIAS mostra a lista vinda da API', async () => {
       abrirApp('/faturas/9', {
         ...rotaGet(() =>
