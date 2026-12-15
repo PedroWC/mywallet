@@ -21,6 +21,25 @@ describe('sessao.definir', () => {
 });
 
 describe('sessao.renovar', () => {
+  test('Cache-Control no-store: 401 e 5xx do refresh e o logout têm o corpo consumido (no-store não deixa a requisição presa)', async () => {
+    const respostas: Response[] = [];
+    const guardar = (r: Response) => {
+      respostas.push(r);
+      return r;
+    };
+    let status = 401;
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/refresh': () => guardar(respostaProblema(status, 'X', 'x')),
+      'POST /api/v1/auth/logout': () => guardar(respostaJson(200, { ok: true })),
+    });
+    const s = criarSessao(f.fetch);
+    expect(await s.renovar()).toBe('invalida');
+    status = 503;
+    expect(await s.renovar()).toBe('indeterminada');
+    await s.sair();
+    expect(respostas.map((r) => r.bodyUsed)).toEqual([true, true, true]);
+  });
+
   test('401 no refresh: sessão inválida, vai para anônimo', async () => {
     const f = criarFetchFalso({
       'POST /api/v1/auth/refresh': () => respostaProblema(401, 'SESSAO_INVALIDA', 'x'),

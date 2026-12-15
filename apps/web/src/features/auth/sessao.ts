@@ -1,5 +1,5 @@
 import type { SessaoDto, UsuarioSessaoDto } from '@extrato/shared';
-import type { Fetcher } from '../../lib/fetcher';
+import { descartarCorpo, type Fetcher } from '../../lib/fetcher';
 
 export type EstadoSessao =
   | { status: 'carregando' }
@@ -71,10 +71,14 @@ export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () =>
             credentials: 'same-origin',
           });
           if (r.status === 401) {
+            await descartarCorpo(r);
             sessao.limpar();
             return 'invalida';
           }
-          if (!r.ok) return indeterminada();
+          if (!r.ok) {
+            await descartarCorpo(r);
+            return indeterminada();
+          }
           sessao.definir((await r.json()) as SessaoDto);
           return 'renovada';
         } catch {
@@ -87,7 +91,9 @@ export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () =>
     },
     async sair() {
       try {
-        await fetcher(`${base}/auth/logout`, { method: 'POST', credentials: 'same-origin' });
+        await descartarCorpo(
+          await fetcher(`${base}/auth/logout`, { method: 'POST', credentials: 'same-origin' }),
+        );
       } catch {
         // a sessão local é encerrada mesmo sem rede
       }

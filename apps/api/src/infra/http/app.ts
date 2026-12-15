@@ -48,9 +48,11 @@ export function criarApp(deps: DepsApp): AppHono {
   });
 
   // Dados de usuário (financeiros, sessões, CSV) nunca ficam em cache de navegador ou intermediário.
+  // Definido ANTES do `next`: o Hono aplica o cabeçalho a toda resposta criada pelo contexto (rotas,
+  // notFound e onError). Alterar `c.res.headers` depois do `next` quebrava respostas da API no navegador.
   app.use('/api/v1/*', async (c, next) => {
+    c.header('Cache-Control', 'no-store');
     await next();
-    c.res.headers.set('Cache-Control', 'no-store');
   });
 
   app.route('/', rotasSaude(deps.prontidao) as unknown as AppHono);

@@ -1,5 +1,5 @@
 import { CODIGOS, type ProblemaDto } from '@extrato/shared';
-import type { Fetcher } from './fetcher';
+import { descartarCorpo, type Fetcher } from './fetcher';
 import { textos } from './textos';
 
 export class ErroApi extends Error {
@@ -131,6 +131,7 @@ export function criarClienteApi(
     const tokenEnviado = autenticado ? tokenAtual() : null;
     let r = await enviar(caminho, opcoes, tokenEnviado);
     if (r.status === 401 && tentaRefresh) {
+      await descartarCorpo(r);
       // Se outra requisição já renovou enquanto esta estava em voo, só repete.
       const atual = tokenAtual();
       const renovacao = atual !== null && atual !== tokenEnviado ? 'renovada' : await sessao.renovar();
