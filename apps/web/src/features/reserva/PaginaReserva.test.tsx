@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
 import { abrirApp, corpoDe, ocioso } from '../lancamentos/testes-lancamentos';
+import { CHAVE_RESUMO_MES } from '../mes/api';
 import { resumoMes } from '../mes/testes-mes';
 import { reserva } from './testes-reserva';
 
@@ -44,14 +45,14 @@ describe('PaginaReserva (S-17)', () => {
       ),
     );
     expect(await screen.findByText('Meta: 10% da receita do mês desde dezembro de 2026.')).toBeTruthy();
-    expect(screen.getByText('Inclui aportes com data futura nesta competência.')).toBeTruthy();
+    expect(screen.getByText('Inclui lançamentos da reserva com data futura nesta competência.')).toBeTruthy();
     await ocioso();
   });
 
   test('sem nota quando o acumulado é igual ao saldo', async () => {
     abrirApp('/mais/reserva', ROTA(reserva({}, { '2026-12': { aportes: 60000, saldoAcumulado: 60000 } })));
     await screen.findByText('Saldo da reserva');
-    expect(screen.queryByText('Inclui aportes com data futura nesta competência.')).toBeNull();
+    expect(screen.queryByText('Inclui lançamentos da reserva com data futura nesta competência.')).toBeNull();
     await ocioso();
   });
 
@@ -139,17 +140,63 @@ describe('PaginaReserva (S-17)', () => {
     await ocioso();
   });
 
-  test('salvar a meta refaz a reserva e o resumo do mês', async () => {
-    const f = abrirApp('/mais/reserva', {
-      ...ROTA(),
-      ...PUT,
-      'GET /api/v1/mes/resumo': () => respostaJson(200, resumoMes()),
-    });
+  test('salvar a meta invalida a reserva e o resumo do mês', async () => {
+    const f = abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
+    f.queryClient.setQueryData([...CHAVE_RESUMO_MES, '2026-12'], resumoMes());
     fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
     fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'NENHUMA' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
     await screen.findByText('Meta salva.');
     await ocioso();
+    expect(f.queryClient.getQueryState([...CHAVE_RESUMO_MES, '2026-12'])?.isInvalidated).toBe(true);
     expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.endsWith('/reserva')).length).toBe(2);
+  });
+
+  test('carregando: esqueleto com aria-busy enquanto o GET não responde', async () => {
+    abrirApp('/mais/reserva', { 'GET /api/v1/reserva': () => new Promise<Response>(() => {}) });
+    expect(await screen.findByText('Carregando…')).toBeTruthy();
+    expect(document.querySelector('[aria-busy="true"]')).toBeTruthy();
+  });
+
+  test('percentual só aceita 1 a 3 dígitos (rejeita 1e1 e 0x10)', async () => {
+    const f = abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
+    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+    fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'PERCENTUAL' } });
+    for (const v of ['1e1', '0x10']) {
+      fireEvent.change(screen.getByLabelText('Percentual da receita'), { target: { value: v } });
+      fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
+      expect(await screen.findByText('Informe um percentual inteiro, como 10.')).toBeTruthy();
+    }
+    expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+    await ocioso();
+  });
+
+  test('trocar o tipo limpa o erro do campo', async () => {
+    abrirApp('/mais/reserva', { ...ROTA(), ...PUT });
+    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
+    expect(await screen.findByText('Informe um valor válido, como 500,00.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'PERCENTUAL' } });
+    await waitFor(() => expect(screen.queryByText('Informe um valor válido, como 500,00.')).toBeNull());
+    await ocioso();
+  });
+
+  test('erro sem campo no salvamento é anunciado (role=alert)', async () => {
+    abrirApp('/mais/reserva', {
+      ...ROTA(),
+      'PUT /api/v1/reserva/meta': () => respostaProblema(500, 'ERRO_INTERNO', 'Falha.'),
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Definir meta' }));
+    fireEvent.change(screen.getByLabelText('Tipo de meta'), { target: { value: 'NENHUMA' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar meta' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('região da tabela é focável e nomeada', async () => {
+    abrirApp('/mais/reserva', ROTA());
+    const regiao = await screen.findByRole('region', { name: 'Tabela da evolução da reserva por mês' });
+    expect(regiao.getAttribute('tabindex')).toBe('0');
+    await ocioso();
   });
 });

@@ -269,9 +269,10 @@ export const textos = {
     vazio: 'Nenhum aporte ainda.',
     doMes: 'Reserva do mês',
     realizadoDe: (r: string, m: string) => `${r} de ${m}`,
-    notaFutura: 'Inclui aportes com data futura nesta competência.',
+    notaFutura: 'Inclui lançamentos da reserva com data futura nesta competência.',
     valorInvalido: 'Informe um valor válido, como 500,00.',
     percentualInvalido: 'Informe um percentual inteiro, como 10.',
+    regiaoEvolucao: 'Tabela da evolução da reserva por mês',
   },
   aReceber: {
     titulo: 'A receber',

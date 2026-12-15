@@ -28,6 +28,7 @@ export function FormMetaReserva({ aoConcluir, aoCancelar }: { aoConcluir(): void
     handleSubmit,
     setError,
     setFocus,
+    clearErrors,
     watch,
     formState: { errors },
   } = useForm<Campos>({ defaultValues: { tipo: 'VALOR', valor: '', percentual: '' } });
@@ -48,7 +49,8 @@ export function FormMetaReserva({ aoConcluir, aoCancelar }: { aoConcluir(): void
       }
       candidato = { tipo: 'VALOR', valor };
     } else if (d.tipo === 'PERCENTUAL') {
-      const percentual = d.percentual.trim() === '' ? Number.NaN : Number(d.percentual.replace(',', '.'));
+      const texto = d.percentual.trim();
+      const percentual = /^\d{1,3}$/.test(texto) ? Number(texto) : Number.NaN;
       if (!Number.isFinite(percentual)) {
         setError('percentual', { type: 'validate', message: T.percentualInvalido });
         setFocus('percentual');
@@ -86,7 +88,11 @@ export function FormMetaReserva({ aoConcluir, aoCancelar }: { aoConcluir(): void
         <label htmlFor="meta-tipo" className="text-sm font-medium">
           {T.tipoMeta}
         </label>
-        <select id="meta-tipo" className={CLASSE_SELECT} {...register('tipo')}>
+        <select
+          id="meta-tipo"
+          className={CLASSE_SELECT}
+          {...register('tipo', { onChange: () => clearErrors() })}
+        >
           <option value="VALOR">{T.valor}</option>
           <option value="PERCENTUAL">{T.percentual}</option>
           <option value="NENHUMA">{T.nenhuma}</option>

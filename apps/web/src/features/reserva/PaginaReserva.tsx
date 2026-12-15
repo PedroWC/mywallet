@@ -97,7 +97,12 @@ export function PaginaReserva() {
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <section
+                aria-label={T.regiaoEvolucao}
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
+                tabIndex={0}
+                className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-700"
+              >
                 <table className="w-full text-sm">
                   <caption className="pb-2 text-left text-base font-semibold">{T.evolucao}</caption>
                   <thead>
@@ -125,7 +130,7 @@ export function PaginaReserva() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </section>
             )}
           </>
         )}
