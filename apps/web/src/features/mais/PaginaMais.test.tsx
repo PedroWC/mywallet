@@ -32,4 +32,9 @@ describe('PaginaMais', () => {
     renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
     expect(screen.getByRole('link', { name: 'Parcelas' }).getAttribute('href')).toBe('/mais/parcelas');
   });
+
+  test('HU-23: mostra o link A receber', () => {
+    renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
+    expect(screen.getByRole('link', { name: 'A receber' }).getAttribute('href')).toBe('/mais/a-receber');
+  });
 });

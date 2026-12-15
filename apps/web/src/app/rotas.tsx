@@ -68,6 +68,16 @@ const PaginaItemFatura = lazy(() =>
   import('../features/faturas/PaginaItemFatura').then((m) => ({ default: m.PaginaItemFatura })),
 );
 
+const PaginaAReceber = lazy(() =>
+  import('../features/a-receber/PaginaAReceber').then((m) => ({ default: m.PaginaAReceber })),
+);
+
+const PaginaResponsavelAReceber = lazy(() =>
+  import('../features/a-receber/PaginaResponsavelAReceber').then((m) => ({
+    default: m.PaginaResponsavelAReceber,
+  })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -170,6 +180,22 @@ export function Rotas() {
           element={
             <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
               <PaginaParcelas />
+            </Suspense>
+          }
+        />
+        <Route
+          path="mais/a-receber"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaAReceber />
+            </Suspense>
+          }
+        />
+        <Route
+          path="mais/a-receber/:responsavelId"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaResponsavelAReceber />
             </Suspense>
           }
         />

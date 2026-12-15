@@ -77,8 +77,16 @@ describe('PaginaMes (S-04)', () => {
 
   test('HU-16 #4: a receber de terceiros', async () => {
     abrirApp('/mes', RESUMO(resumoMes({ aReceber: 8290 })));
-    expect(await screen.findByText('A receber de terceiros')).toBeTruthy();
-    expect(screen.getByText('R$ 82,90')).toBeTruthy();
+    const link = await screen.findByRole('link', { name: /A receber/ });
+    expect(link.textContent).toContain('R$ 82,90');
+    expect(link.getAttribute('href')).toBe('/mais/a-receber');
+    await ocioso();
+  });
+
+  test('HU-16 #4: sem a receber, a linha não aparece', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ aReceber: 0 })));
+    await screen.findByText('Projeção');
+    expect(screen.queryByText('A receber')).toBeNull();
     await ocioso();
   });
 
