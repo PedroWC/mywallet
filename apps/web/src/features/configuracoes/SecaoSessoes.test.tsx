@@ -78,7 +78,7 @@ describe('SecaoSessoes (RF-AUT-08)', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull());
     expect(screen.queryByRole('button', { name: 'Encerrar as outras sessões' })).toBeNull();
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Sessões ativas' })),
+      expect(document.activeElement === screen.getByRole('heading', { name: 'Sessões ativas' })).toBe(true),
     );
     await ocioso();
   });
@@ -86,10 +86,10 @@ describe('SecaoSessoes (RF-AUT-08)', () => {
   test('cancelar a confirmação não encerra nada', async () => {
     const f = await abrir({ 'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [atual, outra] }) });
     fireEvent.click(await screen.findByRole('button', { name: 'Encerrar' }));
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Sim, encerrar' }));
+    expect(document.activeElement === screen.getByRole('button', { name: 'Sim, encerrar' })).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     const botao = screen.getByRole('button', { name: 'Encerrar' });
-    await waitFor(() => expect(document.activeElement).toBe(botao));
+    await waitFor(() => expect(document.activeElement === botao).toBe(true));
     expect(f.chamadas.some((c) => c.method === 'DELETE')).toBe(false);
     await ocioso();
   });
@@ -108,7 +108,7 @@ describe('SecaoSessoes (RF-AUT-08)', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Encerrar' })).toBeNull());
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Sessões ativas' })),
+      expect(document.activeElement === screen.getByRole('heading', { name: 'Sessões ativas' })).toBe(true),
     );
     await ocioso();
   });
@@ -124,7 +124,7 @@ describe('SecaoSessoes (RF-AUT-08)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sim, encerrar' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     const botao = await screen.findByRole('button', { name: 'Encerrar' });
-    await waitFor(() => expect(document.activeElement).toBe(botao));
+    await waitFor(() => expect(document.activeElement === botao).toBe(true));
     await ocioso();
   });
 

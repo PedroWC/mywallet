@@ -15,15 +15,16 @@ type Linha = {
 /** Remove caracteres de controle (C0, DEL e C1) e corta em 300; vazio vira null. */
 function normalizarUserAgent(ua: string | null): string | null {
   if (ua === null) return null;
-  const limpo = [...ua]
+  // Por pontos de código: o corte não parte um par substituto ao meio.
+  const limpo = Array.from(ua)
     .filter((c) => {
-      const n = c.charCodeAt(0);
+      const n = c.codePointAt(0) ?? 0;
       return n >= 32 && n !== 127 && !(n >= 128 && n <= 159);
     })
     .join('')
-    .trim()
-    .slice(0, 300);
-  return limpo === '' ? null : limpo;
+    .trim();
+  const cortado = Array.from(limpo).slice(0, 300).join('');
+  return cortado === '' ? null : cortado;
 }
 
 export class RefreshTokenRepositorioOracle implements RepositorioRefreshTokens {

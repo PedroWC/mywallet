@@ -135,6 +135,15 @@ describe('sessões ativas (RF-AUT-08)', () => {
       { id: a.usuario.id },
     );
     expect(det.map((l) => l.A)).toEqual(['false']);
+    const propria = (await listar(app, a.token, c1)).find((i) => i.atual);
+    await pedir(app, 'DELETE', `/auth/sessoes/${propria?.id}`, a.token, c1);
+    const det2 = await consultar<{ A: string }>(
+      pool,
+      `SELECT JSON_VALUE(detalhe, '$.atual') AS a FROM auditoria
+       WHERE acao = 'AUTH_SESSAO_ENCERRADA' AND ator_id = :id ORDER BY id`,
+      { id: a.usuario.id },
+    );
+    expect(det2.map((l) => l.A)).toEqual(['false', 'true']);
   });
 
   test('RF-AUT-08: família com token expirado dá 404 e encerrar-outras sem outras não audita', async () => {

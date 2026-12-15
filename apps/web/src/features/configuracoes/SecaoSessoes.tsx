@@ -123,7 +123,15 @@ export function SecaoSessoes() {
                   </fieldset>
                 ) : (
                   <div>
-                    <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setConfirmando(s.id)}>
+                    <button
+                      ref={(el) => {
+                        if (el) botoesEncerrar.current.set(s.id, el);
+                        else botoesEncerrar.current.delete(s.id);
+                      }}
+                      type="button"
+                      className={BOTAO_SECUNDARIO}
+                      onClick={() => setConfirmando(s.id)}
+                    >
                       {textos.sessoes.encerrar}
                     </button>
                   </div>
