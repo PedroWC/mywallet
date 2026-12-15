@@ -190,6 +190,20 @@ describe('Idempotency-Key do acerto (RNF-21, RF-ARE-03)', () => {
     expect((await corpo<{ code: string }>(ruim)).code).toBe('IDEMPOTENCIA_CHAVE_INVALIDA');
   });
 
+  test('replay da mesma chave depois de excluir o acerto → 404 (não recria nem devolve o excluído)', async () => {
+    const l = await montarLedger();
+    const mae = await criarResponsavel(l, 'Mãe');
+    const chave = { 'Idempotency-Key': `k-${crypto.randomUUID()}` };
+    const r1 = await acerto(l, mae, { valor: 1000 }, chave);
+    expect(r1.status).toBe(201);
+    const { id } = await corpo<AcertoDto>(r1);
+    expect((await l.pedir('DELETE', `/a-receber/acertos/${id}`)).status).toBe(204);
+    const replay = await acerto(l, mae, { valor: 1000 }, chave);
+    expect(replay.status).toBe(404);
+    expect((await corpo<{ code: string }>(replay)).code).toBe('RECURSO_NAO_ENCONTRADO');
+    expect(await contarAcertos(l)).toBe(0);
+  });
+
   test('dois POST simultâneos com a mesma chave gravam um só acerto', async () => {
     const l = await montarLedger();
     const mae = await criarResponsavel(l, 'Mãe');

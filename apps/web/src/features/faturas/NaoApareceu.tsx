@@ -27,7 +27,7 @@ export function NaoApareceu({ competencia, lancamentos, somenteLeitura, aoEsvazi
   // Tamanho da lista no momento em que um lançamento foi movido; o foco só se resolve quando ela encolhe.
   const [movidoDe, setMovidoDe] = useState<number | null>(null);
   const total = lancamentos.length;
-  // RN-LAN-06: lançamento já conferido só muda de fatura com confirmação explícita.
+  // RN-LAN-08: lançamento já conferido só muda de fatura com confirmação explícita.
   const [confirmar, setConfirmar] = useState<{ lancamentoId: number; detail: string } | null>(null);
   const aposMover = (antes: number) => ({
     onSuccess: () => {

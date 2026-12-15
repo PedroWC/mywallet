@@ -115,7 +115,7 @@ function depsQueFalham(m: Awaited<ReturnType<typeof montar>>): DepsStatement<Con
 }
 
 describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)', () => {
-  test('HU-20 #1: item PROVAVEL (lançamento a 6 dias) → CONFIRMAR → CONFERIDO e lançamento conferido', async () => {
+  test('HU-20 #1 / RN-FAT-14: item PROVAVEL (lançamento a 6 dias) → CONFIRMAR → CONFERIDO e lançamento conferido', async () => {
     const m = await montar();
     const comper = await m.lancar('Comper', 4590, '2026-12-09');
     const c = await m.importar();
@@ -130,7 +130,7 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     expect(await m.resolver(c, 'COMPER', { acao: 'CONFIRMAR' })).toEqual(d);
   });
 
-  test('HU-20 #2: SO_NA_FATURA → CRIAR_LANCAMENTO cria DESPESA conferida; reenviar não duplica', async () => {
+  test('HU-20 #2 / RN-FAT-11: SO_NA_FATURA → CRIAR_LANCAMENTO cria DESPESA conferida; reenviar não duplica', async () => {
     const m = await montar();
     const c = await m.importar();
     expect(item(c, 'FOOD TO SAVE').status).toBe('SO_NA_FATURA');

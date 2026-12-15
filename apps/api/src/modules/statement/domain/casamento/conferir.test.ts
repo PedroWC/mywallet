@@ -21,7 +21,7 @@ describe('conferir (docs/06 §7)', () => {
     expect(status(conferir(i, [cand(10, '2026-12-06', 'Drogaria', 1250)], CTX), 1)).toBe('PROVAVEL');
   });
 
-  test('HU-19 #2: a 6 dias → PROVAVEL com o candidato; a 11 dias → SO_NA_FATURA', () => {
+  test('HU-19 #2 / RN-FAT-11: a 6 dias → PROVAVEL com o candidato; a 11 dias → SO_NA_FATURA', () => {
     const i = [item(1, '2026-12-09', 'DROGARIA', 1250)];
     const r = conferir(i, [cand(10, '2026-12-03', 'Drogaria', 1250)], CTX);
     expect(status(r, 1)).toBe('PROVAVEL');

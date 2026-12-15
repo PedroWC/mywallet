@@ -177,7 +177,7 @@ export function PaginaItemFatura() {
                 {tem('IGNORAR') && (
                   <div className="flex w-full flex-col gap-2">
                     <CampoTexto
-                      rotulo={`${T.nota} (opcional)`}
+                      rotulo={T.notaOpcional}
                       value={nota}
                       maxLength={300}
                       onChange={(e) => setNota(e.target.value)}

@@ -347,6 +347,7 @@ export const textos = {
     compraRepetida: 'Compra repetida válida',
     cobrancaDuplicada: 'Cobrança duplicada',
     nota: 'Anotação',
+    notaOpcional: 'Anotação (opcional)',
     semCandidatos: 'Nenhum lançamento livre deste cartão nesta fatura.',
     moverProxima: 'Mover para a próxima fatura',
     editar: 'Editar',

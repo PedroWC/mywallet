@@ -57,7 +57,7 @@ export function acoesValidas(
     case 'CONFERIDO':
       return ['DESFAZER'];
     case 'IGNORADO':
-      // A API recusa (422) desfazer o ignorado automático.
+      // A API recusa (409 ACAO_INVALIDA_PARA_ITEM) desfazer o ignorado automático.
       return decisaoUsuario ? ['DESFAZER'] : [];
     default:
       return [];

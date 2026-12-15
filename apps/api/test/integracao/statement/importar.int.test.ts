@@ -71,7 +71,7 @@ async function esperarProblema(res: Response, status: number, code: string): Pro
 }
 
 describe('importação do PDF da fatura (HU-18, UC-10, RN-FAT-01..03/18)', () => {
-  test('HU-18 #1 / HU-19 #7: extrai, casa e abre a conferência; o Comper fica conferido', async () => {
+  test('HU-18 #1 / HU-19 #7 / RN-FAT-14: extrai, casa e abre a conferência; o Comper fica conferido', async () => {
     const m = await montar();
     const comper = await m.lancar('Comper', 4590, '2026-12-15');
     const drogaria = await m.lancar('Drogaria', 750, '2026-12-09');
