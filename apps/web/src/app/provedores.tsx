@@ -1,3 +1,4 @@
+import type { LancamentoDto } from '@extrato/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createContext,
@@ -50,11 +51,14 @@ export interface ItemFaturaParaFolha {
   tipo: 'DESPESA' | 'ESTORNO';
 }
 
-export interface OrigemFolha {
-  itemFatura: ItemFaturaParaFolha;
-  /** Chamado depois que o lançamento foi criado e a folha fechou. */
-  aoConcluir?(): void;
-}
+export type OrigemFolha =
+  | {
+      itemFatura: ItemFaturaParaFolha;
+      /** Chamado depois que o lançamento foi criado e a folha fechou. */
+      aoConcluir?(): void;
+    }
+  /** RF-LAN-10: abre o formulário de novo lançamento preenchido a partir deste. */
+  | { duplicarDe: LancamentoDto };
 
 interface ContextoFolha {
   abrir(origem?: OrigemFolha): void;
@@ -83,7 +87,7 @@ export function ProvedorFolhaLancamento({
   const [itemOrigem, setItemOrigem] = useState<OrigemFolha | null>(null);
   const abrir = useCallback((dados?: OrigemFolha) => {
     // `abrir` também serve de onClick: só aceita a origem quando ela tem o item da fatura.
-    setItemOrigem(dados && 'itemFatura' in dados ? dados : null);
+    setItemOrigem(dados && ('itemFatura' in dados || 'duplicarDe' in dados) ? dados : null);
     const ativo = document.activeElement;
     origem.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
     setAberta(true);
@@ -98,7 +102,7 @@ export function ProvedorFolhaLancamento({
     if (aberta || !devolverFoco.current) return;
     devolverFoco.current = false;
     const o = origem.current;
-    const itemId = itemOrigem?.itemFatura.itemId;
+    const itemId = itemOrigem && 'itemFatura' in itemOrigem ? itemOrigem.itemFatura.itemId : undefined;
     const itemNaTela =
       itemId === undefined ? null : document.querySelector<HTMLElement>(`[data-item-fatura="${itemId}"]`);
     // O botão de origem pode ter sumido (o item deixou de ser pendente): o foco vai para o item.

@@ -184,3 +184,14 @@ export function useLancamentos(filtro: FiltroLancamentos, habilitado = true) {
     enabled: habilitado,
   });
 }
+
+/** RF-LAN-11: categoria e/ou responsável de vários lançamentos, tudo ou nada. */
+export function useEditarEmLote() {
+  const api = useApi();
+  const invalidar = useInvalidar();
+  return useMutation({
+    mutationFn: (v: { ids: number[]; categoriaId?: number; responsavelId?: number }) =>
+      api.requisitar<{ atualizados: number }>('/lancamentos/lote', { metodo: 'PUT', corpo: v }),
+    onSuccess: invalidar,
+  });
+}

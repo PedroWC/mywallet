@@ -9,6 +9,7 @@ import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
 import { usePreferencias } from '../configuracoes/api';
 import { type FiltroLancamentos, useLancamentos, usePadroes } from './api';
+import { BarraEdicaoEmLote } from './BarraEdicaoEmLote';
 import { FiltrosLancamentos } from './FiltrosLancamentos';
 import { ItemLancamento } from './ItemLancamento';
 
@@ -34,6 +35,10 @@ export function PaginaLancamentos() {
   const [filtros, setFiltros] = useState<Omit<FiltroLancamentos, 'competencia'>>(() => filtrosDaUrl(params));
   const [painel, setPainel] = useState(false);
   const [busca, setBusca] = useState('');
+  const [selecionando, setSelecionando] = useState(false);
+  const [marcados, setMarcados] = useState<ReadonlySet<number>>(new Set());
+  const [limite, setLimite] = useState(false);
+  const botaoSelecionar = useRef<HTMLButtonElement>(null);
 
   const mes = competencia ?? padroes.data?.hoje.slice(0, 7) ?? '';
 
@@ -108,6 +113,24 @@ export function PaginaLancamentos() {
     setFiltros((f) => ({ ...f, ...p }));
   }
 
+  function alternar(id: number) {
+    setLimite(false);
+    setMarcados((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id);
+      else if (novo.size >= LIMITE_LOTE) setLimite(true);
+      else novo.add(id);
+      return novo;
+    });
+  }
+
+  function sairDaSelecao() {
+    setSelecionando(false);
+    setMarcados(new Set());
+    setLimite(false);
+    botaoSelecionar.current?.focus();
+  }
+
   const itens = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
   const liquido = consulta.data?.pages[0]?.totais.liquido;
   const novo = (
@@ -150,6 +173,15 @@ export function PaginaLancamentos() {
           onClick={() => setPainel((v) => !v)}
         >
           {T.filtros}
+        </button>
+        <button
+          type="button"
+          ref={botaoSelecionar}
+          className={BOTAO_SECUNDARIO}
+          aria-pressed={selecionando}
+          onClick={() => (selecionando ? sairDaSelecao() : setSelecionando(true))}
+        >
+          {selecionando ? T.sairDaSelecao : T.selecionar}
         </button>
         <div className="flex flex-1 flex-col">
           <label htmlFor="busca-lancamentos" className="sr-only">
@@ -219,9 +251,17 @@ export function PaginaLancamentos() {
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+          {limite && <Aviso tom="erro">{T.limiteLote}</Aviso>}
+          <ul className={`divide-y divide-slate-300 dark:divide-slate-700 ${selecionando ? 'pb-72' : ''}`}>
             {itens.map((l) => (
-              <ItemLancamento key={l.id} l={l} mostrarGrupo={modoOrcamento} />
+              <ItemLancamento
+                key={l.id}
+                l={l}
+                mostrarGrupo={modoOrcamento}
+                {...(selecionando
+                  ? { selecao: { marcado: marcados.has(l.id), aoAlternar: () => alternar(l.id) } }
+                  : {})}
+              />
             ))}
           </ul>
           <div ref={sentinela} />
@@ -237,10 +277,14 @@ export function PaginaLancamentos() {
           )}
         </>
       )}
+      {selecionando && (
+        <BarraEdicaoEmLote ids={[...marcados]} aoConcluir={sairDaSelecao} aoCancelar={sairDaSelecao} />
+      )}
     </section>
   );
 }
 
+const LIMITE_LOTE = 100;
 const COMPETENCIA_VALIDA = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** `competencia` da URL só vale no formato AAAA-MM; senão, mês atual. */

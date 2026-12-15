@@ -146,6 +146,30 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     }
   });
 
+  test('edição em lote (RF-LAN-11): B e ADMIN C com lançamentos de A recebem 404 e nada muda em A', async () => {
+    const { app, a, b, adminC } = await montar();
+    const idA = await json<{ id: number }>(await pedirComo(app, a.token, lancamento(a)));
+    for (const u of [b, adminC]) {
+      const proprio = await json<{ id: number }>(await pedirComo(app, u.token, lancamento(u)));
+      // Referências próprias do intruso, mas um lançamento de A no meio do lote.
+      const req = (id: number): RequisicaoDeTeste => ({
+        metodo: 'PUT',
+        caminho: '/lancamentos/lote',
+        corpo: { ids: [proprio.id, id], categoriaId: u.categoria, responsavelId: u.titular },
+      });
+      await esperarNaoEncontradoIndistinguivel(app, u.token, (x) => [req(x)], idA.id);
+      const lido = await json<{ responsavel: { id: number }; categoria: unknown }>(
+        await pedirComo(app, a.token, { metodo: 'GET', caminho: `/lancamentos/${idA.id}` }),
+      );
+      expect(lido.responsavel.id).toBe(a.titular);
+      expect(lido.categoria).toBeNull();
+      const meu = await json<{ categoria: unknown }>(
+        await pedirComo(app, u.token, { metodo: 'GET', caminho: `/lancamentos/${proprio.id}` }),
+      );
+      expect(meu.categoria).toBeNull();
+    }
+  });
+
   test('fixos: listas e prévia de B e ADMIN C não contêm os de A; geração de B não usa fixos de A', async () => {
     const { app, a, b, adminC } = await montar();
     const recurso = RECURSOS_FINANCEIROS.find(

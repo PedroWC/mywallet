@@ -3,6 +3,8 @@ import type { OrigemFolha } from '../../app/provedores';
 import { useAvisos } from '../../components/Avisos';
 import { textos } from '../../lib/textos';
 import { FormCriarDoItem } from '../faturas/FormCriarDoItem';
+import { usePadroes } from './api';
+import { paraDuplicar } from './duplicar';
 import { FormLancamento } from './FormLancamento';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -19,6 +21,9 @@ export function FolhaLancamento({
   const idTitulo = useId();
   const { anunciar } = useAvisos();
   const ref = useRef<HTMLDivElement>(null);
+  const padroes = usePadroes();
+  const duplicando = origem && 'duplicarDe' in origem ? origem.duplicarDe : null;
+  const doItem = origem && 'itemFatura' in origem ? origem : null;
 
   function aoTeclar(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Escape') {
@@ -55,7 +60,11 @@ export function FolhaLancamento({
       >
         <div className="mb-3 flex items-center justify-between">
           <h2 id={idTitulo} className="text-lg font-semibold">
-            {origem ? textos.conferencia.criar : textos.lancamento.novo}
+            {doItem
+              ? textos.conferencia.criar
+              : duplicando
+                ? textos.lancamento.duplicar
+                : textos.lancamento.novo}
           </h2>
           <button
             type="button"
@@ -66,18 +75,21 @@ export function FolhaLancamento({
             <span aria-hidden="true">✕</span>
           </button>
         </div>
-        {origem ? (
+        {doItem ? (
           <FormCriarDoItem
-            item={origem.itemFatura}
+            item={doItem.itemFatura}
             onCriado={() => {
               anunciar(textos.conferencia.criadoConferido);
               onFechar();
-              origem.aoConcluir?.();
+              doItem.aoConcluir?.();
             }}
           />
+        ) : duplicando && !padroes.data ? (
+          <p aria-busy="true">{textos.estado.carregando}</p>
         ) : (
           <FormLancamento
             modo="novo"
+            inicial={duplicando && padroes.data ? paraDuplicar(duplicando, padroes.data.hoje) : undefined}
             onParcelado={() => {
               anunciar(textos.parcelas.salvo);
               onFechar();

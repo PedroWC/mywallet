@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { type RotasFalsas, respostaJson, respostaProblema } from '../../../test/utilitarios';
 import { abrirApp, corpoDe, lancamento, ocioso, pagina } from './testes-lancamentos';
 
@@ -150,6 +150,31 @@ describe('PaginaDetalheLancamento (S-07)', () => {
     await screen.findByRole('heading', { name: 'Lançamentos' });
     expect(chaves).toContainEqual(['fatura']);
     expect(chaves).toContainEqual(['a-receber']);
+    await ocioso();
+  });
+
+  test('RF-LAN-10: Duplicar abre a folha com valor e estabelecimento e a data de hoje; salvar faz POST', async () => {
+    const f = await abrirDetalhe({
+      'GET /api/v1/lancamentos/7': () =>
+        respostaJson(200, lancamento({ conferido: true, data: '2026-11-03' })),
+      'POST /api/v1/lancamentos': () => respostaJson(201, lancamento({ id: 99 })),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicar' }));
+    const folha = await screen.findByRole('dialog', { name: 'Duplicar lançamento' });
+    await waitFor(() =>
+      expect((within(folha).getByLabelText('Data') as HTMLInputElement).value).toBe('2026-12-07'),
+    );
+    expect((within(folha).getByLabelText('Valor') as HTMLInputElement).value).toBe('R$ 45,90');
+    expect((within(folha).getByLabelText('Estabelecimento') as HTMLInputElement).value).toBe('Comper');
+    await ocioso();
+    fireEvent.click(within(folha).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() =>
+      expect(f.chamadas.some((c) => c.method === 'POST' && c.url.endsWith('/lancamentos'))).toBe(true),
+    );
+    expect(puts(f)).toHaveLength(0);
+    const post = f.chamadas.find((c) => c.method === 'POST' && c.url.endsWith('/lancamentos'));
+    expect((await corpoDe(post)).data).toBe('2026-12-07');
+    expect(post?.headers.get('Idempotency-Key')).toBeTruthy();
     await ocioso();
   });
 });

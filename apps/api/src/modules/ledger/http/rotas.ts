@@ -1,5 +1,6 @@
 import {
   classificarLancamentoSchema,
+  edicaoEmLoteSchema,
   excluirLancamentoQuerySchema,
   filtroLancamentosSchema,
   lancamentoAtualizacaoSchema,
@@ -19,6 +20,7 @@ import type { EntradaAtualizarLancamento } from '../application/atualizar-lancam
 import type { PadroesLancamento } from '../application/consultar-padroes';
 import type { EntradaCriarLancamento, SaidaCriarLancamento } from '../application/criar-lancamento';
 import type { LancamentoDetalhado } from '../application/deps';
+import type { EntradaEditarEmLote } from '../application/editar-em-lote';
 import type { EntradaExcluirLancamento } from '../application/excluir-lancamento';
 import type { EntradaListarLancamentos, SaidaListarLancamentos } from '../application/listar-lancamentos';
 import type { EntradaMoverCompetencia } from '../application/mover-competencia';
@@ -38,6 +40,7 @@ export type DepsRotasLedger = {
   padroes: Caso<Record<string, never>, PadroesLancamento>;
   classificar: Caso<{ id: number; categoriaId: number }, LancamentoDetalhado>;
   moverCompetencia: Caso<EntradaMoverCompetencia, LancamentoDetalhado>;
+  editarEmLote: Caso<EntradaEditarEmLote, { atualizados: number }>;
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
@@ -103,6 +106,17 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
     const r = await d.padroes.rodar({}, contextoDaRequisicao(c));
     return responder(c, r, (p) => c.json(paraPadroesDto(p)));
   });
+
+  // RF-LAN-11. Antes de `/:id`.
+  v1.put(
+    '/lancamentos/lote',
+    autenticado,
+    zValidator('json', edicaoEmLoteSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.editarEmLote.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+      return responder(c, r, (v) => c.json(v));
+    },
+  );
 
   v1.get('/lancamentos/:id', autenticado, idValido, async (c) => {
     const r = await d.consultar.rodar({ id: c.req.valid('param').id }, contextoDaRequisicao(c));

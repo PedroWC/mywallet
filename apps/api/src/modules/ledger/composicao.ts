@@ -21,6 +21,7 @@ import { CriarLancamento } from './application/criar-lancamento';
 import { CriarParcelamento } from './application/criar-parcelamento';
 import { CriarRecorrencia } from './application/criar-recorrencia';
 import type { DepsLedger } from './application/deps';
+import { EditarEmLote } from './application/editar-em-lote';
 import { EncerrarRecorrencia } from './application/encerrar-recorrencia';
 import { ExcluirLancamento } from './application/excluir-lancamento';
 import { ExcluirRecorrencia } from './application/excluir-recorrencia';
@@ -103,6 +104,7 @@ export function criarModuloLedger(d: {
         sugerir: new SugerirEstabelecimentos(uow, deps),
         padroes: new ConsultarPadroes(uow, deps),
         classificar: new ClassificarLancamento(uow, deps),
+        editarEmLote: new EditarEmLote(uow, deps),
         moverCompetencia: new MoverCompetencia(uow, deps),
       });
       rotasRecorrencias(v1, {

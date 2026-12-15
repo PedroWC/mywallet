@@ -1,6 +1,7 @@
 import { descricaoComParcela } from '@extrato/shared';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
@@ -19,6 +20,7 @@ export function PaginaDetalheLancamento() {
   const navegar = useNavigate();
   const consulta = useLancamento(Number.isInteger(numero) && numero > 0 ? numero : null);
   const [excluindo, setExcluindo] = useState(false);
+  const { abrir } = useFolhaLancamento();
   const voltar = () => navegar('/lancamentos');
 
   if (
@@ -62,6 +64,13 @@ export function PaginaDetalheLancamento() {
               onSalvo={voltar}
               travado={consulta.data.emFaturaFechada}
             />
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              onClick={() => consulta.data && abrir({ duplicarDe: consulta.data })}
+            >
+              {T.duplicar}
+            </button>
             {consulta.data.emFaturaFechada ? null : excluindo ? (
               <ConfirmarExclusao
                 id={consulta.data.id}

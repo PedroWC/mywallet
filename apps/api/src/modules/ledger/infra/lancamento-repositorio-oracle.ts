@@ -221,6 +221,52 @@ export class LancamentoRepositorioOracle implements RepositorioLancamentos {
     );
   }
 
+  async travarVarios(ids: number[]): Promise<number[]> {
+    const achados: number[] = [];
+    for (let i = 0; i < ids.length; i += 500) {
+      const binds: Record<string, number> = { usuarioId: this.usuarioId };
+      const nomes = ids.slice(i, i + 500).map((id, j) => {
+        binds[`id${j}`] = id;
+        return `:id${j}`;
+      });
+      const r = await this.cx.execute<{ ID: number }>(
+        `SELECT l.id FROM lancamento l
+         WHERE l.usuario_id = :usuarioId AND l.id IN (${nomes.join(', ')})
+         ORDER BY l.id FOR UPDATE`,
+        binds,
+      );
+      for (const linha of r.rows ?? []) achados.push(linha.ID);
+    }
+    return achados;
+  }
+
+  async atualizarEmLote(ids: number[], c: { categoriaId?: number; responsavelId?: number }): Promise<number> {
+    let total = 0;
+    for (let i = 0; i < ids.length; i += 500) {
+      const binds: Record<string, number> = { usuarioId: this.usuarioId };
+      const nomes = ids.slice(i, i + 500).map((id, j) => {
+        binds[`id${j}`] = id;
+        return `:id${j}`;
+      });
+      const sets = ['atualizado_em = SYSTIMESTAMP'];
+      if (c.categoriaId !== undefined) {
+        sets.push('categoria_id = :categoriaId');
+        binds.categoriaId = c.categoriaId;
+      }
+      if (c.responsavelId !== undefined) {
+        sets.push('responsavel_id = :responsavelId');
+        binds.responsavelId = c.responsavelId;
+      }
+      const r = await this.cx.execute(
+        `UPDATE lancamento SET ${sets.join(', ')}
+         WHERE usuario_id = :usuarioId AND id IN (${nomes.join(', ')})`,
+        binds,
+      );
+      total += r.rowsAffected ?? 0;
+    }
+    return total;
+  }
+
   async atualizarParcela(
     id: number,
     d: { valor: Centavos; responsavelId: number; categoriaId: number | null },

@@ -165,6 +165,11 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       },
       { metodo: 'PUT', caminho: `/lancamentos/${id}/categoria`, corpo: { categoriaId: ctx.categoria } },
       { metodo: 'PUT', caminho: `/lancamentos/${id}/competencia`, corpo: { competencia: '2027-01' } },
+      {
+        metodo: 'PUT',
+        caminho: '/lancamentos/lote',
+        corpo: { ids: [id], categoriaId: ctx.categoria },
+      },
       { metodo: 'DELETE', caminho: `/lancamentos/${id}` },
     ],
   },

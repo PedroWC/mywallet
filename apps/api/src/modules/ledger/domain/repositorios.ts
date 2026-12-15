@@ -38,6 +38,10 @@ export interface RepositorioLancamentos {
   /** `null` quando `ux_lanc_recorrencia_comp` já tem a recorrência na competência (ORA-00001). */
   inserirSeAusente(d: DadosLancamento): Promise<number | null>;
   atualizarCategoria(id: number, categoriaId: number): Promise<void>;
+  /** Ids do usuário encontrados, travados com `FOR UPDATE` (RF-LAN-11). */
+  travarVarios(ids: number[]): Promise<number[]>;
+  /** Um `UPDATE` do usuário; devolve as linhas atualizadas (RF-LAN-11). */
+  atualizarEmLote(ids: number[], c: { categoriaId?: number; responsavelId?: number }): Promise<number>;
   /** Valor diferente do gravado zera `conferido`/`conferido_em` (RN-LAN-08). */
   atualizarParcela(
     id: number,

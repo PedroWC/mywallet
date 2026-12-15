@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
-import { abrirApp, lancamento, listagens, ocioso, PREFS, pagina } from './testes-lancamentos';
+import { abrirApp, corpoDe, lancamento, listagens, ocioso, PREFS, pagina } from './testes-lancamentos';
 
 const LISTA = () =>
   respostaJson(
@@ -315,6 +315,81 @@ describe('PaginaLancamentos (S-06)', () => {
     const f = abrirApp('/lancamentos?competencia=2026-10', { 'GET /api/v1/lancamentos': LISTA });
     await screen.findByText('Comper');
     expect(listagens(f)[0]?.get('competencia')).toBe('2026-10');
+    await ocioso();
+  });
+
+  test('RF-LAN-11: Selecionar mostra caixas rotuladas e a barra de lote envia só os campos alterados', async () => {
+    let n = 0;
+    const f = abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': LISTA,
+      'PUT /api/v1/lancamentos/lote': () => {
+        n += 1;
+        return respostaJson(200, { atualizados: 2 });
+      },
+    });
+    await screen.findByText('Padaria');
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Comper de 07/12' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Padaria de 07/12' }));
+    expect(screen.getByText('2 selecionados')).toBeTruthy();
+    const aplicar = screen.getByRole('button', { name: 'Aplicar' });
+    expect(aplicar.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(aplicar);
+    expect(n).toBe(0);
+    await screen.findByRole('option', { name: 'Mercado' });
+    fireEvent.change(screen.getByLabelText('Categoria', { selector: 'select' }), { target: { value: '7' } });
+    expect(aplicar.getAttribute('aria-disabled')).toBe('false');
+    fireEvent.click(aplicar);
+    await waitFor(() => expect(n).toBe(1));
+    const put = f.chamadas.find((c) => c.method === 'PUT');
+    expect(await corpoDe(put)).toEqual({ ids: [7, 8], categoriaId: 7 });
+    await waitFor(() => expect(screen.queryByText('2 selecionados')).toBeNull());
+    expect(await screen.findByText('2 lançamentos atualizados.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RF-LAN-11: 404 mostra o erro e mantém a seleção', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': LISTA,
+      'PUT /api/v1/lancamentos/lote': () =>
+        respostaProblema(404, 'RECURSO_NAO_ENCONTRADO', 'Recurso não encontrado.'),
+    });
+    await screen.findByText('Padaria');
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selecionar Comper de 07/12' }));
+    await screen.findByRole('option', { name: 'Mãe' });
+    fireEvent.change(screen.getByLabelText('Responsável', { selector: 'select' }), {
+      target: { value: '4' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Recurso não encontrado.');
+    expect(screen.getByText('1 selecionado')).toBeTruthy();
+    expect(
+      (screen.getByRole('checkbox', { name: 'Selecionar Comper de 07/12' }) as HTMLInputElement).checked,
+    ).toBe(true);
+    await ocioso();
+  });
+
+  test('RF-LAN-11: no máximo 100 selecionados', async () => {
+    const muitos = Array.from({ length: 101 }, (_, i) =>
+      lancamento({ id: 100 + i, estabelecimento: `Loja ${i}` }),
+    );
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': () => respostaJson(200, pagina(muitos)) });
+    await screen.findByText('Loja 0');
+    fireEvent.click(screen.getByRole('button', { name: 'Selecionar' }));
+    for (const c of screen.getAllByRole('checkbox')) fireEvent.click(c);
+    expect(screen.getByText('100 selecionados')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toContain('Selecione no máximo 100 lançamentos.');
+    await ocioso();
+  });
+
+  test('RF-LAN-11: sair da seleção devolve o foco ao botão Selecionar', async () => {
+    abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
+    await screen.findByText('Padaria');
+    const botao = screen.getByRole('button', { name: 'Selecionar' });
+    fireEvent.click(botao);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(document.activeElement === screen.getByRole('button', { name: 'Selecionar' })).toBe(true);
     await ocioso();
   });
 });
