@@ -1,5 +1,5 @@
 import { descricaoComParcela, formatarBRL, type LancamentoNaFaturaDto } from '@extrato/shared';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_SECUNDARIO, LINK } from '../../components/classes';
@@ -14,16 +14,29 @@ interface Props {
   competencia: string;
   lancamentos: LancamentoNaFaturaDto[];
   somenteLeitura: boolean;
+  /** A lista esvaziou (a seção some): quem chama devolve o foco. */
+  aoEsvaziar(): void;
 }
 
 /** HU-21: lançamentos do cartão que não apareceram na fatura. */
-export function NaoApareceu({ competencia, lancamentos, somenteLeitura }: Props) {
+export function NaoApareceu({ competencia, lancamentos, somenteLeitura, aoEsvaziar }: Props) {
   const [aberta, setAberta] = useState(false);
   const mover = useMoverCompetencia();
+  const botao = useRef<HTMLButtonElement>(null);
+  // Tamanho da lista no momento em que um lançamento foi movido; o foco só se resolve quando ela encolhe.
+  const [movidoDe, setMovidoDe] = useState<number | null>(null);
+  const total = lancamentos.length;
+  useEffect(() => {
+    if (movidoDe === null || total >= movidoDe) return;
+    setMovidoDe(null);
+    if (total === 0) aoEsvaziar();
+    else botao.current?.focus();
+  }, [movidoDe, total, aoEsvaziar]);
   if (lancamentos.length === 0) return null;
   return (
     <section className="flex flex-col gap-2">
       <button
+        ref={botao}
         type="button"
         aria-expanded={aberta}
         onClick={() => setAberta((a) => !a)}
@@ -53,9 +66,13 @@ export function NaoApareceu({ competencia, lancamentos, somenteLeitura }: Props)
                       type="button"
                       disabled={mover.isPending}
                       className={BOTAO_SECUNDARIO}
-                      onClick={() =>
-                        mover.mutate({ lancamentoId: l.id, competencia: competenciaSeguinte(competencia) })
-                      }
+                      onClick={() => {
+                        const antes = lancamentos.length;
+                        mover.mutate(
+                          { lancamentoId: l.id, competencia: competenciaSeguinte(competencia) },
+                          { onSuccess: () => setMovidoDe(antes) },
+                        );
+                      }}
                     >
                       {T.moverProxima}
                     </button>

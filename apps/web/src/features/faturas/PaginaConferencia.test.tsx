@@ -155,8 +155,115 @@ describe('PaginaConferencia (S-12)', () => {
     await ocioso();
     expect(await corpoDe(f.chamadas.find((c) => c.method === 'PATCH'))).toEqual({
       acao: 'AJUSTAR',
-      campos: ['VALOR', 'DATA'],
+      campos: ['VALOR'],
     });
+  });
+
+  test('HU-20 #3: Ajustar envia DATA também quando a data difere', async () => {
+    const item = { ...DIVERGENTE, diferencaDias: 2 };
+    const f = abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([item])),
+      'PATCH /api/v1/faturas/9/itens/2': () =>
+        respostaJson(200, conferenciaComItens([{ ...item, status: 'CONFERIDO' }])),
+    });
+    await screen.findByText('DROGARIA');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Ajustar lançamento' }));
+    });
+    await ocioso();
+    expect((await corpoDe(f.chamadas.find((c) => c.method === 'PATCH'))).campos).toEqual(['VALOR', 'DATA']);
+  });
+
+  test('foco: depois de Confirmar o foco fica no item', async () => {
+    abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([PROVAVEL])),
+      'PATCH /api/v1/faturas/9/itens/4': () =>
+        respostaJson(200, conferenciaComItens([{ ...PROVAVEL, status: 'CONFERIDO' }])),
+    });
+    await screen.findByText('MERCADO');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+    });
+    await ocioso();
+    await waitFor(() => expect(document.activeElement?.getAttribute('data-item-fatura')).toBe('4'));
+  });
+
+  test('foco: se o item saiu do filtro, o foco vai para o chip ativo', async () => {
+    const outro = { ...SO_FATURA, id: 7, ordem: 7, descricao: 'OUTRO' };
+    abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA, outro])),
+      'PATCH /api/v1/faturas/9/itens/3': () =>
+        respostaJson(200, conferenciaComItens([{ ...SO_FATURA, status: 'IGNORADO' }, outro])),
+    });
+    await screen.findByText('FOOD TO SAVE');
+    fireEvent.click(screen.getByRole('button', { name: 'Só na fatura 2' }));
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Ignorar' })[0] as HTMLElement);
+    });
+    await ocioso();
+    await waitFor(() => expect((document.activeElement as HTMLElement).textContent).toBe('Só na fatura 1'));
+  });
+
+  test('fatura sem itens: mensagem própria', async () => {
+    abrirApp(
+      '/faturas/9',
+      rotaGet(() => conferenciaComItens([])),
+    );
+    expect(await screen.findByText('Esta fatura não tem itens.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('HU-21: mover o último lançamento devolve o foco ao título', async () => {
+    let moveu = false;
+    abrirApp('/faturas/9', {
+      'GET /api/v1/faturas/9': () =>
+        respostaJson(
+          200,
+          conferenciaComItens([itemFatura()], { naoApareceram: moveu ? [] : [lancamentoNaFatura()] }),
+        ),
+      'PUT /api/v1/lancamentos/40/competencia': () => {
+        moveu = true;
+        return respostaJson(200, {});
+      },
+    });
+    await screen.findByText('COMPER');
+    fireEvent.click(screen.getByRole('button', { name: 'Não apareceu na fatura (1)' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Mover para a próxima fatura' }));
+    });
+    await ocioso();
+    await waitFor(() => expect(document.activeElement?.tagName).toBe('H1'));
+  });
+
+  test('HU-20 #2: 409 ao criar o lançamento fica em alerta e a folha continua aberta', async () => {
+    abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA])),
+      'PATCH /api/v1/faturas/9/itens/3': () =>
+        respostaProblema(409, 'FATURA_JA_FECHADA', 'Esta fatura está fechada. Reabra para alterar.'),
+    });
+    await screen.findByText('FOOD TO SAVE');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar lançamento' }));
+    const folha = await screen.findByRole('dialog', { name: 'Criar lançamento' });
+    await waitFor(() => expect((within(folha).getByLabelText('Quem') as HTMLSelectElement).value).toBe('1'));
+    await act(async () => {
+      fireEvent.click(within(folha).getByRole('button', { name: 'Salvar' }));
+    });
+    expect((await within(folha).findByRole('alert')).textContent).toContain('Esta fatura está fechada');
+    await ocioso();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  test('HU-20 #2: erro ao carregar responsáveis oferece Tentar de novo na folha', async () => {
+    abrirApp('/faturas/9', {
+      ...rotaGet(() => conferenciaComItens([SO_FATURA])),
+      'GET /api/v1/responsaveis': () => respostaProblema(500, 'ERRO_INTERNO', 'Falha.'),
+    });
+    await screen.findByText('FOOD TO SAVE');
+    fireEvent.click(screen.getByRole('button', { name: 'Criar lançamento' }));
+    const folha = await screen.findByRole('dialog', { name: 'Criar lançamento' });
+    expect(await within(folha).findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    expect((within(folha).getByRole('button', { name: 'Salvar' }) as HTMLButtonElement).disabled).toBe(true);
+    await ocioso();
   });
 
   test('HU-20 #4: Ignorar avisa e Desfazer reverte', async () => {

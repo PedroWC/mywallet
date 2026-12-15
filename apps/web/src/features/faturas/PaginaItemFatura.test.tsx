@@ -123,4 +123,29 @@ describe('PaginaItemFatura (S-13)', () => {
     expect(await screen.findByText('Item não encontrado.')).toBeTruthy();
     await ocioso();
   });
+
+  test('ignorado automático não oferece Desfazer; o decidido pelo usuário oferece', async () => {
+    const auto = itemFatura({ id: 8, descricao: 'TARIFA', status: 'IGNORADO', decisaoUsuario: false });
+    abrirApp('/faturas/9/itens/8', ROTA_ITEM(8, [auto]));
+    await screen.findByRole('heading', { name: 'TARIFA' });
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
+    await ocioso();
+  });
+
+  test('ignorado pelo usuário oferece Desfazer', async () => {
+    const decidido = itemFatura({ id: 8, descricao: 'TARIFA', status: 'IGNORADO', decisaoUsuario: true });
+    abrirApp('/faturas/9/itens/8', ROTA_ITEM(8, [decidido]));
+    expect(await screen.findByRole('button', { name: 'Desfazer' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('fatura inexistente (404): mensagem e link para Faturas', async () => {
+    abrirApp('/faturas/9/itens/2', {
+      'GET /api/v1/faturas/9': () =>
+        respostaProblema(404, 'RECURSO_NAO_ENCONTRADO', 'Fatura não encontrada.'),
+    });
+    expect(await screen.findByText('Fatura não encontrada.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Voltar para Faturas' }).getAttribute('href')).toBe('/faturas');
+    await ocioso();
+  });
 });

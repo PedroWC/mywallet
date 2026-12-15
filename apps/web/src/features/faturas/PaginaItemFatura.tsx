@@ -6,12 +6,20 @@ import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarData } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useCandidatos, useConferencia, useResolverItem } from './api';
 import { paraFolha } from './PaginaConferencia';
-import { acoesValidas, ddmm, ICONE_STATUS_ITEM, ROTULO_STATUS_FATURA, ROTULO_STATUS_ITEM } from './rotulos';
+import {
+  acoesValidas,
+  camposDeAjuste,
+  ddmm,
+  ICONE_STATUS_ITEM,
+  ROTULO_STATUS_FATURA,
+  ROTULO_STATUS_ITEM,
+} from './rotulos';
 
 const T = textos.conferencia;
 
@@ -44,9 +52,25 @@ export function PaginaItemFatura() {
 
   const conferencia = consulta.data;
   const somenteLeitura = conferencia?.fatura.status === 'FECHADA';
-  const acoes = item && !somenteLeitura ? acoesValidas(item.status, item.lancamento !== null) : [];
+  const acoes =
+    item && !somenteLeitura ? acoesValidas(item.status, item.lancamento !== null, item.decisaoUsuario) : [];
   const tem = (a: (typeof acoes)[number]) => acoes.includes(a);
   const ocupado = resolver.isPending;
+
+  if (
+    !Number.isInteger(faturaId) ||
+    !Number.isInteger(itemId) ||
+    (consulta.error instanceof ErroApi && consulta.error.status === 404)
+  ) {
+    return (
+      <section className="flex flex-col gap-3">
+        <Aviso tom="erro">{T.naoEncontrada}</Aviso>
+        <Link to="/faturas" className={LINK}>
+          {T.voltarFaturas}
+        </Link>
+      </section>
+    );
+  }
 
   return (
     <section className="flex flex-col gap-4">
@@ -95,7 +119,7 @@ export function PaginaItemFatura() {
                     type="button"
                     className={BOTAO_PRIMARIO}
                     disabled={ocupado}
-                    onClick={() => void agir({ acao: 'AJUSTAR', campos: ['VALOR', 'DATA'] })}
+                    onClick={() => void agir({ acao: 'AJUSTAR', campos: camposDeAjuste(item) })}
                   >
                     {T.ajustar}
                   </button>

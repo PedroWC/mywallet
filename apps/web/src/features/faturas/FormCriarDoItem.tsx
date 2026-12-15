@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import type { ItemFaturaParaFolha } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, CLASSE_SELECT } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarData } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
@@ -18,8 +18,12 @@ const TC = textos.conferencia;
  * vêm do item (somente leitura); meio e competência, da fatura. Grava com o vínculo numa transação.
  */
 export function FormCriarDoItem({ item, onCriado }: { item: ItemFaturaParaFolha; onCriado(): void }) {
-  const responsaveis = useResponsaveis(false).data?.itens ?? [];
-  const categorias = useCategorias(false).data?.itens ?? [];
+  const consultaResponsaveis = useResponsaveis(false);
+  const consultaCategorias = useCategorias(false);
+  const responsaveis = consultaResponsaveis.data?.itens ?? [];
+  const categorias = consultaCategorias.data?.itens ?? [];
+  const carregando = consultaResponsaveis.isPending || consultaCategorias.isPending;
+  const falhou = consultaResponsaveis.isError || consultaCategorias.isError;
   const resolver = useResolverItem(item.faturaId);
   const [estabelecimento, setEstabelecimento] = useState(item.descricao);
   const [responsavelEscolhido, setResponsavelEscolhido] = useState<string | null>(null);
@@ -144,8 +148,28 @@ export function FormCriarDoItem({ item, onCriado }: { item: ItemFaturaParaFolha;
           className="rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
         />
       </div>
+      {carregando && !falhou && <p role="status">{TC.carregandoCadastros}</p>}
+      {falhou && (
+        <div className="flex flex-col items-start gap-2">
+          <Aviso tom="erro">{textos.estado.erro}</Aviso>
+          <button
+            type="button"
+            className={BOTAO_SECUNDARIO}
+            onClick={() => {
+              void consultaResponsaveis.refetch();
+              void consultaCategorias.refetch();
+            }}
+          >
+            {textos.estado.tentarDeNovo}
+          </button>
+        </div>
+      )}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
-      <button type="submit" className={BOTAO_PRIMARIO} disabled={resolver.isPending || responsavel === ''}>
+      <button
+        type="submit"
+        className={BOTAO_PRIMARIO}
+        disabled={resolver.isPending || responsavel === '' || carregando}
+      >
         {T.salvar}
       </button>
     </form>

@@ -19,6 +19,7 @@ export const useFaturas = () => {
 export const useConferencia = (id: number) => {
   const api = useApi();
   return useQuery({
+    enabled: Number.isInteger(id) && id > 0,
     queryKey: ['fatura', id],
     queryFn: () => api.requisitar<ConferenciaDto>(`/faturas/${id}`),
   });
@@ -80,7 +81,10 @@ export function useResolverItem(faturaId: number) {
       }),
     onSuccess: (conferencia) => {
       qc.setQueryData(['fatura', faturaId], conferencia);
-      return invalidar();
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: ['fatura', faturaId, 'candidatos'] }),
+        invalidar(),
+      ]);
     },
   });
 }

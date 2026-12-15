@@ -1,5 +1,5 @@
 import { formatarCompetenciaCurta, type ItemFaturaDto } from '@extrato/shared';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
@@ -12,7 +12,7 @@ import { useConferencia, useReprocessar, useResolverItem } from './api';
 import { ItemConferencia } from './ItemConferencia';
 import { NaoApareceu } from './NaoApareceu';
 import { type FiltroStatus, ResumoConferencia } from './ResumoConferencia';
-import { ROTULO_STATUS_FATURA } from './rotulos';
+import { camposDeAjuste, ROTULO_STATUS_FATURA } from './rotulos';
 
 const T = textos.conferencia;
 
@@ -32,7 +32,7 @@ export function PaginaConferencia() {
   const { id } = useParams();
   const faturaId = Number(id);
   const valido = Number.isInteger(faturaId) && faturaId > 0;
-  const consulta = useConferencia(valido ? faturaId : 0);
+  const consulta = useConferencia(faturaId);
   const resolver = useResolverItem(faturaId);
   const reprocessar = useReprocessar(faturaId);
   const { abrir } = useFolhaLancamento();
@@ -41,6 +41,17 @@ export function PaginaConferencia() {
   const [erro, setErro] = useState<string | null>(null);
   const foco = (useLocation().state as { focoItem?: number } | null)?.focoItem;
   const carregada = consulta.data !== undefined;
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const [focoPos, setFocoPos] = useState<{ itemId: number; n: number } | null>(null);
+
+  // Depois de uma ação, o foco fica no item; se ele saiu da lista filtrada, no chip ativo (ou no título).
+  useEffect(() => {
+    if (!focoPos) return;
+    const item = document.querySelector<HTMLElement>(`[data-item-fatura="${focoPos.itemId}"]`);
+    const chip = document.querySelector<HTMLElement>('[data-chips-status] [aria-pressed="true"]');
+    (item ?? chip ?? titulo.current)?.focus();
+    setFocoPos(null);
+  }, [focoPos]);
 
   // Volta da S-13: foco no item tratado.
   useEffect(() => {
@@ -63,11 +74,14 @@ export function PaginaConferencia() {
   const somenteLeitura = dados?.fatura.status === 'FECHADA';
   const efetivo = dados && filtro !== 'TODOS' && dados.contagem[filtro] === 0 ? 'TODOS' : filtro;
 
+  const itensVisiveis = (dados?.itens ?? []).filter((i) => efetivo === 'TODOS' || i.status === efetivo);
+
   async function agir(item: ItemFaturaDto, corpo: Record<string, unknown>) {
     setErro(null);
     try {
       await resolver.mutateAsync({ itemId: item.id, corpo });
       setIgnorado(corpo.acao === 'IGNORAR' ? item.id : null);
+      setFocoPos({ itemId: item.id, n: Date.now() });
     } catch (e) {
       setErro(mensagemDoErro(e));
     }
@@ -81,13 +95,16 @@ export function PaginaConferencia() {
       </Link>
       {dados && (
         <>
-          <h1 className="text-xl font-semibold">
+          <h1 ref={titulo} tabIndex={-1} className="text-xl font-semibold">
             {T.titulo(dados.fatura.meioPagamento.nome, formatarCompetenciaCurta(dados.fatura.competencia))}
           </h1>
           <p className="text-sm font-medium">{ROTULO_STATUS_FATURA[dados.fatura.status]}</p>
         </>
       )}
-      <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.semItens }}>
+      <EstadoConsulta
+        consulta={{ ...consulta, data: dados ? {} : undefined }}
+        vazio={{ mensagem: T.semItens }}
+      >
         {dados && (
           <>
             <ResumoConferencia conferencia={dados} filtro={efetivo} onFiltro={setFiltro} />
@@ -114,23 +131,24 @@ export function PaginaConferencia() {
               competencia={dados.fatura.competencia}
               lancamentos={dados.naoApareceram}
               somenteLeitura={somenteLeitura}
+              aoEsvaziar={() => titulo.current?.focus()}
             />
+            {dados.itens.length === 0 && <p>{T.faturaSemItens}</p>}
+            {dados.itens.length > 0 && itensVisiveis.length === 0 && <p>{T.semItens}</p>}
             <ul className="flex flex-col gap-2">
-              {dados.itens
-                .filter((i) => efetivo === 'TODOS' || i.status === efetivo)
-                .map((i) => (
-                  <ItemConferencia
-                    key={i.id}
-                    faturaId={faturaId}
-                    item={i}
-                    somenteLeitura={somenteLeitura}
-                    ocupado={resolver.isPending}
-                    onConfirmar={() => void agir(i, { acao: 'CONFIRMAR' })}
-                    onAjustar={() => void agir(i, { acao: 'AJUSTAR', campos: ['VALOR', 'DATA'] })}
-                    onIgnorar={() => void agir(i, { acao: 'IGNORAR' })}
-                    onCriar={() => abrir({ itemFatura: paraFolha(faturaId, i) })}
-                  />
-                ))}
+              {itensVisiveis.map((i) => (
+                <ItemConferencia
+                  key={i.id}
+                  faturaId={faturaId}
+                  item={i}
+                  somenteLeitura={somenteLeitura}
+                  ocupado={resolver.isPending}
+                  onConfirmar={() => void agir(i, { acao: 'CONFIRMAR' })}
+                  onAjustar={() => void agir(i, { acao: 'AJUSTAR', campos: camposDeAjuste(i) })}
+                  onIgnorar={() => void agir(i, { acao: 'IGNORAR' })}
+                  onCriar={() => abrir({ itemFatura: paraFolha(faturaId, i) })}
+                />
+              ))}
             </ul>
             {!somenteLeitura && (
               <button

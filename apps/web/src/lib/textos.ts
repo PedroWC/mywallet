@@ -326,6 +326,8 @@ export const textos = {
     itemNaoEncontrado: 'Item não encontrado.',
     credito: 'Crédito',
     semItens: 'Nenhum item neste status.',
+    faturaSemItens: 'Esta fatura não tem itens.',
+    carregandoCadastros: 'Carregando responsáveis e categorias…',
     voltarFaturas: 'Voltar para Faturas',
     voltarConferencia: 'Voltar à conferência',
     meioCompetenciaDaFatura: 'O meio e a competência são os da fatura.',

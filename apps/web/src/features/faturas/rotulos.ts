@@ -40,7 +40,11 @@ export const ORDEM_STATUS_ITEM: readonly StatusItemFatura[] = [
 export type AcaoDoItem = 'CONFIRMAR' | 'AJUSTAR' | 'VINCULAR' | 'CRIAR_LANCAMENTO' | 'IGNORAR' | 'DESFAZER';
 
 /** Mesma matriz do domínio da API (`resolucao.ts`); a API segue como autoridade. */
-export function acoesValidas(status: StatusItemFatura, temLancamento: boolean): AcaoDoItem[] {
+export function acoesValidas(
+  status: StatusItemFatura,
+  temLancamento: boolean,
+  decisaoUsuario: boolean,
+): AcaoDoItem[] {
   switch (status) {
     case 'PROVAVEL':
       return temLancamento ? ['CONFIRMAR', 'AJUSTAR', 'VINCULAR', 'IGNORAR'] : ['VINCULAR', 'IGNORAR'];
@@ -51,8 +55,10 @@ export function acoesValidas(status: StatusItemFatura, temLancamento: boolean): 
     case 'DUPLICADO':
       return ['CRIAR_LANCAMENTO', 'VINCULAR', 'IGNORAR'];
     case 'CONFERIDO':
-    case 'IGNORADO':
       return ['DESFAZER'];
+    case 'IGNORADO':
+      // A API recusa (422) desfazer o ignorado automático.
+      return decisaoUsuario ? ['DESFAZER'] : [];
     default:
       return [];
   }
@@ -66,4 +72,15 @@ export function competenciaSeguinte(competencia: string): string {
   const ano = Number(competencia.slice(0, 4));
   const mes = Number(competencia.slice(5, 7));
   return mes === 12 ? `${ano + 1}-01` : `${ano}-${String(mes + 1).padStart(2, '0')}`;
+}
+
+/** Campos a ajustar no lançamento: só o que difere (não sobrescreve a data do usuário se só o valor difere). */
+export function camposDeAjuste(item: {
+  diferencaValor: number | null;
+  diferencaDias: number | null;
+}): ('VALOR' | 'DATA')[] {
+  const campos: ('VALOR' | 'DATA')[] = [];
+  if (item.diferencaValor !== null && item.diferencaValor !== 0) campos.push('VALOR');
+  if (item.diferencaDias !== null && item.diferencaDias !== 0) campos.push('DATA');
+  return campos.length > 0 ? campos : ['VALOR', 'DATA'];
 }
