@@ -1,6 +1,6 @@
 # ADR-11: Oracle como banco de dados
 
-- **Status:** Aceito
+- **Status:** Substituído pelo ADR-13
 - **Data:** 2026-12-07 (registro retroativo, escrito em 2026-12-15)
 - **Relacionados:** ADR-02, ADR-03, P-07, `docs/operacao.md`
 

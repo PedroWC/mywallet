@@ -102,7 +102,7 @@ Metas mensuráveis:
 - **P-04** Pix, débito e dinheiro não têm conferência automática no MVP.
 - **P-05** Despesas de responsáveis não titulares ficam fora do saldo do mês e do 50/30/20, e entram no saldo a receber.
 - **P-06** O envio de e-mail é opcional. Sem SMTP, o administrador copia o link do convite.
-- **P-07** O banco é Oracle (19c ou superior, incluindo Free/XE).
+- **P-07** O banco é Oracle (19c ou superior, incluindo Free/XE). **Em substituição por PostgreSQL (ADR-13, planejado; vale Oracle até a Fase 3 do plano fechar).**
 - **P-08** Hospedagem em Docker, em servidor próprio ou VPS.
 
 ## 8. Decisões tomadas
