@@ -207,8 +207,8 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
                 setNota(e.target.value);
                 setErroNota(null);
               }}
-              className={`rounded-md border bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:bg-slate-900 dark:text-slate-100 ${
-                erroNota ? 'border-red-700' : 'border-slate-400'
+              className={`rounded-md border bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-slate-900 dark:text-slate-100 ${
+                erroNota ? 'border-red-700 dark:border-red-400' : 'border-slate-500 dark:border-slate-400'
               }`}
             />
             {erroNota && (

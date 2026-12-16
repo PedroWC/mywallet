@@ -134,7 +134,7 @@ export function PaginaImportarFatura() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{T.importar}</h1>
+      <h1>{T.importar}</h1>
       <EstadoConsulta
         consulta={{
           isPending: meios.isPending,

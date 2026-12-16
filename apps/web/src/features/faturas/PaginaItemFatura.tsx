@@ -82,7 +82,7 @@ export function PaginaItemFatura() {
         {conferencia && !item && <Aviso tom="erro">{T.itemNaoEncontrado}</Aviso>}
         {conferencia && item && (
           <>
-            <h1 className="text-xl font-semibold">{descricaoComParcela(item.descricao, item.parcela)}</h1>
+            <h1>{descricaoComParcela(item.descricao, item.parcela)}</h1>
             <p className="flex items-center gap-1 font-medium">
               <span aria-hidden="true">{ICONE_STATUS_ITEM[item.status]}</span>
               {ROTULO_STATUS_ITEM[item.status]}
