@@ -47,14 +47,14 @@ O Extrato guarda os mesmos dados de forma estruturada, por usuário. As metas: r
 | **Hono** + zod                       | Rotas pequenas e tipadas; os mesmos schemas zod validam a entrada na API e os formulários no web (`packages/shared`).                                         |
 | **Oracle Free** via `oracledb` Thin  | Banco relacional robusto e gratuito, sem cliente nativo instalado. SQL explícito com bind variables, sem ORM (ADR-02): controle total de transações e travas. |
 | **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `NUMBER(14,2)` só no banco (ADR-03).                                                                                |
-| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~133 KB gzip.                                  |
+| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~138 KB gzip.                                  |
 | **PWA** (`vite-plugin-pwa`)          | Instala no celular como app, sem loja; o modo offline ficou para depois (ADR-08).                                                                             |
 | **`jose` + argon2id**                | Access token curto em memória e refresh em cookie `HttpOnly` (ADR-09); senhas com `Bun.password`.                                                             |
 | **`unpdf`**                          | Extrai o texto da fatura localmente; nada é enviado a terceiros (ADR-05, ADR-06).                                                                             |
 | **Testcontainers + Playwright**      | Integração contra um Oracle de verdade e ponta a ponta num Chromium de celular, com verificação de acessibilidade (axe).                                      |
 | **Docker Compose**                   | Oracle, API, nginx e backup diário sobem com um comando.                                                                                                      |
 
-As decisões completas estão em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) (ADRs).
+Cada decisão tem o próprio registro em [`docs/adr/`](docs/adr/README.md) (12 ADRs, com contexto, alternativas e consequências). O resumo da arquitetura está em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) e o modelo de dados, com diagrama ER, em [`docs/09-modelo-de-dados.md`](docs/09-modelo-de-dados.md).
 
 ## Arquitetura
 
@@ -172,6 +172,12 @@ bun run lint && bun run typecheck && bun run test
 
 Antes do primeiro e2e: `bunx playwright install chromium`. Não rode `test:int` e `test:e2e` ao mesmo tempo (são dois Oracles). A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9).
 
+## Documentação da API
+
+O contrato OpenAPI 3.1 está em [`docs/api/openapi.json`](docs/api/openapi.json): 94 operações, com corpo, consulta, parâmetros, exigência de login ou de administrador e erros em Problem Details. Abra no [Swagger Editor](https://editor.swagger.io), no Insomnia ou no Postman.
+
+Ele é **gerado do código**: caminhos, parâmetros e corpos saem das rotas e dos mesmos schemas zod que o servidor aplica, e só os resumos ficam em [`catalogo.ts`](apps/api/src/infra/http/openapi/catalogo.ts). Depois de mudar uma rota, rode `bun run openapi`; a suíte (`bun run test`) falha se o arquivo estiver desatualizado, se uma rota não tiver entrada no catálogo ou se uma rota ficar pública sem querer. Os corpos das respostas de sucesso ainda não têm schema: o formato está nos DTOs de `packages/shared/src/<módulo>/dtos.ts`.
+
 ## Estrutura de pastas
 
 ```text
@@ -192,8 +198,10 @@ mywallet/
 ├── packages/shared/            # schemas zod e tipos de contrato API ↔ web
 ├── db/migrations/              # 001_schema.sql, 002_… (versionadas, nunca editadas)
 ├── docker/                     # Dockerfiles, nginx, backup, init do Oracle
-├── docs/                       # especificação: requisitos, regras, casos de uso, telas, arquitetura
+├── docs/                       # especificação, ADRs (docs/adr), modelo de dados e contrato OpenAPI (docs/api)
 ├── scripts/                    # e2e, captura de telas
+├── CHANGELOG.md                # histórico de versões
+├── CONTRIBUTING.md             # fluxo de branch, PR e definição de pronto
 └── docker-compose.yml
 ```
 
@@ -218,4 +226,4 @@ Limitações e riscos aceitos:
 
 Distribuído sob a licença [MIT](LICENSE).
 
-Feito por **Pedro Carvalhaes** ([@PedroWC](https://github.com/PedroWC)). Sugestões e problemas: abra uma [issue](https://github.com/PedroWC/mywallet/issues).
+Feito por **Pedro Carvalhaes** ([@PedroWC](https://github.com/PedroWC)). Sugestões e problemas: abra uma [issue](https://github.com/PedroWC/mywallet/issues). Para contribuir, veja o [CONTRIBUTING](CONTRIBUTING.md); o histórico de versões está no [CHANGELOG](CHANGELOG.md).

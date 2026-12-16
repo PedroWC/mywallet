@@ -66,12 +66,7 @@ export function renderizarComApp(ui: ReactElement | undefined, opcoes: OpcoesRen
   const resultado = render(
     <QueryClientProvider client={queryClient}>
       <ProvedorSessao sessao={sessao} cliente={cliente}>
-        <MemoryRouter
-          initialEntries={[opcoes.rota ?? '/']}
-          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-        >
-          {ui ?? <Rotas />}
-        </MemoryRouter>
+        <MemoryRouter initialEntries={[opcoes.rota ?? '/']}>{ui ?? <Rotas />}</MemoryRouter>
       </ProvedorSessao>
     </QueryClientProvider>,
   );

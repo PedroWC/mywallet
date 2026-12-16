@@ -16,6 +16,9 @@ jobs:
         with:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
+      # Vulnerabilidade alta ou crítica bloqueia o merge. As moderadas conhecidas estão em
+      # docs/seguranca-dependencias.md (glob/minimatch dentro do archiver, só na gravação de .xlsx).
+      - run: bun audit --audit-level=high
       - run: bun run lint
       - run: bun run typecheck
       - run: bun run test
@@ -27,7 +30,11 @@ jobs:
           cat > lighthouserc.json <<'JSON'
           {
             "ci": {
-              "collect": { "staticDistDir": "apps/web/dist" },
+              "collect": {
+                "startServerCommand": "bun run --filter @extrato/web preview --port 4173 --strictPort",
+                "startServerReadyPattern": "Local",
+                "url": ["http://localhost:4173/"]
+              },
               "assert": {
                 "assertions": {
                   "categories:performance": ["error", { "minScore": 0.9 }],

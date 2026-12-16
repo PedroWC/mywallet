@@ -1,9 +1,9 @@
 import { aceitarConviteSchema, type ConvitePublicoDto, tokenSchema } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import type { AceitarConvite } from '../application/aceitar-convite';
 import type { ConsultarConvite } from '../application/consultar-convite';
 import { conviteInvalido } from '../domain/erros';
@@ -17,7 +17,7 @@ export type DepsRotasConvites = {
 };
 
 /** Token malformado recebe o mesmo 404 do token desconhecido. */
-const tokenValido = zValidator('param', z.object({ token: tokenSchema }), (resultado, c) =>
+const tokenValido = validar('param', z.object({ token: tokenSchema }), (resultado, c) =>
   resultado.success ? undefined : responderProblema(c, conviteInvalido()),
 );
 
@@ -34,7 +34,7 @@ export function rotasConvites(v1: RotasV1, d: DepsRotasConvites): void {
     '/convites/:token/aceitar',
     d.limitePublico,
     tokenValido,
-    zValidator('json', aceitarConviteSchema, ganchoValidacao),
+    validar('json', aceitarConviteSchema, ganchoValidacao),
     async (c) => {
       const { token } = c.req.valid('param');
       const { nome, senha } = c.req.valid('json');

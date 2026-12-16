@@ -10,12 +10,12 @@ import {
   trocarSenhaSchema,
   type UsuarioSessaoDto,
 } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { MailSender } from '../../../application/mail';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado } from '../../../shared-kernel';
 import type { ConsultarEu } from '../application/consultar-eu';
 import type { ConsultarRedefinicao } from '../application/consultar-redefinicao';
@@ -86,18 +86,13 @@ function recusarSessao(c: ContextoHttp): Response {
 }
 
 export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
-  v1.post(
-    '/auth/login',
-    d.limiteLogin,
-    zValidator('json', loginEntradaSchema, ganchoValidacao),
-    async (c) => {
-      const { email, senha } = c.req.valid('json');
-      const r = await d.entrar.rodar({ email, senha, userAgent: userAgentDe(c) }, contextoDaRequisicao(c));
-      return responderResultado(c, r, (desfecho) =>
-        responderDesfecho(c, desfecho, (s) => responderSessao(c, s)),
-      );
-    },
-  );
+  v1.post('/auth/login', d.limiteLogin, validar('json', loginEntradaSchema, ganchoValidacao), async (c) => {
+    const { email, senha } = c.req.valid('json');
+    const r = await d.entrar.rodar({ email, senha, userAgent: userAgentDe(c) }, contextoDaRequisicao(c));
+    return responderResultado(c, r, (desfecho) =>
+      responderDesfecho(c, desfecho, (s) => responderSessao(c, s)),
+    );
+  });
 
   v1.post('/auth/refresh', d.limiteRefresh, async (c) => {
     const cookie = lerCookieRefresh(c);
@@ -125,7 +120,7 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
   v1.post(
     '/auth/senha/esqueci',
     d.limitePublico,
-    zValidator('json', solicitarRedefinicaoSchema, ganchoValidacao),
+    validar('json', solicitarRedefinicaoSchema, ganchoValidacao),
     async (c) => {
       if (!d.mail.disponivel) {
         c.get('logger').warn('redefinicao de senha solicitada sem SMTP configurado');
@@ -139,7 +134,7 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
   v1.get(
     '/auth/senha/redefinir/:token',
     d.limitePublico,
-    zValidator('param', tokenParam, (resultado, c) =>
+    validar('param', tokenParam, (resultado, c) =>
       resultado.success ? undefined : responderProblema(c, linkInvalido()),
     ),
     async (c) => {
@@ -151,14 +146,14 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
   v1.post(
     '/auth/senha/redefinir',
     d.limitePublico,
-    zValidator('json', redefinirSenhaSchema, ganchoValidacao),
+    validar('json', redefinirSenhaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.redefinirSenha.rodar(c.req.valid('json'), contextoDaRequisicao(c));
       return responderResultado(c, r, () => c.body(null, 204));
     },
   );
 
-  v1.put('/auth/senha', d.autenticado, zValidator('json', trocarSenhaSchema, ganchoValidacao), async (c) => {
+  v1.put('/auth/senha', d.autenticado, validar('json', trocarSenhaSchema, ganchoValidacao), async (c) => {
     const { senhaAtual, novaSenha } = c.req.valid('json');
     const r = await d.trocarSenha.rodar(
       { senhaAtual, novaSenha, refreshToken: lerCookieRefresh(c) },
@@ -190,7 +185,7 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
   v1.post(
     '/auth/conta/excluir',
     d.autenticado,
-    zValidator('json', excluirContaSchema, ganchoValidacao),
+    validar('json', excluirContaSchema, ganchoValidacao),
     async (c) => {
       const r = await d.excluirMinhaConta.rodar(c.req.valid('json'), contextoDaRequisicao(c));
       return responderResultado(c, r, (desfecho) =>

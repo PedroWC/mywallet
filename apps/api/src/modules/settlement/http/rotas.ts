@@ -1,10 +1,10 @@
 import { acertoEntradaSchema } from '@extrato/shared';
-import { zValidator } from '@hono/zod-validator';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
+import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
 import type { SaidaExtrato } from '../application/consultar-extrato';
@@ -24,7 +24,7 @@ export type DepsRotasSettlement = {
 
 /** Id malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
 const idDe = (nome: 'id' | 'responsavelId') =>
-  zValidator('param', z.object({ [nome]: z.coerce.number().int().positive() }), (r, c) =>
+  validar('param', z.object({ [nome]: z.coerce.number().int().positive() }), (r, c) =>
     r.success ? undefined : responderProblema(c, naoEncontrado()),
   );
 
@@ -53,7 +53,7 @@ export function rotasSettlement(v1: RotasV1, d: DepsRotasSettlement): void {
     '/a-receber/:responsavelId/acertos',
     autenticado,
     idDe('responsavelId'),
-    zValidator('json', acertoEntradaSchema, ganchoValidacao),
+    validar('json', acertoEntradaSchema, ganchoValidacao),
     async (c) => {
       const { responsavelId } = c.req.valid('param') as { responsavelId: number };
       const r = await d.registrar.rodar(

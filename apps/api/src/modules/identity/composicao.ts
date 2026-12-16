@@ -8,6 +8,7 @@ import type { Ambiente } from '../../config/ambiente';
 import type { RotasV1 } from '../../infra/http/app';
 import { ipDoCliente } from '../../infra/http/ip';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
+import { marcarAcesso } from '../../infra/http/validacao';
 import { AuditorOracle } from '../../infra/oracle/auditor-oracle';
 import type { Conexao } from '../../infra/oracle/conexao';
 import type { Pool } from '../../infra/oracle/pool';
@@ -154,7 +155,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     },
   });
   const autenticarReq = autenticar({ jwt, consultarAcesso: (id) => consultarAcesso(d.pool, id) });
-  const autenticado = every(autenticarReq, limiteUsuario);
+  const autenticado = marcarAcesso(every(autenticarReq, limiteUsuario), 'usuario');
 
   return {
     autenticado,
@@ -197,7 +198,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         revogarConvite: new RevogarConvite(uow, auditor, deps),
         reemitirConvite: new ReemitirConvite(uow, auditor, deps),
         listarAuditoria: new ListarAuditoria(uow, auditor, deps),
-        admin: every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')),
+        admin: marcarAcesso(every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')), 'admin'),
       });
     },
   };
