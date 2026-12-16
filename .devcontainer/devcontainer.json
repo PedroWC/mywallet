@@ -1,0 +1,23 @@
+{
+  "name": "Extrato",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "64gb" },
+  "secrets": {
+    "ORACLE_PASSWORD": { "description": "Senha do SYS/SYSTEM do Oracle Free." },
+    "APP_USER_PASSWORD": { "description": "Senha do usuário do app (apenas letras e números)." },
+    "JWT_SECRET": { "description": "Segredo de assinatura dos tokens (ex.: openssl rand -hex 32)." },
+    "ANTHROPIC_API_KEY": { "description": "Opcional. Chave da API de IA." },
+    "SMTP_HOST": { "description": "Opcional. Servidor SMTP." },
+    "SMTP_USER": { "description": "Opcional. Usuário SMTP." },
+    "SMTP_PASS": { "description": "Opcional. Senha SMTP." },
+    "SMTP_FROM": { "description": "Opcional. Remetente dos e-mails." }
+  },
+  "forwardPorts": [8080],
+  "portsAttributes": {
+    "8080": { "label": "Extrato (web)", "onAutoForward": "notify" }
+  },
+  "postStartCommand": "bash .devcontainer/iniciar.sh"
+}
