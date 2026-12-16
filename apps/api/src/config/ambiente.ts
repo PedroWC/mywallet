@@ -6,6 +6,8 @@ const esquema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+    /** Interface de escuta. Vazio = padrão do Bun (0.0.0.0); use `::` se a rede privada do host for só IPv6. */
+    HOST: textoOpcional,
     DATABASE_URL: z.string().min(1),
     APP_URL: z.string().min(1).default('http://localhost:5173'),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
