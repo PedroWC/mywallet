@@ -66,7 +66,7 @@ export function PaginaConfiguracoes() {
 
   return (
     <section className="flex flex-col gap-8">
-      <h1 className="text-xl font-semibold">{textos.paginas.configuracoes}</h1>
+      <h1>{textos.paginas.configuracoes}</h1>
       <SecaoPreferencias />
       <SecaoMeusDados />
       <section aria-labelledby="titulo-seguranca">

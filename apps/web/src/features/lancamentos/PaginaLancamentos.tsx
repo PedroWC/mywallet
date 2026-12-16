@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CARTAO } from '../../components/classes';
+import { Icone } from '../../components/Icone';
 import { formatarCompetencia } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
@@ -149,7 +150,7 @@ export function PaginaLancamentos() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      <h1>{T.titulo}</h1>
 
       <div className="flex items-center justify-between">
         <button
@@ -157,7 +158,7 @@ export function PaginaLancamentos() {
           aria-label={T.mesAnterior}
           disabled={mes === ''}
           onClick={() => setCompetencia(deslocar(mes, -1))}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-500 dark:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span aria-hidden="true">‹</span>
         </button>
@@ -167,7 +168,7 @@ export function PaginaLancamentos() {
           aria-label={T.proximoMes}
           disabled={mes === ''}
           onClick={() => setCompetencia(deslocar(mes, 1))}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-500 dark:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span aria-hidden="true">›</span>
         </button>
@@ -201,7 +202,7 @@ export function PaginaLancamentos() {
             placeholder={T.buscar}
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            className="min-h-11 rounded-md border border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+            className="min-h-11 rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
           />
         </div>
       </div>
@@ -215,10 +216,10 @@ export function PaginaLancamentos() {
                 type="button"
                 aria-label={T.removerFiltro(c.rotulo)}
                 onClick={c.remover}
-                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-500 px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-500 px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <span>{c.rotulo}</span>
-                <span aria-hidden="true">✕</span>
+                <Icone nome="fechar" className="size-4" />
               </button>
             </li>
           ))}
@@ -260,7 +261,9 @@ export function PaginaLancamentos() {
       ) : (
         <>
           {limite && <Aviso tom="erro">{T.limiteLote}</Aviso>}
-          <ul className={`divide-y divide-slate-300 dark:divide-slate-700 ${selecionando ? 'pb-72' : ''}`}>
+          <ul
+            className={`${CARTAO} divide-y divide-slate-200 px-3 dark:divide-slate-800 ${selecionando ? 'pb-72' : ''}`}
+          >
             {itens.map((l) => (
               <ItemLancamento
                 key={l.id}

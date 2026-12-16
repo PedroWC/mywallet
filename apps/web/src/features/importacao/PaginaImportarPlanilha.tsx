@@ -122,7 +122,7 @@ export function PaginaImportarPlanilha() {
 
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      <h1>{T.titulo}</h1>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
 
       {resultado ? (

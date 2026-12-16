@@ -421,7 +421,7 @@ describe('PaginaConferencia (S-12)', () => {
     abrirApp('/faturas/9', {
       'GET /api/v1/faturas/9': () => respostaProblema(500, 'ERRO_INTERNO', 'Falha.'),
     });
-    expect(screen.getByRole('status')).toBeTruthy();
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
     await ocioso();
   });

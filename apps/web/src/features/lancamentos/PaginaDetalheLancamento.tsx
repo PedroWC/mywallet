@@ -5,6 +5,7 @@ import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { Icone } from '../../components/Icone';
 import { ErroApi } from '../../lib/api';
 import { textos } from '../../lib/textos';
 import { useLancamento } from './api';
@@ -30,7 +31,7 @@ export function PaginaDetalheLancamento() {
   ) {
     return (
       <section className="flex flex-col gap-3">
-        <h1 className="text-xl font-semibold">{T.detalhe}</h1>
+        <h1>{T.detalhe}</h1>
         <Aviso tom="erro">{T.naoEncontrado}</Aviso>
       </section>
     );
@@ -38,7 +39,7 @@ export function PaginaDetalheLancamento() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{T.detalhe}</h1>
+      <h1>{T.detalhe}</h1>
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.naoEncontrado }}>
         {consulta.data && (
           <>
@@ -54,7 +55,7 @@ export function PaginaDetalheLancamento() {
             )}
             {consulta.data.emFaturaFechada && (
               <p role="note" className="flex gap-2 rounded-md border border-slate-500 p-3 text-sm">
-                <span aria-hidden="true">🔒</span>
+                <Icone nome="cadeado" className="size-4" />
                 {textos.lancamento.faturaFechada}
               </p>
             )}

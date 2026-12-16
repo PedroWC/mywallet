@@ -7,6 +7,7 @@ import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { Icone } from '../../components/Icone';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarCompetencia } from '../../lib/formatadores';
 import { salvarArquivo } from '../../lib/salvar-arquivo';
@@ -24,7 +25,7 @@ import { mesVazio } from './mes-vazio';
 
 const T = textos.mes;
 const BOTAO_MES =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+  'flex min-h-11 min-w-11 items-center justify-center rounded-full text-slate-700 hover:bg-slate-200 active:bg-slate-300 disabled:opacity-60 dark:text-slate-200 dark:hover:bg-slate-800 dark:active:bg-slate-700';
 
 function deslocar(competencia: string, delta: number): string {
   const [a, m] = competencia.split('-').map(Number) as [number, number];
@@ -83,9 +84,9 @@ export function PaginaMes() {
 
   const fixos =
     r && r.fixosPendentes > 0 && competencia && podeGerar ? (
-      <div className="flex flex-col gap-2 rounded-md border border-amber-700 p-3">
-        <p className="flex gap-2 text-sm font-medium">
-          <span aria-hidden="true">⚠</span>
+      <div className="flex flex-col gap-2 rounded-xl border-l-4 border-amber-600 bg-amber-50 p-3 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        <p className="flex items-start gap-2 text-sm font-medium">
+          <Icone nome="alerta" className="mt-0.5 size-4" />
           <span>{T.fixosPendentes}</span>
         </p>
         {gerando ? (
@@ -118,9 +119,9 @@ export function PaginaMes() {
           onClick={() => irPara(-1)}
           className={BOTAO_MES}
         >
-          <span aria-hidden="true">‹</span>
+          <Icone nome="voltar" />
         </button>
-        <h1 className="text-xl font-semibold">
+        <h1 className="flex-1 text-center text-xl font-bold capitalize">
           {competencia ? formatarCompetencia(competencia) : textos.paginas.mes}
         </h1>
         <button
@@ -130,10 +131,10 @@ export function PaginaMes() {
           onClick={() => irPara(1)}
           className={BOTAO_MES}
         >
-          <span aria-hidden="true">›</span>
+          <Icone nome="chevron" />
         </button>
-        <Link to="/mais/configuracoes" className={`${BOTAO_MES} ml-2`}>
-          <span aria-hidden="true">⚙</span>
+        <Link to="/mais/configuracoes" className={BOTAO_MES}>
+          <Icone nome="config" />
           <span className="sr-only">{T.configuracoes}</span>
         </Link>
       </div>
@@ -143,8 +144,11 @@ export function PaginaMes() {
           (vazio ? (
             <>
               {fixos}
-              <div className="flex flex-col items-start gap-3">
-                <p>{T.vazio}</p>
+              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-400 p-8 text-center dark:border-slate-600">
+                <span className="flex size-12 items-center justify-center rounded-full bg-marca-50 text-marca-700 dark:bg-slate-800 dark:text-marca-300">
+                  <Icone nome="vazio" className="size-6" />
+                </span>
+                <p className="text-slate-700 dark:text-slate-300">{T.vazio}</p>
                 {novo}
               </div>
             </>
@@ -161,8 +165,12 @@ export function PaginaMes() {
               <ComparacaoMesAnterior atual={r} anterior={anterior.data} />
               {fixos}
               {r.pendentesClassificacao > 0 && (
-                <Link to="/lancamentos/pendentes" className={LINK}>
-                  {T.pendentes(r.pendentesClassificacao)}
+                <Link
+                  to="/lancamentos/pendentes"
+                  className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-2 text-sm font-medium text-amber-950 ring-1 ring-amber-300 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-800"
+                >
+                  <span>{T.pendentes(r.pendentesClassificacao)}</span>
+                  <Icone nome="chevron" className="size-4" />
                 </Link>
               )}
               <CartaoReserva aportes={r.aportes} meta={r.metaReserva} />
@@ -202,7 +210,7 @@ export function PaginaMes() {
                       : `/lancamentos?${q}&categoriaId=${c.id}`,
                 }))}
               />
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <Link to={`/lancamentos${q ? `?${q}` : ''}`} className={LINK}>
                   {T.verLancamentos}
                 </Link>

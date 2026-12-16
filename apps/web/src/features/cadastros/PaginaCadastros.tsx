@@ -71,7 +71,7 @@ export function PaginaCadastros() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{textos.cadastros.titulo}</h1>
+      <h1>{textos.cadastros.titulo}</h1>
       <div
         role="tablist"
         aria-label={textos.cadastros.titulo}
@@ -87,7 +87,7 @@ export function PaginaCadastros() {
             aria-selected={aba === a}
             tabIndex={aba === a ? 0 : -1}
             aria-controls="painel-cadastros"
-            className={`min-h-11 shrink-0 rounded-md px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+            className={`min-h-11 shrink-0 rounded-md px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 ${
               aba === a ? 'font-semibold underline underline-offset-4' : ''
             }`}
             onClick={() => setAba(a)}

@@ -19,7 +19,7 @@ export function ChipsSugestao({
             key={s.estabelecimento}
             type="button"
             onClick={() => onEscolher(s)}
-            className="min-h-11 rounded-full border border-slate-500 px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            className="min-h-11 rounded-full border border-slate-500 px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {s.estabelecimento}
           </button>

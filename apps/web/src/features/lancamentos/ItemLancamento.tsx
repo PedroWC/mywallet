@@ -2,6 +2,7 @@ import { descricaoComParcela, formatarBRL, type LancamentoDto } from '@extrato/s
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BOTAO_SECUNDARIO } from '../../components/classes';
+import { Icone } from '../../components/Icone';
 import { textos } from '../../lib/textos';
 import { ConfirmarExclusao } from './ConfirmarExclusao';
 
@@ -64,34 +65,41 @@ export function ItemLancamento({
               aria-label={T.selecionarItem(l.estabelecimento, ddmm(l.data))}
               checked={selecao.marcado}
               onChange={selecao.aoAlternar}
-              className="h-6 w-6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+              className="h-6 w-6 focus-visible:outline-2 focus-visible:outline-offset-2"
             />
           </label>
         )}
         <Link to={`/lancamentos/${l.id}`} className="flex min-h-11 flex-1 items-center gap-3 py-2">
-          <span className="w-11 text-sm text-slate-600 dark:text-slate-300">{ddmm(l.data)}</span>
+          <span className="w-11 text-sm tabular-nums text-slate-600 dark:text-slate-300">{ddmm(l.data)}</span>
           <span className="flex flex-1 flex-col">
             <span className="font-medium">{descricaoComParcela(l.estabelecimento, l.parcela)}</span>
             <span className="text-sm text-slate-600 dark:text-slate-300">{detalhe}</span>
           </span>
           <span className="flex flex-col items-end">
-            <span className="tabular-nums">{`${sinal}${formatarBRL(l.valor)}`}</span>
-            <span className="text-sm">
+            <span
+              className={`font-semibold tabular-nums ${
+                l.tipo === 'RECEITA' ? 'text-emerald-700 dark:text-emerald-400' : ''
+              }`}
+            >{`${l.tipo === 'RECEITA' ? '+' : ''}${sinal}${formatarBRL(l.valor)}`}</span>
+            <span className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
               {l.conferido && (
                 <>
-                  <span aria-hidden="true">✓</span>
+                  <Icone nome="check" className="size-4 text-emerald-700 dark:text-emerald-400" />
                   <span className="sr-only">{T.conferido}</span>
                 </>
               )}
               {l.emFaturaFechada && (
                 <>
-                  <span aria-hidden="true">🔒</span>
+                  <Icone nome="cadeado" className="size-4" />
                   <span className="sr-only">{textos.lancamento.emFaturaFechada}</span>
                 </>
               )}
               {l.aConfirmar && (
                 <>
-                  <span aria-hidden="true">⏳</span> <span>{T.aConfirmar}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                    <Icone nome="relogio" className="size-3.5" />
+                    {T.aConfirmar}
+                  </span>
                 </>
               )}
             </span>
@@ -108,9 +116,9 @@ export function ItemLancamento({
               setMenu((v) => !v);
               setExcluindo(false);
             }}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           >
-            <span aria-hidden="true">⋯</span>
+            <Icone nome="mais" className="size-5" />
           </button>
         )}
       </div>

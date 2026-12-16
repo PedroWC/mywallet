@@ -145,7 +145,7 @@ export function FormCriarDoItem({ item, onCriado }: { item: ItemFaturaParaFolha;
           maxLength={500}
           value={observacao}
           onChange={(e) => setObservacao(e.target.value)}
-          className="rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+          className="rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 py-2 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
         />
       </div>
       {carregando && !falhou && <p role="status">{TC.carregandoCadastros}</p>}

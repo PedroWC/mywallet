@@ -11,6 +11,7 @@ import { PaginaLancamentos } from '../features/lancamentos/PaginaLancamentos';
 import { PaginaMais } from '../features/mais/PaginaMais';
 import { PaginaMes } from '../features/mes/PaginaMes';
 import { textos } from '../lib/textos';
+import { useTituloDaRota } from '../lib/useTitulo';
 import { AppShell } from './layout/AppShell';
 
 const PaginaAdmin = lazy(() =>
@@ -95,6 +96,7 @@ function Admin({ children }: { children: React.ReactNode }) {
 }
 
 export function Rotas() {
+  useTituloDaRota();
   return (
     <Routes>
       <Route

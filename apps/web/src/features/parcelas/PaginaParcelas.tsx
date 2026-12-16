@@ -259,7 +259,7 @@ function ItemParcelamento({
         aria-expanded={aberto}
         aria-controls={idDetalhe}
         onClick={alternar}
-        className="flex min-h-11 w-full flex-col items-start gap-1 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+        className="flex min-h-11 w-full flex-col items-start gap-1 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         <span className="flex w-full flex-wrap items-center gap-2">
           <span className="font-medium">{p.estabelecimento}</span>
@@ -302,7 +302,7 @@ export function PaginaParcelas() {
   const meses = aVencer.data?.itens ?? [];
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      <h1>{T.titulo}</h1>
       <section aria-labelledby="parcelas-a-vencer" className="flex flex-col gap-1">
         <h2 id="parcelas-a-vencer" className="font-semibold">
           {T.aVencer}

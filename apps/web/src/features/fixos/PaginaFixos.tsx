@@ -275,7 +275,7 @@ export function PaginaFixos() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      <h1>{T.titulo}</h1>
       <EstadoConsulta
         consulta={consulta}
         vazio={{ mensagem: T.vazio, acao: adicionando ? null : botaoAdicionar }}
