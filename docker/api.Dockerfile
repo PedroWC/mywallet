@@ -13,4 +13,5 @@ COPY db db
 RUN chmod -R a+rX /app
 USER bun
 EXPOSE 3000
-CMD ["bun", "apps/api/src/main.ts"]
+# Migra e sobe: o host (Railway) não tem o `command` do docker-compose. Migração é idempotente (schema_version).
+CMD ["sh", "-c", "bun apps/api/src/infra/oracle/cli-migrar.ts && exec bun apps/api/src/main.ts"]
