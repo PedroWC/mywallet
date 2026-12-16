@@ -54,7 +54,7 @@ O Extrato guarda os mesmos dados de forma estruturada, por usuário. As metas: r
 | **Testcontainers + Playwright**      | Integração contra um Oracle de verdade e ponta a ponta num Chromium de celular, com verificação de acessibilidade (axe).                                      |
 | **Docker Compose**                   | Oracle, API, nginx e backup diário sobem com um comando.                                                                                                      |
 
-As decisões completas estão em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) (ADRs).
+Cada decisão tem o próprio registro em [`docs/adr/`](docs/adr/README.md) (12 ADRs, com contexto, alternativas e consequências). O resumo da arquitetura está em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) e o modelo de dados, com diagrama ER, em [`docs/09-modelo-de-dados.md`](docs/09-modelo-de-dados.md).
 
 ## Arquitetura
 
@@ -198,8 +198,10 @@ mywallet/
 ├── packages/shared/            # schemas zod e tipos de contrato API ↔ web
 ├── db/migrations/              # 001_schema.sql, 002_… (versionadas, nunca editadas)
 ├── docker/                     # Dockerfiles, nginx, backup, init do Oracle
-├── docs/                       # especificação: requisitos, regras, casos de uso, telas, arquitetura
+├── docs/                       # especificação, ADRs (docs/adr), modelo de dados e contrato OpenAPI (docs/api)
 ├── scripts/                    # e2e, captura de telas
+├── CHANGELOG.md                # histórico de versões
+├── CONTRIBUTING.md             # fluxo de branch, PR e definição de pronto
 └── docker-compose.yml
 ```
 
@@ -224,4 +226,4 @@ Limitações e riscos aceitos:
 
 Distribuído sob a licença [MIT](LICENSE).
 
-Feito por **Pedro Carvalhaes** ([@PedroWC](https://github.com/PedroWC)). Sugestões e problemas: abra uma [issue](https://github.com/PedroWC/mywallet/issues).
+Feito por **Pedro Carvalhaes** ([@PedroWC](https://github.com/PedroWC)). Sugestões e problemas: abra uma [issue](https://github.com/PedroWC/mywallet/issues). Para contribuir, veja o [CONTRIBUTING](CONTRIBUTING.md); o histórico de versões está no [CHANGELOG](CHANGELOG.md).

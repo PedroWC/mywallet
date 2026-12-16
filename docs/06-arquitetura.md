@@ -19,7 +19,7 @@ flowchart LR
 |---|---|---|
 | Linguagem | TypeScript `strict` | Tipos ponta a ponta, mesmo idioma no front e no back |
 | Runtime | Bun | Rápido, testes e hash argon2 nativos |
-| API | Hono + `@hono/zod-validator` + OpenAPI | Leve, tipado, contrato gerado |
+| API | Hono + `@hono/zod-validator` | Leve e tipado. O contrato OpenAPI é gerado das rotas e dos schemas (ADR-12) |
 | Banco | Oracle, driver `oracledb` (modo Thin) | Banco de uso corrente do projeto, sem Instant Client |
 | Validação | zod, schemas em `packages/shared` | Contrato único entre front e back |
 | Front | React 18 + Vite + React Router | PWA leve |
@@ -27,7 +27,7 @@ flowchart LR
 | Formulários | react-hook-form + zod | Validação compartilhada |
 | Estilo | Tailwind CSS | Mobile first, tokens consistentes |
 | PWA | `vite-plugin-pwa` (Workbox) | Instalação e cache de ativos |
-| Autenticação | `jose` (JWT), `Bun.password` (argon2id), `otplib` (TOTP) | Padrões abertos |
+| Autenticação | `jose` (JWT HS256), `Bun.password` (argon2id) | Padrões abertos. TOTP (`otplib`) está **planejado**, fora do MVP |
 | PDF | `unpdf` (texto) | Extração sem dependência nativa |
 | Planilha | `exceljs` | Leitura do `.xlsx` |
 | Logs | `pino` | JSON estruturado |
@@ -44,7 +44,7 @@ extrato/
 │  │  └─ src/
 │  │     ├─ main.ts
 │  │     ├─ config/
-│  │     ├─ shared-kernel/          # Money, Result, erros, relógio, ids
+│  │     ├─ shared-kernel/          # Centavos, Result, erros, relógio, data civil
 │  │     ├─ modules/
 │  │     │  ├─ identity/            # usuários, convites, sessões
 │  │     │  ├─ registry/            # meios, responsáveis, categorias
@@ -54,17 +54,15 @@ extrato/
 │  │     │  ├─ settlement/          # a receber e acertos
 │  │     │  └─ importing/           # planilha xlsx
 │  │     └─ infra/
-│  │        ├─ http/                # rotas, middlewares, erros
+│  │        ├─ http/                # rotas, middlewares, erros, contrato OpenAPI
 │  │        ├─ oracle/              # pool, unit of work, migrações
-│  │        ├─ mail/
-│  │        └─ llm/
+│  │        └─ mail/
 │  └─ web/
 │     └─ src/
 │        ├─ app/                    # rotas, provedores
 │        ├─ features/               # uma pasta por módulo de tela
 │        ├─ components/             # UI reutilizável
-│        ├─ lib/                    # cliente HTTP, formatadores
-│        └─ pwa/
+│        └─ lib/                    # cliente HTTP, formatadores
 ├─ packages/
 │  └─ shared/                       # schemas zod e tipos de contrato
 ├─ db/
@@ -88,7 +86,7 @@ Regra de dependência: `http → application → domain`; `infra → domain`. O 
 
 | Módulo | Responsabilidade | Agregados |
 |---|---|---|
-| identity | Contas, papéis, convites, sessões, 2FA, auditoria | Usuario, Convite, Sessao |
+| identity | Contas, papéis, convites, sessões, auditoria (2FA planejado) | Usuario, Convite, Sessao |
 | registry | Meios de pagamento, responsáveis, categorias, parâmetros | MeioPagamento, Responsavel, Categoria, Parametros |
 | ledger | Lançamentos, recorrências, parcelamentos, competência | Lancamento, Recorrencia, Parcelamento |
 | budget | Resumo do mês, 50/30/20, reserva, metas, relatório anual | Consultas (leitura) |
@@ -104,16 +102,15 @@ Comunicação entre módulos: por interfaces (portas) expostas pela camada de ap
 |---|---|---|
 | Repository | Um por agregado | Isolar o Oracle do domínio |
 | Unit of Work | `infra/oracle` | Transação por caso de uso |
-| Strategy | `FaturaParser` (C6, PicPay, Mercado Pago, genérico, LLM) | Parser plugável por emissor |
+| Strategy | `FaturaParser` (genérico implementado; C6, PicPay, Mercado Pago e LLM **planejados**) | Parser plugável por emissor |
 | Strategy | `RegraDeCasamento` (exata, parcela, provável, divergente) | Casamento extensível e testável |
 | Strategy | `PoliticaDeOrcamento` (sem modo, 50/30/20) | Modo opcional sem `if` espalhado |
 | Factory | `LancamentoFactory`, `ParcelamentoFactory`, `CompetenciaCalculator` | Criar lançamentos válidos |
-| Specification | Filtros de listagem | Combinar critérios de consulta |
-| Value Object | `Money`, `Competencia`, `EmailAddress`, `DiaDoMes` | Invariantes no tipo |
+| Value Object | `Centavos`, `Competencia`, `EmailAddress`, `DiaDoMes` | Invariantes no tipo |
 | Result | Retorno dos casos de uso | Erros esperados sem exceção |
-| Registry | `ParserRegistry` | Escolher o parser pelo emissor |
+| Registry | `ParserRegistry` (hoje com um único leitor, o genérico) | Escolher o parser pelo emissor; pronto para os leitores por emissor (Q-01) |
 | Template Method | `BaseUseCase` (autorização, transação, auditoria) | Fluxo comum dos casos de uso |
-| Adapter | `MailSender`, `LlmExtractor` | Isolar serviços externos |
+| Adapter | `MailSender` (`LlmExtractor` **planejado**) | Isolar serviços externos |
 
 ## 6. Contratos centrais (TypeScript)
 
@@ -206,7 +203,7 @@ Pontuação: `0,6·valor + 0,25·data + 0,15·descrição`, usada só para desem
 
 ## 8. Autenticação e autorização
 
-- Login emite o access token JWT (HS256 ou EdDSA, 15 min) com `sub`, `papel` e `jti`. O front guarda o token em memória.
+- Login emite o access token JWT (HS256, 15 min) com `sub`, `papel` e `jti`. O front guarda o token em memória.
 - O refresh token é um valor aleatório de 32 bytes, em cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. O banco guarda o hash e a família. Cada uso gera um novo token (rotação). Reuso revoga a família.
 - Middleware `autenticar` valida o token e carrega o contexto `{ usuarioId, papel }`.
 - Middleware `exigirPapel('ADMIN')` protege `/admin/*`. Rotas de dados financeiros nunca aceitam `usuarioId` no corpo ou na URL: o contexto vem do token.
@@ -241,24 +238,28 @@ flowchart TB
 ```
 
 - Serviços: `web` (nginx com os estáticos), `api`, `oracle` (imagem Free) e `backup`.
-- Variáveis de ambiente: `DATABASE_URL`, `JWT_SECRET`, `APP_URL`, `SMTP_*`, `ANTHROPIC_API_KEY` (opcional), `ANTHROPIC_MODEL`, `TZ=America/Campo_Grande`.
+- Variáveis de ambiente: `DATABASE_URL`, `JWT_SECRET`, `APP_URL`, `SMTP_*`, `TZ=America/Campo_Grande`. `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` estão reservadas para o fallback com IA (planejado): o compose as repassa, mas a API ainda não as lê.
 - Saúde: `/health` (processo vivo) e `/ready` (banco acessível).
-- CI: lint, tipos, testes de unidade e integração, build, varredura de segredos, Lighthouse.
+- CI: lint, tipos, testes de unidade e integração, build, ponta a ponta (Playwright), varredura de segredos, Lighthouse.
 
-## 12. Decisões de arquitetura (ADR resumidos)
+## 12. Decisões de arquitetura (ADR)
+
+Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contexto, alternativas e consequências. Resumo:
 
 | ID | Decisão | Alternativa descartada | Motivo |
 |---|---|---|---|
-| ADR-01 | Monólito modular | Microsserviços | Um desenvolvedor, um banco, custo operacional baixo |
-| ADR-02 | Sem ORM, repositórios com SQL explícito | TypeORM, Prisma (sem suporte maduro a Oracle) | Controle sobre SQL Oracle e transações |
-| ADR-03 | Centavos inteiros no domínio | `number` decimal, `decimal.js` | Aritmética exata e simples |
-| ADR-04 | Parcelas geradas de uma vez | Geração mês a mês | Projeção e consultas simples |
-| ADR-05 | Extração de PDF local primeiro, LLM como fallback opt-in | LLM como caminho principal | Custo, privacidade e determinismo |
-| ADR-06 | PDF descartado após a extração | Guardar o arquivo | Minimizar dados sensíveis |
-| ADR-07 | Administrador sem acesso aos dados financeiros | Administrador com visão total | Privacidade entre usuários |
-| ADR-08 | PWA sem modo offline no MVP | Offline com fila | Complexidade de conflitos; avaliar depois (RF-LAN-13) |
-| ADR-09 | Access token em memória e refresh em cookie | Token em `localStorage` | Reduz exposição a XSS |
-| ADR-10 | Responsável como cadastro, não como usuário | Responsável com login | Decisão D-01, escopo menor |
+| [ADR-01](adr/ADR-01-monolito-modular.md) | Monólito modular | Microsserviços | Uma pessoa, um banco, custo operacional baixo |
+| [ADR-02](adr/ADR-02-sem-orm-sql-explicito.md) | Sem ORM, repositórios com SQL explícito | TypeORM, Prisma | Controle sobre SQL Oracle e transações |
+| [ADR-03](adr/ADR-03-dinheiro-em-centavos-inteiros.md) | Centavos inteiros no domínio | `number` decimal, `decimal.js` | Aritmética exata e simples |
+| [ADR-04](adr/ADR-04-parcelas-geradas-de-uma-vez.md) | Parcelas geradas de uma vez | Geração mês a mês | Projeção e consultas simples |
+| [ADR-05](adr/ADR-05-pdf-extraido-localmente-ia-opcional.md) | Extração de PDF local; IA como fallback opcional (**planejado**) | IA como caminho principal | Custo, privacidade e determinismo |
+| [ADR-06](adr/ADR-06-pdf-descartado-apos-extracao.md) | PDF descartado após a extração | Guardar o arquivo | Minimizar dados sensíveis |
+| [ADR-07](adr/ADR-07-admin-sem-acesso-a-dados-financeiros.md) | Administrador sem acesso aos dados financeiros | Administrador com visão total | Privacidade entre usuários |
+| [ADR-08](adr/ADR-08-pwa-sem-modo-offline.md) | PWA sem modo offline no MVP | Offline com fila | Complexidade de conflitos; avaliar depois (RF-LAN-13) |
+| [ADR-09](adr/ADR-09-access-token-em-memoria-refresh-em-cookie.md) | Access token em memória e refresh em cookie | Token em `localStorage` | Reduz exposição a XSS |
+| [ADR-10](adr/ADR-10-responsavel-e-cadastro-nao-usuario.md) | Responsável como cadastro, não como usuário | Responsável com login | Decisão D-01, escopo menor |
+| [ADR-11](adr/ADR-11-oracle-como-banco.md) | Oracle como banco | PostgreSQL, SQLite | Premissa P-07 |
+| [ADR-12](adr/ADR-12-contrato-openapi-gerado-do-codigo.md) | Contrato OpenAPI gerado do código | YAML à mão, `@hono/zod-openapi` | Não diverge do servidor |
 
 ## 13. Estratégia de testes
 
@@ -266,8 +267,8 @@ flowchart TB
 |---|---|---|
 | Unidade | Domínio: `Money`, competência, regras de casamento, política 50/30/20, parsers com PDFs sintéticos | `bun test` |
 | Integração | Repositórios e casos de uso contra Oracle real | Testcontainers |
-| Contrato | Schemas compartilhados e OpenAPI | zod + testes de snapshot |
+| Contrato | Schemas zod compartilhados e `docs/api/openapi.json` | `bun test`: falha se o arquivo estiver desatualizado, se uma rota não estiver no catálogo ou se uma rota ficar pública sem querer |
 | Isolamento | Cada endpoint com dois usuários: o segundo nunca acessa dados do primeiro | `bun test` |
 | Ponta a ponta | Login, lançamento rápido, conferência de fatura | Playwright (viewport 390×844) |
 | Acessibilidade | Telas principais | axe |
-| Desempenho | Lista do mês e conferência com volume | k6 |
+| Desempenho | Lista do mês e conferência com volume | k6 (**planejado**; ainda não há testes de carga) |
