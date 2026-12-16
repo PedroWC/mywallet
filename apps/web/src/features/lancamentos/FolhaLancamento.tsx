@@ -3,6 +3,7 @@ import type { OrigemFolha } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { BOTAO_PRIMARIO } from '../../components/classes';
+import { Icone } from '../../components/Icone';
 import { textos } from '../../lib/textos';
 import { FormCriarDoItem } from '../faturas/FormCriarDoItem';
 import { usePadroes } from './api';
@@ -51,17 +52,21 @@ export function FolhaLancamento({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/50">
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/60 backdrop-blur-[2px]">
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
         onKeyDown={aoTeclar}
-        className="max-h-dvh w-full max-w-3xl overflow-y-auto rounded-t-2xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+        className="max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl text-slate-900 dark:bg-slate-900 dark:text-slate-100"
       >
+        <div
+          aria-hidden="true"
+          className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-600"
+        />
         <div className="mb-3 flex items-center justify-between">
-          <h2 id={idTitulo} className="text-lg font-semibold">
+          <h2 id={idTitulo} className="text-lg font-bold">
             {doItem
               ? textos.conferencia.criar
               : duplicando
@@ -72,9 +77,9 @@ export function FolhaLancamento({
             type="button"
             aria-label={textos.lancamento.fechar}
             onClick={onFechar}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
           >
-            <span aria-hidden="true">✕</span>
+            <Icone nome="fechar" />
           </button>
         </div>
         {doItem ? (

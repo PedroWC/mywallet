@@ -21,6 +21,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
+import { Icone } from '../../components/Icone';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -477,7 +478,7 @@ export function FormLancamento({
         {TIPOS.map((t) => (
           <label key={t} className="flex-1">
             <input type="radio" value={t} className="peer sr-only" disabled={travado} {...register('tipo')} />
-            <span className="flex min-h-11 items-center justify-center rounded-md border border-slate-400 px-2 text-sm peer-disabled:opacity-60 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-blue-700 dark:peer-checked:bg-teal-400 dark:peer-checked:text-slate-900">
+            <span className="flex min-h-11 items-center justify-center rounded-lg border border-slate-500 px-2 text-sm dark:border-slate-400 peer-disabled:opacity-60 peer-checked:border-marca-700 peer-checked:bg-marca-700 peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 dark:peer-checked:bg-marca-400 dark:peer-checked:text-slate-900">
               {T.tipos[t]}
             </span>
           </label>
@@ -496,7 +497,7 @@ export function FormLancamento({
         onPaste={aoColarValor}
         onChange={(e) => aoMudarValor(e.target.value)}
         erro={erros.valor}
-        className="text-center text-3xl font-semibold"
+        className="text-center text-4xl font-bold tabular-nums"
       />
 
       {parcelando && (
@@ -669,7 +670,7 @@ export function FormLancamento({
             {!travado && (
               <button
                 type="button"
-                className="min-h-11 px-2 text-blue-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:text-blue-300"
+                className="min-h-11 px-2 text-marca-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-marca-300"
                 onClick={() => {
                   setValue('competencia', competenciaCalculada);
                   setCompetenciaEditada(true);
@@ -688,9 +689,9 @@ export function FormLancamento({
           type="button"
           aria-expanded={maisOpcoes}
           onClick={() => setMaisOpcoes((v) => !v)}
-          className="flex min-h-11 items-center gap-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+          className="flex min-h-11 items-center gap-2 text-left text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          <span aria-hidden="true">{maisOpcoes ? '▾' : '▸'}</span>
+          <Icone nome="chevron" className={`size-4 transition-transform ${maisOpcoes ? 'rotate-90' : ''}`} />
           {T.maisOpcoes}
         </button>
         {maisOpcoes && (
