@@ -1,5 +1,6 @@
 import { formatarBRL } from '@extrato/shared';
 import { Link } from 'react-router-dom';
+import { CARTAO } from '../../components/classes';
 import { textos } from '../../lib/textos';
 
 const T = textos.reserva;
@@ -9,12 +10,11 @@ export function CartaoReserva({ aportes, meta }: { aportes: number; meta: number
   if (meta === null && aportes === 0) return null;
   const realizado = formatarBRL(aportes);
   return (
-    <Link
-      to="/mais/reserva"
-      className="flex min-h-11 flex-col gap-1 rounded-md border border-slate-300 p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:border-slate-700"
-    >
-      <span className="text-sm font-medium">{T.doMes}</span>
-      <span className="tabular-nums">
+    <Link to="/mais/reserva" className={`${CARTAO} flex min-h-11 flex-col gap-1 p-4`}>
+      <span className="text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+        {T.doMes}
+      </span>
+      <span className="text-lg font-semibold tabular-nums">
         {meta === null ? realizado : T.realizadoDe(realizado, formatarBRL(meta))}
       </span>
       {/* Meta em valor é sempre > 0; meta 0 = percentual num mês sem receita. */}

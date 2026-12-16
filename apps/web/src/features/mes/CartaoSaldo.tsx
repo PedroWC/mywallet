@@ -1,4 +1,5 @@
 import { formatarBRL } from '@extrato/shared';
+import { Icone } from '../../components/Icone';
 import { textos } from '../../lib/textos';
 
 const T = textos.mes;
@@ -20,29 +21,44 @@ export function CartaoSaldo({
   fixosPendentes: number;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-md bg-slate-100 p-4 dark:bg-slate-800">
-      <p className="text-sm">{T.saldo}</p>
-      <p className="text-3xl font-semibold tabular-nums">{formatarBRL(saldo)}</p>
-      <p className="text-sm tabular-nums">
-        {T.receitasDespesas(formatarBRL(receitas), formatarBRL(despesas))}
-      </p>
+    <div className="flex flex-col gap-3 rounded-2xl bg-gradient-to-br from-marca-700 to-marca-900 p-5 text-white shadow-md">
+      <p className="text-sm font-medium text-marca-100">{T.saldo}</p>
+      <p className="text-4xl font-bold tabular-nums tracking-tight">{formatarBRL(saldo)}</p>
+      {/* Texto único para leitores de tela; a versão visual abaixo é decorativa. */}
+      <p className="sr-only">{T.receitasDespesas(formatarBRL(receitas), formatarBRL(despesas))}</p>
+      <div aria-hidden="true" className="grid grid-cols-2 gap-3 border-t border-white/20 pt-3 text-sm">
+        <div className="flex flex-col gap-0.5">
+          <span className="flex items-center gap-1 text-marca-100">
+            <Icone nome="seta-cima" className="size-4" /> Receitas
+          </span>
+          <span className="text-base font-semibold tabular-nums">{formatarBRL(receitas)}</span>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="flex items-center gap-1 text-marca-100">
+            <Icone nome="seta-baixo" className="size-4" /> Despesas
+          </span>
+          <span className="text-base font-semibold tabular-nums">{formatarBRL(despesas)}</span>
+        </div>
+      </div>
       {(gastoPorDia !== null || projecao !== null) && (
-        <dl className="mt-1 grid grid-cols-2 gap-2 text-sm">
+        <dl className="grid grid-cols-2 gap-3 border-t border-white/20 pt-3 text-sm">
           {gastoPorDia !== null && (
             <div>
-              <dt>{T.gastoPorDia}</dt>
+              <dt className="text-marca-100">{T.gastoPorDia}</dt>
               <dd className="font-semibold tabular-nums">{formatarBRL(gastoPorDia)}</dd>
             </div>
           )}
           {projecao !== null && (
             <div>
-              <dt>{T.projecao}</dt>
+              <dt className="text-marca-100">{T.projecao}</dt>
               <dd className="font-semibold tabular-nums">{formatarBRL(projecao)}</dd>
             </div>
           )}
         </dl>
       )}
-      {projecao !== null && fixosPendentes > 0 && <p className="text-sm">{T.projecaoSemFixos}</p>}
+      {projecao !== null && fixosPendentes > 0 && (
+        <p className="text-sm text-marca-100">{T.projecaoSemFixos}</p>
+      )}
     </div>
   );
 }

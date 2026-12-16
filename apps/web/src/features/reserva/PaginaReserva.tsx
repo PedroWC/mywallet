@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFolhaLancamento } from '../../app/provedores';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { Icone } from '../../components/Icone';
 import { formatarCompetencia, formatarCompetenciaPorExtenso } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useReserva } from './api';
@@ -27,7 +28,7 @@ function situacao(m: MesReservaDto) {
   if (semReceita(m)) return <span>{T.situacaoSemReceita}</span>;
   return m.aportes >= m.meta ? (
     <>
-      <span aria-hidden="true">✓ </span>
+      <Icone nome="check" className="mr-1 inline size-4" />
       <span>{T.atingida}</span>
     </>
   ) : (
@@ -63,7 +64,7 @@ export function PaginaReserva() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      <h1>{T.titulo}</h1>
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: '' }}>
         {r && (
           <>
@@ -72,7 +73,7 @@ export function PaginaReserva() {
               <p className="text-2xl font-semibold tabular-nums">{comSinal(r.saldo)}</p>
               {r.saldo < 0 && (
                 <p className="flex gap-1 text-sm font-medium text-red-700 dark:text-red-400">
-                  <span aria-hidden="true">⚠</span>
+                  <Icone nome="alerta" className="size-4" />
                   <span>{T.negativa}</span>
                 </p>
               )}
@@ -108,7 +109,7 @@ export function PaginaReserva() {
                 aria-label={T.regiaoEvolucao}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
                 tabIndex={0}
-                className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-700"
+                className="overflow-x-auto focus-visible:outline-2"
               >
                 <table className="w-full text-sm">
                   <caption className="pb-2 text-left text-base font-semibold">{T.evolucao}</caption>
