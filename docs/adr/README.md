@@ -1,6 +1,6 @@
 # Decisões de arquitetura (ADR)
 
-Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decisão, alternativas e consequências. Os ADR-01 a ADR-11 são registros retroativos de decisões tomadas no início do projeto; o ADR-12 foi escrito no momento da decisão. O resumo em tabela continua em [`docs/06-arquitetura.md`](../06-arquitetura.md) §12.
+Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decisão, alternativas e consequências. Os ADR-01 a ADR-11 são registros retroativos de decisões tomadas no início do projeto; o ADR-12 e o ADR-13 foram escritos no momento da decisão. O resumo em tabela continua em [`docs/06-arquitetura.md`](../06-arquitetura.md) §12.
 
 | ID | Decisão | Status |
 |---|---|---|
@@ -16,6 +16,7 @@ Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decis
 | [ADR-10](ADR-10-responsavel-e-cadastro-nao-usuario.md) | Responsável é um cadastro, não um usuário | Aceito |
 | [ADR-11](ADR-11-oracle-como-banco.md) | Oracle como banco de dados | Aceito |
 | [ADR-12](ADR-12-contrato-openapi-gerado-do-codigo.md) | Gerar o contrato OpenAPI a partir do código | Aceito |
+| [ADR-13](ADR-13-deploy-railway-com-autonomous-database.md) | Deploy no Railway com Oracle Autonomous Database (Always Free) | Aceito |
 
 ## Como registrar uma nova decisão
 

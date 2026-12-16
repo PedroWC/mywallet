@@ -156,7 +156,7 @@ Os demais usuários entram **por convite**: em **Mais › Admin › Convites**, 
 | `bun run telas`                                   | Regenera as imagens deste README com dados fictícios.                                                                                                                                          |
 | `docker compose down`                             | Para tudo (os dados ficam no volume `oracle-dados`).                                                                                                                                           |
 
-Implantação em servidor com TLS, restauração de backup e recuperação de migração estão em [`docs/operacao.md`](docs/operacao.md).
+Implantação em servidor com TLS, restauração de backup e recuperação de migração estão em [`docs/operacao.md`](docs/operacao.md). Para hospedar no Railway (1 vCPU, 0,5 GB de RAM) com o banco no Oracle Autonomous Database Always Free, veja [`docs/deploy-railway.md`](docs/deploy-railway.md).
 
 ## Como testar
 

@@ -260,6 +260,7 @@ Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contex
 | [ADR-10](adr/ADR-10-responsavel-e-cadastro-nao-usuario.md) | Responsável como cadastro, não como usuário | Responsável com login | Decisão D-01, escopo menor |
 | [ADR-11](adr/ADR-11-oracle-como-banco.md) | Oracle como banco | PostgreSQL, SQLite | Premissa P-07 |
 | [ADR-12](adr/ADR-12-contrato-openapi-gerado-do-codigo.md) | Contrato OpenAPI gerado do código | YAML à mão, `@hono/zod-openapi` | Não diverge do servidor |
+| [ADR-13](adr/ADR-13-deploy-railway-com-autonomous-database.md) | Deploy no Railway com Oracle Autonomous Database | Oracle Free em contêiner no Railway, VPS de 2 GB, PostgreSQL | Cabe em 0,5 GB de RAM; banco gerenciado fora do Railway |
 
 ## 13. Estratégia de testes
 

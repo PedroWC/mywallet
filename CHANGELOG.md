@@ -6,7 +6,17 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
-Nada ainda.
+### Adicionado
+
+- **Deploy no Railway:** `DATABASE_URL` aceita `oracles://` (TLS sem wallet, para o Oracle Autonomous Database), `HOST` opcional para a interface de escuta, nginx com `PORT`, `API_UPSTREAM` e resolver parametrizados, imagem da API que migra antes de subir, guia `docs/deploy-railway.md` e ADR-13.
+
+### Alterado
+
+- Redesenho visual e de usabilidade do frontend (marca única em teal, barra inferior com ícones, resumo do mês, lançamentos e conferência de fatura) e correções de acessibilidade (foco e bordas com contraste, título por rota).
+
+### Corrigido
+
+- A `Idempotency-Key` não depende mais de `crypto.randomUUID`, que não existe em HTTP pela rede local; o salvar de lançamento falhava no celular.
 
 ## [1.0.0] - 2026-12-15
 
