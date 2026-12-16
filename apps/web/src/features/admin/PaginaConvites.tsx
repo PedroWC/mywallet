@@ -12,7 +12,7 @@ import { useConvites, useCriarConvite, useReemitirConvite, useRevogarConvite } f
 import { LinkCopiavel } from './LinkCopiavel';
 
 const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
 const VALIDADE_PADRAO = 7;
 
 function PainelLink({ emitido }: { emitido: ConviteCriadoDto }) {
@@ -82,7 +82,7 @@ function FormularioConvite({ aoCriar }: { aoCriar: (c: ConviteCriadoDto) => void
           id={idPapel}
           value={papel}
           onChange={(ev) => setPapel(ev.target.value)}
-          className="min-h-11 rounded-md border border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+          className="min-h-11 rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
         >
           <option value="USER">{textos.admin.papeis.USER}</option>
           <option value="ADMIN">{textos.admin.papeis.ADMIN}</option>
@@ -192,7 +192,7 @@ export function PaginaConvites() {
   const [emitido, setEmitido] = useState<ConviteCriadoDto | null>(null);
   return (
     <section className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">{textos.admin.convites}</h1>
+      <h1>{textos.admin.convites}</h1>
       <FormularioConvite aoCriar={setEmitido} />
       {emitido && <PainelLink emitido={emitido} />}
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.admin.semConvites }}>

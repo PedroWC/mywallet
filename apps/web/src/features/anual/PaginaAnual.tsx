@@ -14,7 +14,7 @@ const T = textos.anual;
 const ANO_MIN = 2000;
 const ANO_MAX = 2100;
 const BOTAO_ANO =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+  'flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-500 dark:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2';
 
 const comSinal = (v: number) => (v < 0 ? `−${formatarBRL(-v)}` : formatarBRL(v));
 const rotuloMes = (c: string) => `${c.slice(5)}/${c.slice(0, 4)}`;
@@ -68,7 +68,7 @@ export function PaginaAnual() {
         >
           <span aria-hidden="true">‹</span>
         </button>
-        <h1 className="text-xl font-semibold">{ano ?? T.titulo}</h1>
+        <h1>{ano ?? T.titulo}</h1>
         <button
           type="button"
           aria-label={T.proximoAno}
@@ -99,7 +99,7 @@ export function PaginaAnual() {
                 aria-label={T.regiao}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
                 tabIndex={0}
-                className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-700"
+                className="overflow-x-auto focus-visible:outline-2"
               >
                 <table className="w-full text-sm">
                   <caption className="pb-2 text-left text-base font-semibold">

@@ -10,7 +10,7 @@ import { textos } from '../../lib/textos';
 import { useEncerrarOutrasSessoes, useEncerrarSessao, useSessoes } from './api';
 
 const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
 const MAX_UA = 60;
 
 /** `userAgent` resumido para caber na linha; o texto completo vai no `title`. */

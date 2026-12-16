@@ -12,7 +12,7 @@ import { useExcluirUsuario } from './api';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
 
 /**
  * S-23: confirmação da exclusão definitiva de um usuário (RF-USR-07, HU-05 #6), digitando o e-mail

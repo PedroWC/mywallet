@@ -14,7 +14,7 @@ import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { LinkCopiavel } from './LinkCopiavel';
 
 const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700';
+  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
 
 function mensagemDaAcao(e: unknown): string {
   if (e instanceof ErroApi && e.code === CODIGOS.ULTIMO_ADMIN) return textos.admin.ultimoAdmin;

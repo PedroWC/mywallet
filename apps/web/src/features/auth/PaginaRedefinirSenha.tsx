@@ -117,7 +117,7 @@ export function PaginaRedefinirSenha() {
 
   return (
     <main className="mx-auto max-w-sm p-4">
-      <h1 className="text-xl font-semibold">{textos.paginas.redefinirSenha}</h1>
+      <h1>{textos.paginas.redefinirSenha}</h1>
       {corpo}
     </main>
   );

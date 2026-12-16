@@ -5,7 +5,7 @@ import { textos } from '../../lib/textos';
 export function PaginaAdmin() {
   return (
     <section>
-      <h1 className="text-xl font-semibold">{textos.admin.titulo}</h1>
+      <h1>{textos.admin.titulo}</h1>
       <ul className="mt-4 flex flex-col">
         <li>
           <Link to="/mais/admin/usuarios" className={LINK}>

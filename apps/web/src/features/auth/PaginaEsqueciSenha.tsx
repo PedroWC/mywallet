@@ -32,7 +32,7 @@ export function PaginaEsqueciSenha() {
 
   return (
     <main className="mx-auto max-w-sm p-4">
-      <h1 className="text-xl font-semibold">{textos.paginas.esqueciSenha}</h1>
+      <h1>{textos.paginas.esqueciSenha}</h1>
       <form noValidate onSubmit={handleSubmit(enviar)} className="mt-4 flex flex-col gap-4">
         {estado === 'enviado' && <Aviso tom="info">{textos.auth.linkEnviado}</Aviso>}
         {estado === 'erro' && <Aviso tom="erro">{textos.estado.erro}</Aviso>}

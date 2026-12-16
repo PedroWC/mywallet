@@ -17,14 +17,14 @@ export function PaginaAReceber() {
   const consulta = useAReceber();
   return (
     <section className="flex flex-col gap-4">
-      <h1 className="text-xl font-semibold">{T.titulo}</h1>
+      <h1>{T.titulo}</h1>
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.vazio }}>
         <ul className="divide-y divide-slate-300 dark:divide-slate-700">
           {(consulta.data?.itens ?? []).map((s) => (
             <li key={s.responsavel.id}>
               <Link
                 to={`/mais/a-receber/${s.responsavel.id}`}
-                className="flex min-h-11 items-center justify-between gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                className="flex min-h-11 items-center justify-between gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <span>
                   {situacaoTexto(s)}

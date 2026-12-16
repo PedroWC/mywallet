@@ -123,7 +123,7 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
           </label>
           <select
             id="pref-fuso"
-            className="min-h-11 rounded-md border border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+            className="min-h-11 rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
             {...register('fuso')}
           >
             {fusos.map((f) => (
