@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Icone } from './Icone';
 
 interface ContextoAvisos {
   anunciar(mensagem: string): void;
@@ -26,14 +27,14 @@ export function ProvedorAvisos({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-4"
+        className="pointer-events-none fixed inset-x-0 bottom-24 z-30 flex justify-center px-4"
       >
         {aviso && (
           <p
             key={aviso.n}
-            className="flex gap-2 rounded-md border border-green-700 bg-green-50 px-3 py-2 text-sm text-green-900 dark:bg-green-950 dark:text-green-100"
+            className="flex items-center gap-2 rounded-xl border-l-4 border-emerald-700 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-950 shadow-lg dark:border-emerald-400 dark:bg-emerald-950 dark:text-emerald-100"
           >
-            <span aria-hidden="true">✓</span>
+            <Icone nome="check" className="size-4" />
             {aviso.texto}
           </p>
         )}

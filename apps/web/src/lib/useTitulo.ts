@@ -1,0 +1,36 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+
+const TITULOS: Array<[prefixo: string, titulo: string]> = [
+  ['/entrar', 'Entrar'],
+  ['/esqueci-senha', 'Esqueci a senha'],
+  ['/redefinir-senha', 'Redefinir senha'],
+  ['/convite', 'Aceitar convite'],
+  ['/mes', 'Mês'],
+  ['/lancamentos/pendentes', 'Pendentes'],
+  ['/lancamentos', 'Lançamentos'],
+  ['/faturas/importar', 'Importar fatura'],
+  ['/faturas', 'Faturas'],
+  ['/mais/cadastros', 'Cadastros'],
+  ['/mais/fixos', 'Fixos'],
+  ['/mais/parcelas', 'Parcelas'],
+  ['/mais/a-receber', 'A receber'],
+  ['/mais/reserva', 'Reserva'],
+  ['/mais/anual', 'Visão anual'],
+  ['/mais/configuracoes', 'Configurações'],
+  ['/mais/admin', 'Administração'],
+  ['/mais', 'Mais'],
+];
+
+/** Título do documento por rota: quem usa leitor de tela percebe a troca de tela (WCAG 2.4.2). */
+export function tituloDaRota(caminho: string): string {
+  const achado = TITULOS.find(([prefixo]) => caminho === prefixo || caminho.startsWith(`${prefixo}/`));
+  return achado ? `${achado[1]} · Extrato` : 'Extrato';
+}
+
+export function useTituloDaRota(): void {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = tituloDaRota(pathname);
+  }, [pathname]);
+}

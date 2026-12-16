@@ -23,12 +23,12 @@ export const CampoTexto = forwardRef<HTMLInputElement, CampoTextoProps>(function
         id={idCampo}
         aria-invalid={erro ? true : undefined}
         aria-describedby={erro ? idErro : undefined}
-        className={`min-h-11 rounded-md border border-slate-400 bg-white px-3 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 dark:bg-slate-900 dark:text-slate-100 ${
-          erro ? 'border-red-700' : ''
+        className={`min-h-11 rounded-lg border bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${
+          erro ? 'border-red-700 dark:border-red-400' : 'border-slate-500 dark:border-slate-400'
         } ${className ?? ''}`}
       />
       {erro && (
-        <p id={idErro} className="text-sm text-red-700 dark:text-red-400">
+        <p id={idErro} role="alert" className="text-sm text-red-700 dark:text-red-400">
           {erro}
         </p>
       )}

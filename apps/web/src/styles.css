@@ -1,16 +1,58 @@
 @import "tailwindcss";
 
+/* Marca única (teal). Receita/conferido = emerald, despesa/erro = rose/red,
+   atenção = amber, informação = sky: definidos onde são usados. */
+@theme {
+  --color-marca-50: #f0fdfa;
+  --color-marca-100: #ccfbf1;
+  --color-marca-200: #99f6e4;
+  --color-marca-300: #5eead4;
+  --color-marca-400: #2dd4bf;
+  --color-marca-500: #14b8a6;
+  --color-marca-600: #0d9488;
+  --color-marca-700: #0f766e;
+  --color-marca-800: #115e59;
+  --color-marca-900: #134e4a;
+}
+
 :root {
   color-scheme: light dark;
+}
+
+html {
+  /* Evita que o foco por teclado fique escondido sob a barra inferior fixa (WCAG 2.4.11). */
+  scroll-padding-bottom: 6rem;
 }
 
 body {
   @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
   margin: 0;
+  min-height: 100dvh;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
+h1 {
+  @apply text-2xl font-bold tracking-tight;
+}
+
+/* Foco: 3:1 mínimo contra o fundo nos dois temas (WCAG 1.4.11). */
 :focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid #0f766e;
   outline-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :focus-visible {
+    outline-color: #5eead4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
