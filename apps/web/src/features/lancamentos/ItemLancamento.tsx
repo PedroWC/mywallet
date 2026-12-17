@@ -95,12 +95,10 @@ export function ItemLancamento({
                 </>
               )}
               {l.aConfirmar && (
-                <>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-                    <Icone nome="relogio" className="size-3.5" />
-                    {T.aConfirmar}
-                  </span>
-                </>
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                  <Icone nome="relogio" className="size-3.5" />
+                  {T.aConfirmar}
+                </span>
               )}
             </span>
           </span>
