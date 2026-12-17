@@ -87,6 +87,8 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-MES-05 | Totais por categoria. | S | 3 |
 | RF-MES-06 | Navegar entre meses. | M | 3 |
 | RF-MES-07 | Comparar com o mês anterior. | C | 5 |
+| RF-MES-08 | Disponível do mês e por dia no topo do resumo. | M | 6 |
+| RF-MES-09 | Calendário do mês com o gasto de cada dia contra o limite diário. | S | 6 |
 
 ## Modo 50/30/20 (ORC)
 
