@@ -10,3 +10,5 @@ await import('./setup');
 for (const [nome, valor] of Object.entries(nativos)) {
   Object.defineProperty(globalThis, nome, { value: valor, writable: true, configurable: true });
 }
+
+export {};
