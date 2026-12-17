@@ -1,4 +1,3 @@
-import { formatarBRL } from '@extrato/shared';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import type { ItemFaturaParaFolha } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';

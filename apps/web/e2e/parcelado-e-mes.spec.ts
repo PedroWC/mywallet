@@ -14,7 +14,9 @@ const MEIO = 'Conta própria (Pix/débito)';
 /** Lê o total de despesas (soma de "Por cartão") e a linha do meio em "Por cartão", em centavos (0 se o mês estiver vazio). */
 async function lerMes(page: Page): Promise<{ despesas: number; meio: number }> {
   await expect(
-    page.getByText(/você (ainda pode gastar|passou do orçamento em)/).or(page.getByText(/Nada lançado em/)),
+    page
+      .getByText(/você (ainda pode gastar|passou do orçamento em)|sobraram|faltaram|Previsto para/)
+      .or(page.getByText(/Nada lançado em/)),
   ).toBeVisible();
   const aoVivo = async () => {
     // O resumo não exibe mais "Despesas R$ x": o total das saídas é a soma das linhas de "Por cartão".

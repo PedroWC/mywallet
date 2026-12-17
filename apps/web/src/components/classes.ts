@@ -12,5 +12,3 @@ export const CLASSE_CAMPO = 'min-h-11 rounded-xl border border-campo bg-superfic
 export const CLASSE_SELECT = CLASSE_CAMPO;
 /** Superfície padrão de grupo/cartão. */
 export const SUPERFICIE = 'rounded-2xl bg-superficie';
-/** Alias até a Tarefa 16, para telas ainda não migradas. */
-export const CARTAO = SUPERFICIE;

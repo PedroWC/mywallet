@@ -43,5 +43,5 @@ function png(tamanho: number, [r, g, b]: [number, number, number]): Uint8Array {
 }
 
 for (const t of [192, 512]) {
-  await Bun.write(new URL(`../public/icons/icon-${t}.png`, import.meta.url), png(t, [0x0f, 0x76, 0x6e]));
+  await Bun.write(new URL(`../public/icons/icon-${t}.png`, import.meta.url), png(t, [0x5b, 0x4b, 0xdb]));
 }

@@ -1,4 +1,4 @@
-import { type ConferenciaDto, formatarBRL, STATUS_PENDENTES } from '@extrato/shared';
+import { type ConferenciaDto, STATUS_PENDENTES } from '@extrato/shared';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';

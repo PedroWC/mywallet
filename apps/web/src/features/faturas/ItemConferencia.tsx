@@ -41,7 +41,7 @@ const ESTILO_STATUS: Record<StatusItemFatura, { borda: string; selo: string; ico
   },
   IGNORADO: {
     borda: 'border-campo',
-    selo: 'bg-linha text-texto-2',
+    selo: 'bg-linha text-texto',
     icone: 'fechar',
   },
 };

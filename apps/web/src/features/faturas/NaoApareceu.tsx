@@ -1,4 +1,4 @@
-import { descricaoComParcela, formatarBRL, type LancamentoNaFaturaDto } from '@extrato/shared';
+import { descricaoComParcela, type LancamentoNaFaturaDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
