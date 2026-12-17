@@ -2,7 +2,7 @@ import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
