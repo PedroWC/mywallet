@@ -5,6 +5,7 @@ import {
   formatarData,
   formatarDataHora,
   formatarMmSs,
+  nomeDoMes,
 } from './formatadores';
 
 describe('formatadores', () => {
@@ -28,5 +29,9 @@ describe('formatadores', () => {
   });
   test('formatarDataHora usa o fuso de Campo Grande', () => {
     expect(formatarDataHora('2026-12-07T12:12:00Z')).toBe('07/12/2026 08:12');
+  });
+  test('RN-MES-07: nomeDoMes devolve só o mês, em minúsculas', () => {
+    expect(nomeDoMes('2026-12')).toBe('dezembro');
+    expect(nomeDoMes('2027-03')).toBe('março');
   });
 });
