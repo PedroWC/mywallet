@@ -4,6 +4,7 @@ import type { ItemFaturaParaFolha } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
+import { Valor } from '../../components/Valor';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarData } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
@@ -77,7 +78,9 @@ export function FormCriarDoItem({ item, onCriado }: { item: ItemFaturaParaFolha;
     <form onSubmit={(e) => void salvar(e)} noValidate className="flex flex-col gap-3">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <dt>{T.valor}</dt>
-        <dd className="font-medium">{formatarBRL(Math.abs(item.valor))}</dd>
+        <dd className="font-medium">
+          <Valor centavos={Math.abs(item.valor)} />
+        </dd>
         <dt>{T.data}</dt>
         <dd className="font-medium">{formatarData(item.data)}</dd>
         {item.tipo === 'ESTORNO' && (
@@ -87,7 +90,7 @@ export function FormCriarDoItem({ item, onCriado }: { item: ItemFaturaParaFolha;
           </>
         )}
       </dl>
-      <p className="text-sm text-slate-600 dark:text-slate-300">{TC.meioCompetenciaDaFatura}</p>
+      <p className="text-sm text-texto-2">{TC.meioCompetenciaDaFatura}</p>
       <CampoTexto
         ref={refEstabelecimento}
         rotulo={T.estabelecimento}
@@ -145,7 +148,7 @@ export function FormCriarDoItem({ item, onCriado }: { item: ItemFaturaParaFolha;
           maxLength={500}
           value={observacao}
           onChange={(e) => setObservacao(e.target.value)}
-          className="rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 py-2 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+          className="rounded-xl border border-campo bg-superficie px-3 py-2 text-base text-texto"
         />
       </div>
       {carregando && !falhou && <p role="status">{TC.carregandoCadastros}</p>}
