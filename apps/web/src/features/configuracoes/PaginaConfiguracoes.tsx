@@ -70,7 +70,7 @@ export function PaginaConfiguracoes() {
       <SecaoPreferencias />
       <SecaoMeusDados />
       <section aria-labelledby="titulo-seguranca">
-        <h2 id="titulo-seguranca" className="text-lg font-semibold">
+        <h2 id="titulo-seguranca" className="text-xl font-bold">
           {textos.auth.seguranca}
         </h2>
         <form noValidate onSubmit={handleSubmit(trocar)} className="mt-4 flex max-w-sm flex-col gap-4">

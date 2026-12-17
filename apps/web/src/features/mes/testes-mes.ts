@@ -11,6 +11,7 @@ export function resumoMes(extra: Partial<ResumoMesDto> = {}): ResumoMesDto {
     variaveis: 130000,
     aportes: 50000,
     saldo: 380250,
+    gastoDiario: [],
     gastoPorDia: 9440,
     projecao: 442640,
     porMeio: [

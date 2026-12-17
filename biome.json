@@ -6,6 +6,9 @@
       "!**/dist",
       "!**/node_modules",
       "!docs",
+      "!.claude",
+      "!.superdesign",
+      "!.superpowers",
       "!.idea",
       "!apps/web/test-results",
       "!apps/web/playwright-report"

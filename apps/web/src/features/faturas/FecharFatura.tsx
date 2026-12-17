@@ -1,7 +1,8 @@
-import { type ConferenciaDto, formatarBRL, STATUS_PENDENTES } from '@extrato/shared';
+import { type ConferenciaDto, STATUS_PENDENTES } from '@extrato/shared';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
@@ -181,15 +182,21 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
         </Aviso>
       )}
       {resumo ? (
-        <div className="flex flex-col gap-3 rounded-md border border-slate-300 p-3 dark:border-slate-700">
+        <div className="flex flex-col gap-3 rounded-xl border border-linha p-3">
           <h2 className="font-semibold">{T.resumoFinal}</h2>
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
             <dt>{T.totalFatura}</dt>
-            <dd className="text-right font-medium">{formatarBRL(fatura.totalFatura)}</dd>
+            <dd className="text-right font-medium">
+              <Valor centavos={fatura.totalFatura} />
+            </dd>
             <dt>{T.totalLancado}</dt>
-            <dd className="text-right font-medium">{formatarBRL(fatura.totalLancado)}</dd>
+            <dd className="text-right font-medium">
+              <Valor centavos={fatura.totalLancado} />
+            </dd>
             <dt>{T.diferenca}</dt>
-            <dd className="text-right font-medium">{formatarBRL(fatura.diferenca)}</dd>
+            <dd className="text-right font-medium">
+              <Valor centavos={fatura.diferenca} />
+            </dd>
           </dl>
           <div className="flex flex-col gap-1">
             <label htmlFor={idNota} className="text-sm font-medium">
@@ -207,12 +214,12 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
                 setNota(e.target.value);
                 setErroNota(null);
               }}
-              className={`rounded-md border bg-white px-3 py-2 text-base text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 dark:bg-slate-900 dark:text-slate-100 ${
-                erroNota ? 'border-red-700 dark:border-red-400' : 'border-slate-500 dark:border-slate-400'
+              className={`rounded-xl border bg-superficie px-3 py-2 text-base text-texto focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                erroNota ? 'border-perigo' : 'border-campo'
               }`}
             />
             {erroNota && (
-              <p id={`${idNota}-erro`} className="text-sm text-red-700 dark:text-red-400">
+              <p id={`${idNota}-erro`} className="text-sm text-perigo">
                 {erroNota}
               </p>
             )}

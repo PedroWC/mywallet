@@ -109,8 +109,8 @@ export function PaginaPendentes() {
       {consulta.isPending ? (
         <div aria-busy="true" className="flex flex-col gap-2">
           <span className="sr-only">{textos.estado.carregando}</span>
-          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
-          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-linha" />
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-linha" />
         </div>
       ) : consulta.isError ? (
         <div className="flex flex-col items-start gap-3">
@@ -123,7 +123,7 @@ export function PaginaPendentes() {
         <p>{T.vazio}</p>
       ) : (
         <>
-          <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+          <ul className="divide-y divide-linha">
             {itens.map((l) => (
               <Item key={l.id} l={l} categorias={categorias} aoClassificar={aoClassificar} />
             ))}

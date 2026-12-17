@@ -17,6 +17,12 @@ export interface OrcamentoDto {
   naoClassificado: Centavos;
 }
 
+/** Gasto líquido de um dia do mês civil da competência (RN-MES-08); o total pode ser ≤ 0 por estorno. */
+export interface GastoDoDiaDto {
+  dia: number;
+  total: Centavos;
+}
+
 export interface ResumoMesDto {
   competencia: string;
   periodo: 'PASSADO' | 'ATUAL' | 'FUTURO';
@@ -26,6 +32,8 @@ export interface ResumoMesDto {
   variaveis: Centavos;
   aportes: Centavos;
   saldo: Centavos;
+  /** Dias com lançamento elegível, em ordem crescente de `dia` (RN-MES-08). */
+  gastoDiario: GastoDoDiaDto[];
   gastoPorDia: Centavos | null;
   projecao: Centavos | null;
   porMeio: { id: number; nome: string; tipo: TipoMeio; total: Centavos }[];

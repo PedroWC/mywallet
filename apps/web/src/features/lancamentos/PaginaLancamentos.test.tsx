@@ -15,6 +15,21 @@ const LISTA = () =>
   );
 
 describe('PaginaLancamentos (S-06)', () => {
+  test('S-06: sinais tipográficos do item (despesa U+2212, receita +)', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': () =>
+        respostaJson(
+          200,
+          pagina([
+            lancamento({ id: 21, estabelecimento: 'Mercado', valor: 1000 }),
+            lancamento({ id: 22, estabelecimento: 'Salário', tipo: 'RECEITA', valor: 250000 }),
+          ]),
+        ),
+    });
+    expect(await screen.findByText('−R$ 10,00')).toBeTruthy();
+    expect(screen.getByText('+R$ 2.500,00')).toBeTruthy();
+  });
+
   test('HU-12 #1: total do filtro, filtro por meio com chip removível e busca', async () => {
     const f = abrirApp('/lancamentos', { 'GET /api/v1/lancamentos': LISTA });
     expect(await screen.findByText('R$ 1.240,50')).toBeTruthy();

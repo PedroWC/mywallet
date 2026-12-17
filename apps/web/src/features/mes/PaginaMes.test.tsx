@@ -13,6 +13,7 @@ const porMes = (novembro: () => Response, dezembro = resumoMes()) => ({
     new URL(req.url).searchParams.get('competencia') === '2026-11' ? novembro() : respostaJson(200, dezembro),
 });
 
+const HEROI_ATUAL = 'Em dezembro você ainda pode gastar';
 const RESUMO = (r = resumoMes()) => ({ 'GET /api/v1/mes/resumo': () => respostaJson(200, r) });
 const resumos = (f: { chamadas: Request[] }) =>
   f.chamadas.filter((c) => c.method === 'GET' && new URL(c.url).pathname === '/api/v1/mes/resumo');
@@ -22,8 +23,8 @@ describe('PaginaMes (S-04)', () => {
     abrirApp('/mes', RESUMO());
     const link = await screen.findByRole('link', { name: 'Ver lançamentos' });
     expect(link.getAttribute('href')).toBe('/lancamentos?competencia=2026-12');
-    const botoes = screen.getAllByRole('button', { name: 'Novo lançamento' });
-    const principal = botoes.find((b) => b.closest('main')) as HTMLElement;
+    // S-04: o botão de página some fora do estado vazio; vale o "+" da barra inferior.
+    const principal = screen.getAllByRole('button', { name: 'Novo lançamento' })[0] as HTMLElement;
     await act(async () => {
       fireEvent.click(principal);
       await import('../lancamentos/FolhaLancamento');
@@ -33,14 +34,14 @@ describe('PaginaMes (S-04)', () => {
     await ocioso();
   });
 
-  test('HU-16 #1: título, saldo, receitas/despesas, gasto por dia e projeção', async () => {
+  test('HU-16 #1: título, herói, ritmo e projeção', async () => {
     abrirApp('/mes', RESUMO());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dezembro 2026' })).toBeTruthy();
-    expect(await screen.findByText('R$ 3.802,50')).toBeTruthy();
-    expect(screen.getByText('Saldo do mês')).toBeTruthy();
-    expect(screen.getByText('Receitas R$ 6.802,50 · Despesas R$ 2.500,00')).toBeTruthy();
-    expect(screen.getByText('Gasto por dia').nextElementSibling?.textContent).toBe('R$ 94,40');
-    expect(screen.getByText('Projeção').nextElementSibling?.textContent).toBe('R$ 4.426,40');
+    expect(await screen.findByRole('heading', { level: 1, name: 'dezembro de 2026' })).toBeTruthy();
+    expect(await screen.findByText('Em dezembro você ainda pode gastar')).toBeTruthy();
+    expect(screen.getByText('R$ 3.802,50')).toBeTruthy();
+    const heroiMes = heroi(/Em dezembro/);
+    expect(within(heroiMes).getByText('Ritmo atual').parentElement?.textContent).toContain('R$ 94,40');
+    expect(within(heroiMes).getByText(/No ritmo atual a projeção é R\$ 4\.426,40/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Configurações' })).toBeTruthy();
     await ocioso();
   });
@@ -49,6 +50,7 @@ describe('PaginaMes (S-04)', () => {
     abrirApp('/mes', RESUMO());
     const cartao = await screen.findByRole('link', { name: 'C6 crédito R$ 949,06' });
     expect(cartao.getAttribute('href')).toBe('/lancamentos?competencia=2026-12&meioId=3');
+    fireEvent.click(screen.getByRole('tab', { name: 'Por responsável' }));
     expect(screen.getByRole('link', { name: /^Mãe/ }).getAttribute('href')).toBe(
       '/lancamentos?competencia=2026-12&responsavelId=4',
     );
@@ -86,7 +88,9 @@ describe('PaginaMes (S-04)', () => {
 
   test('HU-16 #4: a receber de terceiros', async () => {
     abrirApp('/mes', RESUMO(resumoMes({ aReceber: 8290 })));
-    const link = await screen.findByRole('link', { name: /A receber/ });
+    await screen.findByRole('link', { name: /^C6 crédito/ });
+    fireEvent.click(screen.getByRole('tab', { name: 'Por responsável' }));
+    const link = screen.getByRole('link', { name: /A receber/ });
     expect(link.textContent).toContain('R$ 82,90');
     expect(link.getAttribute('href')).toBe('/mais/a-receber');
     await ocioso();
@@ -94,7 +98,8 @@ describe('PaginaMes (S-04)', () => {
 
   test('HU-16 #4: sem a receber, a linha não aparece', async () => {
     abrirApp('/mes', RESUMO(resumoMes({ aReceber: 0 })));
-    await screen.findByText('Projeção');
+    await screen.findByText(HEROI_ATUAL);
+    fireEvent.click(screen.getByRole('tab', { name: 'Por responsável' }));
     expect(screen.queryByText('A receber')).toBeNull();
     await ocioso();
   });
@@ -109,10 +114,10 @@ describe('PaginaMes (S-04)', () => {
             : resumoMes(),
         ),
     });
-    await screen.findByText('Projeção');
+    await screen.findByText(/No ritmo atual a projeção é/);
     fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Novembro 2026' })).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText('Projeção')).toBeNull());
+    expect(await screen.findByRole('heading', { level: 1, name: 'novembro de 2026' })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText(/No ritmo atual a projeção é/)).toBeNull());
     expect(resumos(f).some((c) => new URL(c.url).searchParams.get('competencia') === '2026-11')).toBe(true);
     await ocioso();
   });
@@ -152,7 +157,7 @@ describe('PaginaMes (S-04)', () => {
 
   test('HU-14 #1: sem fixos pendentes não há aviso', async () => {
     abrirApp('/mes', RESUMO());
-    await screen.findByText('Saldo do mês');
+    await screen.findByText(HEROI_ATUAL);
     expect(screen.queryByText('Fixos ainda não gerados')).toBeNull();
     expect(screen.queryByText('A projeção não inclui os fixos ainda não gerados.')).toBeNull();
     await ocioso();
@@ -160,7 +165,7 @@ describe('PaginaMes (S-04)', () => {
 
   test('lançamentos sem categoria: link para pendentes', async () => {
     abrirApp('/mes', RESUMO(resumoMes({ pendentesClassificacao: 3 })));
-    const link = await screen.findByRole('link', { name: '3 lançamentos sem categoria' });
+    const link = await screen.findByRole('link', { name: /^3 lançamentos sem categoria/ });
     expect(link.getAttribute('href')).toBe('/lancamentos/pendentes');
     await ocioso();
   });
@@ -181,7 +186,7 @@ describe('PaginaMes (S-04)', () => {
         }),
       ),
     );
-    expect(await screen.findByText('Nenhum lançamento neste mês.')).toBeTruthy();
+    expect(await screen.findByText(/Nada lançado em dezembro ainda\. Comece pela sua renda/)).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Novo lançamento' }).length).toBeGreaterThan(0);
     expect(screen.getByText('Fixos ainda não gerados')).toBeTruthy();
     await ocioso();
@@ -196,7 +201,7 @@ describe('PaginaMes (S-04)', () => {
 
   test('HU-17 #1: modo desligado não menciona 50/30/20', async () => {
     abrirApp('/mes', RESUMO());
-    await screen.findByText('Saldo do mês');
+    await screen.findByText(HEROI_ATUAL);
     const pagina = within(screen.getByRole('main')).getByRole('heading', { level: 1 }).closest('section');
     expect(pagina?.textContent).not.toMatch(/50\/30\/20|Necessidades|Desejos|Poupança/);
     await ocioso();
@@ -260,7 +265,7 @@ describe('PaginaMes (S-04)', () => {
 
   test('HU-17 #1: modo desligado não renderiza barras', async () => {
     abrirApp('/mes', RESUMO());
-    await screen.findByText('Saldo do mês');
+    await screen.findByText(HEROI_ATUAL);
     expect(screen.queryByRole('meter')).toBeNull();
     await ocioso();
   });
@@ -270,7 +275,7 @@ describe('PaginaMes (S-04)', () => {
       ...RESUMO(),
       'POST /api/v1/lancamentos': () => respostaJson(201, lancamento()),
     });
-    await screen.findByText('Saldo do mês');
+    await screen.findByText(HEROI_ATUAL);
     const antes = resumos(f).length;
     const mais = screen.getAllByRole('button', { name: 'Novo lançamento' }).find((b) => b.closest('nav'));
     await act(async () => {
@@ -291,7 +296,7 @@ describe('PaginaMes (S-04)', () => {
 
   test('revisão final #13: ?competencia= inválida cai no mês de hoje', async () => {
     const f = abrirApp('/mes?competencia=2026-13', RESUMO());
-    expect(await screen.findByRole('heading', { level: 1, name: 'Dezembro 2026' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'dezembro de 2026' })).toBeTruthy();
     await ocioso();
     const pedidas = resumos(f).map((c) => new URL(c.url).searchParams.get('competencia'));
     // Só o mês de hoje e o anterior (comparação, RF-MES-07); a competência inválida nunca vai à API.
@@ -303,8 +308,8 @@ describe('PaginaMes (S-04)', () => {
       '/mes?competencia=2028-01',
       RESUMO(resumoMes({ competencia: '2028-01', periodo: 'FUTURO', projecao: null, fixosPendentes: 2 })),
     );
-    expect(await screen.findByRole('heading', { level: 1, name: 'Janeiro 2028' })).toBeTruthy();
-    await screen.findByText('Saldo do mês');
+    expect(await screen.findByRole('heading', { level: 1, name: 'janeiro de 2028' })).toBeTruthy();
+    expect(await screen.findByText('Previsto para janeiro')).toBeTruthy();
     expect(screen.queryByText('Fixos ainda não gerados')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Gerar fixos' })).toBeNull();
     await ocioso();
@@ -337,8 +342,8 @@ describe('PaginaMes (S-04)', () => {
         }),
       ),
     );
-    expect(await screen.findByText('Saldo do mês')).toBeTruthy();
-    expect(screen.queryByText('Nenhum lançamento neste mês.')).toBeNull();
+    expect(await screen.findByText('Em dezembro você passou do orçamento em')).toBeTruthy();
+    expect(screen.queryByText(/Nada lançado em dezembro ainda/)).toBeNull();
     await ocioso();
   });
 
@@ -346,6 +351,145 @@ describe('PaginaMes (S-04)', () => {
     abrirApp('/mes?competencia=2026-10', RESUMO());
     const link = await screen.findByRole('link', { name: 'Ver lançamentos' });
     expect(link.getAttribute('href')).toBe('/lancamentos?competencia=2026-10');
+    await ocioso();
+  });
+});
+
+// Hoje de 2026-12-17: dezembro tem 15 dias restantes contando hoje (RN-MES-07).
+const HOJE_17 = {
+  'GET /api/v1/lancamentos/padroes': () =>
+    respostaJson(200, { meioPagamentoId: 2, responsavelId: 1, hoje: '2026-12-17' }),
+};
+const heroi = (nome: RegExp | string) => screen.getByRole('region', { name: nome });
+
+describe('PaginaMes (S-04) — herói e calendário (RN-MES-07, RN-MES-08)', () => {
+  test('RN-MES-07: herói do mês atual com disponível, dias e por dia', async () => {
+    abrirApp('/mes', { ...HOJE_17, ...RESUMO(resumoMes({ saldo: 153210 })) });
+    expect(await screen.findByText('Em dezembro você ainda pode gastar')).toBeTruthy();
+    expect(screen.getByText('R$ 1.532,10')).toBeTruthy();
+    expect(screen.getByText('15 dias restantes, contando hoje')).toBeTruthy();
+    expect(screen.getByText('R$ 102,14')).toBeTruthy();
+    expect(screen.getByText('por dia')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RN-MES-07 (foco 1): saldo negativo diz que passou do orçamento, sem tanque', async () => {
+    abrirApp('/mes', { ...HOJE_17, ...RESUMO(resumoMes({ saldo: -5000 })) });
+    expect(await screen.findByText('Em dezembro você passou do orçamento em')).toBeTruthy();
+    expect(screen.getByText('R$ 50,00')).toBeTruthy();
+    expect(screen.queryByText(/dias restantes/)).toBeNull();
+    expect(screen.queryByText('por dia')).toBeNull();
+    await ocioso();
+  });
+
+  test('RN-MES-07: mês passado com sobra e com falta', async () => {
+    abrirApp('/mes?competencia=2026-11', {
+      ...HOJE_17,
+      ...RESUMO(resumoMes({ competencia: '2026-11', periodo: 'PASSADO', saldo: 12000, projecao: null })),
+    });
+    expect(await screen.findByText('Em novembro sobraram')).toBeTruthy();
+    expect(screen.queryByText(/dias restantes/)).toBeNull();
+    await ocioso();
+  });
+
+  test('RN-MES-07: mês passado com falta', async () => {
+    abrirApp('/mes?competencia=2026-11', {
+      ...HOJE_17,
+      ...RESUMO(resumoMes({ competencia: '2026-11', periodo: 'PASSADO', saldo: -12000, projecao: null })),
+    });
+    expect(await screen.findByText('Em novembro faltaram')).toBeTruthy();
+    expect(screen.getByText('R$ 120,00')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RN-MES-07: ritmo acima do limite em texto', async () => {
+    abrirApp('/mes', { ...HOJE_17, ...RESUMO(resumoMes({ saldo: 153210, gastoPorDia: 25400 })) });
+    await screen.findByText('Em dezembro você ainda pode gastar');
+    expect(within(heroi(/Em dezembro você ainda pode gastar/)).getByText('Acima do limite')).toBeTruthy();
+    expect(within(heroi(/Em dezembro/)).getByText('Ritmo atual')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RN-MES-07: ritmo dentro do limite não diz acima', async () => {
+    abrirApp('/mes', { ...HOJE_17, ...RESUMO(resumoMes({ saldo: 153210, gastoPorDia: 5000 })) });
+    await screen.findByText('Em dezembro você ainda pode gastar');
+    expect(within(heroi(/Em dezembro/)).queryByText('Acima do limite')).toBeNull();
+    await ocioso();
+  });
+
+  test('RN-MES-07: leitura do mês com uso da renda e projeção acima da receita', async () => {
+    abrirApp('/mes', { ...HOJE_17, ...RESUMO(resumoMes({ saldo: 153210, projecao: 700000 })) });
+    await screen.findByText('Em dezembro você ainda pode gastar');
+    expect(
+      within(heroi(/Em dezembro/)).getByText(/Você já usou 44% da renda e o mês está em 55%\./),
+    ).toBeTruthy();
+    expect(
+      within(heroi(/Em dezembro/)).getByText(/projeção é R\$ 7\.000,00, acima da receita de R\$ 6\.802,50/),
+    ).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RN-MES-07 (foco 2): receita zero não mostra uso da renda', async () => {
+    abrirApp('/mes', { ...HOJE_17, ...RESUMO(resumoMes({ receitas: 0, saldo: -250000, projecao: 300000 })) });
+    await screen.findByText('Em dezembro você passou do orçamento em');
+    expect(screen.queryByText(/da renda/)).toBeNull();
+    expect(screen.queryByText(/acima da receita/)).toBeNull();
+    await ocioso();
+  });
+
+  test('RN-MES-08: calendário anuncia a situação do dia', async () => {
+    abrirApp('/mes', {
+      ...HOJE_17,
+      ...RESUMO(
+        resumoMes({
+          gastoDiario: [
+            { dia: 2, total: 20000 },
+            { dia: 3, total: 1000 },
+          ],
+        }),
+      ),
+    });
+    const lista = await screen.findByRole('list', { name: 'Calendário do mês' });
+    expect(lista.textContent).toContain('2 de dezembro: R$ 200,00, acima do limite');
+    expect(lista.textContent).toContain('3 de dezembro: R$ 10,00, dentro do limite');
+    expect(lista.textContent).toContain('4 de dezembro: R$ 0,00, sem gastos');
+    expect(lista.textContent).toContain('17 de dezembro, hoje:');
+    expect(lista.textContent).toContain('20 de dezembro');
+    expect(screen.getByText('limite R$ 164,59/dia')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RN-MES-08 (foco 2): sem receita os dias com gasto ficam neutros', async () => {
+    abrirApp('/mes', {
+      ...HOJE_17,
+      ...RESUMO(resumoMes({ receitas: 0, gastoDiario: [{ dia: 2, total: 20000 }] })),
+    });
+    const lista = await screen.findByRole('list', { name: 'Calendário do mês' });
+    expect(lista.textContent).toContain('2 de dezembro: R$ 200,00');
+    expect(lista.textContent).not.toContain('acima do limite');
+    expect(screen.queryByText(/^limite /)).toBeNull();
+    await ocioso();
+  });
+
+  test('S-04: Por responsável fica na segunda aba', async () => {
+    abrirApp('/mes', RESUMO(resumoMes({ aReceber: 8290 })));
+    await screen.findByRole('link', { name: /^C6 crédito/ });
+    expect(screen.queryByRole('link', { name: /^Mãe/ })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Por responsável' }));
+    expect(screen.getByRole('link', { name: /^Mãe/ }).getAttribute('href')).toBe(
+      '/lancamentos?competencia=2026-12&responsavelId=4',
+    );
+    expect(screen.getByRole('link', { name: /A receber/ }).getAttribute('href')).toBe('/mais/a-receber');
+    expect(screen.queryByRole('link', { name: /^C6 crédito/ })).toBeNull();
+    await ocioso();
+  });
+
+  test('S-04: Para onde foi usa ícone de etiqueta e de sem categoria', async () => {
+    abrirApp('/mes', RESUMO());
+    const mercado = await screen.findByRole('link', { name: /^Mercado/ });
+    // Ícone da categoria (etiqueta) além do chevron do link.
+    expect(mercado.querySelectorAll('svg').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole('heading', { name: 'Para onde foi' })).toBeTruthy();
     await ocioso();
   });
 });
@@ -368,7 +512,7 @@ describe('PaginaMes (S-04) — reserva do mês (HU-24)', () => {
 
   test('sem meta e sem aportes: o cartão não aparece', async () => {
     abrirApp('/mes', RESUMO(resumoMes({ metaReserva: null, aportes: 0 })));
-    await screen.findByText('Saldo do mês');
+    await screen.findByText(HEROI_ATUAL);
     expect(screen.queryByText('Reserva do mês')).toBeNull();
     await ocioso();
   });
@@ -388,7 +532,8 @@ describe('PaginaMes (S-04) — reserva do mês (HU-24)', () => {
     );
     const bloco = await screen.findByRole('region', { name: 'Em relação a novembro de 2026' });
     expect(within(bloco).getByText('Receitas').parentElement?.textContent).toContain('+R$ 120,00');
-    expect(within(bloco).getByText('Despesas').parentElement?.textContent).toContain('−R$ 45,90');
+    expect(within(bloco).getByText('R$ 45,90 a menos em despesas')).toBeTruthy();
+    expect(within(bloco).getByText('vs novembro')).toBeTruthy();
     expect(within(bloco).getByText('Saldo').parentElement?.textContent).toContain('−R$ 334,10');
     await ocioso();
   });
@@ -451,7 +596,7 @@ describe('PaginaMes (S-04) — reserva do mês (HU-24)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Exportar CSV do mês' }));
     expect(await screen.findByText('Arquivo gerado.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
-    await screen.findByRole('heading', { level: 1, name: 'Novembro 2026' });
+    await screen.findByRole('heading', { level: 1, name: 'novembro de 2026' });
     await ocioso();
     expect(screen.queryByText('Arquivo gerado.') === null).toBe(true);
   });

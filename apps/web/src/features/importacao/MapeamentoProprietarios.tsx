@@ -72,7 +72,7 @@ export function MapeamentoProprietarios({ proprietarios, estado, aoMudar, aoEnvi
 
   return (
     <section aria-labelledby="titulo-mapeamento" className="flex flex-col gap-4">
-      <h2 id="titulo-mapeamento" ref={titulo} tabIndex={-1} className="text-lg font-semibold">
+      <h2 id="titulo-mapeamento" ref={titulo} tabIndex={-1} className="text-xl font-bold">
         {T.proprietarios}
       </h2>
       {pendente && (
@@ -105,7 +105,7 @@ export function MapeamentoProprietarios({ proprietarios, estado, aoMudar, aoEnvi
             const idAviso = `imp-aviso-${i}`;
             const descrito = falta ? idAviso : undefined;
             return (
-              <li key={valor} className="flex flex-col gap-2 rounded-md border border-slate-300 p-3">
+              <li key={valor} className="flex flex-col gap-2 rounded-2xl border border-linha p-3">
                 <p className="font-medium">{T.proprietario(valor, linhas)}</p>
                 <label htmlFor={`imp-meio-${i}`} className="text-sm font-medium">
                   {T.meioDe(valor)}
@@ -144,7 +144,7 @@ export function MapeamentoProprietarios({ proprietarios, estado, aoMudar, aoEnvi
                   ))}
                 </select>
                 {falta && (
-                  <p id={idAviso} className="text-sm text-amber-800 dark:text-amber-300">
+                  <p id={idAviso} className="text-sm text-alerta-texto">
                     {T.faltaMapear}
                   </p>
                 )}

@@ -264,6 +264,40 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
     expect(r.projecao).toBe(51667);
   });
 
+  test('RN-MES-08: gastoDiario soma variáveis − estornos por dia e ignora fixos, reserva, terceiros, outro mês civil e datas futuras', async () => {
+    const base = await montarLedger();
+    base.relogio.definir('2026-12-17T15:00:00Z');
+    const l = { ...base, ...(await base.novoUsuario('Bia Diaria')) };
+    const mae = await criarMae(l);
+    expect(
+      (
+        await l.pedir('POST', '/recorrencias', {
+          descricao: 'Aluguel',
+          valorPadrao: 3000,
+          diaMes: 5,
+          meioPagamentoId: l.contaPropria,
+          responsavelId: l.titular,
+          inicioCompetencia: '2026-12',
+        })
+      ).status,
+    ).toBe(201);
+    expect((await l.pedir('POST', '/recorrencias/geracao', { competencia: '2026-12' })).status).toBe(200);
+    await lancar(l, { valor: 4500, data: '2026-12-03' });
+    await lancar(l, { tipo: 'ESTORNO', valor: 500, data: '2026-12-03' });
+    await lancar(l, { valor: 12000, data: '2026-12-10' });
+    await lancar(l, { valor: 800, data: '2026-12-06', pagoComReserva: true });
+    await lancar(l, { valor: 900, data: '2026-12-07', responsavelId: mae });
+    await lancar(l, { valor: 1100, data: '2026-11-28' });
+    await lancar(l, { valor: 1300, data: '2026-12-20' });
+
+    const r = await resumo(l);
+    expect(r.gastoDiario).toEqual([
+      { dia: 3, total: 4000 },
+      { dia: 10, total: 12000 },
+    ]);
+    expect((await resumo(l, '?competencia=2027-01')).gastoDiario).toEqual([]);
+  });
+
   test('competência inválida responde 400', async () => {
     const l = await montarLedger({ comCredito: false });
     expect((await l.pedir('GET', '/mes/resumo?competencia=2026-13')).status).toBe(400);

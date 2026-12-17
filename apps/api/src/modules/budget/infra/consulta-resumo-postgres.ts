@@ -99,6 +99,22 @@ export async function totaisPorCompetencia(
   return new Map(r.map((t) => [t.comp, paraTotais(t)]));
 }
 
+/** RN-MES-08: gasto líquido por dia (variáveis − estornos), mesmas exclusões de `variaveis_ate_hoje`. */
+const SQL_GASTO_DIARIO = `
+  SELECT EXTRACT(DAY FROM l.data_lancamento)::int AS dia,
+         SUM(CASE l.tipo WHEN 'DESPESA' THEN l.valor ELSE -l.valor END) AS total
+  FROM lancamento l
+  JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = $1
+  WHERE l.usuario_id = $1
+    AND l.competencia = to_date($2, 'YYYY-MM-DD')
+    AND l.tipo IN ('DESPESA', 'ESTORNO')
+    AND NOT (l.tipo = 'DESPESA' AND l.pago_com_reserva)
+    AND l.recorrencia_id IS NULL AND l.parcelamento_id IS NULL
+    AND (r.titular OR $4::boolean)
+    AND l.data_lancamento BETWEEN to_date($2, 'YYYY-MM-DD') AND to_date($3, 'YYYY-MM-DD')
+  GROUP BY 1
+  ORDER BY 1`;
+
 const paraTotais = (t: LinhaTotais | undefined): TotaisDaCompetencia => {
   const aportes = cent(t?.aportes);
   return {
@@ -109,6 +125,7 @@ const paraTotais = (t: LinhaTotais | undefined): TotaisDaCompetencia => {
     variaveisAteHoje: cent(t?.variaveis_ate_hoje),
     estornosAteHoje: cent(t?.estornos_ate_hoje),
     aportes,
+    gastoDiario: [],
     porMeio: [],
     porResponsavel: [],
     porCategoria: [],
@@ -181,6 +198,18 @@ export class ConsultaResumoPostgres implements ConsultaResumoMes {
     const base = [this.usuarioId, c.primeiroDia()];
     const doMes = (await totaisPorCompetencia(this.cx, this.usuarioId, c, c, o)).get(c.toString());
     const { retiradasReserva: _, ...totais } = doMes ?? paraTotais(undefined);
+    const ultimo = c.ultimoDia();
+    let fim = ultimo;
+    if (o.hoje < fim) fim = o.hoje;
+    const dias =
+      o.hoje < c.primeiroDia()
+        ? []
+        : await consultar<{ dia: number; total: Decimal }>(this.cx, SQL_GASTO_DIARIO, [
+            this.usuarioId,
+            c.primeiroDia(),
+            fim,
+            o.incluirTerceiros,
+          ]);
     const meios = await consultar<{ id: number; nome: string; tipo: TipoMeio; total: Decimal }>(
       this.cx,
       SQL_POR_MEIO,
@@ -203,6 +232,7 @@ export class ConsultaResumoPostgres implements ConsultaResumoMes {
     );
     return {
       ...totais,
+      gastoDiario: dias.map((d) => ({ dia: Number(d.dia), total: cent(d.total) })),
       porMeio: meios.map(
         (m): TotalPorMeio => ({ id: m.id, nome: m.nome, tipo: m.tipo, total: cent(m.total) }),
       ),

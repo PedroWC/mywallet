@@ -478,7 +478,7 @@ export function FormLancamento({
         {TIPOS.map((t) => (
           <label key={t} className="flex-1">
             <input type="radio" value={t} className="peer sr-only" disabled={travado} {...register('tipo')} />
-            <span className="flex min-h-11 items-center justify-center rounded-lg border border-slate-500 px-2 text-sm dark:border-slate-400 peer-disabled:opacity-60 peer-checked:border-marca-700 peer-checked:bg-marca-700 peer-checked:font-semibold peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 dark:peer-checked:bg-marca-400 dark:peer-checked:text-slate-900">
+            <span className="flex min-h-11 items-center justify-center rounded-lg border border-campo px-2 text-sm peer-disabled:opacity-60 peer-checked:border-marca peer-checked:bg-marca peer-checked:font-semibold peer-checked:text-sobre-marca peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2">
               {T.tipos[t]}
             </span>
           </label>
@@ -497,7 +497,7 @@ export function FormLancamento({
         onPaste={aoColarValor}
         onChange={(e) => aoMudarValor(e.target.value)}
         erro={erros.valor}
-        className="text-center text-4xl font-bold tabular-nums"
+        className="text-center font-mono text-[clamp(2rem,11vw,2.75rem)] font-bold tabular-nums"
       />
 
       {parcelando && (
@@ -625,7 +625,7 @@ export function FormLancamento({
           {...register('data', { onChange: () => limparErro('data') })}
         />
         {padroes.data && campos.data === padroes.data.hoje && (
-          <p className="text-sm text-slate-600 dark:text-slate-300">{T.hoje(ddmm(campos.data))}</p>
+          <p className="text-sm text-texto-2">{T.hoje(ddmm(campos.data))}</p>
         )}
       </div>
       <Controller
@@ -657,7 +657,7 @@ export function FormLancamento({
             disabled={travado}
             {...register('competencia', { onChange: () => setCompetenciaTocada(true) })}
           />
-          <p className="text-sm text-slate-600 dark:text-slate-300">{T.competenciaManual}</p>
+          <p className="text-sm text-texto-2">{T.competenciaManual}</p>
         </div>
       ) : (
         competenciaCalculada && (
@@ -670,7 +670,7 @@ export function FormLancamento({
             {!travado && (
               <button
                 type="button"
-                className="min-h-11 px-2 text-marca-800 underline focus-visible:outline-2 focus-visible:outline-offset-2 dark:text-marca-300"
+                className="min-h-11 px-2 text-link underline focus-visible:outline-2 focus-visible:outline-offset-2"
                 onClick={() => {
                   setValue('competencia', competenciaCalculada);
                   setCompetenciaEditada(true);
@@ -767,12 +767,12 @@ function CampoSelect({ rotulo, erro, value, name, onChange, onBlur, disabled, ch
         onChange={(e) => onChange(e.target.value)}
         aria-invalid={erro ? true : undefined}
         aria-describedby={erro ? `${id}-erro` : undefined}
-        className={`${CLASSE_SELECT} ${erro ? 'border-red-700' : ''}`}
+        className={`${CLASSE_SELECT} ${erro ? 'border-perigo' : ''}`}
       >
         {children}
       </select>
       {erro && (
-        <p id={`${id}-erro`} className="text-sm text-red-700 dark:text-red-400">
+        <p id={`${id}-erro`} className="text-sm text-perigo">
           {erro}
         </p>
       )}

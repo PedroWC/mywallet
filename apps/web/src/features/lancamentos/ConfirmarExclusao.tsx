@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -42,7 +42,7 @@ export function ConfirmarExclusao({
       <div className="flex gap-2">
         <button
           type="button"
-          className={BOTAO_PRIMARIO}
+          className={BOTAO_PERIGO}
           disabled={excluir.isPending}
           onClick={() => void enviar(aviso?.conferido ?? false)}
         >

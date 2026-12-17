@@ -2,7 +2,7 @@ import { CODIGOS, type ConviteCriadoDto, type ConviteDto, criarConviteSchema } f
 import { type FormEvent, useId, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
@@ -11,15 +11,13 @@ import { textos } from '../../lib/textos';
 import { useConvites, useCriarConvite, useReemitirConvite, useRevogarConvite } from './api';
 import { LinkCopiavel } from './LinkCopiavel';
 
-const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
 const VALIDADE_PADRAO = 7;
 
 function PainelLink({ emitido }: { emitido: ConviteCriadoDto }) {
   return (
     <section
       aria-label={textos.admin.copiarLink}
-      className="flex flex-col gap-3 rounded-md border border-slate-300 p-3 dark:border-slate-700"
+      className="flex flex-col gap-3 rounded-2xl border border-linha p-3"
     >
       <Aviso tom={emitido.emailEnviado ? 'sucesso' : 'info'}>
         {emitido.emailEnviado ? textos.admin.emailEnviado : textos.admin.semEmail}
@@ -64,7 +62,7 @@ function FormularioConvite({ aoCriar }: { aoCriar: (c: ConviteCriadoDto) => void
 
   return (
     <form noValidate onSubmit={(ev) => void enviar(ev)} className="flex max-w-sm flex-col gap-4">
-      <h2 className="text-lg font-semibold">{textos.admin.novoConvite}</h2>
+      <h2 className="text-xl font-bold">{textos.admin.novoConvite}</h2>
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       <CampoTexto
         rotulo={textos.auth.email}
@@ -82,7 +80,7 @@ function FormularioConvite({ aoCriar }: { aoCriar: (c: ConviteCriadoDto) => void
           id={idPapel}
           value={papel}
           onChange={(ev) => setPapel(ev.target.value)}
-          className="min-h-11 rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+          className="min-h-11 rounded-xl border border-campo bg-superficie px-3 text-base text-texto"
         >
           <option value="USER">{textos.admin.papeis.USER}</option>
           <option value="ADMIN">{textos.admin.papeis.ADMIN}</option>
@@ -129,7 +127,7 @@ function ItemConvite({
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-slate-300 p-3 dark:border-slate-700">
+    <li className="flex flex-col gap-2 rounded-2xl border border-linha p-3">
       <p className="font-medium">{convite.email}</p>
       <p className="text-sm">{`${textos.admin.papeis[convite.papel]} · ${textos.admin.status[convite.status]}`}</p>
       <p className="text-sm">{`${textos.admin.expiraEm} ${formatarDataHora(convite.expiraEm)}`}</p>
@@ -165,7 +163,7 @@ function ItemConvite({
           <div className="flex gap-2">
             <button
               type="button"
-              className={BOTAO_PRIMARIO}
+              className={BOTAO_PERIGO}
               disabled={revogar.isPending}
               onClick={() => {
                 setConfirmando(false);

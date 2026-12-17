@@ -52,19 +52,16 @@ export function FolhaLancamento({
   }
 
   return (
-    <div className="fixed inset-0 z-20 flex items-end justify-center bg-slate-900/60 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-20 flex items-end justify-center bg-texto/40">
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={idTitulo}
         onKeyDown={aoTeclar}
-        className="max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+        className="max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-t-[28px] bg-superficie p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-texto"
       >
-        <div
-          aria-hidden="true"
-          className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-slate-600"
-        />
+        <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-linha" />
         <div className="mb-3 flex items-center justify-between">
           <h2 id={idTitulo} className="text-lg font-bold">
             {doItem
@@ -77,7 +74,7 @@ export function FolhaLancamento({
             type="button"
             aria-label={textos.lancamento.fechar}
             onClick={onFechar}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full text-texto-2 hover:bg-fundo"
           >
             <Icone nome="fechar" />
           </button>

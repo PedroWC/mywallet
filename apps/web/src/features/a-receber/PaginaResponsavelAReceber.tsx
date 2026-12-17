@@ -1,17 +1,18 @@
-import { descricaoComParcela, formatarBRL, type MovimentoAReceberDto } from '@extrato/shared';
+import { descricaoComParcela, type MovimentoAReceberDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { usePadroes } from '../lancamentos/api';
 import { useExcluirAcerto, useExtratoResponsavel } from './api';
 import { FormAcerto } from './FormAcerto';
-import { situacaoTexto } from './PaginaAReceber';
+import { situacaoTexto, tomDoSaldo } from './PaginaAReceber';
 import { montarResumoAReceber } from './resumo-texto';
 
 const T = textos.aReceber;
@@ -59,7 +60,7 @@ function LinhaAcerto({
           {m.sentido === 'RECEBIDO' ? T.acertoRecebido : T.acertoPago}
           {m.descricao ? ` · ${m.descricao}` : ''}
         </span>
-        <span className="tabular-nums">{formatarBRL(m.valor)}</span>
+        <Valor centavos={m.valor} />
       </div>
       {confirmando ? (
         <div className="flex flex-col gap-2">
@@ -68,7 +69,7 @@ function LinhaAcerto({
           <div className="flex gap-2">
             <button
               type="button"
-              className={BOTAO_PRIMARIO}
+              className={BOTAO_PERIGO}
               disabled={excluir.isPending}
               onClick={() => void confirmar()}
             >
@@ -174,12 +175,14 @@ export function PaginaResponsavelAReceber() {
         {e && (
           <>
             <div className="flex flex-col gap-1">
-              <h1 ref={titulo} tabIndex={-1} className="text-xl font-semibold">
+              <h1 ref={titulo} tabIndex={-1} className="text-xl font-bold">
                 {situacaoTexto(e)}
                 {!e.responsavel.ativo && ` ${T.inativo}`}
               </h1>
               {e.situacao !== 'QUITADO' && (
-                <p className="text-lg tabular-nums">{formatarBRL(Math.abs(e.saldo))}</p>
+                <p>
+                  <Valor centavos={Math.abs(e.saldo)} tamanho="grande" tom={tomDoSaldo(e)} />
+                </p>
               )}
             </div>
             {registrando ? (
@@ -214,7 +217,7 @@ export function PaginaResponsavelAReceber() {
             {e.movimentos.length === 0 ? (
               <p>{T.semMovimentos}</p>
             ) : (
-              <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+              <ul className="divide-y divide-linha">
                 {e.movimentos.map((m) =>
                   m.origem === 'ACERTO' ? (
                     <LinhaAcerto key={`a${m.id}`} m={m} aoExcluido={() => titulo.current?.focus()} />
@@ -223,10 +226,7 @@ export function PaginaResponsavelAReceber() {
                       <span>
                         {ddmm(m.data)} {descricaoComParcela(m.descricao, m.parcela)}
                       </span>
-                      <span className="tabular-nums">
-                        {m.tipo === 'ESTORNO' ? '−' : ''}
-                        {formatarBRL(m.valor)}
-                      </span>
+                      <Valor centavos={m.tipo === 'ESTORNO' ? -m.valor : m.valor} />
                     </li>
                   ),
                 )}

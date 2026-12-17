@@ -5,6 +5,7 @@ export const GRUPOS_ORCAMENTO: readonly GrupoOrcamento[] = ['NECESSIDADES', 'DES
 
 export type TipoMeio = 'CREDITO' | 'DEBITO' | 'PIX' | 'DINHEIRO' | 'OUTRO';
 
+export type GastoDoDia = { dia: number; total: Centavos };
 export type TotalPorMeio = { id: number; nome: string; tipo: TipoMeio; total: Centavos };
 export type TotalPorResponsavel = { id: number; nome: string; titular: boolean; total: Centavos };
 export type TotalPorCategoria = { id: number | null; nome: string | null; total: Centavos };
@@ -18,6 +19,8 @@ export interface AgregadosDoMes {
   variaveisAteHoje: Centavos;
   estornosAteHoje: Centavos;
   aportes: Centavos;
+  /** Gasto líquido por dia civil da competência (RN-MES-08); só dias com lançamento elegível, em ordem crescente. */
+  gastoDiario: GastoDoDia[];
   porMeio: TotalPorMeio[];
   porResponsavel: TotalPorResponsavel[];
   porCategoria: TotalPorCategoria[];

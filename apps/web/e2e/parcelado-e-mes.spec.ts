@@ -11,20 +11,24 @@ async function irPara(page: Page, botao: 'Próximo mês' | 'Mês anterior'): Pro
 
 const MEIO = 'Conta própria (Pix/débito)';
 
-/** Lê "Despesas R$ x" e a linha do meio em "Por cartão", em centavos (0 se o mês estiver vazio). */
+/** Lê o total de despesas (soma de "Por cartão") e a linha do meio em "Por cartão", em centavos (0 se o mês estiver vazio). */
 async function lerMes(page: Page): Promise<{ despesas: number; meio: number }> {
   await expect(
-    page.getByText('Saldo do mês').or(page.getByText('Nenhum lançamento neste mês.')),
+    page
+      .getByText(/você (ainda pode gastar|passou do orçamento em)|sobraram|faltaram|Previsto para/)
+      .or(page.getByText(/Nada lançado em/)),
   ).toBeVisible();
   const aoVivo = async () => {
-    const texto =
-      (await page
-        .getByText(/Despesas R\$/)
-        .first()
-        .textContent({ timeout: 500 })
-        .catch(() => null)) ?? '';
-    const m = /Despesas R\$\s*([\d.]+),(\d{2})/.exec(texto);
-    const despesas = m ? Number(`${(m[1] ?? '').replace(/\./g, '')}${m[2]}`) : 0;
+    // O resumo não exibe mais "Despesas R$ x": o total das saídas é a soma das linhas de "Por cartão".
+    const linhas = await page
+      .getByRole('tabpanel')
+      .getByRole('listitem')
+      .allTextContents()
+      .catch(() => [] as string[]);
+    const despesas = linhas.reduce((soma, t) => {
+      const m = /R\$\s*([\d.]+),(\d{2})/.exec(t);
+      return soma + (m ? Number(`${(m[1] ?? '').replace(/\./g, '')}${m[2]}`) : 0);
+    }, 0);
     const linha = page.getByRole('listitem').filter({ hasText: MEIO });
     const t =
       (await linha

@@ -1,10 +1,15 @@
-import { formatarBRL, type SaldoResponsavelDto } from '@extrato/shared';
+import type { SaldoResponsavelDto } from '@extrato/shared';
 import { Link } from 'react-router-dom';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { type TomValor, Valor } from '../../components/Valor';
 import { textos } from '../../lib/textos';
 import { useAReceber } from './api';
 
 const T = textos.aReceber;
+
+/** Saldo a receber em verde; o que o usuário deve, em alerta. O texto da situação acompanha a cor. */
+export const tomDoSaldo = (s: Pick<SaldoResponsavelDto, 'situacao'>): TomValor =>
+  s.situacao === 'DEVE_A_VOCE' ? 'ok' : s.situacao === 'VOCE_DEVE' ? 'alerta' : 'neutro';
 
 export function situacaoTexto(s: Pick<SaldoResponsavelDto, 'situacao' | 'responsavel'>): string {
   if (s.situacao === 'DEVE_A_VOCE') return T.deveAVoce(s.responsavel.nome);
@@ -19,7 +24,7 @@ export function PaginaAReceber() {
     <section className="flex flex-col gap-4">
       <h1>{T.titulo}</h1>
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.vazio }}>
-        <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+        <ul className="divide-y divide-linha">
           {(consulta.data?.itens ?? []).map((s) => (
             <li key={s.responsavel.id}>
               <Link
@@ -30,14 +35,14 @@ export function PaginaAReceber() {
                   {situacaoTexto(s)}
                   {!s.responsavel.ativo && ` ${T.inativo}`}
                 </span>
-                <span className="tabular-nums">{formatarBRL(Math.abs(s.saldo))}</span>
+                <Valor centavos={Math.abs(s.saldo)} tom={tomDoSaldo(s)} />
               </Link>
             </li>
           ))}
         </ul>
-        <p className="flex justify-between gap-3 font-semibold">
+        <p className="flex justify-between gap-3 py-2 font-semibold">
           <span>{T.total}</span>
-          <span className="tabular-nums">{formatarBRL(consulta.data?.totalAReceber ?? 0)}</span>
+          <Valor centavos={consulta.data?.totalAReceber ?? 0} tamanho="grande" />
         </p>
       </EstadoConsulta>
     </section>

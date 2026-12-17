@@ -1,34 +1,86 @@
 @import "tailwindcss";
 
-/* Marca única (teal). Receita/conferido = emerald, despesa/erro = rose/red,
-   atenção = amber, informação = sky: definidos onde são usados. */
-@theme {
-  --color-marca-50: #f0fdfa;
-  --color-marca-100: #ccfbf1;
-  --color-marca-200: #99f6e4;
-  --color-marca-300: #5eead4;
-  --color-marca-400: #2dd4bf;
-  --color-marca-500: #14b8a6;
-  --color-marca-600: #0d9488;
-  --color-marca-700: #0f766e;
-  --color-marca-800: #115e59;
-  --color-marca-900: #134e4a;
-}
-
 :root {
   color-scheme: light dark;
+  --fundo: #fbf8f3;
+  --superficie: #ffffff;
+  --linha: #ece6da;
+  --campo: #8a8499;
+  --texto: #23213a;
+  --texto-2: #6e6a80;
+  --marca: #5b4bdb;
+  --sobre-marca: #ffffff;
+  --link: #5b4bdb;
+  --heroi: #23213a;
+  --ok: #2f9e77;
+  --ok-texto: #1f7a5a;
+  --ok-suave: #e3f2ea;
+  --alerta: #e0573e;
+  --alerta-texto: #c2412b;
+  --alerta-suave: #fdf0ec;
+  --perigo: #b42318;
+  --sobre-perigo: #ffffff;
+  --destaque: #f5c451;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #111214;
+    --superficie: #1b1d21;
+    --linha: #2a2d33;
+    --campo: #6b6f77;
+    --texto: #f2f2ee;
+    --texto-2: #9a9da3;
+    --marca: #c8f55a;
+    --sobre-marca: #111214;
+    --link: #7cb7ff;
+    --heroi: #c8f55a;
+    --ok: #c8f55a;
+    --ok-texto: #c8f55a;
+    --ok-suave: rgba(200, 245, 90, 0.12);
+    --alerta: #ff8a3d;
+    --alerta-texto: #ff8a3d;
+    --alerta-suave: rgba(255, 138, 61, 0.14);
+    --perigo: #ff7a6e;
+    --sobre-perigo: #111214;
+    --destaque: #f2f2ee;
+  }
+}
+
+@theme inline {
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-linha: var(--linha);
+  --color-campo: var(--campo);
+  --color-texto: var(--texto);
+  --color-texto-2: var(--texto-2);
+  --color-marca: var(--marca);
+  --color-sobre-marca: var(--sobre-marca);
+  --color-link: var(--link);
+  --color-heroi: var(--heroi);
+  --color-ok: var(--ok);
+  --color-ok-texto: var(--ok-texto);
+  --color-ok-suave: var(--ok-suave);
+  --color-alerta: var(--alerta);
+  --color-alerta-texto: var(--alerta-texto);
+  --color-alerta-suave: var(--alerta-suave);
+  --color-perigo: var(--perigo);
+  --color-sobre-perigo: var(--sobre-perigo);
+  --color-destaque: var(--destaque);
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
 html {
   /* Evita que o foco por teclado fique escondido sob a barra inferior fixa (WCAG 2.4.11). */
-  scroll-padding-bottom: 6rem;
+  scroll-padding-bottom: 9rem;
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+  @apply bg-fundo text-texto;
   margin: 0;
   min-height: 100dvh;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -36,16 +88,10 @@ h1 {
   @apply text-2xl font-bold tracking-tight;
 }
 
-/* Foco: 3:1 mínimo contra o fundo nos dois temas (WCAG 1.4.11). */
+/* Foco: cor da marca em cada tema (WCAG 1.4.11). */
 :focus-visible {
-  outline: 2px solid #0f766e;
+  outline: 2px solid var(--marca);
   outline-offset: 2px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :focus-visible {
-    outline-color: #5eead4;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

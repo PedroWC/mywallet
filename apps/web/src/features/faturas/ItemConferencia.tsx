@@ -1,46 +1,47 @@
 import type { StatusItemFatura } from '@extrato/shared';
 import { descricaoComParcela, formatarBRL, type ItemFaturaDto } from '@extrato/shared';
 import { Link } from 'react-router-dom';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CARTAO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
 import { Icone, type NomeIcone } from '../../components/Icone';
+import { Valor } from '../../components/Valor';
 import { textos } from '../../lib/textos';
 import { ddmm, ROTULO_STATUS_ITEM } from './rotulos';
 
 /** Selo por status: cor + ícone + rótulo escrito (a cor nunca é o único indicador). */
 const ESTILO_STATUS: Record<StatusItemFatura, { borda: string; selo: string; icone: NomeIcone }> = {
   PENDENTE: {
-    borda: 'border-slate-400',
-    selo: 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200',
+    borda: 'border-campo',
+    selo: 'bg-linha text-texto',
     icone: 'relogio',
   },
   CONFERIDO: {
-    borda: 'border-emerald-600',
-    selo: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
+    borda: 'border-ok',
+    selo: 'bg-ok-suave text-ok-texto',
     icone: 'check',
   },
   PROVAVEL: {
-    borda: 'border-sky-600',
-    selo: 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
+    borda: 'border-campo',
+    selo: 'bg-linha text-texto',
     icone: 'info',
   },
   DIVERGENTE: {
-    borda: 'border-amber-600',
-    selo: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+    borda: 'border-alerta',
+    selo: 'bg-alerta-suave text-alerta-texto',
     icone: 'alerta',
   },
   SO_NA_FATURA: {
-    borda: 'border-amber-600',
-    selo: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+    borda: 'border-alerta',
+    selo: 'bg-alerta-suave text-alerta-texto',
     icone: 'pendente',
   },
   DUPLICADO: {
-    borda: 'border-amber-600',
-    selo: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
+    borda: 'border-alerta',
+    selo: 'bg-alerta-suave text-alerta-texto',
     icone: 'parcelas',
   },
   IGNORADO: {
-    borda: 'border-slate-400',
-    selo: 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    borda: 'border-campo',
+    selo: 'bg-linha text-texto',
     icone: 'fechar',
   },
 };
@@ -87,7 +88,7 @@ export function ItemConferencia({
     <li
       data-item-fatura={item.id}
       tabIndex={-1}
-      className={`${CARTAO} flex flex-col gap-1 border-l-4 p-3 ${ESTILO_STATUS[item.status].borda}`}
+      className={`${SUPERFICIE} flex flex-col gap-1 border-l-4 p-3 ${ESTILO_STATUS[item.status].borda}`}
     >
       <span
         className={`inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${ESTILO_STATUS[item.status].selo}`}
@@ -107,7 +108,7 @@ export function ItemConferencia({
           </Link>
         </span>
         <span className="shrink-0 text-right">
-          <span className="font-semibold tabular-nums">{formatarBRL(item.valor)}</span>
+          <Valor centavos={item.valor} className="font-semibold" />
           {credito && <span className="block text-sm">{T.credito}</span>}
         </span>
       </div>

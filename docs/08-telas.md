@@ -45,7 +45,7 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-01 | Login | Entrar com e-mail e senha | RF-AUT-01 a 04 | HU-01 |
 | S-02 | Aceitar convite | Criar conta pelo link | RF-USR-02 | HU-04 |
 | S-03 | Recuperar senha | Pedir e concluir a redefinição | RF-AUT-05 | HU-02 |
-| S-04 | Mês | Resumo, indicadores, barras 50/30/20 (opcional), atalhos | RF-MES-01 a 06, RF-ORC | HU-16, HU-17 |
+| S-04 | Mês | Resumo, indicadores, barras 50/30/20 (opcional), atalhos | RF-MES-01 a 09, RF-ORC | HU-16, HU-17 |
 | S-05 | Novo lançamento | Folha de entrada rápida | RF-LAN-01 a 08 | HU-09, HU-10 |
 | S-06 | Lançamentos | Lista com filtros e total | RF-LAN-09, 14 | HU-12 |
 | S-07 | Detalhe do lançamento | Editar, duplicar, excluir | RF-LAN-03 | HU-11 |
@@ -72,40 +72,49 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 
 ### S-04 — Mês
 
+Ordem definida em `docs/10-design-system.md` §5. Regras: RN-MES-07 e RN-MES-08. Requisitos: RF-MES-01 a 09.
+
 ```text
 ┌──────────────────────────────────┐
 │ ‹   Dezembro 2026   ›        ⚙   │
 ├──────────────────────────────────┤
-│ Saldo do mês                     │
+│ Em dezembro você ainda pode      │
+│ gastar                           │
 │ R$ 1.128,96                      │
-│ Receitas 6.802,50 · Despesas 3.1…│
-│ ┌──────────────┬───────────────┐ │
-│ │ Gasto/dia    │ Projeção      │ │
-│ │ R$ 94,40     │ R$ 3.480,00   │ │
-│ └──────────────┴───────────────┘ │
-│ ⚠ Fixos ainda não gerados        │
-│ [ Gerar fixos ]                  │
+│ 14 dias restantes, contando hoje │
+│ R$ 80,64 por dia                 │
+│ Ritmo atual R$ 94,40/dia         │
+│ ⚠ Acima do limite                │
+│ Você já usou 46% da renda e o mês│
+│ está em 55%. Projeção R$ 3.480,00│
 ├──────────────────────────────────┤
-│ Por cartão                       │
+│ ⚠ Pendências                     │
+│ Fixos ainda não gerados [ Gerar ]│
+│ 3 sem categoria     [ Classificar]│
+├──────────────────────────────────┤
+│ Calendário do mês                │
+│  D  S  T  Q  Q  S  S             │
+│  1  2  3  4  5  6  7   (gasto   │
+│  ...        dia contra o limite) │
+├──────────────────────────────────┤
+│ Reserva do mês › │ Mês anterior  │
+├──────────────────────────────────┤
+│ Para onde foi       Ver lançamentos│
+│ Mercado       ██████░░   R$ 810  │
+├──────────────────────────────────┤
+│ [ Por cartão | Por responsável ] │
 │ C6 crédito            R$ 949,06  │
-│ PicPay crédito        R$ 621,40  │
-│ Conta própria         R$ 410,00  │
+│ Ana (a receber)       R$ 200,00  │
 ├──────────────────────────────────┤
-│ Por responsável                  │
-│ Eu                  R$ 2.837,17  │
-│ Ana                 R$   200,00  │
-│ Mãe                 R$    82,90  │
+│ 50/30/20  Opcional (só com o modo)│
 ├──────────────────────────────────┤
-│ 50/30/20  (só com o modo ligado) │
-│ Necessidades  ████████░░  82%    │
-│ Desejos       ██████████ 104% ⚠  │
-│ Poupança      ████░░░░░░  41%    │
+│ Exportar CSV do mês              │
 ├──────────────────────────────────┤
 │ Mês  Lanç.   ( + )   Faturas Mais│
 └──────────────────────────────────┘
 ```
 
-Estados: carregando (esqueleto dos cartões), vazio ("Nenhum lançamento neste mês" com botão "Novo lançamento"), erro (mensagem com "Tentar de novo").
+Estados: carregando (esqueleto dos cartões), vazio ("Nada lançado em dezembro ainda. Comece pela sua renda: assim o app calcula quanto dá para gastar por dia.", com botão "Novo lançamento"), erro (mensagem com "Tentar de novo").
 
 ### S-05 — Novo lançamento (folha inferior)
 

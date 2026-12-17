@@ -1,2 +1,7 @@
 [test]
-pathIgnorePatterns = ["**/*.int.test.ts"]
+# `bun test` na raiz: roda API, shared, scripts e a web. O preload registra o DOM
+# para a web sem trocar as APIs nativas de HTTP da API. Integração (Testcontainers)
+# fica em `bun run test:int`; specs do Playwright em `bun run test:e2e`.
+timeout = 20000
+preload = ["./apps/web/test/setup-raiz.ts"]
+pathIgnorePatterns = ["**/*.int.test.ts", "apps/web/e2e/**", "apps/web/telas/**", "**/node_modules/**"]

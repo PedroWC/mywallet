@@ -26,7 +26,7 @@ export function AppShell() {
   return (
     <ProvedorAvisos>
       <ProvedorFolhaLancamento focoAoFechar={focarNovo}>
-        <div className="mx-auto min-h-dvh max-w-3xl pb-24">
+        <div className="mx-auto min-h-dvh max-w-3xl pb-36">
           <Conteudo />
           <Barra refNovo={refNovo} />
         </div>

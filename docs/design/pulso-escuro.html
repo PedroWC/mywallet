@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Extrato — Mês (Pulso, escuro)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            fundo: 'var(--fundo)',
+            superficie: 'var(--superficie)',
+            linha: 'var(--linha)',
+            texto: 'var(--texto)',
+            'texto-2': 'var(--texto-2)',
+            marca: 'var(--marca)',
+            'sobre-marca': 'var(--sobre-marca)',
+            ok: 'var(--ok)',
+            'ok-texto': 'var(--ok-texto)',
+            'ok-suave': 'var(--ok-suave)',
+            alerta: 'var(--alerta)',
+            'alerta-texto': 'var(--alerta-texto)',
+            'alerta-suave': 'var(--alerta-suave)',
+            destaque: 'var(--destaque)',
+            link: 'var(--link)',
+            heroi: 'var(--heroi)',
+          },
+          fontFamily: {
+            sans: ['"Bricolage Grotesque"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root { --fundo:#111214; --superficie:#1B1D21; --linha:#2A2D33; --texto:#F2F2EE; --texto-2:#9A9DA3; --marca:#C8F55A; --sobre-marca:#111214; --ok:#C8F55A; --ok-texto:#C8F55A; --ok-suave:rgba(200,245,90,0.12); --alerta:#FF8A3D; --alerta-texto:#FF8A3D; --alerta-suave:rgba(255,138,61,0.14); --destaque:#F2F2EE; --link:#7CB7FF; --heroi:#C8F55A; color-scheme: dark; }
+    body { margin: 0; background: var(--fundo); color: var(--texto); font-family: "Bricolage Grotesque", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    .num { font-family: "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="relative mx-auto min-h-screen w-full max-w-[430px] bg-fundo pb-36 text-texto">
+
+    <!-- 1. Cabeçalho -->
+    <header class="flex items-center gap-1 px-2 pt-12 pb-2">
+      <a id="mes-anterior" href="#mes-anterior" aria-label="Mês anterior" class="flex h-11 w-11 items-center justify-center rounded-full text-texto">
+        <iconify-icon icon="lucide:chevron-left" width="24"></iconify-icon>
+      </a>
+      <h1 class="flex-1 text-center text-lg font-semibold">dezembro de 2026</h1>
+      <a id="mes-seguinte" href="#mes-seguinte" aria-label="Próximo mês" class="flex h-11 w-11 items-center justify-center rounded-full text-texto">
+        <iconify-icon icon="lucide:chevron-right" width="24"></iconify-icon>
+      </a>
+      <a id="configuracoes" href="#configuracoes" aria-label="Configurações" class="flex h-11 w-11 items-center justify-center rounded-full text-texto-2">
+        <iconify-icon icon="lucide:settings" width="22"></iconify-icon>
+      </a>
+    </header>
+
+    <main class="flex flex-col px-4">
+
+      <!-- 2. Herói -->
+      <section aria-labelledby="titulo-disponivel" class="pt-4">
+        <p id="titulo-disponivel" class="text-lg text-texto-2">Em dezembro você ainda pode gastar</p>
+        <p class="num mt-1 text-[44px] font-bold leading-none tracking-tight text-heroi">R$&nbsp;1.532,10</p>
+
+        <!-- 3. Tanque de dias -->
+        <div class="mt-6">
+          <p class="flex items-baseline justify-between text-sm text-texto-2">
+            <span><span class="num font-medium text-texto">14</span> dias restantes</span>
+            <span><span class="num font-medium text-ok-texto">R$&nbsp;109,43</span> por dia</span>
+          </p>
+          <div aria-hidden="true" class="mt-2 grid grid-cols-[repeat(14,minmax(0,1fr))] gap-1">
+            <span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span><span class="h-3 rounded-[3px] bg-ok"></span>
+          </div>
+        </div>
+
+        <!-- 4. Barra de ritmo -->
+        <div class="mt-5">
+          <p class="flex items-baseline justify-between text-sm">
+            <span class="text-texto-2">Ritmo atual <span class="num font-medium text-texto">R$&nbsp;254,00</span>/dia</span>
+            <span class="flex items-center gap-1 font-semibold text-alerta-texto">
+              <iconify-icon icon="lucide:triangle-alert" width="16"></iconify-icon> Acima do limite
+            </span>
+          </p>
+          <div aria-hidden="true" class="mt-2 flex h-1.5 overflow-hidden rounded-full bg-linha">
+            <span class="h-full bg-ok" style="width:43%"></span>
+            <span class="h-full bg-alerta" style="width:57%"></span>
+          </div>
+        </div>
+
+        <!-- 5. Leitura do mês -->
+        <p class="mt-5 text-base leading-relaxed text-texto-2">
+          Você já usou <strong class="num font-bold text-alerta-texto">76%</strong> da renda e o mês está em <strong class="num font-bold text-texto">55%</strong>.
+          No ritmo atual a projeção é <strong class="num font-bold text-alerta-texto">R$&nbsp;7.874,00</strong>, acima da receita de <span class="num text-texto">R$&nbsp;6.500,00</span>.
+        </p>
+      </section>
+
+      <!-- 6. Pendências -->
+      <section aria-label="Pendências" class="mt-6 rounded-2xl bg-superficie px-4">
+        <div class="flex min-h-[60px] items-center gap-3 border-b border-linha py-2">
+          <iconify-icon icon="lucide:triangle-alert" width="20" class="text-alerta-texto"></iconify-icon>
+          <span class="flex-1 font-medium">Fixos ainda não gerados</span>
+          <a id="gerar-fixos" href="#gerar-fixos" class="flex min-h-[44px] items-center rounded-full bg-marca px-4 text-sm font-semibold text-sobre-marca">Gerar</a>
+        </div>
+        <div class="flex min-h-[60px] items-center gap-3 py-2">
+          <iconify-icon icon="lucide:tag" width="20" class="text-texto-2"></iconify-icon>
+          <span class="flex-1 font-medium"><span class="num">3</span> lançamentos sem categoria</span>
+          <a id="classificar" href="#classificar" class="flex min-h-[44px] items-center px-2 text-sm font-semibold text-link">Classificar</a>
+        </div>
+      </section>
+
+      <!-- 7. Calendário do mês -->
+      <section aria-labelledby="titulo-calendario" class="mt-8">
+        <div class="flex items-baseline justify-between">
+          <h2 id="titulo-calendario" class="text-xl font-bold">Calendário do mês</h2>
+          <p class="text-sm text-texto-2">limite <span class="num">R$&nbsp;109</span>/dia</p>
+        </div>
+        <div class="mt-3 grid grid-cols-7 gap-1.5 text-center">
+          <span class="text-xs font-medium text-texto-2">D</span><span class="text-xs font-medium text-texto-2">S</span><span class="text-xs font-medium text-texto-2">T</span><span class="text-xs font-medium text-texto-2">Q</span><span class="text-xs font-medium text-texto-2">Q</span><span class="text-xs font-medium text-texto-2">S</span><span class="text-xs font-medium text-texto-2">S</span>
+          <span></span><span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">1</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-alerta-suave text-alerta-texto"><span class="num text-sm font-bold leading-none">2</span><span aria-hidden="true" class="num text-[10px] font-bold leading-none">×</span><span class="sr-only">acima do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">3</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">4</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-alerta-suave text-alerta-texto"><span class="num text-sm font-bold leading-none">5</span><span aria-hidden="true" class="num text-[10px] font-bold leading-none">×</span><span class="sr-only">acima do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">6</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">7</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">8</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-alerta-suave text-alerta-texto"><span class="num text-sm font-bold leading-none">9</span><span aria-hidden="true" class="num text-[10px] font-bold leading-none">×</span><span class="sr-only">acima do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">10</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">11</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-alerta-suave text-alerta-texto"><span class="num text-sm font-bold leading-none">12</span><span aria-hidden="true" class="num text-[10px] font-bold leading-none">×</span><span class="sr-only">acima do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">13</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">14</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-alerta-suave text-alerta-texto"><span class="num text-sm font-bold leading-none">15</span><span aria-hidden="true" class="num text-[10px] font-bold leading-none">×</span><span class="sr-only">acima do limite</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg bg-ok-suave text-ok-texto"><span class="num text-sm font-bold leading-none">16</span><span aria-hidden="true" class="mt-1 h-1 w-1 rounded-full bg-ok-texto"></span><span class="sr-only">dentro do limite</span></span>
+          <span aria-current="date" class="flex h-11 flex-col items-center justify-center rounded-lg border-2 border-destaque text-texto"><span class="num text-sm font-bold leading-none">17</span><span class="text-[10px] font-semibold leading-none">hoje</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">18</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">19</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">20</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">21</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">22</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">23</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">24</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">25</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">26</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">27</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">28</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">29</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">30</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+          <span class="flex h-11 flex-col items-center justify-center rounded-lg border border-linha text-texto-2"><span class="num text-sm leading-none">31</span><span class="num text-[9px] leading-none opacity-80">109</span></span>
+        </div>
+        <p class="mt-3 flex gap-4 text-xs text-texto-2">
+          <span class="flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-ok-texto"></span>Dentro do limite</span>
+          <span class="flex items-center gap-1"><span class="num font-bold text-alerta-texto">×</span>Acima do limite</span>
+        </p>
+      </section>
+
+      <!-- 8. Par assimétrico -->
+      <section class="mt-8 grid grid-cols-[1.15fr_1fr] gap-2">
+        <a id="reserva" href="#reserva" class="flex flex-col gap-1 rounded-2xl bg-superficie p-4">
+          <span class="text-sm text-texto-2">Reserva do mês</span>
+          <span class="num text-lg font-bold">R$&nbsp;650,00</span>
+          <span class="flex items-center gap-1 text-sm font-medium text-ok-texto"><iconify-icon icon="lucide:check" width="16"></iconify-icon>Meta atingida</span>
+        </a>
+        <div class="flex flex-col gap-1 rounded-2xl border border-linha p-4">
+          <span class="text-sm text-texto-2">vs novembro</span>
+          <span class="num text-lg font-bold">▼ R$&nbsp;126,06</span>
+          <span class="text-sm font-medium text-ok-texto">a menos em despesas</span>
+        </div>
+      </section>
+
+      <!-- 9. Para onde foi -->
+      <section aria-labelledby="titulo-categorias" class="mt-8">
+        <div class="flex items-baseline justify-between">
+          <h2 id="titulo-categorias" class="text-xl font-bold">Para onde foi</h2>
+          <a id="ver-tudo" href="#ver-tudo" class="flex min-h-[44px] items-center text-sm font-semibold text-link">Ver tudo</a>
+        </div>
+        <ul class="mt-1 flex flex-col">
+          <li><a id="categoria-0" href="#categoria-0" class="flex min-h-[60px] items-center gap-3 py-2 border-b border-linha"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-superficie text-texto-2"><iconify-icon icon="lucide:house" width="18"></iconify-icon></span><span class="flex min-w-0 flex-1 flex-col gap-1.5"><span class="font-medium">Moradia</span><span aria-hidden="true" class="h-1 overflow-hidden rounded-full bg-linha"><span class="block h-full rounded-full bg-marca" style="width:100%"></span></span></span><span class="num font-medium">R$&nbsp;1.850,00</span></a></li>
+          <li><a id="categoria-1" href="#categoria-1" class="flex min-h-[60px] items-center gap-3 py-2 border-b border-linha"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-superficie text-texto-2"><iconify-icon icon="lucide:shopping-cart" width="18"></iconify-icon></span><span class="flex min-w-0 flex-1 flex-col gap-1.5"><span class="font-medium">Mercado</span><span aria-hidden="true" class="h-1 overflow-hidden rounded-full bg-linha"><span class="block h-full rounded-full bg-marca" style="width:60%"></span></span></span><span class="num font-medium">R$&nbsp;1.102,40</span></a></li>
+          <li><a id="categoria-2" href="#categoria-2" class="flex min-h-[60px] items-center gap-3 py-2 border-b border-linha"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-superficie text-texto-2"><iconify-icon icon="lucide:car" width="18"></iconify-icon></span><span class="flex min-w-0 flex-1 flex-col gap-1.5"><span class="font-medium">Transporte</span><span aria-hidden="true" class="h-1 overflow-hidden rounded-full bg-linha"><span class="block h-full rounded-full bg-marca" style="width:28%"></span></span></span><span class="num font-medium">R$&nbsp;512,80</span></a></li>
+          <li><a id="categoria-3" href="#categoria-3" class="flex min-h-[60px] items-center gap-3 py-2 border-b border-linha"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-superficie text-texto-2"><iconify-icon icon="lucide:ticket" width="18"></iconify-icon></span><span class="flex min-w-0 flex-1 flex-col gap-1.5"><span class="font-medium">Lazer</span><span aria-hidden="true" class="h-1 overflow-hidden rounded-full bg-linha"><span class="block h-full rounded-full bg-marca" style="width:22%"></span></span></span><span class="num font-medium">R$&nbsp;398,20</span></a></li>
+          <li><a id="categoria-4" href="#categoria-4" class="flex min-h-[60px] items-center gap-3 py-2 border-b border-linha"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-superficie text-texto-2"><iconify-icon icon="lucide:heart-pulse" width="18"></iconify-icon></span><span class="flex min-w-0 flex-1 flex-col gap-1.5"><span class="font-medium">Saúde</span><span aria-hidden="true" class="h-1 overflow-hidden rounded-full bg-linha"><span class="block h-full rounded-full bg-marca" style="width:16%"></span></span></span><span class="num font-medium">R$&nbsp;290,00</span></a></li>
+          <li><a id="categoria-5" href="#categoria-5" class="flex min-h-[60px] items-center gap-3 py-2"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-superficie text-texto-2"><iconify-icon icon="lucide:circle-dashed" width="18"></iconify-icon></span><span class="flex min-w-0 flex-1 flex-col gap-1.5"><span class="font-medium">Sem categoria</span><span aria-hidden="true" class="h-1 overflow-hidden rounded-full bg-linha"><span class="block h-full rounded-full bg-marca" style="width:9%"></span></span></span><span class="num font-medium">R$&nbsp;164,50</span></a></li>
+        </ul>
+      </section>
+
+      <!-- 10. Por cartão / responsável -->
+      <section aria-label="Totais por cartão ou responsável" class="mt-8 rounded-2xl bg-superficie p-2">
+        <div role="tablist" class="grid grid-cols-2 gap-1 rounded-xl bg-fundo p-1">
+          <span role="tab" aria-selected="true" class="flex min-h-[40px] items-center justify-center rounded-lg bg-marca text-sm font-semibold text-sobre-marca">Por cartão</span>
+          <span role="tab" aria-selected="false" class="flex min-h-[40px] items-center justify-center rounded-lg text-sm font-medium text-texto-2">Por responsável</span>
+        </div>
+        <ul class="px-2">
+          <li class="flex min-h-[52px] items-center gap-3 border-b border-linha"><iconify-icon icon="lucide:landmark" width="18" class="text-texto-2"></iconify-icon><span class="flex-1">Conta corrente</span><span class="num font-medium">R$&nbsp;2.434,73</span></li>
+          <li class="flex min-h-[52px] items-center gap-3 border-b border-linha"><iconify-icon icon="lucide:credit-card" width="18" class="text-texto-2"></iconify-icon><span class="flex-1">Nubank</span><span class="num font-medium">R$&nbsp;1.172,32</span></li>
+          <li class="flex min-h-[52px] items-center gap-3 border-b border-linha"><iconify-icon icon="lucide:credit-card" width="18" class="text-texto-2"></iconify-icon><span class="flex-1">Itaú crédito</span><span class="num font-medium">R$&nbsp;618,45</span></li>
+          <li class="flex min-h-[52px] items-center gap-3"><iconify-icon icon="lucide:zap" width="18" class="text-texto-2"></iconify-icon><span class="flex-1">Pix</span><span class="num font-medium">R$&nbsp;92,40</span></li>
+        </ul>
+      </section>
+
+      <!-- 11. 50/30/20 (opcional) -->
+      <section aria-labelledby="titulo-503020" class="mt-8">
+        <div class="flex items-center gap-2">
+          <h2 id="titulo-503020" class="text-xl font-bold">50/30/20</h2>
+          <span class="rounded-full border border-linha px-2 py-0.5 text-xs font-medium text-texto-2">Opcional</span>
+        </div>
+        <ul class="mt-3 flex flex-col gap-5">
+          <li>
+            <p class="flex items-baseline justify-between text-sm"><span class="font-semibold">Necessidades</span><span class="flex items-center gap-1 font-semibold text-alerta-texto"><span class="num">101%</span> · <iconify-icon icon="lucide:triangle-alert" width="14"></iconify-icon>Excedido</span></p>
+            <p class="num mt-1 text-sm"><span class="font-medium">R$&nbsp;3.282,50</span> <span class="text-texto-2">/ R$&nbsp;3.250,00</span></p>
+            <div aria-hidden="true" class="mt-2 h-1.5 overflow-hidden rounded-full bg-linha"><span class="block h-full bg-alerta" style="width:100%"></span></div>
+          </li>
+          <li>
+            <p class="flex items-baseline justify-between text-sm"><span class="font-semibold">Desejos</span><span class="num font-semibold text-ok-texto">53%</span></p>
+            <p class="num mt-1 text-sm"><span class="font-medium">R$&nbsp;1.035,40</span> <span class="text-texto-2">/ R$&nbsp;1.950,00</span></p>
+            <div aria-hidden="true" class="mt-2 h-1.5 overflow-hidden rounded-full bg-linha"><span class="block h-full bg-ok" style="width:53%"></span></div>
+          </li>
+          <li>
+            <p class="flex items-baseline justify-between text-sm"><span class="font-semibold">Poupança e dívidas</span><span class="flex items-center gap-1 font-semibold text-alerta-texto"><span class="num">100%</span> · <iconify-icon icon="lucide:triangle-alert" width="14"></iconify-icon>Atenção</span></p>
+            <p class="num mt-1 text-sm"><span class="font-medium">R$&nbsp;1.300,00</span> <span class="text-texto-2">/ R$&nbsp;1.300,00</span></p>
+            <div aria-hidden="true" class="mt-2 h-1.5 overflow-hidden rounded-full bg-linha"><span class="block h-full bg-alerta" style="width:100%"></span></div>
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- Barra inferior flutuante -->
+    <nav aria-label="Navegação principal" class="fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-[406px] items-center rounded-[22px] border border-linha bg-superficie px-1 py-1 shadow-[0_8px_24px_-12px_rgba(17,18,20,0.35)]">
+      <a id="nav-mes" href="#nav-mes" aria-current="page" class="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-marca">
+        <iconify-icon icon="lucide:calendar-days" width="22"></iconify-icon>Mês
+      </a>
+      <a id="nav-lancamentos" href="#nav-lancamentos" class="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-texto-2">
+        <iconify-icon icon="lucide:list" width="22"></iconify-icon>Lançamentos
+      </a>
+      <a id="nav-novo" href="#nav-novo" aria-label="Novo lançamento" class="mx-1 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-marca text-sobre-marca">
+        <iconify-icon icon="lucide:plus" width="28"></iconify-icon>
+      </a>
+      <a id="nav-faturas" href="#nav-faturas" class="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-texto-2">
+        <iconify-icon icon="lucide:receipt-text" width="22"></iconify-icon>Faturas
+      </a>
+      <a id="nav-mais" href="#nav-mais" class="flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-texto-2">
+        <iconify-icon icon="lucide:ellipsis" width="22"></iconify-icon>Mais
+      </a>
+    </nav>
+  </div>
+</body>
+</html>

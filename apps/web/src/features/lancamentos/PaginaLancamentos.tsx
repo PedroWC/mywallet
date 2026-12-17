@@ -1,10 +1,10 @@
-import { formatarBRL } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CARTAO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
 import { Icone } from '../../components/Icone';
+import { Valor } from '../../components/Valor';
 import { formatarCompetencia } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
@@ -158,7 +158,7 @@ export function PaginaLancamentos() {
           aria-label={T.mesAnterior}
           disabled={mes === ''}
           onClick={() => setCompetencia(deslocar(mes, -1))}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-500 dark:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-campo focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span aria-hidden="true">‹</span>
         </button>
@@ -168,7 +168,7 @@ export function PaginaLancamentos() {
           aria-label={T.proximoMes}
           disabled={mes === ''}
           onClick={() => setCompetencia(deslocar(mes, 1))}
-          className="flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-500 dark:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-campo focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span aria-hidden="true">›</span>
         </button>
@@ -202,7 +202,7 @@ export function PaginaLancamentos() {
             placeholder={T.buscar}
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            className="min-h-11 rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+            className="min-h-11 rounded-xl border border-campo bg-superficie px-3 text-base text-texto"
           />
         </div>
       </div>
@@ -216,7 +216,7 @@ export function PaginaLancamentos() {
                 type="button"
                 aria-label={T.removerFiltro(c.rotulo)}
                 onClick={c.remover}
-                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-slate-500 px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="inline-flex min-h-11 items-center gap-1 rounded-full border border-campo px-3 text-sm focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <span>{c.rotulo}</span>
                 <Icone nome="fechar" className="size-4" />
@@ -227,9 +227,9 @@ export function PaginaLancamentos() {
       )}
 
       {liquido !== undefined && (
-        <p className="flex items-baseline justify-between rounded-md bg-slate-100 p-3 dark:bg-slate-800">
+        <p className="flex items-baseline justify-between rounded-2xl bg-superficie p-4">
           <span className="text-sm">{T.totalDoFiltro}</span>
-          <span className="text-lg font-semibold tabular-nums">{formatarBRL(liquido)}</span>
+          <Valor centavos={liquido} tamanho="grande" />
         </p>
       )}
 
@@ -243,8 +243,8 @@ export function PaginaLancamentos() {
       ) : consulta.isPending ? (
         <div aria-busy="true" className="flex flex-col gap-2">
           <span className="sr-only">{textos.estado.carregando}</span>
-          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
-          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-slate-200 dark:bg-slate-800" />
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-linha" />
+          <div aria-hidden="true" className="h-12 animate-pulse rounded-md bg-linha" />
         </div>
       ) : consulta.isError ? (
         <div className="flex flex-col items-start gap-3">
@@ -261,9 +261,7 @@ export function PaginaLancamentos() {
       ) : (
         <>
           {limite && <Aviso tom="erro">{T.limiteLote}</Aviso>}
-          <ul
-            className={`${CARTAO} divide-y divide-slate-200 px-3 dark:divide-slate-800 ${selecionando ? 'pb-72' : ''}`}
-          >
+          <ul className={`${SUPERFICIE} divide-y divide-linha px-4 ${selecionando ? 'pb-72' : ''}`}>
             {itens.map((l) => (
               <ItemLancamento
                 key={l.id}

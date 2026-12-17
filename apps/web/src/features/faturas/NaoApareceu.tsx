@@ -1,8 +1,9 @@
-import { descricaoComParcela, formatarBRL, type LancamentoNaFaturaDto } from '@extrato/shared';
+import { descricaoComParcela, type LancamentoNaFaturaDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -87,16 +88,13 @@ export function NaoApareceu({ competencia, lancamentos, somenteLeitura, aoEsvazi
           {mover.isError && !confirmar && <Aviso tom="erro">{mensagemDoErro(mover.error)}</Aviso>}
           <ul className="flex flex-col gap-2">
             {lancamentos.map((l) => (
-              <li
-                key={l.id}
-                className="flex flex-col gap-1 rounded-md border border-slate-300 p-3 dark:border-slate-700"
-              >
+              <li key={l.id} className="flex flex-col gap-1 rounded-xl border border-linha p-3">
                 <span className="flex justify-between gap-3">
                   <span>
                     <span className="text-sm">{ddmm(l.data)}</span>{' '}
                     <span className="font-medium">{descricaoComParcela(l.estabelecimento, l.parcela)}</span>
                   </span>
-                  <span className="font-medium">{formatarBRL(l.valor)}</span>
+                  <Valor centavos={l.valor} />
                 </span>
                 {!somenteLeitura && (
                   <div className="flex flex-wrap items-center gap-3">

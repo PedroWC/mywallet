@@ -389,7 +389,7 @@ describe('PaginaConferencia (S-12)', () => {
       ),
     );
     await screen.findByText('ESTORNO LOJA');
-    expect(screen.getByText('-R$ 10,00')).toBeTruthy();
+    expect(screen.getByText('−R$ 10,00')).toBeTruthy();
     expect(screen.getByText('Crédito')).toBeTruthy();
     await ocioso();
   });

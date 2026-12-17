@@ -540,7 +540,7 @@ test('capturas de tela do README', async ({ page }) => {
   await expect(page).toHaveURL(/\/mes$/);
 
   await abrir(page, '/mes');
-  await expect(page.getByText('Saldo do mês')).toBeVisible();
+  await expect(page.getByText(/você (ainda pode gastar|passou do orçamento em)/)).toBeVisible();
   await capturar(page, 'mes.png');
 
   await page.emulateMedia({ colorScheme: 'dark' });
@@ -601,6 +601,15 @@ test('capturas de tela do README', async ({ page }) => {
 
   await abrir(page, '/mais/admin/usuarios');
   await capturar(page, 'admin-usuarios.png');
+
+  await abrir(page, '/mais');
+  await capturar(page, 'mais.png');
+
+  await abrir(page, '/faturas');
+  await capturar(page, 'faturas.png');
+
+  await abrir(page, '/mais/cadastros');
+  await capturar(page, 'cadastros.png');
 });
 
 /** Tira a barra inferior fixa (numa captura de página inteira ela cairia no meio). */

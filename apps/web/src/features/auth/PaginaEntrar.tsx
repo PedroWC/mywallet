@@ -64,8 +64,9 @@ export function PaginaEntrar() {
   }
 
   return (
-    <main className="mx-auto max-w-sm p-4">
-      <h1>{textos.paginas.entrar}</h1>
+    <main className="mx-auto min-h-dvh max-w-sm bg-fundo p-4">
+      <p className="pt-8 text-3xl font-bold text-texto">{textos.marca}</p>
+      <h1 className="mt-6">{textos.paginas.entrar}</h1>
       {contaExcluida && (
         <div className="mt-4">
           <Aviso tom="sucesso">{textos.conta.excluida}</Aviso>

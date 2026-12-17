@@ -80,6 +80,8 @@
 - **RN-MES-04** Saldo do mês = receitas − despesas do mês − aportes à reserva.
 - **RN-MES-05** Gasto por dia = despesas variáveis até hoje ÷ dias decorridos. Projeção = fixos do mês + gasto por dia × dias do mês. Para meses passados, usa o total real.
 - **RN-MES-06** Fatura prevista de um cartão = soma, na competência, de despesas − estornos no meio de pagamento, de todos os responsáveis.
+- **RN-MES-07** Disponível do mês = saldo do mês (RN-MES-04). No mês atual, dias restantes = dias do mês − dia de hoje + 1 (conta hoje). Disponível por dia = ⌊saldo ÷ dias restantes⌋ quando o saldo é positivo; com saldo ≤ 0 não há disponível por dia. O ritmo está acima do limite quando o gasto por dia (RN-MES-05) passa do disponível por dia, ou quando há gasto por dia e não há disponível por dia.
+- **RN-MES-08** Limite diário de referência = ⌊(receitas − aportes − fixos) ÷ dias do mês⌋, mínimo 0; sem receita no mês não há limite. Gasto do dia = despesas variáveis − estornos com data naquele dia do mês civil da competência, com as mesmas exclusões de `variaveis_ate_hoje` (fixos/parcelas, pagas com a reserva, terceiros fora do saldo por RN-ARE-04). Um dia passado (ou hoje) fica "acima" quando o gasto do dia passa do limite, "dentro" quando há gasto até o limite, "sem gasto" quando o gasto é ≤ 0. Sem limite, o dia com gasto fica neutro.
 
 ## Modo 50/30/20 (RN-ORC)
 

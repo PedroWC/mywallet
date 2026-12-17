@@ -22,7 +22,7 @@ export function TecladoValor({ onTecla }: { onTecla(t: TeclaValor): void }) {
             // Não rouba o foco do campo em uso (ex.: estabelecimento) ao tocar.
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => onTecla(t)}
-            className="min-h-14 rounded-xl bg-white text-2xl font-medium text-slate-900 shadow-sm ring-1 ring-slate-300 transition-transform active:scale-95 active:bg-slate-100 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-700 dark:active:bg-slate-700"
+            className="min-h-14 rounded-xl bg-fundo font-mono text-xl text-texto transition-colors active:bg-linha"
           >
             {t}
           </button>

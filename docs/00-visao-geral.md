@@ -114,6 +114,7 @@ Metas mensuráveis:
 - **D-05** Cadastro público não existe. O acesso nasce de convite.
 - **D-06** O PDF da fatura é descartado após a extração. O app guarda só os itens.
 - **D-07** Documentação em `.md` na pasta `` do repositório.
+- **D-08** A interface segue o design system Pulso (`docs/10-design-system.md`): fontes Bricolage Grotesque e JetBrains Mono hospedadas no app, tema claro creme/violeta e escuro grafite/lima.
 
 ## 9. Questões em aberto
 

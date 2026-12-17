@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CARTAO } from '../../components/classes';
+import { SUPERFICIE } from '../../components/classes';
 import { Icone, type NomeIcone } from '../../components/Icone';
 import { textos } from '../../lib/textos';
 import { useSessao } from '../auth/ProvedorSessao';
@@ -13,18 +13,16 @@ interface Item {
 function Grupo({ titulo, itens }: { titulo: string; itens: Item[] }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-sm font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-        {titulo}
-      </h2>
-      <ul className={`${CARTAO} divide-y divide-slate-200 dark:divide-slate-800`}>
+      <h2 className="px-1 text-xl font-bold">{titulo}</h2>
+      <ul className={`${SUPERFICIE} divide-y divide-linha`}>
         {itens.map((i) => (
           <li key={i.para}>
             <Link to={i.para} className="flex min-h-14 items-center gap-3 rounded-xl px-4 py-2">
-              <span className="flex size-9 items-center justify-center rounded-full bg-marca-50 text-marca-700 dark:bg-slate-800 dark:text-marca-300">
+              <span className="flex size-9 items-center justify-center rounded-full bg-fundo text-link">
                 <Icone nome={i.icone} />
               </span>
               <span className="flex-1 font-medium">{i.rotulo}</span>
-              <Icone nome="chevron" className="size-4 text-slate-500" />
+              <Icone nome="chevron" className="size-4 text-texto-2" />
             </Link>
           </li>
         ))}
@@ -39,7 +37,6 @@ export function PaginaMais() {
   const conta: Item[] = [
     { para: '/mais/cadastros', icone: 'cadastros', rotulo: textos.cadastros.titulo },
     { para: '/mais/configuracoes', icone: 'config', rotulo: textos.paginas.configuracoes },
-    ...(admin ? [{ para: '/mais/admin', icone: 'admin' as const, rotulo: textos.paginas.admin }] : []),
   ];
   return (
     <section className="flex flex-col gap-5">
@@ -61,6 +58,12 @@ export function PaginaMais() {
         ]}
       />
       <Grupo titulo="Conta" itens={conta} />
+      {admin && (
+        <Grupo
+          titulo="Administração"
+          itens={[{ para: '/mais/admin', icone: 'admin', rotulo: textos.paginas.admin }]}
+        />
+      )}
     </section>
   );
 }

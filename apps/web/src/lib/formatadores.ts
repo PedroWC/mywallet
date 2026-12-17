@@ -57,3 +57,9 @@ export function formatarCompetenciaPorExtenso(competencia: string): string {
   const [ano, mes] = competencia.split('-');
   return `${MESES[Number(mes) - 1]?.toLowerCase()} de ${ano}`;
 }
+
+/** `'2026-12'` → `'dezembro'`. */
+export function nomeDoMes(competencia: string): string {
+  const [, mes] = competencia.split('-');
+  return MESES[Number(mes) - 1]?.toLowerCase() ?? '';
+}

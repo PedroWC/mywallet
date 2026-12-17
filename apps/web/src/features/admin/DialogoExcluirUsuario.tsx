@@ -3,7 +3,7 @@ import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -11,9 +11,6 @@ import { useSessao } from '../auth/ProvedorSessao';
 import { useExcluirUsuario } from './api';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
-
 /**
  * S-23: confirmação da exclusão definitiva de um usuário (RF-USR-07, HU-05 #6), digitando o e-mail
  * dele. Diálogo inline modal: foco no campo ao abrir, foco preso, Esc cancela.
@@ -93,7 +90,7 @@ export function DialogoExcluirUsuario({
       aria-modal="true"
       aria-labelledby={idTitulo}
       onKeyDown={aoTeclar}
-      className="flex flex-col gap-3 rounded-md border border-red-700 p-3"
+      className="flex flex-col gap-3 rounded-2xl border border-perigo p-3"
     >
       <h2 id={idTitulo} className="text-base font-semibold">
         {textos.admin.tituloExclusao(usuario.nome)}
@@ -111,7 +108,7 @@ export function DialogoExcluirUsuario({
         />
         {erro && <Aviso tom="erro">{erro}</Aviso>}
         <div className="flex gap-2">
-          <button type="submit" className={BOTAO_PRIMARIO} disabled={excluir.isPending}>
+          <button type="submit" className={BOTAO_PERIGO} disabled={excluir.isPending}>
             {textos.admin.excluirDefinitivamente}
           </button>
           <button type="button" className={BOTAO_SECUNDARIO} disabled={excluir.isPending} onClick={onFechar}>
