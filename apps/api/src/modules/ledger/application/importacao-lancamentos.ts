@@ -3,7 +3,7 @@ import type { Centavos, DataCivil } from '../../../shared-kernel';
 /** Limite da coluna `estabelecimento` (caracteres): o texto importado acima disso é cortado. */
 export const MAX_ESTABELECIMENTO_IMPORTADO = 200;
 
-/** Corta por ponto de código (o Oracle conta caracteres; `slice` partiria pares substitutos). */
+/** Corta por ponto de código (o banco conta caracteres; `slice` partiria pares substitutos). */
 export function cortarPorPontoDeCodigo(s: string, max: number): string {
   const cps = Array.from(s);
   return cps.length <= max ? s : cps.slice(0, max).join('');

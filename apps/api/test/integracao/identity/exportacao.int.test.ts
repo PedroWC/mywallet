@@ -3,11 +3,11 @@ import { Writable } from 'node:stream';
 import type { EventoAuditoriaDto, ExportacaoDadosDto, PaginaDto, SecaoExportacao } from '@extrato/shared';
 import type { Logger } from 'pino';
 import { criarLogger } from '../../../src/infra/logger';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
-import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
+import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
 import { dataNoFuso, FUSO_PADRAO, ok } from '../../../src/shared-kernel';
 import { usuariosComOnboarding } from '../../support/isolamento';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { obterBancoDeTeste } from '../../support/postgres';
 import { importarPlanilha, pedir, povoar } from '../../support/povoamento';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarAppDeTeste, criarUsuarioDeTeste, emitirAccessToken } from '../../support/usuarios';
@@ -29,7 +29,7 @@ const SECOES: SecaoExportacao[] = [
 ];
 
 async function montar(opcoes: { logger?: Logger } = {}) {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const app = await criarAppDeTeste(opcoes.logger ? { logger: opcoes.logger } : {});
   return { app, pool, ...(await usuariosComOnboarding(app, pool)) };
 }
@@ -144,13 +144,13 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
   });
 
   test('nome do arquivo usa a data no fuso das preferências do usuário (padrão America/Campo_Grande)', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     // 03:30Z de 16/12: ainda 15/12 em Campo Grande (UTC-4), já 16/12 em São Paulo (UTC-3).
     const relogio = relogioAjustavel('2026-12-16T03:30:00Z');
     const app = await criarAppDeTeste({ relogio });
     const u = await criarUsuarioDeTeste(pool, { nome: 'Fuso Exportação' });
-    const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
-      await new OnboardingOracle().garantir(cx, u.id, u.nome);
+    const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
+      await new OnboardingPostgres().garantir(cx, u.id, u.nome);
       return ok(undefined);
     });
     if (!r.ok) throw r.erro;

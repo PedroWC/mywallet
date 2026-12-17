@@ -2,9 +2,9 @@ import type { MiddlewareHandler } from 'hono';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
-import type { Conexao } from '../../infra/oracle/conexao';
-import type { Pool } from '../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import type { Conexao } from '../../infra/postgres/conexao';
+import type { Pool } from '../../infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { sha256Hex } from '../../infra/sha256';
 import type { Relogio } from '../../shared-kernel';
 import type { FaturaFechadaGateway, VinculoFaturaGateway } from '../ledger/application/fatura-gateways';
@@ -22,11 +22,11 @@ import { ReprocessarFatura } from './application/reprocessar-fatura';
 import { ResolverItem } from './application/resolver-item';
 import { type ExtratorTextoPdf, ParserGenerico, ParserRegistry } from './domain';
 import { rotasStatement } from './http/rotas';
-import { DadosStatementOracle } from './infra/dados-do-usuario-oracle';
+import { DadosStatementPostgres } from './infra/dados-do-usuario-postgres';
 import { ExtratorComFila } from './infra/extrator-com-fila';
 import { ExtratorUnpdf } from './infra/extrator-unpdf';
-import { FaturaRepositorioOracle } from './infra/fatura-repositorio-oracle';
-import { FaturaFechadaOracle, VinculoFaturaOracle } from './infra/gateways-fatura-oracle';
+import { FaturaRepositorioPostgres } from './infra/fatura-repositorio-postgres';
+import { FaturaFechadaPostgres, VinculoFaturaPostgres } from './infra/gateways-fatura-postgres';
 
 export const LIMITE_IMPORTACOES_POR_MINUTO = 6;
 
@@ -49,8 +49,8 @@ export function criarGatewaysFatura(): {
   vinculoFatura: (cx: Conexao, usuarioId: number) => VinculoFaturaGateway;
 } {
   return {
-    faturaFechada: (cx, usuarioId) => new FaturaFechadaOracle(cx, usuarioId),
-    vinculoFatura: (cx, usuarioId) => new VinculoFaturaOracle(cx, usuarioId),
+    faturaFechada: (cx, usuarioId) => new FaturaFechadaPostgres(cx, usuarioId),
+    vinculoFatura: (cx, usuarioId) => new VinculoFaturaPostgres(cx, usuarioId),
   };
 }
 
@@ -60,7 +60,7 @@ export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
     extrator: d.extrator ?? new ExtratorComFila(new ExtratorUnpdf()),
     // Q-01: sem parsers específicos ainda; o genérico é o fallback de todos os emissores.
     parsers: new ParserRegistry([], new ParserGenerico()),
-    faturas: (cx, usuarioId) => new FaturaRepositorioOracle(cx, usuarioId, () => d.relogio.agora()),
+    faturas: (cx, usuarioId) => new FaturaRepositorioPostgres(cx, usuarioId, () => d.relogio.agora()),
     lancamentos: d.lancamentoGateway,
     cadastros: d.consultaCadastros,
     relogio: d.relogio,
@@ -69,7 +69,7 @@ export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
 }
 
 export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloStatement {
-  const uow = new UnitOfWorkOracle(d.pool);
+  const uow = new UnitOfWorkPostgres(d.pool);
   const deps = criarDepsStatement(d);
   // RNF-08: 6 importações por minuto por usuário (o PDF custa CPU), além dos 100/min gerais.
   const limiteImportacao = limitarTaxa({
@@ -101,5 +101,5 @@ export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloSt
 
 /** Exportação e remoção dos dados do usuário nas tabelas de `statement` (RF-CFG-02/03). */
 export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
-  return new DadosStatementOracle();
+  return new DadosStatementPostgres();
 }

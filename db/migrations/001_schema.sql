@@ -6,6 +6,9 @@
 -- datas de negócio em date; competência = primeiro dia do mês; chaves integer GENERATED ALWAYS AS IDENTITY.
 -- O PostgreSQL conta caracteres em varchar(n) e guarda '' como texto vazio (no Oracle era NULL).
 
+-- O Oracle tratava '' como NULL, e o NOT NULL recusava texto vazio. No PostgreSQL '' é um valor:
+-- os CHECK *_preenchido mantêm a mesma garantia.
+
 CREATE TABLE schema_version (
   versao      integer       NOT NULL,
   descricao   varchar(200)  NOT NULL,
@@ -33,7 +36,10 @@ CREATE TABLE usuario (
   CONSTRAINT uq_usuario_email UNIQUE (email),
   CONSTRAINT ck_usuario_email_minusculo CHECK (email = lower(email)),
   CONSTRAINT ck_usuario_papel CHECK (papel IN ('ADMIN', 'USER')),
-  CONSTRAINT ck_usuario_status CHECK (status IN ('ATIVO', 'BLOQUEADO'))
+  CONSTRAINT ck_usuario_status CHECK (status IN ('ATIVO', 'BLOQUEADO')),
+  CONSTRAINT ck_usuario_email_preenchido CHECK (email <> ''),
+  CONSTRAINT ck_usuario_nome_preenchido CHECK (nome <> ''),
+  CONSTRAINT ck_usuario_senha_hash_preenchido CHECK (senha_hash <> '')
 );
 
 CREATE TABLE convite (
@@ -52,7 +58,8 @@ CREATE TABLE convite (
   CONSTRAINT fk_convite_criado_por FOREIGN KEY (criado_por) REFERENCES usuario (id) ON DELETE SET NULL,
   CONSTRAINT fk_convite_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE SET NULL,
   CONSTRAINT ck_convite_papel CHECK (papel IN ('ADMIN', 'USER')),
-  CONSTRAINT ck_convite_email_minusculo CHECK (email = lower(email))
+  CONSTRAINT ck_convite_email_minusculo CHECK (email = lower(email)),
+  CONSTRAINT ck_convite_email_preenchido CHECK (email <> '')
 );
 CREATE INDEX ix_convite_email ON convite (email);
 CREATE INDEX ix_convite_criado_por ON convite (criado_por);
@@ -71,7 +78,8 @@ CREATE TABLE refresh_token (
   ip          varchar(45),
   CONSTRAINT pk_refresh_token PRIMARY KEY (id),
   CONSTRAINT uq_refresh_token_hash UNIQUE (token_hash),
-  CONSTRAINT fk_refresh_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE CASCADE
+  CONSTRAINT fk_refresh_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE CASCADE,
+  CONSTRAINT ck_refresh_token_familia_id_preenchido CHECK (familia_id <> '')
 );
 CREATE INDEX ix_refresh_usuario ON refresh_token (usuario_id);
 CREATE INDEX ix_refresh_familia ON refresh_token (familia_id);
@@ -99,7 +107,8 @@ CREATE TABLE auditoria (
   detalhe     jsonb,
   ip          varchar(45),
   criado_em   timestamptz  NOT NULL DEFAULT now(),
-  CONSTRAINT pk_auditoria PRIMARY KEY (id)
+  CONSTRAINT pk_auditoria PRIMARY KEY (id),
+  CONSTRAINT ck_auditoria_acao_preenchido CHECK (acao <> '')
 );
 CREATE INDEX ix_auditoria_criado_em ON auditoria (criado_em);
 CREATE INDEX ix_auditoria_ator ON auditoria (ator_id);
@@ -134,7 +143,8 @@ CREATE TABLE responsavel (
   CONSTRAINT pk_responsavel PRIMARY KEY (id),
   CONSTRAINT fk_responsavel_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE CASCADE,
   CONSTRAINT uq_responsavel_nome UNIQUE (usuario_id, nome),
-  CONSTRAINT ck_responsavel_titular_ativo CHECK (NOT titular OR ativo)
+  CONSTRAINT ck_responsavel_titular_ativo CHECK (NOT titular OR ativo),
+  CONSTRAINT ck_responsavel_nome_preenchido CHECK (nome <> '')
 );
 -- Um único titular por usuário.
 CREATE UNIQUE INDEX ux_responsavel_titular ON responsavel (usuario_id) WHERE titular;
@@ -159,7 +169,8 @@ CREATE TABLE meio_pagamento (
     (dia_fechamento IS NULL OR dia_fechamento BETWEEN 1 AND 31) AND
     (dia_vencimento IS NULL OR dia_vencimento BETWEEN 1 AND 31)),
   CONSTRAINT ck_meio_credito CHECK (
-    tipo <> 'CREDITO' OR (dia_fechamento IS NOT NULL AND dia_vencimento IS NOT NULL))
+    tipo <> 'CREDITO' OR (dia_fechamento IS NOT NULL AND dia_vencimento IS NOT NULL)),
+  CONSTRAINT ck_meio_pagamento_nome_preenchido CHECK (nome <> '')
 );
 CREATE UNIQUE INDEX ux_meio_nome_ci ON meio_pagamento (usuario_id, upper(nome));
 
@@ -174,7 +185,8 @@ CREATE TABLE categoria (
   CONSTRAINT fk_categoria_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE CASCADE,
   CONSTRAINT uq_categoria_nome UNIQUE (usuario_id, nome),
   CONSTRAINT ck_categoria_grupo CHECK (grupo_orcamento IS NULL
-    OR grupo_orcamento IN ('NECESSIDADES', 'DESEJOS', 'POUPANCA_DIVIDAS'))
+    OR grupo_orcamento IN ('NECESSIDADES', 'DESEJOS', 'POUPANCA_DIVIDAS')),
+  CONSTRAINT ck_categoria_nome_preenchido CHECK (nome <> '')
 );
 CREATE UNIQUE INDEX ux_categoria_nome_ci ON categoria (usuario_id, upper(nome));
 
@@ -207,7 +219,9 @@ CREATE TABLE recorrencia (
   CONSTRAINT ck_rec_dia CHECK (dia_mes BETWEEN 1 AND 31),
   CONSTRAINT ck_rec_inicio CHECK (extract(day FROM inicio_competencia) = 1),
   CONSTRAINT ck_rec_fim CHECK (fim_competencia IS NULL
-    OR (extract(day FROM fim_competencia) = 1 AND fim_competencia >= inicio_competencia))
+    OR (extract(day FROM fim_competencia) = 1 AND fim_competencia >= inicio_competencia)),
+  CONSTRAINT ck_recorrencia_descricao_preenchido CHECK (descricao <> ''),
+  CONSTRAINT ck_recorrencia_estabelecimento_preenchido CHECK (estabelecimento <> '')
 );
 CREATE INDEX ix_rec_usuario ON recorrencia (usuario_id, ativa);
 CREATE INDEX ix_rec_meio ON recorrencia (meio_pagamento_id);
@@ -235,7 +249,9 @@ CREATE TABLE parcelamento (
   CONSTRAINT fk_parc_categoria FOREIGN KEY (categoria_id) REFERENCES categoria (id),
   CONSTRAINT ck_parc_valor CHECK (valor_parcela > 0),
   CONSTRAINT ck_parc_total CHECK (total_parcelas BETWEEN 2 AND 120),
-  CONSTRAINT ck_parc_competencia CHECK (extract(day FROM primeira_competencia) = 1)
+  CONSTRAINT ck_parc_competencia CHECK (extract(day FROM primeira_competencia) = 1),
+  CONSTRAINT ck_parcelamento_descricao_preenchido CHECK (descricao <> ''),
+  CONSTRAINT ck_parcelamento_estabelecimento_preenchido CHECK (estabelecimento <> '')
 );
 CREATE INDEX ix_parc_usuario ON parcelamento (usuario_id);
 CREATE INDEX ix_parc_meio ON parcelamento (meio_pagamento_id);
@@ -258,7 +274,8 @@ CREATE TABLE importacao (
   CONSTRAINT pk_importacao PRIMARY KEY (id),
   CONSTRAINT fk_importacao_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE CASCADE,
   CONSTRAINT ck_importacao_tipo CHECK (tipo IN ('XLSX')),
-  CONSTRAINT ck_importacao_status CHECK (status IN ('PREVIA', 'CONCLUIDA', 'FALHA'))
+  CONSTRAINT ck_importacao_status CHECK (status IN ('PREVIA', 'CONCLUIDA', 'FALHA')),
+  CONSTRAINT ck_importacao_arquivo_nome_preenchido CHECK (arquivo_nome <> '')
 );
 CREATE INDEX ix_importacao_usuario ON importacao (usuario_id);
 
@@ -301,7 +318,9 @@ CREATE TABLE lancamento (
   CONSTRAINT ck_lanc_reserva CHECK (NOT pago_com_reserva OR tipo = 'DESPESA'),
   CONSTRAINT ck_lanc_parcela CHECK (
     (parcelamento_id IS NULL AND parcela_numero IS NULL) OR
-    (parcelamento_id IS NOT NULL AND parcela_numero IS NOT NULL))
+    (parcelamento_id IS NOT NULL AND parcela_numero IS NOT NULL)),
+  CONSTRAINT ck_lancamento_estabelecimento_preenchido CHECK (estabelecimento <> ''),
+  CONSTRAINT ck_lancamento_estabelecimento_normalizado_preenchido CHECK (estabelecimento_normalizado <> '')
 );
 CREATE INDEX ix_lanc_usuario_comp ON lancamento (usuario_id, competencia);
 CREATE INDEX ix_lanc_usuario_data ON lancamento (usuario_id, data_lancamento);
@@ -410,7 +429,9 @@ CREATE TABLE fatura_item (
   CONSTRAINT ck_fi_status CHECK (status IN ('PENDENTE', 'CONFERIDO', 'PROVAVEL', 'DIVERGENTE', 'SO_NA_FATURA', 'DUPLICADO', 'IGNORADO')),
   CONSTRAINT ck_fi_parcela CHECK (
     (parcela_numero IS NULL AND parcela_total IS NULL) OR
-    (parcela_numero IS NOT NULL AND parcela_total IS NOT NULL AND parcela_numero <= parcela_total))
+    (parcela_numero IS NOT NULL AND parcela_total IS NOT NULL AND parcela_numero <= parcela_total)),
+  CONSTRAINT ck_fatura_item_descricao_original_preenchido CHECK (descricao_original <> ''),
+  CONSTRAINT ck_fatura_item_descricao_normalizada_preenchido CHECK (descricao_normalizada <> '')
 );
 CREATE INDEX ix_fi_fatura_status ON fatura_item (fatura_id, status);
 CREATE INDEX ix_fi_usuario_fatura ON fatura_item (usuario_id, fatura_id);
@@ -431,7 +452,8 @@ CREATE TABLE idempotencia (
   CONSTRAINT fk_idem_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id) ON DELETE CASCADE,
   CONSTRAINT fk_idem_lancamento FOREIGN KEY (lancamento_id) REFERENCES lancamento (id) ON DELETE SET NULL,
   CONSTRAINT fk_idem_acerto FOREIGN KEY (acerto_id) REFERENCES acerto (id) ON DELETE SET NULL,
-  CONSTRAINT uq_idempotencia_chave UNIQUE (usuario_id, chave)
+  CONSTRAINT uq_idempotencia_chave UNIQUE (usuario_id, chave),
+  CONSTRAINT ck_idempotencia_chave_preenchido CHECK (chave <> '')
 );
 CREATE INDEX ix_idem_lancamento ON idempotencia (lancamento_id);
 CREATE INDEX ix_idem_acerto ON idempotencia (acerto_id);

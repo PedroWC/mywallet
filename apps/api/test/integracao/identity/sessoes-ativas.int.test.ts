@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import type { SessaoAtivaDto } from '@extrato/shared';
 import type { AppHono } from '../../../src/infra/http/app';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
-import { RefreshTokenRepositorioOracle } from '../../../src/modules/identity/infra/refresh-token-repositorio-oracle';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
+import { RefreshTokenRepositorioPostgres } from '../../../src/modules/identity/infra/refresh-token-repositorio-postgres';
 import { ok } from '../../../src/shared-kernel';
 import { corpoDoProblema, usuariosComOnboarding } from '../../support/isolamento';
-import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { criarAppDeTeste, errosDoApp, marcaDeErros, SENHA_PADRAO_TESTE } from '../../support/usuarios';
 
 let ipSeq = 0;
@@ -13,7 +13,7 @@ const ipNovo = () => `203.0.114.${(ipSeq++ % 250) + 1}`;
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function montar() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const app = await criarAppDeTeste();
   return { app, pool, ...(await usuariosComOnboarding(app, pool)) };
 }
@@ -123,14 +123,14 @@ describe('sessões ativas (RF-AUT-08)', () => {
 
     const aud = await consultar<{ Q: number }>(
       pool,
-      `SELECT JSON_VALUE(detalhe, '$.quantidade' RETURNING NUMBER) AS q FROM auditoria
+      `SELECT JSON_VALUE(detalhe, '$.quantidade' RETURNING integer) AS q FROM auditoria
        WHERE acao = 'AUTH_SESSAO_ENCERRADA' AND ator_id = :id`,
       { id: a.usuario.id },
     );
     expect(aud.map((l) => l.Q)).toEqual([1]);
     const det = await consultar<{ A: string }>(
       pool,
-      `SELECT JSON_VALUE(detalhe, '$.atual') AS a FROM auditoria
+      `SELECT detalhe->>'atual' AS a FROM auditoria
        WHERE acao = 'AUTH_SESSAO_ENCERRADA' AND ator_id = :id`,
       { id: a.usuario.id },
     );
@@ -139,7 +139,7 @@ describe('sessões ativas (RF-AUT-08)', () => {
     await pedir(app, 'DELETE', `/auth/sessoes/${propria?.id}`, a.token, c1);
     const det2 = await consultar<{ A: string }>(
       pool,
-      `SELECT JSON_VALUE(detalhe, '$.atual') AS a FROM auditoria
+      `SELECT detalhe->>'atual' AS a FROM auditoria
        WHERE acao = 'AUTH_SESSAO_ENCERRADA' AND ator_id = :id ORDER BY id`,
       { id: a.usuario.id },
     );
@@ -153,7 +153,7 @@ describe('sessões ativas (RF-AUT-08)', () => {
     const outra = (await listar(app, a.token, c1)).find((i) => !i.atual);
     await consultar(
       pool,
-      "UPDATE refresh_token SET expira_em = SYSTIMESTAMP - INTERVAL '1' DAY WHERE familia_id = :f",
+      "UPDATE refresh_token SET expira_em = now() - interval '1 day' WHERE familia_id = :f",
       { f: outra?.id ?? '' },
     );
     const res = await pedir(app, 'DELETE', `/auth/sessoes/${outra?.id}`, a.token, c1);
@@ -172,8 +172,8 @@ describe('sessões ativas (RF-AUT-08)', () => {
 
   test('RNF-09: o user agent gravado perde caracteres de controle e é cortado em 300', async () => {
     const { pool, a } = await montar();
-    const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
-      await new RefreshTokenRepositorioOracle(cx).criar({
+    const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
+      await new RefreshTokenRepositorioPostgres(cx).criar({
         usuarioId: a.usuario.id,
         familiaId: crypto.randomUUID(),
         tokenHash: crypto.randomUUID().replaceAll('-', '').padEnd(64, '0'),

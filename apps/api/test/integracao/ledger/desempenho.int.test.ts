@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { montarLedger } from '../../support/ledger-http';
+import { executar } from '../../support/postgres';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
 
@@ -9,21 +10,18 @@ let semeado: Promise<Ledger> | undefined;
 function comVinteMil(): Promise<Ledger> {
   semeado ??= (async () => {
     const l = await montarLedger({ comCredito: false });
-    const cx = await l.pool.getConnection();
-    try {
-      await cx.execute(
-        `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
-           estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id)
-         SELECT :u, 'DESPESA', DATE '2025-01-01' + MOD(LEVEL, 700),
-           TRUNC(DATE '2025-01-01' + MOD(LEVEL, 700), 'MM'),
-           'Loja ' || MOD(LEVEL, 300), 'loja ' || MOD(LEVEL, 300), 12.34, :m, :r
-         FROM dual CONNECT BY LEVEL <= 20000`,
-        { u: l.u.id, m: l.contaPropria, r: l.titular },
-        { autoCommit: true },
-      );
-    } finally {
-      await cx.close();
-    }
+    await executar(
+      l.pool,
+      `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
+         estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id)
+       SELECT :u::integer, 'DESPESA', DATE '2025-01-01' + MOD(g, 700),
+         date_trunc('month', DATE '2025-01-01' + MOD(g, 700))::date,
+         'Loja ' || MOD(g, 300), 'loja ' || MOD(g, 300), 12.34, :m::integer, :r::integer
+       FROM generate_series(1, 20000) AS g`,
+      { u: l.u.id, m: l.contaPropria, r: l.titular },
+    );
+    // Sem estatísticas o planejador escolhe planos ruins logo após a carga.
+    await executar(l.pool, 'ANALYZE lancamento');
     return l;
   })();
   return semeado;

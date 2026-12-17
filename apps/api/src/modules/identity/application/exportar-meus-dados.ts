@@ -40,8 +40,8 @@ export type ExportacaoGerada = { dados: ExportacaoDadosDto; nomeArquivo: string 
  * Exceção deliberada à regra "uma transação por caso de uso": a auditoria
  * `CONTA_DADOS_EXPORTADOS` (registro de segurança, não dado de negócio) é gravada antes, numa UoW
  * curta própria, e registra a tentativa mesmo que a leitura falhe. A leitura roda noutra UoW com
- * `SET TRANSACTION READ ONLY` como primeira instrução: retrato único de todas as seções, sem
- * gravação e, portanto, sem o ORA-08177 de uma transação SERIALIZABLE que grava.
+ * `REPEATABLE READ, READ ONLY` como primeira instrução: retrato único de todas as seções, sem
+ * gravação e, portanto, sem falha de serialização.
  */
 export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, ExportacaoGerada, Cx> {
   constructor(

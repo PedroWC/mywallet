@@ -1,73 +1,70 @@
+import type { Parametro } from '../../../infra/postgres/linhas';
 import type { Competencia } from '../../../shared-kernel';
 import type { FiltroLancamentos } from '../domain/filtro';
 import type { TipoLancamento } from '../domain/lancamento';
 
-/** Fragmento SQL (alias `l` = lancamento) com seus binds nomeados. */
-export interface Especificacao {
-  sql: string;
-  binds: Record<string, unknown>;
-}
+/** Registra um valor e devolve o marcador posicional dele (`$1`, `$2`...). */
+export type Marcar = (valor: Parametro) => string;
 
-export const porUsuario = (id: number): Especificacao => ({
-  sql: 'l.usuario_id = :usuarioId',
-  binds: { usuarioId: id },
-});
+/** Fragmento SQL (alias `l` = lancamento) que registra os próprios parâmetros. */
+export type Especificacao = (p: Marcar) => string;
 
-export const porCompetencia = (c: Competencia): Especificacao => ({
-  sql: "l.competencia = TO_DATE(:comp, 'YYYY-MM-DD')",
-  binds: { comp: c.primeiroDia() },
-});
+export const porUsuario =
+  (id: number): Especificacao =>
+  (p) =>
+    `l.usuario_id = ${p(id)}`;
 
-export const porMeio = (id: number): Especificacao => ({
-  sql: 'l.meio_pagamento_id = :meioId',
-  binds: { meioId: id },
-});
+export const porCompetencia =
+  (c: Competencia): Especificacao =>
+  (p) =>
+    `l.competencia = to_date(${p(c.primeiroDia())}, 'YYYY-MM-DD')`;
 
-export const porResponsavel = (id: number): Especificacao => ({
-  sql: 'l.responsavel_id = :responsavelId',
-  binds: { responsavelId: id },
-});
+export const porMeio =
+  (id: number): Especificacao =>
+  (p) =>
+    `l.meio_pagamento_id = ${p(id)}`;
 
-export const porCategoria = (id: number): Especificacao => ({
-  sql: 'l.categoria_id = :categoriaId',
-  binds: { categoriaId: id },
-});
+export const porResponsavel =
+  (id: number): Especificacao =>
+  (p) =>
+    `l.responsavel_id = ${p(id)}`;
 
-export const semCategoria = (): Especificacao => ({ sql: 'l.categoria_id IS NULL', binds: {} });
+export const porCategoria =
+  (id: number): Especificacao =>
+  (p) =>
+    `l.categoria_id = ${p(id)}`;
 
-export const porTipo = (t: TipoLancamento): Especificacao => ({
-  sql: 'l.tipo = :tipo',
-  binds: { tipo: t },
-});
+export const semCategoria = (): Especificacao => () => 'l.categoria_id IS NULL';
+
+export const porTipo =
+  (t: TipoLancamento): Especificacao =>
+  (p) =>
+    `l.tipo = ${p(t)}`;
 
 /** Escapa `%`, `_` e `\` para uso em `LIKE ... ESCAPE '\'`. */
 export const escaparLike = (s: string): string => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
-export const porTexto = (normalizado: string): Especificacao => ({
-  sql: "l.estabelecimento_normalizado LIKE '%' || :texto || '%' ESCAPE '\\'",
-  binds: { texto: escaparLike(normalizado) },
-});
+export const porTexto =
+  (normalizado: string): Especificacao =>
+  (p) =>
+    `l.estabelecimento_normalizado LIKE '%' || ${p(escaparLike(normalizado))}::text || '%' ESCAPE '\\'`;
 
-export const porConferido = (b: boolean): Especificacao => ({
-  sql: 'l.conferido = :conferido',
-  binds: { conferido: b ? 1 : 0 },
-});
+export const porConferido =
+  (b: boolean): Especificacao =>
+  (p) =>
+    `l.conferido = ${p(b)}`;
 
-/** Junta com `AND`; renomeia binds repetidos para que os nomes sejam únicos. */
-export function e(...specs: Especificacao[]): Especificacao {
-  const binds: Record<string, unknown> = {};
-  const partes: string[] = [];
-  for (const s of specs) {
-    let sql = s.sql;
-    for (const [nome, valor] of Object.entries(s.binds)) {
-      let novo = nome;
-      for (let i = 2; novo in binds; i++) novo = `${nome}_${i}`;
-      if (novo !== nome) sql = sql.replace(new RegExp(`:${nome}(?![A-Za-z0-9_])`, 'g'), `:${novo}`);
-      binds[novo] = valor;
-    }
-    partes.push(sql);
-  }
-  return { sql: partes.join(' AND '), binds };
+/** Junta com `AND`. */
+export const e =
+  (...specs: Especificacao[]): Especificacao =>
+  (p) =>
+    specs.map((s) => s(p)).join(' AND ');
+
+/** Gera o SQL e a lista de parâmetros, na ordem dos marcadores. */
+export function compilar(spec: Especificacao): { sql: string; params: Parametro[] } {
+  const params: Parametro[] = [];
+  const sql = spec((valor) => `$${params.push(valor)}`);
+  return { sql, params };
 }
 
 export function deFiltro(usuarioId: number, f: FiltroLancamentos): Especificacao {

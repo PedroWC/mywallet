@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { LancamentoDto, PadroesLancamentoDto, SugestaoEstabelecimentoDto } from '@extrato/shared';
-import { LancamentoRepositorioOracle } from '../../../src/modules/ledger/infra/lancamento-repositorio-oracle';
+import { LancamentoRepositorioPostgres } from '../../../src/modules/ledger/infra/lancamento-repositorio-postgres';
 import { Competencia } from '../../../src/shared-kernel';
 import { cadastrosBasicos } from '../../support/lancamentos';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 const corpo = async <T>(res: Response) => (await res.json()) as T;
@@ -134,14 +134,14 @@ describe('revisão final da Fase 2', () => {
     expect(itens[0]?.meioPagamentoId).toBe(contaPropria);
   });
 
-  test('RNF-19: valor grava e lê igual com NLS_NUMERIC_CHARACTERS invertido', async () => {
-    const { pool } = await obterOracleDeTeste();
+  test('RNF-19: valor grava e lê exato (numeric, sem ponto flutuante)', async () => {
+    const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool);
     const c = await cadastrosBasicos(pool, u.id);
-    const cx = await pool.getConnection();
+    const cx = await pool.connect();
     try {
-      await cx.execute(`ALTER SESSION SET NLS_NUMERIC_CHARACTERS = ',.'`);
-      const repo = new LancamentoRepositorioOracle(cx, u.id);
+      await cx.query('BEGIN');
+      const repo = new LancamentoRepositorioPostgres(cx, u.id);
       const dados = {
         tipo: 'DESPESA' as const,
         data: '2026-12-10',
@@ -174,18 +174,15 @@ describe('revisão final da Fase 2', () => {
         estabelecimentoNormalizado: 'comper',
       });
       expect(dup.map((d) => d.id)).toEqual([id]);
-      const [bruto] =
-        (
-          await cx.execute<{ V: string }>(
-            `SELECT TO_CHAR(valor, 'FM999990D00') AS v FROM lancamento WHERE id = :id`,
-            { id },
-          )
-        ).rows ?? [];
-      expect(bruto?.V).toBe('1234,56');
+      const [bruto] = await consultar<{ V: string }>(
+        cx,
+        'SELECT valor::text AS v FROM lancamento WHERE id = :id',
+        { id },
+      );
+      expect(bruto?.V).toBe('1234.56');
     } finally {
-      await cx.rollback();
-      await cx.execute(`ALTER SESSION SET NLS_NUMERIC_CHARACTERS = '.,'`).catch(() => {});
-      await cx.close();
+      await cx.query('ROLLBACK');
+      cx.release();
     }
   });
 });

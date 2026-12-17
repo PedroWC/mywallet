@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import { executarCriarAdmin } from '../../../src/modules/identity/cli/criar-admin';
 import { relogioDoSistema } from '../../../src/shared-kernel';
-import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { criarAppDeTeste } from '../../support/usuarios';
 
-/** E-mails únicos por execução: a suíte roda de novo no mesmo banco (ORACLE_TEST_URL). */
+/** E-mails únicos por execução: a suíte roda de novo no mesmo banco (POSTGRES_TEST_URL). */
 const SUFIXO = crypto.randomUUID().slice(0, 8);
 const email = (nome: string) => `${nome}-${SUFIXO}@teste.dev`;
 
 const USO = 'Uso: bun run admin:criar -- --email <e-mail> --nome <nome> [--forcar]';
 
 async function semAdmin() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   await consultar(pool, "UPDATE usuario SET papel = 'USER' WHERE papel = 'ADMIN'");
   const saida: string[] = [];
   const rodar = (args: string[], env: Record<string, string | undefined>, stdin = '') =>

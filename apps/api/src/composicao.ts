@@ -1,7 +1,7 @@
 import type { DadosDoUsuarioDoModulo } from './application/dados-do-usuario';
 import type { RotasV1 } from './infra/http/app';
-import type { Conexao } from './infra/oracle/conexao';
-import type { Pool } from './infra/oracle/pool';
+import type { Conexao } from './infra/postgres/conexao';
+import type { Pool } from './infra/postgres/pool';
 import { criarModuloBudget, dadosDoUsuario as dadosBudget } from './modules/budget/composicao';
 import {
   criarModuloIdentity,

@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
-import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
+import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { obterBancoDeTeste } from '../../support/postgres';
 import { criarAppDeTeste, criarUsuarioDeTeste, emitirAccessToken } from '../../support/usuarios';
 
 async function montar() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const app = await criarAppDeTeste();
   const u = await criarUsuarioDeTeste(pool, { nome: 'Ana Teste' });
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
     const { ok } = await import('../../../src/shared-kernel');
-    await new OnboardingOracle().garantir(cx, u.id, u.nome);
+    await new OnboardingPostgres().garantir(cx, u.id, u.nome);
     return ok(undefined);
   });
   if (!r.ok) throw r.erro;

@@ -1,8 +1,8 @@
 import { expect } from 'bun:test';
 import type { AppHono } from '../../src/infra/http/app';
-import type { Pool } from '../../src/infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
-import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
+import type { Pool } from '../../src/infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../src/infra/postgres/unit-of-work';
+import { OnboardingPostgres } from '../../src/modules/registry/infra/onboarding-postgres';
 import { ok } from '../../src/shared-kernel';
 import { formularioDaFatura, pdfDeFatura } from './fatura';
 import { criarUsuarioDeTeste, emitirAccessToken, type UsuarioDeTeste } from './usuarios';
@@ -317,8 +317,8 @@ export type UsuarioComToken = ReferenciasDoUsuario & { usuario: UsuarioDeTeste; 
 
 async function comOnboarding(app: AppHono, pool: Pool, papel: 'USER' | 'ADMIN', nome: string) {
   const u = await criarUsuarioDeTeste(pool, { papel, nome });
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
-    await new OnboardingOracle().garantir(cx, u.id, u.nome);
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
+    await new OnboardingPostgres().garantir(cx, u.id, u.nome);
     return ok(undefined);
   });
   if (!r.ok) throw r.erro;

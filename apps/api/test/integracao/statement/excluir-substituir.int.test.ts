@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import type { ConferenciaDto, LancamentoDto } from '@extrato/shared';
-import type { Conexao } from '../../../src/infra/oracle/conexao';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { criarModuloLedger } from '../../../src/modules/ledger/composicao';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import type { DepsStatement } from '../../../src/modules/statement/application/deps';
 import { ExcluirFatura } from '../../../src/modules/statement/application/excluir-fatura';
 import { ImportarFatura } from '../../../src/modules/statement/application/importar-fatura';
@@ -12,7 +12,7 @@ import { criarDepsStatement } from '../../../src/modules/statement/composicao';
 import { Competencia } from '../../../src/shared-kernel';
 import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
+import { consultar } from '../../support/postgres';
 
 const AGORA = '2026-12-20T15:00:00Z';
 type Problema = { code: string; detail: string };
@@ -150,7 +150,7 @@ describe('excluir fatura importada no cartão errado (DELETE /faturas/:id)', () 
       },
     }));
     await expect(
-      new ExcluirFatura(new UnitOfWorkOracle(m.l.pool), deps).rodar({ faturaId: c.fatura.id }, m.ctx),
+      new ExcluirFatura(new UnitOfWorkPostgres(m.l.pool), deps).rodar({ faturaId: c.fatura.id }, m.ctx),
     ).rejects.toThrow('falha simulada');
     expect((await m.lancamento(comper)).conferido).toBe(true);
     const lida = await corpo<ConferenciaDto>(await m.u.pedir('GET', `/faturas/${c.fatura.id}`));
@@ -162,13 +162,9 @@ describe('substituir: só itens CONFERIDO desmarcam e o rollback reverte (RN-FAT
   test('sugestão PROVAVEL não apaga o conferido vindo de outro lugar (planilha)', async () => {
     const m = await montar();
     const comper = await m.lancar('Comper', 4590, '2026-12-09'); // a 6 dias → PROVAVEL
-    await consultar(
-      m.l.pool,
-      `UPDATE lancamento SET conferido = 1, conferido_em = SYSTIMESTAMP WHERE id = :id`,
-      {
-        id: comper,
-      },
-    );
+    await consultar(m.l.pool, `UPDATE lancamento SET conferido = true, conferido_em = now() WHERE id = :id`, {
+      id: comper,
+    });
     const c = await corpo<ConferenciaDto>(await m.importar(m.certo));
     expect(c.itens.find((i) => i.descricao === 'COMPER')?.status).toBe('PROVAVEL');
     const r = await m.importar(m.certo, { substituir: true, itens: ['15/12 COMPER 45,90'], total: '45,90' });
@@ -187,7 +183,7 @@ describe('substituir: só itens CONFERIDO desmarcam e o rollback reverte (RN-FAT
         throw new Error('falha simulada depois de inserir');
       },
     }));
-    const caso = new ImportarFatura(new UnitOfWorkOracle(m.l.pool), deps);
+    const caso = new ImportarFatura(new UnitOfWorkPostgres(m.l.pool), deps);
     await expect(
       caso.rodar(
         {
@@ -205,7 +201,7 @@ describe('substituir: só itens CONFERIDO desmarcam e o rollback reverte (RN-FAT
   });
 });
 
-describe('corrida de hash (ORA-00001 de UQ_FATURA_HASH) → FATURA_JA_IMPORTADA com a data', () => {
+describe('corrida de hash (violação de uq_fatura_hash) → FATURA_JA_IMPORTADA com a data', () => {
   /** Simula a corrida: a checagem prévia do hash não vê a outra fatura (ainda não comitada). */
   const semVerHash = (deps: DepsStatement<Conexao>) => {
     let chamadas = 0;
@@ -219,7 +215,7 @@ describe('corrida de hash (ORA-00001 de UQ_FATURA_HASH) → FATURA_JA_IMPORTADA 
     // Fatura de outro cartão com o PDF P; fatura do cartão certo com outro PDF.
     expect((await m.importar(m.errado)).status).toBe(201);
     expect((await m.importar(m.certo, { itens: ['15/12 COMPER 45,90'], total: '45,90' })).status).toBe(201);
-    const caso = new ImportarFatura(new UnitOfWorkOracle(m.l.pool), semVerHash(m.depsReais()));
+    const caso = new ImportarFatura(new UnitOfWorkPostgres(m.l.pool), semVerHash(m.depsReais()));
     const r = await caso.rodar(
       {
         bytes: PDF_P(),
@@ -239,7 +235,7 @@ describe('corrida de hash (ORA-00001 de UQ_FATURA_HASH) → FATURA_JA_IMPORTADA 
   test('criar com o hash de outra fatura → 409 com a data', async () => {
     const m = await montar();
     expect((await m.importar(m.errado)).status).toBe(201);
-    const caso = new ImportarFatura(new UnitOfWorkOracle(m.l.pool), semVerHash(m.depsReais()));
+    const caso = new ImportarFatura(new UnitOfWorkPostgres(m.l.pool), semVerHash(m.depsReais()));
     const r = await caso.rodar(
       {
         bytes: PDF_P(),

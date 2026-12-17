@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { AlterarAtivoCategoria } from '../../../src/modules/registry/application/alterar-ativo-categoria';
 import { AtualizarMeio } from '../../../src/modules/registry/application/atualizar-meio';
 import { AtualizarPreferencias } from '../../../src/modules/registry/application/atualizar-preferencias';
@@ -7,21 +7,21 @@ import { ExcluirResponsavel } from '../../../src/modules/registry/application/ex
 import type { Categoria } from '../../../src/modules/registry/domain/categoria';
 import type { MeioPagamento } from '../../../src/modules/registry/domain/meio-pagamento';
 import type { Responsavel } from '../../../src/modules/registry/domain/responsavel';
-import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import { ok } from '../../../src/shared-kernel';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { executar, obterBancoDeTeste } from '../../support/postgres';
 import { criarDoisUsuarios, type UsuarioDeTeste } from '../../support/usuarios';
 
 const ctxDe = (u: UsuarioDeTeste) => ({ usuarioId: u.id, papel: u.papel, requestId: 'teste' });
 
 describe('Casos de uso do registry: isolamento (RN-ISO-03)', () => {
   test('recurso de outro usuário responde 404 e nada muda', async () => {
-    const { pool } = await obterOracleDeTeste();
-    const uow = new UnitOfWorkOracle(pool);
+    const { pool } = await obterBancoDeTeste();
+    const uow = new UnitOfWorkPostgres(pool);
     const { a, b } = await criarDoisUsuarios(pool);
     for (const u of [a, b]) {
-      await uow.executar(async (cx) => ok(await new OnboardingOracle().garantir(cx, u.id, u.nome)));
+      await uow.executar(async (cx) => ok(await new OnboardingPostgres().garantir(cx, u.id, u.nome)));
     }
     const deps = { repos: criarRepositoriosRegistry };
     const doB = await uow.executar(async (cx) => {
@@ -65,10 +65,10 @@ describe('Casos de uso do registry: isolamento (RN-ISO-03)', () => {
 
 describe('Preferências e migração 005', () => {
   test('RN-ORC-03: caso de uso recusa soma diferente de 100 com PERCENTUAIS_INVALIDOS', async () => {
-    const { pool } = await obterOracleDeTeste();
-    const uow = new UnitOfWorkOracle(pool);
+    const { pool } = await obterBancoDeTeste();
+    const uow = new UnitOfWorkPostgres(pool);
     const { a } = await criarDoisUsuarios(pool);
-    await uow.executar(async (cx) => ok(await new OnboardingOracle().garantir(cx, a.id, a.nome)));
+    await uow.executar(async (cx) => ok(await new OnboardingPostgres().garantir(cx, a.id, a.nome)));
     const deps = { repos: criarRepositoriosRegistry };
     const base = {
       toleranciaDias: 2,
@@ -101,10 +101,10 @@ describe('Preferências e migração 005', () => {
   });
 
   test('HU-17 #6 / RN-ORC-07: desligar e religar modoOrcamento não altera grupoOrcamento', async () => {
-    const { pool } = await obterOracleDeTeste();
-    const uow = new UnitOfWorkOracle(pool);
+    const { pool } = await obterBancoDeTeste();
+    const uow = new UnitOfWorkPostgres(pool);
     const { a } = await criarDoisUsuarios(pool);
-    await uow.executar(async (cx) => ok(await new OnboardingOracle().garantir(cx, a.id, a.nome)));
+    await uow.executar(async (cx) => ok(await new OnboardingPostgres().garantir(cx, a.id, a.nome)));
     const deps = { repos: criarRepositoriosRegistry };
     const grupos = () =>
       uow.executar(async (cx) =>
@@ -131,16 +131,17 @@ describe('Preferências e migração 005', () => {
     expect(await grupos()).toEqual(antes);
   });
 
-  test('migração 005: descrição de 120 caracteres acentuados cabe em recorrencia (sem ORA-12899)', async () => {
-    const { pool } = await obterOracleDeTeste();
-    const uow = new UnitOfWorkOracle(pool);
+  test('descrição de 120 caracteres acentuados cabe em recorrencia', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const uow = new UnitOfWorkPostgres(pool);
     const { a } = await criarDoisUsuarios(pool);
-    await uow.executar(async (cx) => ok(await new OnboardingOracle().garantir(cx, a.id, a.nome)));
+    await uow.executar(async (cx) => ok(await new OnboardingPostgres().garantir(cx, a.id, a.nome)));
     await uow.executar(async (cx) => {
       const r = criarRepositoriosRegistry(cx, a.id);
       const meio = (await r.meios.listar({ incluirInativos: true }))[0];
       const resp = (await r.responsaveis.listar({ incluirInativos: true }))[0];
-      await cx.execute(
+      await executar(
+        cx,
         `INSERT INTO recorrencia (usuario_id, descricao, estabelecimento, valor_padrao, dia_mes,
            meio_pagamento_id, responsavel_id, inicio_competencia)
          VALUES (:u, :d, :e, 10, 5, :m, :r, DATE '2026-01-01')`,

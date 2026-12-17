@@ -1,16 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import oracledb, { type BindParameters } from 'oracledb';
-import type { Pool } from '../../../src/infra/oracle/pool';
+import type { Pool } from '../../../src/infra/postgres/pool';
 import { Entrar } from '../../../src/modules/identity/application/entrar';
 import { RenovarSessao } from '../../../src/modules/identity/application/renovar-sessao';
 import { Sair } from '../../../src/modules/identity/application/sair';
 import type { Desfecho, SessaoEmitida } from '../../../src/modules/identity/application/sessao';
 import type { RepositorioRefreshTokens } from '../../../src/modules/identity/domain/repositorios';
-import { criarRepositoriosOracle } from '../../../src/modules/identity/infra/repositorios-oracle';
+import { criarRepositoriosPostgres } from '../../../src/modules/identity/infra/repositorios-postgres';
 import type { Result } from '../../../src/shared-kernel';
 import { criarBarreira } from '../../support/esperar';
 import { casoDeUso, ctxAnonimo, montarDepsDeTeste } from '../../support/identity';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste, type UsuarioDeTeste } from '../../support/usuarios';
 
@@ -24,28 +23,12 @@ type LinhaAuditoria = {
   DETALHE: string | null;
 };
 
-async function auditoria(pool: Pool, where: string, binds: BindParameters): Promise<LinhaAuditoria[]> {
-  const cx = await pool.getConnection();
-  try {
-    const r = await cx.execute<LinhaAuditoria>(
-      `SELECT acao, ator_id, alvo_id, detalhe FROM auditoria WHERE ${where} ORDER BY id`,
-      binds,
-      { fetchInfo: { DETALHE: { type: oracledb.STRING } } },
-    );
-    return r.rows ?? [];
-  } finally {
-    await cx.close();
-  }
-}
-
-async function consultar<T extends object>(pool: Pool, sql: string, binds: BindParameters): Promise<T[]> {
-  const cx = await pool.getConnection();
-  try {
-    return (await cx.execute<T>(sql, binds)).rows ?? [];
-  } finally {
-    await cx.close();
-  }
-}
+const auditoria = (pool: Pool, where: string, binds: Record<string, unknown>) =>
+  consultar<LinhaAuditoria>(
+    pool,
+    `SELECT acao, ator_id, alvo_id, detalhe FROM auditoria WHERE ${where} ORDER BY id`,
+    binds,
+  );
 
 const ipAleatorio = () =>
   `10.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
@@ -83,7 +66,7 @@ function comBarreira(
 }
 
 async function montar() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
   const deps = montarDepsDeTeste(pool, relogio);
   const entrar = casoDeUso(Entrar, pool, deps);
@@ -260,7 +243,7 @@ describe('RenovarSessao e Sair', () => {
     const renovarNaCorrida = casoDeUso(RenovarSessao, pool, {
       ...deps,
       repos: (cx) => {
-        const base = criarRepositoriosOracle(cx);
+        const base = criarRepositoriosPostgres(cx);
         return { ...base, refreshTokens: comBarreira(base.refreshTokens, barreira) };
       },
     });
@@ -294,13 +277,7 @@ describe('RenovarSessao e Sair', () => {
     const { pool, relogio, login, renovacao } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     const s = sessaoDe(await login(u, u.senha));
-    const cx = await pool.getConnection();
-    try {
-      await cx.execute("UPDATE usuario SET status = 'BLOQUEADO' WHERE id = :id", { id: u.id });
-      await cx.commit();
-    } finally {
-      await cx.close();
-    }
+    await executar(pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE id = :id", { id: u.id });
     expect(codigoRecusado(await renovacao(s.refreshToken))).toBe('SESSAO_INVALIDA');
     const [rt] = await consultar<{ R: Date | null }>(
       pool,

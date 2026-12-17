@@ -22,7 +22,7 @@ export class ExcluirLancamento<Cx> extends CasoDeUsoFinanceiro<EntradaExcluirLan
   ): Promise<Result<void>> {
     const repos = this.deps.repos(cx, usuarioId);
     // Trava as faturas ligadas antes de ler o status (serializa com fechar, RN-LAN-09).
-    // Fatura antes do lançamento, na mesma ordem do statement (evita ORA-00060); o gateway filtra
+    // Fatura antes do lançamento, na mesma ordem do statement (evita deadlock); o gateway filtra
     // `usuario_id`, então o 404 de id alheio continua vindo de `buscarParaAtualizar`.
     const faturas = this.deps.faturaFechada(cx, usuarioId);
     await faturas.travarEVerificar([id]);

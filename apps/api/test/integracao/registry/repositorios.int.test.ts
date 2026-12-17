@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import type { RepositoriosRegistry } from '../../../src/modules/registry/domain/repositorios';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import type { Result } from '../../../src/shared-kernel';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { consultar, emTransacao, executar, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 /** Uma UoW (transação) por chamada, como nos casos de uso. */
@@ -12,8 +12,8 @@ async function uow<T>(
   usuarioId: number,
   fn: (r: RepositoriosRegistry) => Promise<Result<T>>,
 ): Promise<Result<T>> {
-  const { pool } = await obterOracleDeTeste();
-  return new UnitOfWorkOracle(pool).executar((cx) => fn(criarRepositoriosRegistry(cx, usuarioId)));
+  const { pool } = await obterBancoDeTeste();
+  return new UnitOfWorkPostgres(pool).executar((cx) => fn(criarRepositoriosRegistry(cx, usuarioId)));
 }
 const valor = <T>(r: Result<T>): T => {
   if (!r.ok) throw r.erro;
@@ -22,25 +22,20 @@ const valor = <T>(r: Result<T>): T => {
 const codigo = <T>(r: Result<T>) => (r.ok ? null : r.erro.code);
 
 async function novoUsuario() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   return criarUsuarioDeTeste(pool);
 }
 
 describe('schema (Task 4)', () => {
-  test('schema_version tem 1, 2 e 3 e a tabela idempotencia existe', async () => {
-    const { pool } = await obterOracleDeTeste();
-    const cx = await pool.getConnection();
-    try {
-      const v = await cx.execute<{ VERSAO: number }>('SELECT versao FROM schema_version');
-      const versoes = (v.rows ?? []).map((r) => r.VERSAO);
-      expect(versoes).toEqual(expect.arrayContaining([1, 2, 3]));
-      const t = await cx.execute<{ N: number }>(
-        "SELECT COUNT(*) AS n FROM user_tables WHERE table_name = 'IDEMPOTENCIA'",
-      );
-      expect(t.rows?.[0]?.N).toBe(1);
-    } finally {
-      await cx.close();
-    }
+  test('schema_version registra a base e a tabela idempotencia existe', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const v = await consultar<{ VERSAO: number }>(pool, 'SELECT versao FROM schema_version');
+    expect(v.map((r) => r.VERSAO)).toEqual(expect.arrayContaining([1]));
+    const [t] = await consultar<{ N: number }>(
+      pool,
+      "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_name = 'idempotencia'",
+    );
+    expect(t?.N).toBe(1);
   });
 });
 
@@ -91,8 +86,8 @@ describe('repositórios do registry', () => {
         }),
       ),
     );
-    const { pool } = await obterOracleDeTeste();
-    const cx = await pool.getConnection();
+    const { pool } = await obterBancoDeTeste();
+    const cx = await pool.connect();
     try {
       const m = await criarRepositoriosRegistry(cx, a.id).meios.buscar(id);
       expect(m).toEqual({
@@ -105,7 +100,7 @@ describe('repositórios do registry', () => {
         ativo: true,
       });
     } finally {
-      await cx.close();
+      cx.release();
     }
   });
 
@@ -134,35 +129,35 @@ describe('repositórios do registry', () => {
       );
       return { catId, livreId, meioId, respId };
     })();
-    const { pool } = await obterOracleDeTeste();
-    const cx = await pool.getConnection();
+    const { pool } = await obterBancoDeTeste();
+    const cx = await pool.connect();
     try {
-      await cx.execute(
+      await executar(
+        cx,
         `INSERT INTO lancamento (usuario_id, tipo, estabelecimento, estabelecimento_normalizado,
            data_lancamento, competencia, valor, meio_pagamento_id, responsavel_id, categoria_id)
          VALUES (:u, 'DESPESA', 'X', 'X', TO_DATE('2026-01-10','YYYY-MM-DD'),
            TO_DATE('2026-01-01','YYYY-MM-DD'), 10, :m, :r, :c)`,
         { u: a.id, m: meioId, r: respId, c: catId },
       );
-      await cx.commit();
     } finally {
-      await cx.close();
+      cx.release();
     }
     expect(codigo(await uow(a.id, async (r) => r.categorias.excluir(catId)))).toBe('CADASTRO_EM_USO');
     expect(codigo(await uow(a.id, async (r) => r.meios.excluir(meioId)))).toBe('CADASTRO_EM_USO');
     expect(codigo(await uow(a.id, async (r) => r.responsaveis.excluir(respId)))).toBe('CADASTRO_EM_USO');
-    const c2 = await pool.getConnection();
+    const c2 = await pool.connect();
     try {
       expect(await criarRepositoriosRegistry(c2, a.id).categorias.buscar(catId)).not.toBeNull();
     } finally {
-      await c2.close();
+      c2.release();
     }
     expect((await uow(a.id, async (r) => r.categorias.excluir(livreId))).ok).toBe(true);
-    const c3 = await pool.getConnection();
+    const c3 = await pool.connect();
     try {
       expect(await criarRepositoriosRegistry(c3, a.id).categorias.buscar(livreId)).toBeNull();
     } finally {
-      await c3.close();
+      c3.release();
     }
   });
 
@@ -175,8 +170,8 @@ describe('repositórios do registry', () => {
       await r.categorias.definirAtivo(id, false);
       return { ok: true, valor: undefined } as Result<void>;
     });
-    const { pool } = await obterOracleDeTeste();
-    const cx = await pool.getConnection();
+    const { pool } = await obterBancoDeTeste();
+    const cx = await pool.connect();
     try {
       const rep = criarRepositoriosRegistry(cx, a.id).categorias;
       expect((await rep.listar({ incluirInativos: false })).map((c) => c.id)).not.toContain(id);
@@ -188,7 +183,7 @@ describe('repositórios do registry', () => {
         ativo: false,
       });
     } finally {
-      await cx.close();
+      cx.release();
     }
   });
 
@@ -198,30 +193,26 @@ describe('repositórios do registry', () => {
     const id = valor(
       await uow(a.id, async (r) => r.categorias.criar({ nome: 'Casa', grupoOrcamento: null })),
     );
-    const { pool } = await obterOracleDeTeste();
-    const cx = await pool.getConnection();
-    try {
+    const { pool } = await obterBancoDeTeste();
+    await emTransacao(pool, async (cx) => {
       const repB = criarRepositoriosRegistry(cx, b.id).categorias;
       expect(await repB.buscar(id)).toBeNull();
       await repB.atualizar(id, { nome: 'Invadida', grupoOrcamento: null });
       await repB.definirAtivo(id, false);
       await repB.excluir(id);
-      await cx.commit();
       expect(await criarRepositoriosRegistry(cx, a.id).categorias.buscar(id)).toEqual({
         id,
         nome: 'Casa',
         grupoOrcamento: null,
         ativo: true,
       });
-    } finally {
-      await cx.close();
-    }
+    });
   });
 
   test('parâmetros: padrão de usuário novo; salvar + obter', async () => {
     const a = await novoUsuario();
-    const { pool } = await obterOracleDeTeste();
-    const cx = await pool.getConnection();
+    const { pool } = await obterBancoDeTeste();
+    const cx = await pool.connect();
     try {
       const rep = criarRepositoriosRegistry(cx, a.id).parametros;
       expect(await rep.obter()).toEqual({
@@ -245,10 +236,9 @@ describe('repositórios do registry', () => {
         pctPoupanca: 10,
       };
       await rep.salvar(novo);
-      await cx.commit();
       expect(await rep.obter()).toEqual(novo);
     } finally {
-      await cx.close();
+      cx.release();
     }
   });
 });

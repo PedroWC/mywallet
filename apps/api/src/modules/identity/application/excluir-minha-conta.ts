@@ -43,7 +43,7 @@ export class ExcluirMinhaConta<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<v
     const usuario = await repos.usuarios.buscarPorIdParaAtualizar(ctx.usuarioId);
     if (!usuario) return falha(sessaoInvalida());
     // Promovido entre a leitura e a trava (raro): trava os admins agora. A ordem fica invertida;
-    // num deadlock o Oracle aborta uma das transações e a exclusão falha sem remover nada.
+    // num deadlock o PostgreSQL aborta uma das transações e a exclusão falha sem remover nada.
     if (usuario.papel === 'ADMIN' && adminsAtivos === null) {
       adminsAtivos = await repos.usuarios.travarAdminsAtivos();
     }

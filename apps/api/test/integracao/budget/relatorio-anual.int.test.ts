@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { RelatorioAnualDto, ResumoMesDto } from '@extrato/shared';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
+import { consultar } from '../../support/postgres';
 import { emitirAccessToken, errosDoApp, marcaDeErros } from '../../support/usuarios';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;

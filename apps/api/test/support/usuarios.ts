@@ -5,17 +5,17 @@ import { criarModulos } from '../../src/composicao';
 import { carregarAmbiente } from '../../src/config/ambiente';
 import { type AppHono, criarApp } from '../../src/infra/http/app';
 import { criarLogger } from '../../src/infra/logger';
-import type { Conexao } from '../../src/infra/oracle/conexao';
-import type { Pool } from '../../src/infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../src/infra/postgres/conexao';
+import type { Pool } from '../../src/infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../src/infra/postgres/unit-of-work';
 import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usuario';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
-import { UsuarioRepositorioOracle } from '../../src/modules/identity/infra/usuario-repositorio-oracle';
+import { UsuarioRepositorioPostgres } from '../../src/modules/identity/infra/usuario-repositorio-postgres';
 import type { FaturaFechadaGateway } from '../../src/modules/ledger/application/fatura-gateways';
 import { ok, type Relogio, relogioDoSistema } from '../../src/shared-kernel';
 import { MailFalso, SEGREDO_JWT_TESTE } from './identity';
-import { obterOracleDeTeste } from './oracle';
+import { obterBancoDeTeste } from './postgres';
 
 export type UsuarioDeTeste = { id: number; email: string; nome: string; senha: string; papel: Papel };
 
@@ -39,8 +39,8 @@ export async function criarUsuarioDeTeste(
   const email = (opcoes.email ?? `u-${crypto.randomUUID().slice(0, 8)}@teste.dev`).toLowerCase();
   const nome = opcoes.nome ?? 'Usuário de Teste';
   const senhaHash = await hashDe(senha);
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
-    const repo = new UsuarioRepositorioOracle(cx);
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
+    const repo = new UsuarioRepositorioPostgres(cx);
     const criado = await repo.criar({ email, nome, senhaHash, papel });
     if (!criado.ok) return criado;
     if (opcoes.status && opcoes.status !== 'ATIVO') {
@@ -69,7 +69,7 @@ export async function criarDoisUsuarios(
 }
 
 const ambienteDeTeste = carregarAmbiente({
-  DATABASE_URL: 'oracle://nao-usado',
+  DATABASE_URL: 'postgres://u:s@localhost/nao-usado',
   JWT_SECRET: SEGREDO_JWT_TESTE,
   APP_URL: 'http://app.teste',
 });
@@ -95,7 +95,7 @@ export const errosDoApp = (marca = 0): string =>
     .map((e) => e.linha)
     .join('\n');
 
-/** App Hono completo (módulo identity real) sobre o Oracle de teste. */
+/** App Hono completo (módulo identity real) sobre o PostgreSQL de teste. */
 export async function criarAppDeTeste(
   opcoes: {
     relogio?: Relogio;
@@ -107,7 +107,7 @@ export async function criarAppDeTeste(
     logger?: Logger;
   } = {},
 ): Promise<AppHono> {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const relogio = opcoes.relogio ?? relogioDoSistema();
   const logger = opcoes.logger ?? criarLogger('error', { write: (l: string) => registrarErro(l.trim()) });
   const modulos = criarModulos({

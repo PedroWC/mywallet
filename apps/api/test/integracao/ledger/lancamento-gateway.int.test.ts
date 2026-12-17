@@ -1,10 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import oracledb from 'oracledb';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import type { LancamentoGateway } from '../../../src/modules/ledger/application/lancamento-gateway';
 import { criarModuloLedger } from '../../../src/modules/ledger/composicao';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import {
   type ErroDeNegocio,
   ok,
@@ -13,25 +12,25 @@ import {
   VALOR_MAXIMO_CENTAVOS,
 } from '../../../src/shared-kernel';
 import { cadastrosBasicos, inserirLancamentoDireto } from '../../support/lancamentos';
-import { consultar as consultarNoPool, obterOracleDeTeste } from '../../support/oracle';
+import { consultar as consultarNoPool, executar, inserir, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 /** HU-20, RN-FAT-04, RN-FAT-15, RN-ISO-01..03: porta do ledger para a conferência de fatura. */
 async function comGateway<T>(usuarioId: number, fn: (g: LancamentoGateway) => Promise<T>): Promise<T> {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const modulo = criarModuloLedger({
     pool,
     relogio: relogioDoSistema(),
     consultaCadastros: (cx, id) => criarConsultaCadastros(criarRepositoriosRegistry(cx, id)),
   });
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) =>
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) =>
     ok(await fn(modulo.lancamentoGateway(cx, usuarioId))),
   );
   return (r as Extract<Result<T>, { ok: true }>).valor;
 }
 
 async function cenario() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const u = await criarUsuarioDeTeste(pool);
   const c = await cadastrosBasicos(pool, u.id);
   return { pool, u, c };
@@ -47,53 +46,40 @@ type Linha = {
   DATA: string;
 };
 async function consultar<T extends object>(texto: string, binds: Record<string, unknown> = {}) {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   return consultarNoPool<T>(pool, texto, binds);
 }
 
 /** Parcela `numero/total` do meio crédito, por SQL direto. */
 async function inserirParcela(
-  pool: Awaited<ReturnType<typeof obterOracleDeTeste>>['pool'],
+  pool: Awaited<ReturnType<typeof obterBancoDeTeste>>['pool'],
   usuarioId: number,
   c: Awaited<ReturnType<typeof cenario>>['c'],
   o: { numero: number; total: number; data: string },
 ): Promise<number> {
-  const cx = await pool.getConnection();
-  try {
-    const par = await cx.execute(
-      `INSERT INTO parcelamento (usuario_id, descricao, estabelecimento, valor_parcela, total_parcelas,
-         data_compra, primeira_competencia, meio_pagamento_id, responsavel_id)
-       VALUES (:u, 'Geladeira', 'Loja', 100, :total, TO_DATE('2026-11-08', 'YYYY-MM-DD'),
-         TO_DATE('2026-11-01', 'YYYY-MM-DD'), :meio, :resp) RETURNING id INTO :id`,
-      {
-        u: usuarioId,
-        total: o.total,
-        meio: c.creditoId,
-        resp: c.titularId,
-        id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-      } as never,
-    );
-    const parcelamentoId = (par.outBinds as { id: number[] }).id[0];
-    const l = await cx.execute(
-      `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
-         estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id, parcelamento_id, parcela_numero)
-       VALUES (:u, 'DESPESA', TO_DATE(:data, 'YYYY-MM-DD'), TO_DATE('2026-12-01', 'YYYY-MM-DD'), 'Loja', 'loja',
-         1, :meio, :resp, :parc, :num) RETURNING id INTO :id`,
-      {
-        u: usuarioId,
-        data: o.data,
-        meio: c.creditoId,
-        resp: c.titularId,
-        parc: parcelamentoId,
-        num: o.numero,
-        id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-      } as never,
-      { autoCommit: true },
-    );
-    return (l.outBinds as { id: number[] }).id[0] as number;
-  } finally {
-    await cx.close();
-  }
+  const parcelamentoId = await inserir(
+    pool,
+    `INSERT INTO parcelamento (usuario_id, descricao, estabelecimento, valor_parcela, total_parcelas,
+       data_compra, primeira_competencia, meio_pagamento_id, responsavel_id)
+     VALUES (:u, 'Geladeira', 'Loja', 100, :total, TO_DATE('2026-11-08', 'YYYY-MM-DD'),
+       TO_DATE('2026-11-01', 'YYYY-MM-DD'), :meio, :resp)`,
+    { u: usuarioId, total: o.total, meio: c.creditoId, resp: c.titularId },
+  );
+  return inserir(
+    pool,
+    `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
+       estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id, parcelamento_id, parcela_numero)
+     VALUES (:u, 'DESPESA', TO_DATE(:data, 'YYYY-MM-DD'), TO_DATE('2026-12-01', 'YYYY-MM-DD'), 'Loja', 'loja',
+       1, :meio, :resp, :parc, :num)`,
+    {
+      u: usuarioId,
+      data: o.data,
+      meio: c.creditoId,
+      resp: c.titularId,
+      parc: parcelamentoId,
+      num: o.numero,
+    },
+  );
 }
 
 const linha = async (id: number) =>
@@ -106,7 +92,7 @@ const linha = async (id: number) =>
     )
   )[0] as Linha;
 
-describe('LancamentoGateway (Oracle)', () => {
+describe('LancamentoGateway (PostgreSQL)', () => {
   test('HU-20 / RN-FAT-04: candidatos traz DESPESA e ESTORNO do meio na competência, com parcelaTotal, e nada de fora', async () => {
     const { pool, u, c } = await cenario();
     const outro = await cenario();
@@ -291,16 +277,7 @@ describe('LancamentoGateway (Oracle)', () => {
     expect(alheio.ok).toBe(false);
     expect((alheio as { erro: ErroDeNegocio }).erro.code).toBe('RECURSO_NAO_ENCONTRADO');
 
-    const cx = await pool.getConnection();
-    try {
-      await cx.execute(
-        'UPDATE categoria SET ativa = 0 WHERE id = :id',
-        { id: c.mercadoId },
-        { autoCommit: true },
-      );
-    } finally {
-      await cx.close();
-    }
+    await executar(pool, 'UPDATE categoria SET ativa = false WHERE id = :id', { id: c.mercadoId });
     const inativa = await comGateway(u.id, (g) => g.criarDoItem(base));
     expect(inativa.ok).toBe(false);
     expect((inativa as { erro: ErroDeNegocio }).erro.code).toBe('CADASTRO_INATIVO');

@@ -34,7 +34,7 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     const repos = this.deps.repos(cx, usuarioId);
     const cadastros = this.deps.cadastros(cx, usuarioId);
     // RN-LAN-09: trava as faturas ligadas antes de ler o status (serializa com fechar).
-    // Fatura antes do lançamento, na mesma ordem do statement (evita ORA-00060); o gateway filtra
+    // Fatura antes do lançamento, na mesma ordem do statement (evita deadlock); o gateway filtra
     // `usuario_id`, então o 404 de id alheio continua vindo de `buscarParaAtualizar`.
     const faturas = this.deps.faturaFechada(cx, usuarioId);
     await faturas.travarEVerificar([id]);

@@ -1,21 +1,21 @@
 import { describe, expect, test } from 'bun:test';
 import type { OnboardingFinanceiro } from '../../../src/application/onboarding';
-import type { Conexao } from '../../../src/infra/oracle/conexao';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { AceitarConvite } from '../../../src/modules/identity/application/aceitar-convite';
 import { CriarConvite } from '../../../src/modules/identity/application/criar-convite';
 import { CriarPrimeiroAdmin } from '../../../src/modules/identity/application/criar-primeiro-admin';
 import { garantirOnboarding } from '../../../src/modules/registry/application/garantir-onboarding';
 import { executarGarantirOnboarding } from '../../../src/modules/registry/cli/garantir-onboarding';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import { casoDeUso, ctxAnonimo, ctxDe, MailFalso, montarDepsDeTeste } from '../../support/identity';
-import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 const SENHA = 'senha-valida-123';
 
-async function contagens(pool: Awaited<ReturnType<typeof obterOracleDeTeste>>['pool'], id: number) {
+async function contagens(pool: Awaited<ReturnType<typeof obterBancoDeTeste>>['pool'], id: number) {
   const n = async (t: string) =>
     (await consultar<{ N: number }>(pool, `SELECT COUNT(*) AS n FROM ${t} WHERE usuario_id = :id`, { id }))[0]
       ?.N;
@@ -24,7 +24,7 @@ async function contagens(pool: Awaited<ReturnType<typeof obterOracleDeTeste>>['p
 
 describe('Onboarding financeiro (RF-CAD-05)', () => {
   test('HU-04 #3: aceitar convite cria titular, conta própria e 12 categorias', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const deps = montarDepsDeTeste(pool, relogioAjustavel('2026-12-07T12:00:00Z'), { mail: new MailFalso() });
     const admin = await criarUsuarioDeTeste(pool, { papel: 'ADMIN' });
     const email = `n-${crypto.randomUUID().slice(0, 8)}@teste.dev`;
@@ -66,7 +66,7 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
   });
 
   test('RNF-20: onboarding que lança desfaz o aceite inteiro', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const falso: OnboardingFinanceiro<Conexao> = {
       garantir: async () => {
         throw new Error('falha simulada');
@@ -97,7 +97,7 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
   });
 
   test('CriarPrimeiroAdmin cria titular e conta própria', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const deps = montarDepsDeTeste(pool, relogioAjustavel('2026-12-07T12:00:00Z'));
     const email = `a-${crypto.randomUUID().slice(0, 8)}@teste.dev`;
     const r = await casoDeUso(CriarPrimeiroAdmin, pool, deps).rodar(
@@ -116,7 +116,7 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
   });
 
   test('RNF-20: CriarPrimeiroAdmin com onboarding que lança não deixa usuário criado', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const falso: OnboardingFinanceiro<Conexao> = {
       garantir: async () => {
         throw new Error('falha simulada');
@@ -134,9 +134,9 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
   });
 
   test('garantirOnboarding é idempotente', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool);
-    const uow = new UnitOfWorkOracle(pool);
+    const uow = new UnitOfWorkPostgres(pool);
     const rodar = async () => {
       let criado = false;
       const r = await uow.executar(async (cx) => {
@@ -152,7 +152,7 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
   });
 
   test('CLI onboarding:garantir faz backfill sem duplicar', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool);
     expect(await contagens(pool, u.id)).toEqual({ resp: 0, meio: 0, cat: 0 });
     const saida: string[] = [];
@@ -168,9 +168,9 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
   });
 
   test('backfill com cadastros manuais promove o responsável e não duplica meio nem categoria', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool, { nome: 'Nova' });
-    const uow = new UnitOfWorkOracle(pool);
+    const uow = new UnitOfWorkPostgres(pool);
     const r = await uow.executar(async (cx) => {
       const repos = criarRepositoriosRegistry(cx, u.id);
       const manual = await repos.responsaveis.criar({ nome: 'nova', titular: false });

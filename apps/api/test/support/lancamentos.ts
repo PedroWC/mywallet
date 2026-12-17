@@ -1,5 +1,5 @@
-import oracledb from 'oracledb';
-import type { Pool } from '../../src/infra/oracle/pool';
+import type { Pool } from '../../src/infra/postgres/pool';
+import { inserir } from './postgres';
 
 type Parametros = Partial<{
   tipo: 'DESPESA' | 'RECEITA' | 'ESTORNO' | 'APORTE_RESERVA';
@@ -12,20 +12,6 @@ type Parametros = Partial<{
   conferido: boolean;
   aConfirmar: boolean;
 }>;
-
-async function inserir(pool: Pool, sql: string, binds: Record<string, unknown>): Promise<number> {
-  const cx = await pool.getConnection();
-  try {
-    const r = await cx.execute(
-      `${sql} RETURNING id INTO :id`,
-      { ...binds, id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER } } as never,
-      { autoCommit: true },
-    );
-    return (r.outBinds as { id: number[] }).id[0] as number;
-  } finally {
-    await cx.close();
-  }
-}
 
 /** Insere um lançamento por SQL direto (sem passar pelo repositório). Competência = mês da data. */
 export async function inserirLancamentoDireto(
@@ -40,8 +26,8 @@ export async function inserirLancamentoDireto(
     `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
        estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id, categoria_id,
        a_confirmar, conferido)
-     VALUES (:usuarioId, :tipo, TO_DATE(:data, 'YYYY-MM-DD'), TRUNC(TO_DATE(:data, 'YYYY-MM-DD'), 'MM'),
-       :estab, :norm, :valor / 100, :meioId, :responsavelId, :categoriaId, :aConfirmar, :conferido)`,
+     VALUES (:usuarioId, :tipo, TO_DATE(:data, 'YYYY-MM-DD'), date_trunc('month', TO_DATE(:data, 'YYYY-MM-DD'))::date,
+       :estab, :norm, :valor::numeric / 100, :meioId, :responsavelId, :categoriaId, :aConfirmar, :conferido)`,
     {
       usuarioId,
       tipo: p.tipo ?? 'DESPESA',
@@ -52,8 +38,8 @@ export async function inserirLancamentoDireto(
       meioId: p.meioId,
       responsavelId: p.responsavelId,
       categoriaId: p.categoriaId ?? null,
-      aConfirmar: p.aConfirmar ? 1 : 0,
-      conferido: p.conferido ? 1 : 0,
+      aConfirmar: p.aConfirmar ?? false,
+      conferido: p.conferido ?? false,
     },
   );
 }
@@ -65,7 +51,7 @@ export async function cadastrosBasicos(
 ): Promise<{ titularId: number; contaPropriaId: number; creditoId: number; mercadoId: number }> {
   const titularId = await inserir(
     pool,
-    'INSERT INTO responsavel (usuario_id, nome, titular) VALUES (:usuarioId, :nome, 1)',
+    'INSERT INTO responsavel (usuario_id, nome, titular) VALUES (:usuarioId, :nome, true)',
     { usuarioId, nome: 'Titular' },
   );
   const contaPropriaId = await inserir(

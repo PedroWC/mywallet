@@ -3,7 +3,7 @@ import type { AppHono } from '../../src/infra/http/app';
 import { formularioDaFatura, pdfDeFatura } from './fatura';
 import { formularioDaPlanilha, planilhaDaFixture } from './importacao';
 import { pedirComo, RECURSOS_FINANCEIROS, type RequisicaoDeTeste, type UsuarioComToken } from './isolamento';
-import { consultar, obterOracleDeTeste } from './oracle';
+import { consultar, obterBancoDeTeste } from './postgres';
 import { errosDoApp, marcaDeErros } from './usuarios';
 
 type App = AppHono;
@@ -42,7 +42,7 @@ export type Povoado = {
 
 /** Povoa todas as seções do usuário (HU-27 #1). */
 export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const sufixo = crypto.randomUUID().slice(0, 8);
   const token = u.token;
   const responsavel = await criado(app, token, {

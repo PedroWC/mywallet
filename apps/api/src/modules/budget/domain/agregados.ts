@@ -9,7 +9,7 @@ export type TotalPorMeio = { id: number; nome: string; tipo: TipoMeio; total: Ce
 export type TotalPorResponsavel = { id: number; nome: string; titular: boolean; total: Centavos };
 export type TotalPorCategoria = { id: number | null; nome: string | null; total: Centavos };
 
-/** Somas da competência lidas por SQL agregado (semântica em `infra/consulta-resumo-oracle.ts`). */
+/** Somas da competência lidas por SQL agregado (semântica em `infra/consulta-resumo-postgres.ts`). */
 export interface AgregadosDoMes {
   receitas: Centavos;
   despesasFixas: Centavos;

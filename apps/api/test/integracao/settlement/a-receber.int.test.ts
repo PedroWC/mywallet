@@ -1,13 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { AcertoDto, AReceberDto, ExtratoResponsavelDto } from '@extrato/shared';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { sha256Hex } from '../../../src/infra/sha256';
-import { ConsultaPorResponsavelOracle } from '../../../src/modules/ledger/infra/consulta-por-responsavel-oracle';
+import { ConsultaPorResponsavelPostgres } from '../../../src/modules/ledger/infra/consulta-por-responsavel-postgres';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import { RegistrarAcerto } from '../../../src/modules/settlement/application/registrar-acerto';
-import { AcertoRepositorioOracle } from '../../../src/modules/settlement/infra/acerto-repositorio-oracle';
-import { IdempotenciaAcertoOracle } from '../../../src/modules/settlement/infra/idempotencia-acerto-oracle';
+import { AcertoRepositorioPostgres } from '../../../src/modules/settlement/infra/acerto-repositorio-postgres';
+import { IdempotenciaAcertoPostgres } from '../../../src/modules/settlement/infra/idempotencia-acerto-postgres';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
 import { montarLedger } from '../../support/ledger-http';
 
@@ -221,16 +221,16 @@ describe('Idempotency-Key do acerto (RNF-21, RF-ARE-03)', () => {
   test('RNF-20: se vincular a chave falha, nenhum acerto fica e a chave é liberada', async () => {
     const l = await montarLedger();
     const mae = await criarResponsavel(l, 'Mãe');
-    const falhando = new RegistrarAcerto(new UnitOfWorkOracle(l.pool), {
+    const falhando = new RegistrarAcerto(new UnitOfWorkPostgres(l.pool), {
       repos: (cx, usuarioId) => {
-        const idempotencia = new IdempotenciaAcertoOracle(cx, usuarioId);
+        const idempotencia = new IdempotenciaAcertoPostgres(cx, usuarioId);
         idempotencia.vincular = async () => {
           throw new Error('falha injetada');
         };
-        return { acertos: new AcertoRepositorioOracle(cx, usuarioId), idempotencia };
+        return { acertos: new AcertoRepositorioPostgres(cx, usuarioId), idempotencia };
       },
       cadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
-      porResponsavel: (cx, usuarioId) => new ConsultaPorResponsavelOracle(cx, usuarioId),
+      porResponsavel: (cx, usuarioId) => new ConsultaPorResponsavelPostgres(cx, usuarioId),
       relogio: l.relogio,
       sha256: sha256Hex,
     });

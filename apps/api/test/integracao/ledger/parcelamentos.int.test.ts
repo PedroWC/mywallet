@@ -6,7 +6,7 @@ import type {
   ParcelasAVencerDto,
   PreviaParcelamentoDto,
 } from '@extrato/shared';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { sha256Hex } from '../../../src/infra/sha256';
 import { AtualizarParcelamento } from '../../../src/modules/ledger/application/atualizar-parcelamento';
 import { CancelarParcelamento } from '../../../src/modules/ledger/application/cancelar-parcelamento';
@@ -16,12 +16,12 @@ import {
   FaturaFechadaSempreAberta,
   SemVinculoFatura,
 } from '../../../src/modules/ledger/application/fatura-gateways';
-import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
+import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
+import { consultar } from '../../support/postgres';
 
 const corpo = async <T>(res: Response) => (await res.json()) as T;
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
@@ -128,7 +128,7 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
     const d = await criar(l);
     await consultar(
       l.pool,
-      'UPDATE lancamento SET conferido = 1 WHERE parcelamento_id = :id AND parcela_numero = 3',
+      'UPDATE lancamento SET conferido = true WHERE parcelamento_id = :id AND parcela_numero = 3',
       {
         id: d.id,
       },
@@ -150,7 +150,7 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
     const d = await criar(l);
     await consultar(
       l.pool,
-      'UPDATE lancamento SET conferido = 1 WHERE parcelamento_id = :id AND parcela_numero = 3',
+      'UPDATE lancamento SET conferido = true WHERE parcelamento_id = :id AND parcela_numero = 3',
       {
         id: d.id,
       },
@@ -182,11 +182,12 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
     const l = await montarLedger({
       faturaFechada: (cx, usuarioId) => {
         const ehTerceira = async (id: number) => {
-          const r = await cx.execute<{ N: number }>(
+          const [r] = await consultar<{ N: number }>(
+            cx,
             `SELECT COUNT(*) AS n FROM lancamento WHERE id = :id AND usuario_id = :u AND parcela_numero = 3`,
             { id, u: usuarioId },
           );
-          return (r.rows?.[0]?.N ?? 0) > 0;
+          return (r?.N ?? 0) > 0;
         };
         const varios = async (ids: number[]) => {
           const fechados = new Set<number>();
@@ -260,7 +261,7 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
 
   test('RNF-20: falha na 3ª parcela desfaz parcelamento e parcelas', async () => {
     const l = await montar();
-    const uow = new UnitOfWorkOracle(l.pool);
+    const uow = new UnitOfWorkPostgres(l.pool);
     const deps: DepsLedger<Parameters<typeof criarRepositoriosLedger>[0]> = {
       repos: (cx, usuarioId) => {
         const repos = criarRepositoriosLedger(cx, usuarioId);
@@ -328,7 +329,7 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
       };
     });
     await expect(
-      new AtualizarParcelamento(new UnitOfWorkOracle(l.pool), deps).rodar(
+      new AtualizarParcelamento(new UnitOfWorkPostgres(l.pool), deps).rodar(
         { id: d.id, dados: { valorParcela: 12000, responsavelId: l.titular, categoriaId: l.mercado } },
         { usuarioId: l.u.id, papel: 'USER', requestId: 'teste' },
       ),
@@ -346,7 +347,7 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
       };
     });
     await expect(
-      new CancelarParcelamento(new UnitOfWorkOracle(l.pool), deps).rodar(
+      new CancelarParcelamento(new UnitOfWorkPostgres(l.pool), deps).rodar(
         { id: d.id },
         { usuarioId: l.u.id, papel: 'USER', requestId: 'teste' },
       ),

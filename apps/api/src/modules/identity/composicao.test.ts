@@ -3,14 +3,14 @@ import { carregarAmbiente } from '../../config/ambiente';
 import { criarApp } from '../../infra/http/app';
 import { criarLogger } from '../../infra/logger';
 import { MailSenderNulo } from '../../infra/mail/mail-nulo';
-import type { Pool } from '../../infra/oracle/pool';
+import type { Pool } from '../../infra/postgres/pool';
 import { relogioFixo } from '../../shared-kernel';
 import { criarModuloIdentity, limiteDeLoginEfetivo, limiteDeRequisicoesEfetivo } from './composicao';
 import { EmissorJwt } from './infra/jwt-jose';
 
 const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
 const ambiente = carregarAmbiente({
-  DATABASE_URL: 'oracle://nao-usado',
+  DATABASE_URL: 'postgres://u:s@localhost/nao-usado',
   JWT_SECRET: SEGREDO,
   APP_URL: 'http://app.teste',
 });
@@ -18,12 +18,7 @@ const ambiente = carregarAmbiente({
 /** Pool falso: só a consulta de acesso do middleware responde (usuário ativo). */
 function poolFalso(): Pool {
   return {
-    getConnection: async () => ({
-      execute: async () => ({ rows: [{ STATUS: 'ATIVO', PAPEL: 'USER' }] }),
-      commit: async () => {},
-      rollback: async () => {},
-      close: async () => {},
-    }),
+    query: async () => ({ rows: [{ status: 'ATIVO', papel: 'USER' }] }),
   } as unknown as Pool;
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { AReceberDto, ExtratoResponsavelDto, ResumoMesDto } from '@extrato/shared';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
+import { consultar } from '../../support/postgres';
 
 const corpo = async <T>(res: Response) => (await res.json()) as T;
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;

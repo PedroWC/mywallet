@@ -32,7 +32,7 @@ export class EditarEmLote<Cx> extends CasoDeUsoFinanceiro<EntradaEditarEmLote, {
     const unicos = [...new Set(ids)].sort((a, b) => a - b);
     const repos = this.deps.repos(cx, usuarioId);
     const cadastros = this.deps.cadastros(cx, usuarioId);
-    // Mesma ordem das edições individuais: faturas, depois lançamentos (evita ORA-00060).
+    // Mesma ordem das edições individuais: faturas, depois lançamentos (evita deadlock).
     await this.deps.faturaFechada(cx, usuarioId).travarEVerificar(unicos);
     const achados = await repos.lancamentos.travarVarios(unicos);
     if (achados.length !== unicos.length) return falha(naoEncontrado());

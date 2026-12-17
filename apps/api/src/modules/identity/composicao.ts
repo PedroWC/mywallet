@@ -9,10 +9,10 @@ import type { RotasV1 } from '../../infra/http/app';
 import { ipDoCliente } from '../../infra/http/ip';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
 import { marcarAcesso } from '../../infra/http/validacao';
-import { AuditorOracle } from '../../infra/oracle/auditor-oracle';
-import type { Conexao } from '../../infra/oracle/conexao';
-import type { Pool } from '../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import { AuditorPostgres } from '../../infra/postgres/auditor-postgres';
+import type { Conexao } from '../../infra/postgres/conexao';
+import type { Pool } from '../../infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { ok, type Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
 import { AlterarPapel } from './application/alterar-papel';
@@ -49,7 +49,7 @@ import { rotasConvites } from './http/rotas-convites';
 import { consultarAcesso } from './infra/consultar-acesso';
 import { HasherArgon2 } from './infra/hasher-argon2';
 import { EmissorJwt } from './infra/jwt-jose';
-import { criarRepositoriosOracle } from './infra/repositorios-oracle';
+import { criarRepositoriosPostgres } from './infra/repositorios-postgres';
 import { TokensOpacos } from './infra/tokens-opacos';
 
 export type DepsModuloIdentity = {
@@ -97,11 +97,11 @@ export type ModuloIdentity = {
 };
 
 export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
-  const uow = new UnitOfWorkOracle(d.pool);
-  const auditor = (cx: Conexao) => new AuditorOracle(cx);
+  const uow = new UnitOfWorkPostgres(d.pool);
+  const auditor = (cx: Conexao) => new AuditorPostgres(cx);
   const jwt = new EmissorJwt(d.ambiente.JWT_SECRET, d.relogio);
   const deps: DepsIdentity<Conexao> = {
-    repos: criarRepositoriosOracle,
+    repos: criarRepositoriosPostgres,
     relogio: d.relogio,
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
@@ -218,8 +218,8 @@ export async function removerContaPorId(
   usuarioId: number,
   dadosDoUsuario: readonly RemovedorDeDados<Conexao>[],
 ): Promise<boolean> {
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
-    const repos = criarRepositoriosOracle(cx);
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
+    const repos = criarRepositoriosPostgres(cx);
     const usuario = await repos.usuarios.buscarPorIdParaAtualizar(usuarioId);
     if (!usuario) return ok(false);
     await removerConta(cx, usuario, { repos, dadosDoUsuario });

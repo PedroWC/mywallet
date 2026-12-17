@@ -3,11 +3,11 @@ import { Writable } from 'node:stream';
 import type { ConferenciaDto, ListaFaturasDto } from '@extrato/shared';
 import type { Logger } from 'pino';
 import { criarLogger } from '../../../src/infra/logger';
-import type { Conexao } from '../../../src/infra/oracle/conexao';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { criarModuloLedger } from '../../../src/modules/ledger/composicao';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import type { DepsStatement } from '../../../src/modules/statement/application/deps';
 import { ImportarFatura } from '../../../src/modules/statement/application/importar-fatura';
 import { criarDepsStatement } from '../../../src/modules/statement/composicao';
@@ -15,6 +15,7 @@ import { Competencia } from '../../../src/shared-kernel';
 import { formularioDaFatura, ITENS_FATURA_DEZEMBRO, pdfDeFatura } from '../../support/fatura';
 import { montarLedger } from '../../support/ledger-http';
 import { gerarPdfSintetico } from '../../support/pdf-sintetico';
+import { executar } from '../../support/postgres';
 
 const AGORA = '2026-12-20T15:00:00Z';
 type Problema = { code: string; detail: string; faturaId?: number };
@@ -114,10 +115,10 @@ describe('importação do PDF da fatura (HU-18, UC-10, RN-FAT-01..03/18)', () =>
     expect(await m.conferido(comper)).toBe(true);
     expect(await m.conferido(drogaria)).toBe(false);
 
-    // RN-FAT-18: nenhuma coluna de fatura/fatura_item é BLOB/RAW/CLOB (o PDF não é guardado).
+    // RN-FAT-18: nenhuma coluna de fatura/fatura_item é binária (bytea ou large object) (o PDF não é guardado).
     const binarias = await m.l.contar(
-      `SELECT COUNT(*) AS n FROM user_tab_columns
-        WHERE table_name IN ('FATURA', 'FATURA_ITEM') AND data_type IN ('BLOB', 'CLOB', 'NCLOB', 'RAW', 'LONG RAW')`,
+      `SELECT COUNT(*) AS n FROM information_schema.columns
+        WHERE table_name IN ('fatura', 'fatura_item') AND data_type IN ('bytea', 'oid')`,
     );
     expect(binarias).toBe(0);
 
@@ -194,16 +195,11 @@ describe('importação do PDF da fatura (HU-18, UC-10, RN-FAT-01..03/18)', () =>
   test('fatura fechada da competência: 409 FATURA_JA_FECHADA mesmo com substituir', async () => {
     const m = await montar();
     const primeira = await corpo<ConferenciaDto>(await m.importar(pdfDeFatura()));
-    const cx = await m.l.pool.getConnection();
-    try {
-      await cx.execute(
-        `UPDATE fatura SET status = 'FECHADA', fechada_em = SYSTIMESTAMP WHERE id = :id AND usuario_id = :u`,
-        { id: primeira.fatura.id, u: m.u.u.id },
-        { autoCommit: true },
-      );
-    } finally {
-      await cx.close();
-    }
+    await executar(
+      m.l.pool,
+      `UPDATE fatura SET status = 'FECHADA', fechada_em = now() WHERE id = :id AND usuario_id = :u`,
+      { id: primeira.fatura.id, u: m.u.u.id },
+    );
     const outro = pdfDeFatura(['20/12 LOJA NOVA 30,00'], '30,00');
     await esperarProblema(await m.importar(outro, { substituir: true }), 409, 'FATURA_JA_FECHADA');
     expect(await m.itens()).toBe(5);
@@ -347,7 +343,7 @@ describe('importação do PDF da fatura (HU-18, UC-10, RN-FAT-01..03/18)', () =>
         });
       },
     };
-    const caso = new ImportarFatura(new UnitOfWorkOracle(m.l.pool), deps);
+    const caso = new ImportarFatura(new UnitOfWorkPostgres(m.l.pool), deps);
     await expect(
       caso.rodar(
         {

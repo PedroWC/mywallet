@@ -3,7 +3,7 @@ import { carregarAmbiente } from '../../../config/ambiente';
 import { relogioDoSistema } from '../../../shared-kernel';
 import { criarLogger } from '../../logger';
 import { MailSenderNulo } from '../../mail/mail-nulo';
-import type { Pool } from '../../oracle/pool';
+import type { Pool } from '../../postgres/pool';
 import { criarApp } from '../app';
 
 /**

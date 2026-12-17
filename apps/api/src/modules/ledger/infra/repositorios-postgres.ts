@@ -1,0 +1,15 @@
+import type { Conexao } from '../../../infra/postgres/conexao';
+import type { RepositoriosLedger } from '../domain/repositorios';
+import { IdempotenciaRepositorioPostgres } from './idempotencia-repositorio-postgres';
+import { LancamentoRepositorioPostgres } from './lancamento-repositorio-postgres';
+import { ParcelamentoRepositorioPostgres } from './parcelamento-repositorio-postgres';
+import { RecorrenciaRepositorioPostgres } from './recorrencia-repositorio-postgres';
+
+export function criarRepositoriosLedger(cx: Conexao, usuarioId: number): RepositoriosLedger {
+  return {
+    lancamentos: new LancamentoRepositorioPostgres(cx, usuarioId),
+    idempotencia: new IdempotenciaRepositorioPostgres(cx, usuarioId),
+    recorrencias: new RecorrenciaRepositorioPostgres(cx, usuarioId),
+    parcelamentos: new ParcelamentoRepositorioPostgres(cx, usuarioId),
+  };
+}

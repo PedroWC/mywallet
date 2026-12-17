@@ -210,7 +210,7 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
     return this.comDataDaCorrida(cx, usuarioId, e.hash, criada.erro);
   }
 
-  /** Corrida com outra importação do mesmo PDF (ORA-00001 do hash): a mensagem leva a data dela. */
+  /** Corrida com outra importação do mesmo PDF (violação de unicidade do hash): a mensagem leva a data dela. */
   private async comDataDaCorrida(
     cx: Cx,
     usuarioId: number,

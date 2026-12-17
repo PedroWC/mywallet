@@ -1,9 +1,9 @@
 import type { MiddlewareHandler } from 'hono';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
-import type { Conexao } from '../../infra/oracle/conexao';
-import type { Pool } from '../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import type { Conexao } from '../../infra/postgres/conexao';
+import type { Pool } from '../../infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { sha256Hex } from '../../infra/sha256';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaPorResponsavel } from '../ledger/application/consulta-por-responsavel';
@@ -15,9 +15,9 @@ import { ExcluirAcerto } from './application/excluir-acerto';
 import { ListarAReceber } from './application/listar-a-receber';
 import { RegistrarAcerto } from './application/registrar-acerto';
 import { rotasSettlement } from './http/rotas';
-import { AcertoRepositorioOracle } from './infra/acerto-repositorio-oracle';
-import { DadosSettlementOracle } from './infra/dados-do-usuario-oracle';
-import { IdempotenciaAcertoOracle } from './infra/idempotencia-acerto-oracle';
+import { AcertoRepositorioPostgres } from './infra/acerto-repositorio-postgres';
+import { DadosSettlementPostgres } from './infra/dados-do-usuario-postgres';
+import { IdempotenciaAcertoPostgres } from './infra/idempotencia-acerto-postgres';
 
 export type ModuloSettlement = {
   montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;
@@ -31,11 +31,11 @@ export function criarModuloSettlement(d: {
   consultaCadastros: (cx: Conexao, usuarioId: number) => ConsultaCadastros;
   consultaPorResponsavel: (cx: Conexao, usuarioId: number) => ConsultaPorResponsavel;
 }): ModuloSettlement {
-  const uow = new UnitOfWorkOracle(d.pool);
+  const uow = new UnitOfWorkPostgres(d.pool);
   const deps: DepsSettlement<Conexao> = {
     repos: (cx, usuarioId) => ({
-      acertos: new AcertoRepositorioOracle(cx, usuarioId),
-      idempotencia: new IdempotenciaAcertoOracle(cx, usuarioId),
+      acertos: new AcertoRepositorioPostgres(cx, usuarioId),
+      idempotencia: new IdempotenciaAcertoPostgres(cx, usuarioId),
     }),
     cadastros: d.consultaCadastros,
     porResponsavel: d.consultaPorResponsavel,
@@ -47,7 +47,7 @@ export function criarModuloSettlement(d: {
       new ConsultaAReceberPadrao(
         d.consultaCadastros(cx, usuarioId),
         d.consultaPorResponsavel(cx, usuarioId),
-        new AcertoRepositorioOracle(cx, usuarioId),
+        new AcertoRepositorioPostgres(cx, usuarioId),
       ),
     montarRotas(v1, autenticado) {
       rotasSettlement(v1, {
@@ -63,5 +63,5 @@ export function criarModuloSettlement(d: {
 
 /** Exportação e remoção dos dados do usuário nas tabelas de `settlement` (RF-CFG-02/03). */
 export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
-  return new DadosSettlementOracle();
+  return new DadosSettlementPostgres();
 }
