@@ -2670,7 +2670,7 @@
                       "lancamentoId": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       }
                     },
                     "required": [
@@ -2688,7 +2688,7 @@
                       "responsavelId": {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       "categoriaId": {
                         "default": null,
@@ -2696,7 +2696,7 @@
                           {
                             "type": "integer",
                             "exclusiveMinimum": 0,
-                            "maximum": 9007199254740991
+                            "maximum": 2147483647
                           },
                           {
                             "type": "null"
@@ -3165,7 +3165,7 @@
                                   {
                                     "type": "integer",
                                     "exclusiveMinimum": 0,
-                                    "maximum": 9007199254740991
+                                    "maximum": 2147483647
                                   },
                                   {
                                     "type": "null"
@@ -3177,7 +3177,7 @@
                                   {
                                     "type": "integer",
                                     "exclusiveMinimum": 0,
-                                    "maximum": 9007199254740991
+                                    "maximum": 2147483647
                                   },
                                   {
                                     "type": "null"
@@ -3324,7 +3324,7 @@
                                   {
                                     "type": "integer",
                                     "exclusiveMinimum": 0,
-                                    "maximum": 9007199254740991
+                                    "maximum": 2147483647
                                   },
                                   {
                                     "type": "null"
@@ -3336,7 +3336,7 @@
                                   {
                                     "type": "integer",
                                     "exclusiveMinimum": 0,
-                                    "maximum": 9007199254740991
+                                    "maximum": 2147483647
                                   },
                                   {
                                     "type": "null"
@@ -3502,12 +3502,12 @@
                   "meioPagamentoId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "categoriaId": {
                     "default": null,
@@ -3515,7 +3515,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -3617,7 +3617,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             }
           },
           {
@@ -3627,7 +3627,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             }
           },
           {
@@ -3637,7 +3637,7 @@
             "schema": {
               "type": "integer",
               "exclusiveMinimum": 0,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             }
           },
           {
@@ -3692,7 +3692,7 @@
               "default": 1,
               "type": "integer",
               "minimum": 1,
-              "maximum": 9007199254740991
+              "maximum": 2147483647
             }
           },
           {
@@ -3859,12 +3859,12 @@
                   "meioPagamentoId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "categoriaId": {
                     "default": null,
@@ -3872,7 +3872,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -4065,7 +4065,7 @@
                   "categoriaId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -4291,18 +4291,18 @@
                     "items": {
                       "type": "integer",
                       "exclusiveMinimum": 0,
-                      "maximum": 9007199254740991
+                      "maximum": 2147483647
                     }
                   },
                   "categoriaId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   }
                 },
                 "required": [
@@ -5075,12 +5075,12 @@
                   "meioPagamentoId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "categoriaId": {
                     "default": null,
@@ -5088,7 +5088,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -5253,14 +5253,14 @@
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "categoriaId": {
                     "anyOf": [
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -5464,12 +5464,12 @@
                   "meioPagamentoId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "categoriaId": {
                     "default": null,
@@ -5477,7 +5477,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -5777,12 +5777,12 @@
                   "meioPagamentoId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "categoriaId": {
                     "default": null,
@@ -5790,7 +5790,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"
@@ -5917,12 +5917,12 @@
                   "meioPagamentoId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "responsavelId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
-                    "maximum": 9007199254740991
+                    "maximum": 2147483647
                   },
                   "categoriaId": {
                     "default": null,
@@ -5930,7 +5930,7 @@
                       {
                         "type": "integer",
                         "exclusiveMinimum": 0,
-                        "maximum": 9007199254740991
+                        "maximum": 2147483647
                       },
                       {
                         "type": "null"

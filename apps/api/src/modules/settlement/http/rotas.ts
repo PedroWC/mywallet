@@ -1,4 +1,4 @@
-import { acertoEntradaSchema } from '@extrato/shared';
+import { acertoEntradaSchema, idDeTextoSchema } from '@extrato/shared';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
@@ -24,7 +24,7 @@ export type DepsRotasSettlement = {
 
 /** Id malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
 const idDe = (nome: 'id' | 'responsavelId') =>
-  validar('param', z.object({ [nome]: z.coerce.number().int().positive() }), (r, c) =>
+  validar('param', z.object({ [nome]: idDeTextoSchema }), (r, c) =>
     r.success ? undefined : responderProblema(c, naoEncontrado()),
   );
 

@@ -2,6 +2,7 @@ import {
   acaoItemSchema,
   camposImportacaoFaturaSchema,
   fecharFaturaSchema,
+  idDeTextoSchema,
   TAMANHO_MAXIMO_PDF,
 } from '@extrato/shared';
 import type { MiddlewareHandler } from 'hono';
@@ -52,14 +53,12 @@ const limiteDoCorpo = bodyLimit({
 });
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: idDeTextoSchema }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 
-const itemValido = validar(
-  'param',
-  z.object({ id: z.coerce.number().int().positive(), itemId: z.coerce.number().int().positive() }),
-  (r, c) => (r.success ? undefined : responderProblema(c, naoEncontrado())),
+const itemValido = validar('param', z.object({ id: idDeTextoSchema, itemId: idDeTextoSchema }), (r, c) =>
+  r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 
 /** Só contagens no log (RNF-09/11): nada de itens, valores ou descrições. */

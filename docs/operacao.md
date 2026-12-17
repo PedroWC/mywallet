@@ -5,9 +5,9 @@ Guia de implantação, manutenção e recuperação. O passo a passo para rodar 
 ## Subida do zero em um servidor (RNF-27)
 
 1. Instale Docker e o plugin Compose; clone o repositório.
-2. `cp .env.example .env` e preencha: `POSTGRES_PASSWORD` (apenas letras e números), `APP_URL` (URL pública), `TZ`, e SMTP/IA/`BACKUP_COPIA_CMD` se for usar. O `.env` nunca é versionado.
+2. `cp .env.example .env` e preencha: `POSTGRES_PASSWORD`, `APP_USER`, `APP_USER_PASSWORD` (senhas apenas com letras e números), `APP_URL` (URL pública), `TZ`, e SMTP/IA/`BACKUP_COPIA_CMD` se for usar. O `.env` nunca é versionado.
 3. `docker compose up -d --build`.
-   - `postgres` cria o banco na primeira partida (segundos), com a collation ICU `pt-BR`.
+   - `postgres` cria o banco na primeira partida (segundos), com a collation ICU `pt-BR`, e o usuário do app (`docker/postgres-init.sh`), que é dono só desse banco. O superusuário `postgres` fica para administração.
    - `api` espera o banco ficar saudável, aplica as migrações e sobe na porta interna 3000.
    - `web` (nginx) serve o PWA e repassa `/api/` e `/health` para a API; fica em `http://servidor:8080`. Coloque um proxy com TLS (Caddy, Traefik, nginx) na frente.
    - `WEB_BIND` (padrão `127.0.0.1`) define em qual interface o `web` publica a porta 8080; o padrão só aceita conexões locais, ou seja, o proxy TLS na mesma máquina. Use `0.0.0.0` só se o proxy estiver em outro host.
@@ -45,7 +45,9 @@ docker compose up -d
 `--single-transaction` desfaz tudo se algo falhar. Em um servidor novo, suba o banco e o backup (`docker compose up -d backup`), restaure e só então `docker compose up -d`. Teste a restauração periodicamente, num banco separado:
 
 ```sh
-docker compose exec backup sh -c 'createdb restauracao && pg_restore --dbname=restauracao --exit-on-error /backups/ARQUIVO.dump; dropdb restauracao'
+docker compose exec postgres createdb -U postgres -O extrato restauracao
+docker compose exec backup pg_restore --dbname=restauracao --exit-on-error /backups/ARQUIVO.dump
+docker compose exec postgres dropdb -U postgres restauracao
 ```
 
 ## Manutenção

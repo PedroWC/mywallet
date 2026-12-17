@@ -4,6 +4,7 @@ import {
   criarConviteSchema,
   type EventoAuditoriaDto,
   excluirUsuarioSchema,
+  idDeTextoSchema,
   type LinkRedefinicaoDto,
   type ListaDto,
   type PaginaDto,
@@ -54,7 +55,7 @@ export type DepsRotasAdmin = {
   admin: MiddlewareHandler;
 };
 
-const idParam = validar('param', z.object({ id: z.coerce.number().int().positive() }), ganchoValidacao);
+const idParam = validar('param', z.object({ id: idDeTextoSchema }), ganchoValidacao);
 
 export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.use('/admin/*', d.admin);

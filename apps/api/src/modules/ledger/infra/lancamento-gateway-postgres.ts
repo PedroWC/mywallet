@@ -66,9 +66,6 @@ const paraCandidato = (l: Linha): CandidatoDaFatura => ({
 
 const MAX_OBSERVACAO = 500;
 
-/** Trava só as linhas de `lancamento` (não responsável nem parcelamento). */
-const TRAVAR = ' FOR UPDATE OF l';
-
 const primeiroDia = (competencia: string): string => `${competencia}-01`;
 
 export class LancamentoGatewayPostgres implements LancamentoGateway {
@@ -85,28 +82,40 @@ export class LancamentoGatewayPostgres implements LancamentoGateway {
     competencia: string,
     opcoes: { travar?: boolean } = {},
   ): Promise<CandidatoDaFatura[]> {
+    const filtro = `l.usuario_id = $1 AND l.meio_pagamento_id = $2
+         AND l.competencia = to_date($3, 'YYYY-MM-DD') AND l.tipo IN ('DESPESA', 'ESTORNO')`;
+    const params = [this.usuarioId, meioId, primeiroDia(competencia)];
+    if (opcoes.travar) await this.travar(filtro, params);
     const r = await consultar<Linha>(
       this.cx,
       `${SELECT}
-       WHERE l.usuario_id = $1 AND l.meio_pagamento_id = $2
-         AND l.competencia = to_date($3, 'YYYY-MM-DD') AND l.tipo IN ('DESPESA', 'ESTORNO')
-       ORDER BY l.data_lancamento, l.id${opcoes.travar ? TRAVAR : ''}`,
-      [this.usuarioId, meioId, primeiroDia(competencia)],
+       WHERE ${filtro}
+       ORDER BY l.data_lancamento, l.id`,
+      params,
     );
     return r.map(paraCandidato);
   }
 
   async buscar(id: number, opcoes: { travar?: boolean } = {}): Promise<LancamentoParaConferir | null> {
-    const [l] = await consultar<Linha>(
-      this.cx,
-      `${SELECT} WHERE l.id = $1 AND l.usuario_id = $2 AND l.tipo IN ('DESPESA', 'ESTORNO')${
-        opcoes.travar ? TRAVAR : ''
-      }`,
-      [id, this.usuarioId],
-    );
+    const filtro = `l.id = $1 AND l.usuario_id = $2 AND l.tipo IN ('DESPESA', 'ESTORNO')`;
+    const params = [id, this.usuarioId];
+    if (opcoes.travar) await this.travar(filtro, params);
+    const [l] = await consultar<Linha>(this.cx, `${SELECT} WHERE ${filtro}`, params);
     return l
       ? { ...paraCandidato(l), meioPagamentoId: l.meio_pagamento_id, competencia: l.competencia.slice(0, 7) }
       : null;
+  }
+
+  /**
+   * Trava antes de ler, sem junções. Com `FOR UPDATE` e `JOIN` na mesma instrução, o PostgreSQL
+   * reavalia a linha que mudou durante a espera contra o `responsavel` já lido e a descarta.
+   */
+  private async travar(filtro: string, params: (number | string)[]): Promise<void> {
+    await consultar(
+      this.cx,
+      `SELECT l.id FROM lancamento l WHERE ${filtro} ORDER BY l.data_lancamento, l.id FOR UPDATE`,
+      params,
+    );
   }
 
   async marcarConferido(ids: number[], conferido: boolean): Promise<void> {

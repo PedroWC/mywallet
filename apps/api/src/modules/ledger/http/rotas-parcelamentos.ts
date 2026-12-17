@@ -1,4 +1,4 @@
-import { parcelamentoAtualizacaoSchema, parcelamentoEntradaSchema } from '@extrato/shared';
+import { idDeTextoSchema, parcelamentoAtualizacaoSchema, parcelamentoEntradaSchema } from '@extrato/shared';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
@@ -35,7 +35,7 @@ export type DepsRotasParcelamentos = {
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: idDeTextoSchema }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 

@@ -10,19 +10,28 @@ DIR_DUMPS="${BACKUP_DIR:-/backups}"
 RETENCAO_DIAS="${BACKUP_RETENCAO_DIAS:-30}"
 HORA_ALVO="${BACKUP_HORA:-03:00}"
 
+PARCIAL=""
+# Parar o container no meio do pg_dump não deixa arquivo parcial no volume.
+limpar_parcial() { [ -z "${PARCIAL}" ] || rm -f "${PARCIAL}"; }
+trap limpar_parcial EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 executar_backup() {
   local dump status=0
   dump="${DIR_DUMPS}/extrato_$(date +%Y%m%d_%H%M%S).dump"
   echo "[backup] iniciando ${dump}"
   # Grava com outro nome e renomeia no fim: um dump incompleto nunca parece válido.
-  if ! pg_dump --format=custom --file="${dump}.parcial"; then
-    rm -f "${dump}.parcial"
+  PARCIAL="${dump}.parcial"
+  if ! pg_dump --format=custom --file="${PARCIAL}"; then
+    limpar_parcial
     echo "[backup] ERRO: pg_dump falhou" >&2
     return 1
   fi
-  mv "${dump}.parcial" "${dump}"
+  mv "${PARCIAL}" "${dump}"
+  PARCIAL=""
   echo "[backup] dump criado: ${dump} ($(du -h "${dump}" | cut -f1))"
-  find "${DIR_DUMPS}" -type f -name 'extrato_*.dump' -mtime "+${RETENCAO_DIAS}" -print -delete
+  find "${DIR_DUMPS}" -type f \( -name 'extrato_*.dump' -o -name 'extrato_*.parcial' \) -mtime "+${RETENCAO_DIAS}" -print -delete
   if [ -n "${BACKUP_COPIA_CMD:-}" ]; then
     echo "[backup] copiando para fora do servidor"
     bash -c "${BACKUP_COPIA_CMD}" -- "${dump}" || {
@@ -52,6 +61,7 @@ fi
 while true; do
   espera="$(segundos_ate_proxima)"
   echo "[backup] próxima execução em ${espera}s (${HORA_ALVO} ${TZ:-UTC})"
-  sleep "${espera}"
+  sleep "${espera}" &
+  wait "$!"
   executar_backup || true
 done

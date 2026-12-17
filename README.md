@@ -99,10 +99,10 @@ No `.env`, preencha pelo menos:
 
 | Variável                               | Valor                                                                           |
 | -------------------------------------- | ------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`                    | Senha do banco, só com letras e números (ela vai dentro de uma URL).            |
-| `POSTGRES_USER`, `POSTGRES_DB`         | Opcionais; o padrão é `extrato` para os dois.                                   |
+| `POSTGRES_PASSWORD`, `APP_USER_PASSWORD` | Senhas só com letras e números (vão dentro de uma URL).                       |
+| `APP_USER`                             | Usuário do app no banco (ex.: `extrato`), sem privilégios de administração.     |
 | `JWT_SECRET`                           | 32 caracteres ou mais: `openssl rand -base64 48`.                               |
-| `DATABASE_URL`                         | Só no modo Bun: `postgres://extrato:<POSTGRES_PASSWORD>@localhost:5432/extrato`. |
+| `DATABASE_URL`                         | Só no modo Bun: `postgres://extrato:<APP_USER_PASSWORD>@localhost:5432/extrato`. |
 
 E-mail (SMTP), backup externo e proxy são opcionais; todas as variáveis estão comentadas no [`.env.example`](.env.example).
 

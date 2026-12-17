@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 faltando=()
-for v in POSTGRES_PASSWORD JWT_SECRET; do
+for v in POSTGRES_PASSWORD APP_USER_PASSWORD JWT_SECRET; do
   [ -n "${!v:-}" ] || faltando+=("$v")
 done
 if [ "${#faltando[@]}" -gt 0 ]; then
@@ -19,6 +19,8 @@ linha() { printf "%s='%s'\n" "$1" "${2//\'/}"; }
 
 {
   linha POSTGRES_PASSWORD "$POSTGRES_PASSWORD"
+  linha APP_USER "extrato"
+  linha APP_USER_PASSWORD "$APP_USER_PASSWORD"
   linha JWT_SECRET "$JWT_SECRET"
   linha TZ "America/Campo_Grande"
   linha APP_URL "https://${CODESPACE_NAME}-8080.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}"

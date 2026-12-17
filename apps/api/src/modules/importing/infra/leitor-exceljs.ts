@@ -32,7 +32,9 @@ function textoRico(v: unknown): string | null {
 /** Valor do exceljs → `ValorCelula` (sem expor tipos da biblioteca ao domínio). */
 function converter(v: unknown): ValorCelula {
   if (v === null || v === undefined) return null;
-  if (typeof v === 'string' || typeof v === 'number') return v;
+  // O PostgreSQL não aceita o byte nulo em texto.
+  if (typeof v === 'string') return v.replaceAll('\u0000', '');
+  if (typeof v === 'number') return v;
   if (typeof v === 'boolean') return String(v);
   if (v instanceof Date) return dataUtc(v);
   if (typeof v !== 'object') return null;

@@ -2,10 +2,14 @@ services:
   postgres:
     image: postgres:18.7-alpine
     restart: unless-stopped
+    # Sem DETAIL no log do servidor: ele repete a linha recusada, com valor e descrição (RNF-09).
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-extrato}
+      # Superusuário "postgres": só para administração. O app usa APP_USER (postgres-init.sh).
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
-      POSTGRES_DB: ${POSTGRES_DB:-extrato}
+      POSTGRES_DB: extrato
+      APP_USER: ${APP_USER:?defina APP_USER no .env}
+      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?defina APP_USER_PASSWORD no .env}
       # Ordenação por nome em pt-BR. Vale só na criação do volume.
       POSTGRES_INITDB_ARGS: "--locale-provider=icu --icu-locale=pt-BR --locale=C.UTF-8"
       TZ: ${TZ:-America/Campo_Grande}
@@ -14,9 +18,10 @@ services:
     volumes:
       # A partir do PostgreSQL 18 o volume é montado em /var/lib/postgresql (não em .../data).
       - postgres-dados:/var/lib/postgresql
+      - ./docker/postgres-init.sh:/docker-entrypoint-initdb.d/10-usuario-do-app.sh:ro
     healthcheck:
       # -h força TCP: o servidor temporário do initdb só escuta no socket e não conta como pronto.
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "extrato"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -32,7 +37,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
-      DATABASE_URL: postgres://${POSTGRES_USER:-extrato}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-extrato}
+      DATABASE_URL: postgres://${APP_USER}:${APP_USER_PASSWORD}@postgres:5432/extrato
       APP_URL: ${APP_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TZ: ${TZ:-America/Campo_Grande}
@@ -81,9 +86,9 @@ services:
     command: ["/backup.sh"]
     environment:
       PGHOST: postgres
-      PGUSER: ${POSTGRES_USER:-extrato}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      PGDATABASE: ${POSTGRES_DB:-extrato}
+      PGUSER: ${APP_USER}
+      PGPASSWORD: ${APP_USER_PASSWORD}
+      PGDATABASE: extrato
       TZ: ${TZ:-America/Campo_Grande}
       BACKUP_COPIA_CMD: ${BACKUP_COPIA_CMD:-}
     volumes:

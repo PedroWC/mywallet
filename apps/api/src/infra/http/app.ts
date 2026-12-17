@@ -72,6 +72,12 @@ export function criarApp(deps: DepsApp): AppHono {
       logger.warn({ status: erro.status }, 'requisicao rejeitada');
       return responderProblemaHttp(c, erro.status);
     }
+    // Byte nulo (22021) ou número fora da faixa da coluna (22003): entrada inválida, não falha nossa.
+    const sqlstate = (erro as { code?: unknown }).code;
+    if (sqlstate === '22021' || sqlstate === '22003') {
+      logger.warn({ sqlstate }, 'requisicao rejeitada');
+      return responderProblemaHttp(c, 400);
+    }
     logger.error({ err: erro }, 'erro nao tratado');
     return responderErroInterno(c);
   });

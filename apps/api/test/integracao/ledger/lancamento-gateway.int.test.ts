@@ -93,6 +93,37 @@ const linha = async (id: number) =>
   )[0] as Linha;
 
 describe('LancamentoGateway (PostgreSQL)', () => {
+  test('RN-FAT-04: troca de responsável em andamento não some com o candidato travado', async () => {
+    const { pool, u, c } = await cenario();
+    const outroResponsavel = await inserir(
+      pool,
+      'INSERT INTO responsavel (usuario_id, nome) VALUES (:u, :n)',
+      { u: u.id, n: 'Outra pessoa' },
+    );
+    const id = await inserirLancamentoDireto(pool, u.id, {
+      meioId: c.creditoId,
+      responsavelId: c.titularId,
+      data: '2026-12-05',
+    });
+    const edicao = await pool.connect();
+    try {
+      await edicao.query('BEGIN');
+      await executar(edicao, 'UPDATE lancamento SET responsavel_id = :r WHERE id = :id', {
+        r: outroResponsavel,
+        id,
+      });
+      // As duas leituras travadas esperam a edição terminar.
+      const candidatos = comGateway(u.id, (g) => g.candidatos(c.creditoId, '2026-12', { travar: true }));
+      const um = comGateway(u.id, (g) => g.buscar(id, { travar: true }));
+      await Bun.sleep(300);
+      await edicao.query('COMMIT');
+      expect((await candidatos).map((x) => [x.id, x.responsavelId])).toEqual([[id, outroResponsavel]]);
+      expect((await um)?.responsavelId).toBe(outroResponsavel);
+    } finally {
+      edicao.release();
+    }
+  });
+
   test('HU-20 / RN-FAT-04: candidatos traz DESPESA e ESTORNO do meio na competência, com parcelaTotal, e nada de fora', async () => {
     const { pool, u, c } = await cenario();
     const outro = await cenario();
