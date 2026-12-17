@@ -37,7 +37,8 @@ export function calcularDisponivel(r: ResumoMesDto, hoje: string): Disponivel {
   const diaDeHoje = Number(hoje.split('-')[2]);
   const diasRestantes = total - diaDeHoje + 1;
   const porDia = r.saldo > 0 ? Math.floor(r.saldo / diasRestantes) : null;
-  const ritmoAcima = r.gastoPorDia === null ? null : porDia === null || r.gastoPorDia > porDia;
+  const ritmoAcima =
+    r.gastoPorDia === null ? null : porDia === null ? r.gastoPorDia > 0 : r.gastoPorDia > porDia;
 
   return {
     ...comum,

@@ -85,8 +85,8 @@ Ordem definida em `docs/10-design-system.md` §5. Regras: RN-MES-07 e RN-MES-08.
 │ R$ 80,64 por dia                 │
 │ Ritmo atual R$ 94,40/dia         │
 │ ⚠ Acima do limite                │
-│ Você usou 46% da renda em 55%    │
-│ do mês. Projeção R$ 3.480,00.    │
+│ Você já usou 46% da renda e o mês│
+│ está em 55%. Projeção R$ 3.480,00│
 ├──────────────────────────────────┤
 │ ⚠ Pendências                     │
 │ Fixos ainda não gerados [ Gerar ]│
@@ -114,7 +114,7 @@ Ordem definida em `docs/10-design-system.md` §5. Regras: RN-MES-07 e RN-MES-08.
 └──────────────────────────────────┘
 ```
 
-Estados: carregando (esqueleto dos cartões), vazio ("Nenhum lançamento neste mês" com botão "Novo lançamento"), erro (mensagem com "Tentar de novo").
+Estados: carregando (esqueleto dos cartões), vazio ("Nada lançado em dezembro ainda. Comece pela sua renda: assim o app calcula quanto dá para gastar por dia.", com botão "Novo lançamento"), erro (mensagem com "Tentar de novo").
 
 ### S-05 — Novo lançamento (folha inferior)
 

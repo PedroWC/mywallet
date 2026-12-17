@@ -86,7 +86,7 @@ export function HeroiMes({
             total={Math.max(gastoPorDia, limite ?? 0)}
             partes={
               limite === null
-                ? [{ valor: gastoPorDia, tom: 'alerta' }]
+                ? [{ valor: gastoPorDia, tom: 'marca' }]
                 : [
                     { valor: Math.min(gastoPorDia, limite), tom: 'ok' },
                     { valor: Math.max(0, gastoPorDia - limite), tom: 'alerta' },

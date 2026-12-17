@@ -43,6 +43,12 @@ describe('disponível do mês (RN-MES-07)', () => {
     expect(d.ritmoAcima).toBe(true);
   });
 
+  test('RN-MES-07: sem gasto por dia e saldo <= 0, ritmo não está acima', () => {
+    const d = calcularDisponivel(resumoMes({ ...base, saldo: -5000, gastoPorDia: 0 }), '2026-12-17');
+    expect(d.porDia).toBeNull();
+    expect(d.ritmoAcima).toBe(false);
+  });
+
   test('RN-MES-07: receita zero', () => {
     const d = calcularDisponivel(resumoMes({ ...base, receitas: 0 }), '2026-12-17');
     expect(d.usoRenda).toBeNull();

@@ -37,6 +37,12 @@ describe('calendário do mês (RN-MES-08)', () => {
     expect(diasDoCalendario(r, '2026-12-17')[1]?.situacao).toBe('gasto');
   });
 
+  test('RN-MES-08: limite 0 com gasto no dia é acima', () => {
+    const r = resumoMes({ receitas: 100000, fixos: 200000, gastoDiario: [{ dia: 2, total: 100 }] });
+    expect(limiteDiario(r)).toBe(0);
+    expect(diasDoCalendario(r, '2026-12-17')[1]?.situacao).toBe('acima');
+  });
+
   test('RN-MES-08: mês futuro', () => {
     const dias = diasDoCalendario(resumoMes({ periodo: 'FUTURO' }), '2026-12-17');
     expect(dias.every((d) => d.situacao === 'futuro')).toBe(true);
