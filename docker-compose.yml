@@ -1,24 +1,25 @@
 services:
-  oracle:
-    image: gvenzl/oracle-free:23-slim
+  postgres:
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD:?defina ORACLE_PASSWORD no .env}
-      APP_USER: ${APP_USER:?defina APP_USER no .env}
-      APP_USER_PASSWORD: ${APP_USER_PASSWORD:?defina APP_USER_PASSWORD no .env}
+      POSTGRES_USER: ${POSTGRES_USER:-extrato}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-extrato}
+      # Ordenação por nome em pt-BR. Vale só na criação do volume.
+      POSTGRES_INITDB_ARGS: "--locale-provider=icu --icu-locale=pt-BR --locale=C.UTF-8"
       TZ: ${TZ:-America/Campo_Grande}
     ports:
-      - "127.0.0.1:1521:1521"
+      - "127.0.0.1:5432:5432"
     volumes:
-      - oracle-dados:/opt/oracle/oradata
-      - backups:/opt/oracle/admin/FREE/dpdump
-      - ./docker/oracle-init.sh:/container-entrypoint-startdb.d/10-data-pump.sh:ro
+      # A partir do PostgreSQL 18 o volume é montado em /var/lib/postgresql (não em .../data).
+      - postgres-dados:/var/lib/postgresql
     healthcheck:
-      test: ["CMD", "healthcheck.sh"]
-      interval: 10s
+      # -h força TCP: o servidor temporário do initdb só escuta no socket e não conta como pronto.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
       timeout: 5s
       retries: 30
-      start_period: 60s
 
   api:
     build:
@@ -26,12 +27,12 @@ services:
       dockerfile: docker/api.Dockerfile
     restart: unless-stopped
     depends_on:
-      oracle:
+      postgres:
         condition: service_healthy
     environment:
       NODE_ENV: production
       PORT: "3000"
-      DATABASE_URL: oracle://${APP_USER}:${APP_USER_PASSWORD}@oracle:1521/FREEPDB1
+      DATABASE_URL: postgres://${POSTGRES_USER:-extrato}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-extrato}
       APP_URL: ${APP_URL:-http://localhost:8080}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TZ: ${TZ:-America/Campo_Grande}
@@ -43,7 +44,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
-    command: ["sh", "-c", "bun apps/api/src/infra/oracle/cli-migrar.ts && exec bun apps/api/src/main.ts"]
+    command: ["sh", "-c", "bun apps/api/src/infra/postgres/cli-migrar.ts && exec bun apps/api/src/main.ts"]
     healthcheck:
       test:
         [
@@ -71,22 +72,24 @@ services:
       - "${WEB_BIND:-127.0.0.1}:8080:80"
 
   backup:
-    image: gvenzl/oracle-free:23-slim
+    image: postgres:18.7-alpine
     restart: unless-stopped
     depends_on:
-      oracle:
+      postgres:
         condition: service_healthy
     entrypoint: []
     command: ["/backup.sh"]
     environment:
-      APP_USER: ${APP_USER}
-      APP_USER_PASSWORD: ${APP_USER_PASSWORD}
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-extrato}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-extrato}
       TZ: ${TZ:-America/Campo_Grande}
       BACKUP_COPIA_CMD: ${BACKUP_COPIA_CMD:-}
     volumes:
-      - backups:/opt/oracle/admin/FREE/dpdump
+      - backups:/backups
       - ./docker/backup/backup.sh:/backup.sh:ro
 
 volumes:
-  oracle-dados:
+  postgres-dados:
   backups:

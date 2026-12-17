@@ -7,9 +7,9 @@ describe('validarDatabaseUrl', () => {
     expect(validarDatabaseUrl('postgresql://u:p@db/extrato')).toBe('postgresql://u:p@db/extrato');
   });
   test('rejeita outro esquema sem vazar a senha na mensagem', () => {
-    expect(() => validarDatabaseUrl('oracle://u:segredo@h:1521/S')).toThrow(/DATABASE_URL inválida/);
+    expect(() => validarDatabaseUrl('mysql://u:segredo@h:3306/S')).toThrow(/DATABASE_URL inválida/);
     try {
-      validarDatabaseUrl('oracle://u:segredo@h:1521/S');
+      validarDatabaseUrl('mysql://u:segredo@h:3306/S');
     } catch (e) {
       expect(String((e as Error).message)).not.toContain('segredo');
     }

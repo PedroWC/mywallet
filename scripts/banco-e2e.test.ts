@@ -7,7 +7,7 @@ describe('validarBancoDeE2e (proteção do test:e2e com POSTGRES_TEST_URL)', () 
     expect(hostDaUrlPostgres('postgresql://u:p@localhost/x')).toBe('localhost');
     expect(hostDaUrlPostgres('postgres://u:p@DB.Exemplo.com:5432/X')).toBe('db.exemplo.com');
     expect(hostDaUrlPostgres('postgres://u:p@[::1]:5432/X')).toBe('[::1]');
-    expect(hostDaUrlPostgres('oracle://u:p@localhost:1521/X')).toBeNull();
+    expect(hostDaUrlPostgres('mysql://u:p@localhost:3306/X')).toBeNull();
   });
   test('aceita host local', () => {
     expect(validarBancoDeE2e('postgres://u:p@localhost:32768/extrato', {})).toBeNull();

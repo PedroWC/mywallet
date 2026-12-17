@@ -5,10 +5,9 @@
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/sshd:1": {}
   },
-  "hostRequirements": { "cpus": 4, "memory": "16gb" },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
   "secrets": {
-    "ORACLE_PASSWORD": { "description": "Senha do SYS/SYSTEM do Oracle Free." },
-    "APP_USER_PASSWORD": { "description": "Senha do usuário do app (apenas letras e números)." },
+    "POSTGRES_PASSWORD": { "description": "Senha do banco (apenas letras e números)." },
     "JWT_SECRET": { "description": "Segredo de assinatura dos tokens (ex.: openssl rand -hex 32)." },
     "ANTHROPIC_API_KEY": { "description": "Opcional. Chave da API de IA." },
     "SMTP_HOST": { "description": "Opcional. Servidor SMTP." },
