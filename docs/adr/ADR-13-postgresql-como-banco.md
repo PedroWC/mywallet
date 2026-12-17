@@ -1,6 +1,6 @@
 # ADR-13: PostgreSQL como banco de dados
 
-- **Status:** Aceito e implementado; falta a virada do VPS (Fase 4 de `docs/superpowers/plans/2026-12-16-troca-oracle-por-postgresql.md`)
+- **Status:** Aceito e implementado; VPS virado em 2026-12-16
 - **Data:** 2026-12-16
 - **Substitui:** ADR-11
 - **Relacionados:** ADR-02, ADR-03, P-07, `docs/operacao.md`
@@ -11,12 +11,12 @@ O Oracle Free não cabe com folga no VPS de produção (Hostinger KVM 1: 1 vCPU,
 
 | Recurso | Oracle Free (medido no VPS) | Meta com PostgreSQL | PostgreSQL (medido localmente) | PostgreSQL no VPS |
 |---|---|---|---|---|
-| RAM do container do banco | 2,26 GiB | menos de 250 MiB | 52 MiB | a medir na Fase 4 |
-| Imagem do banco | 2,85 GB (`gvenzl/oracle-free:23-slim`) | menos de 400 MB | 310 MB (`postgres:18.7-alpine`) | a medir na Fase 4 |
-| Volume de dados vazio | 3,0 GB | menos de 100 MB | 67 MB | a medir na Fase 4 |
-| Início a frio | minutos | segundos | stack inteira saudável em 45 s, com o build | a medir na Fase 4 |
+| RAM do container do banco | 2,26 GiB | menos de 250 MiB | 52 MiB | 50 MiB |
+| Imagem do banco | 2,85 GB (`gvenzl/oracle-free:23-slim`) | menos de 400 MB | 310 MB (arm64) | 449 MB (amd64): **acima da meta** |
+| Volume de dados vazio | 3,0 GB | menos de 100 MB | 67 MB | 67 MB |
+| Início a frio | minutos | segundos | stack inteira saudável em 45 s, com o build | stack saudável em 12 s sem build; 40 s com o build |
 
-A medição local é de 2026-12-16, com o banco recém-criado, em Docker no macOS (arm64). A coluna do VPS é preenchida depois da virada; ganho sem número não conta.
+A medição local é de 2026-12-16, com o banco recém-criado, em Docker no macOS (arm64). A coluna do VPS foi medida logo depois da virada, com o banco vazio (9 MB). A memória usada no servidor inteiro ficou em 769 MiB de 3,8 GiB. A imagem passou da meta em 49 MB, ainda 6 vezes menor que a do Oracle.
 
 ## Decisão
 
