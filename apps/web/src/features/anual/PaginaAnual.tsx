@@ -1,8 +1,10 @@
-import { formatarBRL, type MesRelatorioDto } from '@extrato/shared';
+import type { MesRelatorioDto } from '@extrato/shared';
 import { useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
+import { BarraProporcao } from '../../components/BarraProporcao';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { Valor } from '../../components/Valor';
 import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
 import { usePadroes } from '../lancamentos/api';
@@ -14,20 +16,31 @@ const T = textos.anual;
 const ANO_MIN = 2000;
 const ANO_MAX = 2100;
 const BOTAO_ANO =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-md border border-slate-500 dark:border-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2';
+  'flex min-h-11 min-w-11 items-center justify-center rounded-full border border-campo focus-visible:outline-2 focus-visible:outline-offset-2';
 
-const comSinal = (v: number) => (v < 0 ? `−${formatarBRL(-v)}` : formatarBRL(v));
 const rotuloMes = (c: string) => `${c.slice(5)}/${c.slice(0, 4)}`;
 
 function Celulas({ m }: { m: Omit<MesRelatorioDto, 'competencia'> }) {
   return (
     <>
-      <td className="tabular-nums">{formatarBRL(m.receitas)}</td>
-      <td className="tabular-nums">{formatarBRL(m.despesas)}</td>
-      <td className="tabular-nums">{formatarBRL(m.aportes)}</td>
-      <td className="tabular-nums">{m.metaReserva === null ? '—' : formatarBRL(m.metaReserva)}</td>
-      <td className="tabular-nums">{formatarBRL(m.retiradasReserva)}</td>
-      <td className="tabular-nums">{comSinal(m.saldo)}</td>
+      <td className="whitespace-nowrap py-2 pr-3">
+        <Valor centavos={m.receitas} tamanho="pequeno" />
+      </td>
+      <td className="whitespace-nowrap py-2 pr-3">
+        <Valor centavos={m.despesas} tamanho="pequeno" />
+      </td>
+      <td className="whitespace-nowrap py-2 pr-3">
+        <Valor centavos={m.aportes} tamanho="pequeno" />
+      </td>
+      <td className="whitespace-nowrap py-2 pr-3">
+        {m.metaReserva === null ? '—' : <Valor centavos={m.metaReserva} tamanho="pequeno" />}
+      </td>
+      <td className="whitespace-nowrap py-2 pr-3">
+        <Valor centavos={m.retiradasReserva} tamanho="pequeno" />
+      </td>
+      <td className="whitespace-nowrap py-2 pr-3">
+        <Valor centavos={m.saldo} tamanho="pequeno" />
+      </td>
     </>
   );
 }
@@ -47,6 +60,8 @@ export function PaginaAnual() {
   const vazio = r?.meses.every(
     (m) => m.receitas === 0 && m.despesas === 0 && m.aportes === 0 && m.retiradasReserva === 0,
   );
+
+  const maiorDespesa = Math.max(0, ...(r?.meses.map((m) => m.despesas) ?? []));
 
   const irPara = (delta: number) => {
     if (ano !== undefined) setParams({ ano: String(ano + delta) });
@@ -118,14 +133,19 @@ export function PaginaAnual() {
                   </thead>
                   <tbody>
                     {r.meses.map((m) => (
-                      <tr key={m.competencia} className="border-t border-slate-300 dark:border-slate-700">
-                        <th scope="row" className="py-2 text-left font-normal">
+                      <tr key={m.competencia} className="border-t border-linha">
+                        <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-normal">
                           {rotuloMes(m.competencia)}
+                          <BarraProporcao
+                            className="mt-1"
+                            total={maiorDespesa}
+                            partes={[{ valor: m.despesas, tom: 'marca' }]}
+                          />
                         </th>
                         <Celulas m={m} />
                       </tr>
                     ))}
-                    <tr className="border-t-2 border-slate-500 font-semibold">
+                    <tr className="border-t-2 border-campo font-semibold">
                       <th scope="row" className="py-2 text-left">
                         {T.total}
                       </th>

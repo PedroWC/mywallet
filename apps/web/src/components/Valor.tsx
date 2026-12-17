@@ -34,7 +34,9 @@ export function Valor({
   const texto = formatarBRL(centavos);
   const exibido = texto.startsWith('-') ? `−${texto.slice(1)}` : sinal && centavos > 0 ? `+${texto}` : texto;
   return (
-    <span className={`font-mono tabular-nums ${TAMANHO[tamanho]} ${TOM[tom]} ${className ?? ''}`.trim()}>
+    <span
+      className={`whitespace-nowrap font-mono tabular-nums ${TAMANHO[tamanho]} ${TOM[tom]} ${className ?? ''}`.trim()}
+    >
       {exibido}
     </span>
   );

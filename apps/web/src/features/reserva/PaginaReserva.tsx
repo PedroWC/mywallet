@@ -1,16 +1,17 @@
 import { formatarBRL, type MesReservaDto, type MetaReservaDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useFolhaLancamento } from '../../app/provedores';
+import { BarraProporcao } from '../../components/BarraProporcao';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { Icone } from '../../components/Icone';
+import { Valor } from '../../components/Valor';
 import { formatarCompetencia, formatarCompetenciaPorExtenso } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useReserva } from './api';
 import { FormMetaReserva } from './FormMetaReserva';
 
 const T = textos.reserva;
-const comSinal = (v: number) => (v < 0 ? `−${formatarBRL(-v)}` : formatarBRL(v));
 
 function textoMeta(m: MetaReservaDto | null): string {
   if (!m) return T.semMeta;
@@ -62,6 +63,8 @@ export function PaginaReserva() {
   const atual = r?.evolucao.at(-1);
   const notaFutura = r !== undefined && atual !== undefined && atual.saldoAcumulado !== r.saldo;
 
+  const maiorSaldo = Math.max(0, ...(r?.evolucao.map((m) => m.saldoAcumulado) ?? []));
+
   return (
     <section className="flex flex-col gap-4">
       <h1>{T.titulo}</h1>
@@ -69,10 +72,12 @@ export function PaginaReserva() {
         {r && (
           <>
             <div>
-              <p className="text-sm font-medium">{T.saldo}</p>
-              <p className="text-2xl font-semibold tabular-nums">{comSinal(r.saldo)}</p>
+              <p className="text-sm text-texto-2">{T.saldo}</p>
+              <p>
+                <Valor centavos={r.saldo} tamanho="heroi" tom="neutro" />
+              </p>
               {r.saldo < 0 && (
-                <p className="flex gap-1 text-sm font-medium text-red-700 dark:text-red-400">
+                <p className="flex gap-1 text-sm font-medium text-perigo">
                   <Icone nome="alerta" className="size-4" />
                   <span>{T.negativa}</span>
                 </p>
@@ -125,14 +130,27 @@ export function PaginaReserva() {
                   </thead>
                   <tbody>
                     {r.evolucao.map((m) => (
-                      <tr key={m.competencia} className="border-t border-slate-300 dark:border-slate-700">
-                        <th scope="row" className="py-2 text-left font-normal">
+                      <tr key={m.competencia} className="border-t border-linha">
+                        <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-normal">
                           {formatarCompetencia(m.competencia)}
                         </th>
-                        <td className="tabular-nums">{formatarBRL(m.aportes)}</td>
-                        <td className="tabular-nums">{formatarBRL(m.retiradas)}</td>
-                        <td className="tabular-nums">{comSinal(m.saldoAcumulado)}</td>
-                        <td className="tabular-nums">{m.meta === null ? '—' : formatarBRL(m.meta)}</td>
+                        <td className="whitespace-nowrap py-2 pr-3">
+                          <Valor centavos={m.aportes} tamanho="pequeno" />
+                        </td>
+                        <td className="whitespace-nowrap py-2 pr-3">
+                          <Valor centavos={m.retiradas} tamanho="pequeno" />
+                        </td>
+                        <td className="whitespace-nowrap py-2 pr-3">
+                          <Valor centavos={m.saldoAcumulado} tamanho="pequeno" />
+                          <BarraProporcao
+                            className="mt-1"
+                            total={maiorSaldo}
+                            partes={[{ valor: m.saldoAcumulado, tom: 'marca' }]}
+                          />
+                        </td>
+                        <td className="whitespace-nowrap py-2 pr-3">
+                          {m.meta === null ? '—' : <Valor centavos={m.meta} tamanho="pequeno" />}
+                        </td>
                         <td>{situacao(m)}</td>
                       </tr>
                     ))}
