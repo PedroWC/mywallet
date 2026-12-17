@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/mes": {
+      "targetKind": "existing-ui",
+      "projectId": "2a691d57-9438-4748-a2e2-833e683be78b",
+      "baselineDraftId": "6c97ef5b-478a-4013-8ed2-ff9ed2042cdd",
+      "activeDraftId": "cafa3e1b-bf18-402c-85ae-e9a8141d69a6",
+      "designSystemPath": ".superdesign/design-system.md",
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "apps/web/src/styles.css",
+        "apps/web/src/app/layout/AppShell.tsx",
+        "apps/web/src/app/layout/BarraInferior.tsx",
+        "apps/web/src/components/classes.ts",
+        "apps/web/src/components/Icone.tsx",
+        "apps/web/src/components/Aviso.tsx",
+        "apps/web/src/features/mes/PaginaMes.tsx",
+        "apps/web/src/features/mes/CartaoSaldo.tsx",
+        "apps/web/src/features/mes/ComparacaoMesAnterior.tsx",
+        "apps/web/src/features/mes/CartaoReserva.tsx",
+        "apps/web/src/features/mes/BarrasOrcamento.tsx",
+        "apps/web/src/features/mes/ListaTotais.tsx",
+        "apps/web/src/lib/textos.ts:342:380"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "9505dd3b2a383d0e0368c9842ce69486b5694c718fe4ee057d1eaf2fb21636b8",
+        "apps/web/src/styles.css": "6fa23b02568ffe000c069581002e48f1012d19e4a76f9fa9d528bf94adf84678",
+        "apps/web/src/app/layout/AppShell.tsx": "79c86f0f4aa4362c925b79860f91758f03578a113ac110450a9d264ebaeaf229",
+        "apps/web/src/app/layout/BarraInferior.tsx": "95e54c6bf877dc881fb4a9a56abfecbf44ee31fdec5a0b6b4c2b366bb32d4be4",
+        "apps/web/src/components/classes.ts": "82d5cb91de6470ee03664e0d51f52dfdb4704c846c2415427f35d85c4f1644e6",
+        "apps/web/src/components/Icone.tsx": "a8ad8912864dabc92aa3a4bd0955b5aabbd0d1a4d2cc7fdce7611874af6b4bc5",
+        "apps/web/src/components/Aviso.tsx": "6c2a8941297f73f748fe1f83c5d71683429d48f8ef3c586ccd8d1ca7a5774946",
+        "apps/web/src/features/mes/PaginaMes.tsx": "8ec68fa73f611cb66e6b2433ae7308b68ecfca42d9db64c65a4a15783495c157",
+        "apps/web/src/features/mes/CartaoSaldo.tsx": "160404526a4f6e0e472dea282783190913c5769932f68086256fd35b5f2a55f2",
+        "apps/web/src/features/mes/ComparacaoMesAnterior.tsx": "76c25e6cdab378705f6205e0779d3e2c63922ae3bab2a469402116f44c9066fa",
+        "apps/web/src/features/mes/CartaoReserva.tsx": "d5c432459c86f1a6d7e14691a85a25cbe652be54f34c015e812b93e76a4960b4",
+        "apps/web/src/features/mes/BarrasOrcamento.tsx": "0b05578dac89524119582c22dbabf544bddc56e3db1b3ab8b9c61de4c08e171b",
+        "apps/web/src/features/mes/ListaTotais.tsx": "d4a3b5525b09e7984935f3fdea9ac894c24766caa89955cd0c6736e3a21a1022",
+        "apps/web/src/lib/textos.ts": "c0ed0ff9801c10650660503fc10f5b199ab0979a98b3aa33ec93a4720fd3a4cd"
+      },
+      "components": [],
+      "drafts": {
+        "6c97ef5b-478a-4013-8ed2-ff9ed2042cdd": {
+          "title": "Atual — Mês (S-04)",
+          "visualDirection": "reprodução fiel",
+          "currentVersion": 1
+        },
+        "2687a016-d3b6-481e-9655-db92736f08df": {
+          "title": "Direção A — Livro-caixa",
+          "visualDirection": "editorial, papel, Fraunces + Inter Tight, régua do mês",
+          "parentDraftId": "6c97ef5b-478a-4013-8ed2-ff9ed2042cdd",
+          "currentVersion": 1
+        },
+        "cc2a7bcd-d2a9-4502-8dda-8aca57b37b22": {
+          "title": "Direção B — Painel de instrumento",
+          "visualDirection": "escuro, lima, Space Grotesk + JetBrains Mono, tanque de dias",
+          "parentDraftId": "6c97ef5b-478a-4013-8ed2-ff9ed2042cdd",
+          "currentVersion": 1
+        },
+        "fbc2c1a1-05b5-434c-8358-58da4b28bca9": {
+          "title": "Direção C — Calendário vivo",
+          "visualDirection": "creme, violeta, Bricolage Grotesque + Manrope, calendário do mês",
+          "parentDraftId": "6c97ef5b-478a-4013-8ed2-ff9ed2042cdd",
+          "currentVersion": 1
+        },
+        "cafa3e1b-bf18-402c-85ae-e9a8141d69a6": {
+          "title": "Pulso (fusão B + C) — tema claro",
+          "visualDirection": "Pulso claro: Bricolage Grotesque + JetBrains Mono, tanque de dias, calendário do mês (#FBF8F3/violeta)",
+          "parentDraftId": "fbc2c1a1-05b5-434c-8358-58da4b28bca9",
+          "currentVersion": 1,
+          "importedHtml": ".superdesign/tmp/pulso-claro.html"
+        },
+        "2aa02baa-6b9c-4391-912e-4cfc49bb0311": {
+          "title": "Pulso (fusão B + C) — tema escuro",
+          "visualDirection": "Pulso escuro: Bricolage Grotesque + JetBrains Mono, tanque de dias, calendário do mês (#111214/lima)",
+          "parentDraftId": "fbc2c1a1-05b5-434c-8358-58da4b28bca9",
+          "currentVersion": 1,
+          "importedHtml": ".superdesign/tmp/pulso-escuro.html"
+        }
+      },
+      "updatedAt": "2026-12-17T05:37:17.666769+00:00"
+    }
+  }
+}
