@@ -6,7 +6,16 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
-Nada ainda.
+### Alterado
+
+- **O banco passou de Oracle Free para PostgreSQL 18** (ADR-13), com o driver `pg`. As migrações Oracle 001..007 viraram um único `db/migrations/001_schema.sql`; a tag `v-oracle-final` guarda o último estado com Oracle.
+- O backup usa `pg_dump` em formato custom (mesma retenção de 30 dias e mesmo `BACKUP_COPIA_CMD`) e a restauração usa `pg_restore`.
+- **Ação necessária ao atualizar:** no `.env`, saem `ORACLE_PASSWORD`, `APP_USER` e `APP_USER_PASSWORD`; entra `POSTGRES_PASSWORD` (e, se quiser, `POSTGRES_USER` e `POSTGRES_DB`). Os dados do Oracle não são migrados.
+- A ordenação por nome segue a collation ICU `pt-BR`.
+
+### Removido
+
+- A recuperação manual de migração interrompida: no PostgreSQL o DDL é transacional.
 
 ## [1.0.0] - 2026-12-15
 

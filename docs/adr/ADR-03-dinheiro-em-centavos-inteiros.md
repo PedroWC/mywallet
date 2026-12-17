@@ -10,7 +10,7 @@ O sistema soma, divide em parcelas e compara valores de fatura com lançamentos.
 
 ## Decisão
 
-No domínio e na API o dinheiro é `Centavos`, um inteiro (`1590` = R$ 15,90). A conversão de e para `NUMBER(14,2)` acontece só no mapeador do repositório. O valor de um lançamento é um inteiro entre 1 e o máximo seguro (RN-LAN-01).
+No domínio e na API o dinheiro é `Centavos`, um inteiro (`1590` = R$ 15,90). A conversão de e para `numeric(14,2)` acontece só no mapeador do repositório. O valor de um lançamento é um inteiro entre 1 e o máximo seguro (RN-LAN-01).
 
 ## Alternativas consideradas
 
@@ -33,5 +33,5 @@ No domínio e na API o dinheiro é `Centavos`, um inteiro (`1590` = R$ 15,90). A
 ## Evidência no código
 
 - `apps/api/src/shared-kernel/money.ts` e `packages/shared/src/dinheiro.ts`
-- `db/migrations/001_schema.sql` (`NUMBER(14,2)`)
+- `db/migrations/001_schema.sql` (`numeric(14,2)`)
 - `apps/api/src/shared-kernel/money.test.ts` (ida e volta com inteiros aleatórios)

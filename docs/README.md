@@ -15,11 +15,11 @@ Nome provisório: **Extrato**. App web mobile (PWA) que substitui a planilha `ex
 | [06-arquitetura.md](06-arquitetura.md) | Stack, camadas, módulos, padrões, segurança, implantação, decisões |
 | [07-fluxos.md](07-fluxos.md) | Diagramas Mermaid dos fluxos principais |
 | [08-telas.md](08-telas.md) | Mapa de navegação, telas, estados e wireframes |
-| [09-modelo-de-dados.md](09-modelo-de-dados.md) | Diagrama ER e dicionário de dados (Oracle) |
+| [09-modelo-de-dados.md](09-modelo-de-dados.md) | Diagrama ER e dicionário de dados (PostgreSQL) |
 | [api/openapi.json](api/openapi.json) | Contrato OpenAPI 3.1, gerado do código (`bun run openapi`) |
 | [adr/](adr/README.md) | Uma decisão de arquitetura por arquivo (ADR-01 a ADR-12) |
 | [operacao.md](operacao.md) | Implantação com TLS, backup, restauração e recuperação de migração |
-| [db/migrations/001_schema.sql](../db/migrations/001_schema.sql) | DDL Oracle completo |
+| [db/migrations/001_schema.sql](../db/migrations/001_schema.sql) | DDL PostgreSQL completo |
 
 ## Ordem de leitura
 
@@ -29,6 +29,6 @@ Nome provisório: **Extrato**. App web mobile (PWA) que substitui a planilha `ex
 
 - IDs: `RF-` requisito funcional, `RNF-` não funcional, `RN-` regra de negócio, `UC-` caso de uso, `HU-` história, `S-` tela, `Q-` questão em aberto, `P-` premissa, `D-` decisão.
 - Prioridade MoSCoW: **M** (deve), **S** (deveria), **C** (poderia), **W** (fora do MVP).
-- Valores monetários: `NUMBER(14,2)` no banco, centavos inteiros na API e no domínio.
+- Valores monetários: `numeric(14,2)` no banco, centavos inteiros na API e no domínio.
 - Datas de negócio em `America/Campo_Grande`. Instantes de auditoria em UTC.
 - Textos de interface e documentos em português do Brasil.

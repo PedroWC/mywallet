@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Banco Oracle 19c ou superior (ADR-11). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (001 a 007). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
+Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, só a base `001_schema.sql`). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
 
 ## Diagrama
 
@@ -42,68 +42,68 @@ erDiagram
     idempotencia }o--o| acerto : "SET NULL"
 
     usuario {
-        number id PK
+        int id PK
         varchar email UK "minúsculo"
         varchar papel "ADMIN ou USER"
         varchar status "ATIVO ou BLOQUEADO"
-        number falhas_login
+        int falhas_login
         timestamp bloqueado_ate
     }
     lancamento {
-        number id PK
+        int id PK
         varchar tipo "DESPESA RECEITA ESTORNO APORTE_RESERVA"
         date data_lancamento
         date competencia "dia 1 do mês"
-        number valor "NUMBER(14,2), maior que 0"
-        number meio_pagamento_id FK
-        number responsavel_id FK
-        number categoria_id FK
-        number recorrencia_id FK
-        number parcelamento_id FK
-        number parcela_numero
-        number conferido
+        numeric valor "numeric(14,2), maior que 0"
+        int meio_pagamento_id FK
+        int responsavel_id FK
+        int categoria_id FK
+        int recorrencia_id FK
+        int parcelamento_id FK
+        int parcela_numero
+        boolean conferido
     }
     meio_pagamento {
-        number id PK
+        int id PK
         varchar tipo "CREDITO DEBITO PIX DINHEIRO OUTRO"
-        number dia_fechamento
-        number dia_vencimento
+        int dia_fechamento
+        int dia_vencimento
         varchar emissor
     }
     recorrencia {
-        number id PK
+        int id PK
         varchar tipo
-        number valor_padrao
-        number dia_mes
+        numeric valor_padrao
+        int dia_mes
         date inicio_competencia
         date fim_competencia
     }
     parcelamento {
-        number id PK
-        number valor_parcela
-        number total_parcelas "2 a 120"
+        int id PK
+        numeric valor_parcela
+        int total_parcelas "2 a 120"
         date primeira_competencia
         timestamp cancelado_em
     }
     fatura {
-        number id PK
+        int id PK
         date competencia
-        number total_fatura
+        numeric total_fatura
         varchar status "EM_CONFERENCIA ou FECHADA"
         char hash_arquivo "SHA-256 do PDF"
     }
     fatura_item {
-        number id PK
-        number fatura_id FK
-        number lancamento_id FK "único"
+        int id PK
+        int fatura_id FK
+        int lancamento_id FK "único"
         varchar status "PENDENTE CONFERIDO PROVAVEL ..."
-        number valor
+        numeric valor
     }
     acerto {
-        number id PK
-        number responsavel_id FK
+        int id PK
+        int responsavel_id FK
         varchar sentido "RECEBIDO ou PAGO"
-        number valor
+        numeric valor
     }
 ```
 
@@ -113,17 +113,17 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 
 | Assunto | Regra |
 |---|---|
-| Chave primária | `id NUMBER GENERATED ALWAYS AS IDENTITY` |
-| Dinheiro | `NUMBER(14,2)` no banco; centavos inteiros no domínio e na API (ADR-03) |
-| Booleano | `NUMBER(1)` com `CHECK IN (0,1)` |
-| Instante | `TIMESTAMP WITH TIME ZONE`, em UTC |
-| Data de negócio | `DATE`; competência é sempre o **primeiro dia do mês** (`CHECK ... = TRUNC(..., 'MM')`) |
-| Texto | Limite em **caracteres** (`VARCHAR2(n CHAR)`), desde a migração 004 |
+| Chave primária | `id integer GENERATED ALWAYS AS IDENTITY` |
+| Dinheiro | `numeric(14,2)` no banco; centavos inteiros no domínio e na API (ADR-03) |
+| Booleano | `boolean` |
+| Instante | `timestamptz`, em UTC |
+| Data de negócio | `date`; competência é sempre o **primeiro dia do mês** (`CHECK (extract(day FROM ...) = 1)`) |
+| Texto | `varchar(n)`, limite em **caracteres**; colunas obrigatórias têm `CHECK (... <> '')`, porque `''` não é `NULL` |
 | Nomes | Tabelas e colunas em português, snake_case; constraints `pk_`, `fk_`, `uq_`, `ck_`; índices `ix_` e `ux_` |
 | Isolamento | Toda tabela financeira tem `usuario_id` com FK `ON DELETE CASCADE` e índice iniciado por ele |
-| Tokens | Convite, redefinição e refresh guardados só como SHA-256 em `CHAR(64)` |
-| Unicidade sem caixa | Índices funcionais `UPPER(nome)` por usuário (migrações 003 e 004) |
-| Unicidade condicional | Índices com `CASE WHEN ... THEN ... END`, porque Oracle ignora linhas com todas as colunas nulas |
+| Tokens | Convite, redefinição e refresh guardados só como SHA-256 em `char(64)` |
+| Unicidade sem caixa | Índices únicos sobre `upper(nome)` por usuário |
+| Unicidade condicional | Índices únicos parciais (`CREATE UNIQUE INDEX ... WHERE ...`) |
 | Entre tabelas financeiras | FKs **sem** `CASCADE`: a exclusão de conta remove os filhos antes dos pais, na ordem dos módulos `statement`, `settlement`, `ledger`, `importing`, `budget`, `registry` (`composicao.ts`) |
 
 ## Dicionário

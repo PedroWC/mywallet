@@ -7,7 +7,7 @@ sequenceDiagram
   actor U as Usuário
   participant W as Web (PWA)
   participant A as API
-  participant D as Oracle
+  participant D as PostgreSQL
   U->>W: e-mail e senha
   W->>A: POST /auth/login
   A->>D: busca usuário, verifica status e bloqueio
@@ -37,7 +37,7 @@ sequenceDiagram
   actor Ad as Admin
   actor C as Convidado
   participant A as API
-  participant D as Oracle
+  participant D as PostgreSQL
   participant M as SMTP
   Ad->>A: POST /admin/convites (e-mail, papel, validade)
   A->>D: valida e-mail livre, grava hash do token
@@ -97,7 +97,7 @@ sequenceDiagram
   participant W as Web
   participant A as API
   participant P as Parser
-  participant D as Oracle
+  participant D as PostgreSQL
   U->>W: escolhe cartão, mês e PDF
   W->>A: POST /faturas/importar (multipart)
   A->>A: valida tipo, tamanho e hash
