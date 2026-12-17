@@ -1,2 +1,5 @@
 [test]
-pathIgnorePatterns = ["**/*.int.test.ts"]
+# `bun test` na raiz cobre API, shared e scripts. Ficam de fora: integração
+# (Testcontainers; use `bun run test:int`), specs do Playwright e a web, que
+# precisa do preload de DOM de apps/web (`bun run test` roda tudo, inclusive a web).
+pathIgnorePatterns = ["**/*.int.test.ts", "apps/web/**", "**/node_modules/**"]
