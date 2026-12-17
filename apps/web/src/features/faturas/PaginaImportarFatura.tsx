@@ -176,7 +176,7 @@ export function PaginaImportarFatura() {
               ))}
             </select>
             {erroCartao && (
-              <p id="fat-cartao-erro" className="text-sm text-red-700 dark:text-red-400">
+              <p id="fat-cartao-erro" className="text-sm text-perigo">
                 {erroCartao}
               </p>
             )}
@@ -199,7 +199,7 @@ export function PaginaImportarFatura() {
               className={CLASSE_SELECT}
             />
             {erroMes && (
-              <p id="fat-mes-erro" className="text-sm text-red-700 dark:text-red-400">
+              <p id="fat-mes-erro" className="text-sm text-perigo">
                 {erroMes}
               </p>
             )}
@@ -218,7 +218,7 @@ export function PaginaImportarFatura() {
               className="min-h-11 text-base"
             />
             {erroArquivo && (
-              <p id={idErroArquivo} className="text-sm text-red-700 dark:text-red-400">
+              <p id={idErroArquivo} className="text-sm text-perigo">
                 {erroArquivo}
               </p>
             )}
@@ -240,7 +240,7 @@ export function PaginaImportarFatura() {
                 className={CLASSE_SELECT}
               />
               {erroSenha && (
-                <p id={idErroSenha} role="alert" className="text-sm text-red-700 dark:text-red-400">
+                <p id={idErroSenha} role="alert" className="text-sm text-perigo">
                   {erroSenha}
                 </p>
               )}
