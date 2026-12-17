@@ -32,6 +32,7 @@ export const paraResumoMesDto = (r: SaidaResumoMes): ResumoMesDto => ({
   variaveis: r.variaveis,
   aportes: r.aportes,
   saldo: r.saldo,
+  gastoDiario: r.gastoDiario.map((g) => ({ dia: g.dia, total: g.total })),
   gastoPorDia: r.gastoPorDia,
   projecao: r.projecao,
   porMeio: r.porMeio.map((m) => ({ id: m.id, nome: m.nome, tipo: m.tipo, total: m.total })),

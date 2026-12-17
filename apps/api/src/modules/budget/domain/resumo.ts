@@ -1,5 +1,11 @@
 import { type Centavos, Competencia, type DataCivil } from '../../../shared-kernel';
-import type { AgregadosDoMes, TotalPorCategoria, TotalPorMeio, TotalPorResponsavel } from './agregados';
+import type {
+  AgregadosDoMes,
+  GastoDoDia,
+  TotalPorCategoria,
+  TotalPorMeio,
+  TotalPorResponsavel,
+} from './agregados';
 
 export type Periodo = 'PASSADO' | 'ATUAL' | 'FUTURO';
 
@@ -13,6 +19,7 @@ export interface ResumoMes {
   variaveis: Centavos;
   aportes: Centavos;
   saldo: Centavos;
+  gastoDiario: GastoDoDia[];
   gastoPorDia: Centavos | null;
   projecao: Centavos | null;
   porMeio: TotalPorMeio[];
@@ -76,6 +83,7 @@ export function calcularResumo(
     variaveis,
     aportes: a.aportes,
     saldo,
+    gastoDiario: periodo === 'FUTURO' ? [] : a.gastoDiario,
     gastoPorDia,
     projecao,
     porMeio: a.porMeio,

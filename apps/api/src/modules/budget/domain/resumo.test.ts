@@ -18,6 +18,7 @@ const vazio: AgregadosDoMes = {
   naoClassificado: 0,
   fixosPendentes: 0,
   pendentesClassificacao: 0,
+  gastoDiario: [],
 };
 
 const agregados: AgregadosDoMes = {
@@ -107,5 +108,21 @@ describe('calcularResumo (RN-MES-03..05, HU-16)', () => {
     expect(r.pendentesClassificacao).toBe(4);
     expect(r.gastoPorDia).toBe(0);
     expect(r.projecao).toBe(0);
+  });
+});
+
+describe('calcularResumo: gastoDiario (RN-MES-08)', () => {
+  const comGasto = { ...vazio, gastoDiario: [{ dia: 3, total: 4500 }] };
+
+  test('RN-MES-08: calcularResumo repassa gastoDiario no mês atual e no passado', () => {
+    const atual = calcularResumo(comGasto, { competencia: dez, hoje: '2026-12-10', aReceber: 0 });
+    expect(atual.gastoDiario).toEqual([{ dia: 3, total: 4500 }]);
+    const passado = calcularResumo(comGasto, { competencia: dez, hoje: '2027-01-10', aReceber: 0 });
+    expect(passado.gastoDiario).toEqual([{ dia: 3, total: 4500 }]);
+  });
+
+  test('RN-MES-08: mês futuro não tem gastoDiario', () => {
+    const r = calcularResumo(comGasto, { competencia: dez, hoje: '2026-11-10', aReceber: 0 });
+    expect(r.gastoDiario).toEqual([]);
   });
 });
