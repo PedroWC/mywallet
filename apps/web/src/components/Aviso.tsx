@@ -6,16 +6,15 @@ export type TomAviso = 'erro' | 'sucesso' | 'info';
 const ESTILO: Record<TomAviso, { icone: NomeIcone; classe: string }> = {
   erro: {
     icone: 'alerta',
-    classe: 'border-red-700 bg-red-50 text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-100',
+    classe: 'border-perigo bg-superficie text-perigo',
   },
   sucesso: {
     icone: 'check',
-    classe:
-      'border-emerald-700 bg-emerald-50 text-emerald-900 dark:border-emerald-400 dark:bg-emerald-950 dark:text-emerald-100',
+    classe: 'border-ok-texto bg-superficie text-ok-texto',
   },
   info: {
     icone: 'info',
-    classe: 'border-sky-700 bg-sky-50 text-sky-900 dark:border-sky-400 dark:bg-sky-950 dark:text-sky-100',
+    classe: 'border-texto-2 bg-superficie text-texto-2',
   },
 };
 
