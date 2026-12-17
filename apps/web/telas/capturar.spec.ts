@@ -540,7 +540,7 @@ test('capturas de tela do README', async ({ page }) => {
   await expect(page).toHaveURL(/\/mes$/);
 
   await abrir(page, '/mes');
-  await expect(page.getByText('Saldo do mês')).toBeVisible();
+  await expect(page.getByText(/você (ainda pode gastar|passou do orçamento em)/)).toBeVisible();
   await capturar(page, 'mes.png');
 
   await page.emulateMedia({ colorScheme: 'dark' });

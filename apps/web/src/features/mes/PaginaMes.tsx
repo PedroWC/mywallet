@@ -5,11 +5,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { BOTAO_FANTASMA, BOTAO_PRIMARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { Icone } from '../../components/Icone';
+import { Secao } from '../../components/Secao';
+import { Segmentado } from '../../components/Segmentado';
 import { mensagemDoErro } from '../../lib/erros';
-import { formatarCompetencia } from '../../lib/formatadores';
+import { formatarCompetenciaPorExtenso, nomeDoMes } from '../../lib/formatadores';
 import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
 import { useApi } from '../auth/ProvedorSessao';
@@ -17,15 +19,20 @@ import { GerarFixos } from '../fixos/GerarFixos';
 import { usePadroes } from '../lancamentos/api';
 import { CHAVE_RESUMO_MES, useResumoMes } from './api';
 import { BarrasOrcamento } from './BarrasOrcamento';
+import { CalendarioDoMes } from './CalendarioDoMes';
 import { CartaoReserva } from './CartaoReserva';
-import { CartaoSaldo } from './CartaoSaldo';
 import { ComparacaoMesAnterior } from './ComparacaoMesAnterior';
+import { diasDoCalendario, limiteDiario } from './calendario';
+import { calcularDisponivel } from './disponivel';
+import { EsqueletoMes } from './EsqueletoMes';
+import { HeroiMes } from './HeroiMes';
 import { ListaTotais } from './ListaTotais';
 import { mesVazio } from './mes-vazio';
+import { PendenciasMes } from './PendenciasMes';
 
 const T = textos.mes;
 const BOTAO_MES =
-  'flex min-h-11 min-w-11 items-center justify-center rounded-full text-slate-700 hover:bg-slate-200 active:bg-slate-300 disabled:opacity-60 dark:text-slate-200 dark:hover:bg-slate-800 dark:active:bg-slate-700';
+  'flex min-h-11 min-w-11 items-center justify-center rounded-full text-texto-2 hover:bg-superficie disabled:opacity-60';
 
 function deslocar(competencia: string, delta: number): string {
   const [a, m] = competencia.split('-').map(Number) as [number, number];
@@ -64,6 +71,7 @@ export function PaginaMes() {
   const qc = useQueryClient();
   const { anunciar } = useAvisos();
   const [gerando, setGerando] = useState(false);
+  const [aba, setAba] = useState('cartao');
 
   const r = resumo.data;
   const vazio = r !== undefined && mesVazio(r);
@@ -71,6 +79,7 @@ export function PaginaMes() {
     competencia !== undefined &&
     mesDeHoje !== undefined &&
     mesesEntre(mesDeHoje, competencia) <= LIMITE_MESES_GERACAO;
+  const hoje = padroes.data?.hoje;
   const q = competencia ? `competencia=${competencia}` : '';
   const irPara = (delta: number) => {
     if (competencia) setParams({ competencia: deslocar(competencia, delta) });
@@ -82,35 +91,66 @@ export function PaginaMes() {
     </button>
   );
 
-  const fixos =
-    r && r.fixosPendentes > 0 && competencia && podeGerar ? (
-      <div className="flex flex-col gap-2 rounded-xl border-l-4 border-amber-600 bg-amber-50 p-3 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
-        <p className="flex items-start gap-2 text-sm font-medium">
-          <Icone nome="alerta" className="mt-0.5 size-4" />
-          <span>{T.fixosPendentes}</span>
-        </p>
-        {gerando ? (
-          <GerarFixos
-            competencia={competencia}
-            onCancelar={() => setGerando(false)}
-            onConcluido={(res) => {
-              setGerando(false);
-              anunciar(textos.fixos.gerados(res.criados));
-              void qc.invalidateQueries({ queryKey: CHAVE_RESUMO_MES });
-            }}
-          />
-        ) : (
-          <div>
-            <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setGerando(true)}>
-              {T.gerarFixos}
-            </button>
-          </div>
-        )}
-      </div>
+  const pendencias =
+    r && competencia ? (
+      <PendenciasMes
+        semCategoria={r.pendentesClassificacao}
+        {...(r.fixosPendentes > 0 && podeGerar
+          ? {
+              fixos: {
+                gerando,
+                aoGerar: () => setGerando(true),
+                painel: (
+                  <GerarFixos
+                    competencia={competencia}
+                    onCancelar={() => setGerando(false)}
+                    onConcluido={(res) => {
+                      setGerando(false);
+                      anunciar(textos.fixos.gerados(res.criados));
+                      void qc.invalidateQueries({ queryKey: CHAVE_RESUMO_MES });
+                    }}
+                  />
+                ),
+              },
+            }
+          : {})}
+      />
     ) : null;
 
+  const mes = competencia ? nomeDoMes(competencia) : '';
+  const tabelaDeHoje = r && hoje ? { d: calcularDisponivel(r, hoje), dias: diasDoCalendario(r, hoje) } : null;
+  const temReserva = r !== undefined && (r.metaReserva !== null || r.aportes !== 0);
+
+  const porMeio = (r?.porMeio ?? []).map((m) => ({
+    chave: String(m.id),
+    rotulo: m.nome,
+    total: m.total,
+    icone: (m.tipo === 'CREDITO' ? 'cartao' : 'banco') as 'cartao' | 'banco',
+    para: `/lancamentos?${q}&meioId=${m.id}`,
+  }));
+  const porResponsavel = [
+    ...(r?.porResponsavel ?? []).map((p) => ({
+      chave: String(p.id),
+      rotulo: p.nome,
+      total: p.total,
+      icone: 'pessoas' as const,
+      para: `/lancamentos?${q}&responsavelId=${p.id}`,
+    })),
+    ...(r && r.aReceber > 0
+      ? [
+          {
+            chave: 'a-receber',
+            rotulo: T.aReceber,
+            total: r.aReceber,
+            icone: 'reserva' as const,
+            para: '/mais/a-receber',
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-6">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
@@ -121,8 +161,8 @@ export function PaginaMes() {
         >
           <Icone nome="voltar" />
         </button>
-        <h1 className="flex-1 text-center text-xl font-bold capitalize">
-          {competencia ? formatarCompetencia(competencia) : textos.paginas.mes}
+        <h1 className="flex-1 text-center whitespace-nowrap text-lg font-bold first-letter:uppercase">
+          {competencia ? formatarCompetenciaPorExtenso(competencia) : textos.paginas.mes}
         </h1>
         <button
           type="button"
@@ -139,93 +179,101 @@ export function PaginaMes() {
         </Link>
       </div>
 
-      <EstadoConsulta consulta={padroes.isError ? padroes : resumo} vazio={{ mensagem: '' }}>
+      <EstadoConsulta
+        consulta={padroes.isError || padroes.isPending ? padroes : resumo}
+        vazio={{ mensagem: '' }}
+        esqueleto={<EsqueletoMes />}
+      >
         {r &&
           (vazio ? (
             <>
-              {fixos}
-              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-400 p-8 text-center dark:border-slate-600">
-                <span className="flex size-12 items-center justify-center rounded-full bg-marca-50 text-marca-700 dark:bg-slate-800 dark:text-marca-300">
+              {pendencias}
+              <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-linha p-8 text-center">
+                <span className="flex size-12 items-center justify-center rounded-full bg-superficie text-texto-2">
                   <Icone nome="vazio" className="size-6" />
                 </span>
-                <p className="text-slate-700 dark:text-slate-300">{T.vazio}</p>
+                <p className="text-texto-2">{T.vazioOrientacao(mes)}</p>
                 {novo}
               </div>
             </>
           ) : (
             <>
-              <CartaoSaldo
-                saldo={r.saldo}
-                receitas={r.receitas}
-                despesas={r.despesas}
-                gastoPorDia={r.gastoPorDia}
-                projecao={r.projecao}
-                fixosPendentes={r.fixosPendentes}
-              />
-              <ComparacaoMesAnterior atual={r} anterior={anterior.data} />
-              {fixos}
-              {r.pendentesClassificacao > 0 && (
-                <Link
-                  to="/lancamentos/pendentes"
-                  className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-2 text-sm font-medium text-amber-950 ring-1 ring-amber-300 dark:bg-amber-950 dark:text-amber-100 dark:ring-amber-800"
-                >
-                  <span>{T.pendentes(r.pendentesClassificacao)}</span>
-                  <Icone nome="chevron" className="size-4" />
-                </Link>
+              {tabelaDeHoje && (
+                <HeroiMes
+                  mes={mes}
+                  d={tabelaDeHoje.d}
+                  gastoPorDia={r.gastoPorDia}
+                  projecao={r.projecao}
+                  receitas={r.receitas}
+                  fixosPendentes={r.fixosPendentes}
+                />
               )}
-              <CartaoReserva aportes={r.aportes} meta={r.metaReserva} />
+              {pendencias}
+              {tabelaDeHoje && competencia && (
+                <CalendarioDoMes
+                  competencia={competencia}
+                  dias={tabelaDeHoje.dias}
+                  limite={limiteDiario(r)}
+                  diaDeHoje={r.periodo === 'ATUAL' && hoje ? Number(hoje.split('-')[2]) : null}
+                />
+              )}
+              {(temReserva || anterior.data) && (
+                <div className={temReserva && anterior.data ? 'grid grid-cols-[1.15fr_1fr] gap-2' : ''}>
+                  <CartaoReserva aportes={r.aportes} meta={r.metaReserva} />
+                  <ComparacaoMesAnterior atual={r} anterior={anterior.data} />
+                </div>
+              )}
+              <Secao
+                id="titulo-categorias"
+                titulo={T.paraOndeFoi}
+                acao={
+                  <Link to={`/lancamentos${q ? `?${q}` : ''}`} className={LINK}>
+                    {T.verLancamentos}
+                  </Link>
+                }
+              >
+                <ListaTotais
+                  comBarra
+                  linhas={r.porCategoria.map((c) => ({
+                    chave: String(c.id),
+                    rotulo: c.nome ?? T.semCategoria,
+                    total: c.total,
+                    icone: c.id === null ? 'sem-categoria' : 'etiqueta',
+                    para:
+                      c.id === null
+                        ? `/lancamentos?${q}&semCategoria=true`
+                        : `/lancamentos?${q}&categoriaId=${c.id}`,
+                  }))}
+                />
+              </Secao>
+              <section aria-label={T.totaisPorCartaoOuResponsavel} className="flex flex-col gap-2">
+                <Segmentado
+                  rotulo={T.totaisPorCartaoOuResponsavel}
+                  opcoes={[
+                    { id: 'cartao', rotulo: T.porCartao },
+                    { id: 'responsavel', rotulo: T.porResponsavel },
+                  ]}
+                  valor={aba}
+                  onChange={setAba}
+                  idPainel="painel-totais"
+                />
+                <div role="tabpanel" id="painel-totais" className="rounded-2xl bg-superficie px-4">
+                  <ListaTotais linhas={aba === 'cartao' ? porMeio : porResponsavel} />
+                </div>
+              </section>
               {r.orcamento && <BarrasOrcamento orcamento={r.orcamento} />}
-              <ListaTotais
-                titulo={T.porCartao}
-                linhas={r.porMeio.map((m) => ({
-                  chave: String(m.id),
-                  rotulo: m.nome,
-                  total: m.total,
-                  para: `/lancamentos?${q}&meioId=${m.id}`,
-                }))}
-              />
-              <ListaTotais
-                titulo={T.porResponsavel}
-                linhas={[
-                  ...r.porResponsavel.map((p) => ({
-                    chave: String(p.id),
-                    rotulo: p.nome,
-                    total: p.total,
-                    para: `/lancamentos?${q}&responsavelId=${p.id}`,
-                  })),
-                  ...(r.aReceber > 0
-                    ? [{ chave: 'a-receber', rotulo: T.aReceber, total: r.aReceber, para: '/mais/a-receber' }]
-                    : []),
-                ]}
-              />
-              <ListaTotais
-                titulo={T.porCategoria}
-                linhas={r.porCategoria.map((c) => ({
-                  chave: String(c.id),
-                  rotulo: c.nome ?? T.semCategoria,
-                  total: c.total,
-                  para:
-                    c.id === null
-                      ? `/lancamentos?${q}&semCategoria=true`
-                      : `/lancamentos?${q}&categoriaId=${c.id}`,
-                }))}
-              />
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <Link to={`/lancamentos${q ? `?${q}` : ''}`} className={LINK}>
-                  {T.verLancamentos}
-                </Link>
-                {novo}
-                {competencia && (
+              {competencia && (
+                <div className="flex justify-center">
                   <button
                     type="button"
-                    className={BOTAO_SECUNDARIO}
+                    className={BOTAO_FANTASMA}
                     disabled={exportar.isPending}
                     onClick={() => exportar.mutate(competencia)}
                   >
                     {exportar.isPending ? T.exportandoCsv : T.exportarCsv}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
               {exportar.isError && <Aviso tom="erro">{mensagemDoErro(exportar.error)}</Aviso>}
               {exportar.isSuccess && <Aviso tom="sucesso">{T.csvExportado}</Aviso>}
             </>
