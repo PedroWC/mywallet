@@ -29,4 +29,15 @@ describe('BarraInferior', () => {
     expect(screen.getByRole('link', { name: 'Faturas' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Mês' }).getAttribute('aria-current')).toBeNull();
   });
+
+  test('S-04: barra mantém as quatro abas, o botão Novo lançamento e aria-current na aba ativa', () => {
+    renderizar();
+    for (const nome of ['Mês', 'Lançamentos', 'Faturas', 'Mais']) {
+      expect(screen.getByRole('link', { name: nome })).toBeTruthy();
+    }
+    expect(screen.getByRole('button', { name: 'Novo lançamento' })).toBeTruthy();
+    expect(screen.getAllByRole('link').filter((l) => l.getAttribute('aria-current') === 'page')).toHaveLength(
+      1,
+    );
+  });
 });
