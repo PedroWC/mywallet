@@ -22,6 +22,14 @@ Guia de implantação, manutenção e recuperação. O passo a passo para rodar 
 
 `git pull && docker compose up -d --build` (migrações rodam sozinhas ao subir a API).
 
+## Deploy automático
+
+Quando a CI da `main` fica verde, o workflow `.github/workflows/deploy.yml` envia o código ao servidor por SSH e sobe a stack. Também dá para rodar a mão em Actions > Deploy > Run workflow.
+
+- A chave de deploy só executa `/usr/local/bin/extrato-deploy` (cópia de `docker/deploy/extrato-deploy.sh`, instalada pelo root; mudou o script? reinstale a mão). O script troca os arquivos de `/opt/extrato`, preservando o `.env`, faz um backup, reconstrói e sobe com `--wait`.
+- Há uns 5 a 15 segundos de indisponibilidade na troca da API e do web. Migrações novas rodam nessa partida e só avançam: para desfazer uma mudança, faça um commit corrigindo na `main`.
+- Segredos do repositório: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS`.
+
 ## Backup e restauração (RNF-23)
 
 O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor. O dump é escrito como `.parcial` e renomeado só quando termina.

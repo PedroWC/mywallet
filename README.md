@@ -41,18 +41,18 @@ O Extrato guarda os mesmos dados de forma estruturada, por usuário. As metas: r
 
 ## Stack e decisões
 
-| Tecnologia                           | Por quê                                                                                                                                                       |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Bun**                              | Runtime, gerenciador de pacotes e test runner num binário só; sobe rápido e roda TypeScript sem build.                                                        |
-| **Hono** + zod                       | Rotas pequenas e tipadas; os mesmos schemas zod validam a entrada na API e os formulários no web (`packages/shared`).                                         |
+| Tecnologia                           | Por quê                                                                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| **Bun**                              | Runtime, gerenciador de pacotes e test runner num binário só; sobe rápido e roda TypeScript sem build.                               |
+| **Hono** + zod                       | Rotas pequenas e tipadas; os mesmos schemas zod validam a entrada na API e os formulários no web (`packages/shared`).                |
 | **PostgreSQL 18** via `pg`           | Banco leve, que cabe num VPS de 4 GB. SQL explícito com parâmetros, sem ORM (ADR-02, ADR-13): controle total de transações e travas. |
-| **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `numeric(14,2)` só no banco (ADR-03).                                                                                |
-| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~138 KB gzip.                                  |
-| **PWA** (`vite-plugin-pwa`)          | Instala no celular como app, sem loja; o modo offline ficou para depois (ADR-08).                                                                             |
-| **`jose` + argon2id**                | Access token curto em memória e refresh em cookie `HttpOnly` (ADR-09); senhas com `Bun.password`.                                                             |
-| **`unpdf`**                          | Extrai o texto da fatura localmente; nada é enviado a terceiros (ADR-05, ADR-06).                                                                             |
-| **Testcontainers + Playwright**      | Integração contra um PostgreSQL de verdade e ponta a ponta num Chromium de celular, com verificação de acessibilidade (axe).                                      |
-| **Docker Compose**                   | PostgreSQL, API, nginx e backup diário sobem com um comando.                                                                                                      |
+| **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `numeric(14,2)` só no banco (ADR-03).                                                      |
+| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~138 KB gzip.         |
+| **PWA** (`vite-plugin-pwa`)          | Instala no celular como app, sem loja; o modo offline ficou para depois (ADR-08).                                                    |
+| **`jose` + argon2id**                | Access token curto em memória e refresh em cookie `HttpOnly` (ADR-09); senhas com `Bun.password`.                                    |
+| **`unpdf`**                          | Extrai o texto da fatura localmente; nada é enviado a terceiros (ADR-05, ADR-06).                                                    |
+| **Testcontainers + Playwright**      | Integração contra um PostgreSQL de verdade e ponta a ponta num Chromium de celular, com verificação de acessibilidade (axe).         |
+| **Docker Compose**                   | PostgreSQL, API, nginx e backup diário sobem com um comando.                                                                         |
 
 Cada decisão tem o próprio registro em [`docs/adr/`](docs/adr/README.md) (13 ADRs, com contexto, alternativas e consequências). O resumo da arquitetura está em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) e o modelo de dados, com diagrama ER, em [`docs/09-modelo-de-dados.md`](docs/09-modelo-de-dados.md).
 
@@ -97,12 +97,12 @@ cp .env.example .env    # troque senhas e JWT_SECRET (veja abaixo)
 
 No `.env`, preencha pelo menos:
 
-| Variável                               | Valor                                                                           |
-| -------------------------------------- | ------------------------------------------------------------------------------- |
-| `POSTGRES_PASSWORD`, `APP_USER_PASSWORD` | Senhas só com letras e números (vão dentro de uma URL).                       |
-| `APP_USER`                             | Usuário do app no banco (ex.: `extrato`), sem privilégios de administração.     |
-| `JWT_SECRET`                           | 32 caracteres ou mais: `openssl rand -base64 48`.                               |
-| `DATABASE_URL`                         | Só no modo Bun: `postgres://extrato:<APP_USER_PASSWORD>@localhost:5432/extrato`. |
+| Variável                                 | Valor                                                                            |
+| ---------------------------------------- | -------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`, `APP_USER_PASSWORD` | Senhas só com letras e números (vão dentro de uma URL).                          |
+| `APP_USER`                               | Usuário do app no banco (ex.: `extrato`), sem privilégios de administração.      |
+| `JWT_SECRET`                             | 32 caracteres ou mais: `openssl rand -base64 48`.                                |
+| `DATABASE_URL`                           | Só no modo Bun: `postgres://extrato:<APP_USER_PASSWORD>@localhost:5432/extrato`. |
 
 E-mail (SMTP), backup externo e proxy são opcionais; todas as variáveis estão comentadas no [`.env.example`](.env.example).
 
@@ -154,7 +154,7 @@ Os demais usuários entram **por convite**: em **Mais › Admin › Convites**, 
 | `docker compose logs -f api`                      | Acompanha os logs da API (sem senhas, tokens ou valores).                                                                                                                                      |
 | `git pull && docker compose up -d --build`        | Atualiza; as migrações rodam sozinhas.                                                                                                                                                         |
 | `bun run telas`                                   | Regenera as imagens deste README com dados fictícios.                                                                                                                                          |
-| `docker compose down`                             | Para tudo (os dados ficam no volume `postgres-dados`).                                                                                                                                           |
+| `docker compose down`                             | Para tudo (os dados ficam no volume `postgres-dados`).                                                                                                                                         |
 
 Implantação em servidor com TLS, restauração de backup e recuperação de migração estão em [`docs/operacao.md`](docs/operacao.md).
 
@@ -164,11 +164,11 @@ Implantação em servidor com TLS, restauração de backup e recuperação de mi
 bun run lint && bun run typecheck && bun run test
 ```
 
-| Suíte         | Comando            | O que cobre                                                                                                    |
-| ------------- | ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Unidade       | `bun run test`     | ~600 testes da API e do domínio + ~460 do web (Testing Library).                                               |
+| Suíte         | Comando            | O que cobre                                                                                                   |
+| ------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Unidade       | `bun run test`     | ~600 testes da API e do domínio + ~460 do web (Testing Library).                                              |
 | Integração    | `bun run test:int` | ~440 testes contra um PostgreSQL real (Testcontainers), incluindo isolamento entre usuários em cada endpoint. |
-| Ponta a ponta | `bun run test:e2e` | Playwright num Chromium 390 × 844, com axe; sobe PostgreSQL, API e web sozinho.                                    |
+| Ponta a ponta | `bun run test:e2e` | Playwright num Chromium 390 × 844, com axe; sobe PostgreSQL, API e web sozinho.                               |
 
 Antes do primeiro e2e: `bunx playwright install chromium`. A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9).
 
