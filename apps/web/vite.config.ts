@@ -3,8 +3,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
-const corTema = '#0f766e';
-const corFundo = '#f8fafc';
+const corTema = '#5B4BDB';
+const corFundo = '#FBF8F3';
 
 export default defineConfig({
   plugins: [
@@ -12,7 +12,10 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      workbox: { navigateFallbackDenylist: [/^\/api\//, /^\/health/, /^\/ready/] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2}'],
+        navigateFallbackDenylist: [/^\/api\//, /^\/health/, /^\/ready/],
+      },
       manifest: {
         name: 'Extrato',
         short_name: 'Extrato',
