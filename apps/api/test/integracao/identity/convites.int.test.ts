@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import oracledb, { type BindParameters, type ExecuteOptions } from 'oracledb';
 import type { MailSender } from '../../../src/application/mail';
 import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
-import type { Pool } from '../../../src/infra/oracle/pool';
+import type { Pool } from '../../../src/infra/postgres/pool';
 import { AceitarConvite } from '../../../src/modules/identity/application/aceitar-convite';
 import { ConsultarConvite } from '../../../src/modules/identity/application/consultar-convite';
 import { CriarConvite } from '../../../src/modules/identity/application/criar-convite';
@@ -20,26 +19,12 @@ import {
   MailTravado,
   montarDepsDeTeste,
 } from '../../support/identity';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 const DIA = 86_400_000;
 const SENHA = 'senha-valida-123';
-
-async function consultar<T extends object>(
-  pool: Pool,
-  sql: string,
-  binds: BindParameters = {},
-  opcoes: ExecuteOptions = {},
-): Promise<T[]> {
-  const cx = await pool.getConnection();
-  try {
-    return (await cx.execute<T>(sql, binds, opcoes)).rows ?? [];
-  } finally {
-    await cx.close();
-  }
-}
 
 function valor<T>(r: Result<T>): T {
   if (!r.ok) throw new Error(`falha inesperada: ${r.erro.code}`);
@@ -51,7 +36,6 @@ async function auditados(pool: Pool, acao: string, conviteId: number) {
     pool,
     'SELECT ator_id, detalhe FROM auditoria WHERE acao = :acao AND entidade_id = :id',
     { acao, id: conviteId },
-    { fetchInfo: { DETALHE: { type: oracledb.STRING } } },
   );
 }
 
@@ -60,7 +44,7 @@ const tokenDoLink = (link: string) => link.split('/').at(-1) ?? '';
 const emailUnico = () => `c-${crypto.randomUUID().slice(0, 8)}@exemplo.com`;
 
 async function montar(opcoes: { mail?: MailSender; tetoEnvioEmailMs?: number } = {}) {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
   const mail = new MailFalso();
   const deps = montarDepsDeTeste(pool, relogio, {

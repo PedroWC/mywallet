@@ -6,7 +6,7 @@
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 ![Bun 1.4](https://img.shields.io/badge/Bun-1.4-black?logo=bun)
 ![TypeScript strict](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)
-![Oracle Free](https://img.shields.io/badge/Oracle-Free%2023-f80000?logo=oracle&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18-4169e1?logo=postgresql&logoColor=white)
 
 ## Demonstração
 
@@ -45,16 +45,16 @@ O Extrato guarda os mesmos dados de forma estruturada, por usuário. As metas: r
 | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Bun**                              | Runtime, gerenciador de pacotes e test runner num binário só; sobe rápido e roda TypeScript sem build.                                                        |
 | **Hono** + zod                       | Rotas pequenas e tipadas; os mesmos schemas zod validam a entrada na API e os formulários no web (`packages/shared`).                                         |
-| **Oracle Free** via `oracledb` Thin  | Banco relacional robusto e gratuito, sem cliente nativo instalado. SQL explícito com bind variables, sem ORM (ADR-02): controle total de transações e travas. |
-| **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `NUMBER(14,2)` só no banco (ADR-03).                                                                                |
+| **PostgreSQL 18** via `pg`           | Banco leve, que cabe num VPS de 4 GB. SQL explícito com parâmetros, sem ORM (ADR-02, ADR-13): controle total de transações e travas. |
+| **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `numeric(14,2)` só no banco (ADR-03).                                                                                |
 | **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~138 KB gzip.                                  |
 | **PWA** (`vite-plugin-pwa`)          | Instala no celular como app, sem loja; o modo offline ficou para depois (ADR-08).                                                                             |
 | **`jose` + argon2id**                | Access token curto em memória e refresh em cookie `HttpOnly` (ADR-09); senhas com `Bun.password`.                                                             |
 | **`unpdf`**                          | Extrai o texto da fatura localmente; nada é enviado a terceiros (ADR-05, ADR-06).                                                                             |
-| **Testcontainers + Playwright**      | Integração contra um Oracle de verdade e ponta a ponta num Chromium de celular, com verificação de acessibilidade (axe).                                      |
-| **Docker Compose**                   | Oracle, API, nginx e backup diário sobem com um comando.                                                                                                      |
+| **Testcontainers + Playwright**      | Integração contra um PostgreSQL de verdade e ponta a ponta num Chromium de celular, com verificação de acessibilidade (axe).                                      |
+| **Docker Compose**                   | PostgreSQL, API, nginx e backup diário sobem com um comando.                                                                                                      |
 
-Cada decisão tem o próprio registro em [`docs/adr/`](docs/adr/README.md) (12 ADRs, com contexto, alternativas e consequências). O resumo da arquitetura está em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) e o modelo de dados, com diagrama ER, em [`docs/09-modelo-de-dados.md`](docs/09-modelo-de-dados.md).
+Cada decisão tem o próprio registro em [`docs/adr/`](docs/adr/README.md) (13 ADRs, com contexto, alternativas e consequências). O resumo da arquitetura está em [`docs/06-arquitetura.md`](docs/06-arquitetura.md) e o modelo de dados, com diagrama ER, em [`docs/09-modelo-de-dados.md`](docs/09-modelo-de-dados.md).
 
 ## Arquitetura
 
@@ -70,15 +70,15 @@ flowchart LR
         subgraph API["API Bun + Hono"]
             HTTP["http<br/>rotas, zod, RFC 7807"] --> APP["application<br/>casos de uso + Unit of Work"]
             APP --> DOM["domain<br/>regras puras"]
-            INFRA["infra<br/>SQL Oracle, PDF, e-mail"] --> DOM
+            INFRA["infra<br/>SQL, PDF, e-mail"] --> DOM
             APP -.portas.-> INFRA
         end
-        ORA[("Oracle Free")]
-        BKP["backup<br/>Data Pump diário"]
+        PG[("PostgreSQL")]
+        BKP["backup<br/>pg_dump diário"]
     end
     PWA -->|HTTPS| NGINX --> HTTP
-    INFRA --> ORA
-    BKP --> ORA
+    INFRA --> PG
+    BKP --> PG
 ```
 
 - **http → application → domain** e **infra → domain**: o domínio não conhece banco nem HTTP.
@@ -88,7 +88,7 @@ flowchart LR
 
 ## Como rodar
 
-Pré-requisitos: **Docker** com ~3 GiB livres para o Oracle e, para o modo de desenvolvimento, **[Bun 1.4](https://bun.sh)**.
+Pré-requisitos: **Docker** e, para o modo de desenvolvimento, **[Bun 1.4](https://bun.sh)**.
 
 ```bash
 git clone https://github.com/PedroWC/mywallet.git && cd mywallet
@@ -99,27 +99,27 @@ No `.env`, preencha pelo menos:
 
 | Variável                               | Valor                                                                           |
 | -------------------------------------- | ------------------------------------------------------------------------------- |
-| `ORACLE_PASSWORD`, `APP_USER_PASSWORD` | Senhas só com letras e números.                                                 |
-| `APP_USER`                             | Usuário do app no Oracle (ex.: `extrato`).                                      |
+| `POSTGRES_PASSWORD`, `APP_USER_PASSWORD` | Senhas só com letras e números (vão dentro de uma URL).                       |
+| `APP_USER`                             | Usuário do app no banco (ex.: `extrato`), sem privilégios de administração.     |
 | `JWT_SECRET`                           | 32 caracteres ou mais: `openssl rand -base64 48`.                               |
-| `DATABASE_URL`                         | Só no modo Bun: `oracle://extrato:<APP_USER_PASSWORD>@localhost:1521/FREEPDB1`. |
+| `DATABASE_URL`                         | Só no modo Bun: `postgres://extrato:<APP_USER_PASSWORD>@localhost:5432/extrato`. |
 
 E-mail (SMTP), backup externo e proxy são opcionais; todas as variáveis estão comentadas no [`.env.example`](.env.example).
 
 ### Com Docker (tudo pronto)
 
 ```bash
-docker compose up -d --build                # Oracle, API, nginx e backup
+docker compose up -d --build                # PostgreSQL, API, nginx e backup
 curl -fsS http://localhost:8080/health      # {"status":"ok"}
 ```
 
-Abra **http://localhost:8080**. A primeira subida do Oracle leva alguns minutos; as migrações rodam sozinhas quando a API sobe.
+Abra **http://localhost:8080**. A subida leva segundos depois do primeiro build; as migrações rodam sozinhas quando a API sobe.
 
 ### Com Bun (desenvolvimento)
 
 ```bash
 bun install
-docker compose up -d oracle                 # só o banco; espere "healthy" em docker compose ps
+docker compose up -d postgres               # só o banco; espere "healthy" em docker compose ps
 export $(grep -v '^#' .env | xargs)         # NODE_ENV=development no .env
 bun run db:migrate
 bun run dev                                 # API em :3000, web em :5173 com recarga
@@ -150,11 +150,11 @@ Os demais usuários entram **por convite**: em **Mais › Admin › Convites**, 
 | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bun run onboarding:garantir`                     | Cria titular, "Conta própria" e as 12 categorias sugeridas para usuários antigos (idempotente). Docker: `docker compose exec api bun apps/api/src/modules/registry/cli/garantir-onboarding.ts` |
 | `bun run db:expurgar`                             | Remove chaves de idempotência com mais de 30 dias (a API já faz isso uma vez por dia).                                                                                                         |
-| `docker compose run --rm backup /backup.sh agora` | Backup do banco com Data Pump agora (o automático roda às 03:00).                                                                                                                              |
+| `docker compose run --rm backup /backup.sh agora` | Backup do banco com `pg_dump` agora (o automático roda às 03:00).                                                                                                                              |
 | `docker compose logs -f api`                      | Acompanha os logs da API (sem senhas, tokens ou valores).                                                                                                                                      |
 | `git pull && docker compose up -d --build`        | Atualiza; as migrações rodam sozinhas.                                                                                                                                                         |
 | `bun run telas`                                   | Regenera as imagens deste README com dados fictícios.                                                                                                                                          |
-| `docker compose down`                             | Para tudo (os dados ficam no volume `oracle-dados`).                                                                                                                                           |
+| `docker compose down`                             | Para tudo (os dados ficam no volume `postgres-dados`).                                                                                                                                           |
 
 Implantação em servidor com TLS, restauração de backup e recuperação de migração estão em [`docs/operacao.md`](docs/operacao.md).
 
@@ -167,10 +167,10 @@ bun run lint && bun run typecheck && bun run test
 | Suíte         | Comando            | O que cobre                                                                                                    |
 | ------------- | ------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Unidade       | `bun run test`     | ~600 testes da API e do domínio + ~460 do web (Testing Library).                                               |
-| Integração    | `bun run test:int` | ~440 testes contra um Oracle Free real (Testcontainers), incluindo isolamento entre usuários em cada endpoint. |
-| Ponta a ponta | `bun run test:e2e` | Playwright num Chromium 390 × 844, com axe; sobe Oracle, API e web sozinho.                                    |
+| Integração    | `bun run test:int` | ~440 testes contra um PostgreSQL real (Testcontainers), incluindo isolamento entre usuários em cada endpoint. |
+| Ponta a ponta | `bun run test:e2e` | Playwright num Chromium 390 × 844, com axe; sobe PostgreSQL, API e web sozinho.                                    |
 
-Antes do primeiro e2e: `bunx playwright install chromium`. Não rode `test:int` e `test:e2e` ao mesmo tempo (são dois Oracles). A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9).
+Antes do primeiro e2e: `bunx playwright install chromium`. A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9).
 
 ## Documentação da API
 
@@ -188,7 +188,7 @@ mywallet/
 │   │   │   ├── modules/        # identity, registry, ledger, budget, statement, settlement, importing
 │   │   │   │   └── <modulo>/{domain,application,infra,http}/
 │   │   │   ├── shared-kernel/  # Result, Centavos, Competencia, relógio
-│   │   │   ├── infra/          # Oracle (pool, migrações, UoW), HTTP, e-mail
+│   │   │   ├── infra/          # PostgreSQL (pool, migrações, UoW), HTTP, e-mail
 │   │   │   └── main.ts
 │   │   └── test/               # integração (Testcontainers) e apoio
 │   └── web/                    # PWA React + Vite
@@ -197,7 +197,7 @@ mywallet/
 │       └── telas/              # captura das imagens do README
 ├── packages/shared/            # schemas zod e tipos de contrato API ↔ web
 ├── db/migrations/              # 001_schema.sql, 002_… (versionadas, nunca editadas)
-├── docker/                     # Dockerfiles, nginx, backup, init do Oracle
+├── docker/                     # Dockerfiles, nginx, backup
 ├── docs/                       # especificação, ADRs (docs/adr), modelo de dados e contrato OpenAPI (docs/api)
 ├── scripts/                    # e2e, captura de telas
 ├── CHANGELOG.md                # histórico de versões
@@ -220,7 +220,6 @@ Limitações e riscos aceitos:
 - Feito para **uma instância** (família ou poucos usuários): limites de requisição ficam em memória.
 - O administrador exclui um usuário confirmando o e-mail dele, sem pedir a própria senha de novo; quem roubar uma sessão de admin tem ~15 minutos para fazer estrago.
 - Errar a senha de propósito na exclusão de conta conta para o bloqueio de login (15 min), mesmo com uma sessão roubada.
-- Se uma migração falhar no meio, a recuperação é manual (o DDL do Oracle faz commit implícito); veja [`docs/operacao.md`](docs/operacao.md).
 
 ## Licença e contato
 

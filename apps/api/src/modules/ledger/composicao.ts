@@ -1,9 +1,9 @@
 import type { MiddlewareHandler } from 'hono';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
-import type { Conexao } from '../../infra/oracle/conexao';
-import type { Pool } from '../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import type { Conexao } from '../../infra/postgres/conexao';
+import type { Pool } from '../../infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { sha256Hex } from '../../infra/sha256';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
@@ -46,11 +46,11 @@ import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos'
 import { rotasLedger } from './http/rotas';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
-import { ConsultaPorResponsavelOracle } from './infra/consulta-por-responsavel-oracle';
-import { DadosLedgerOracle } from './infra/dados-do-usuario-oracle';
-import { GravadorDeImportadosOracle } from './infra/gravador-importados-oracle';
-import { LancamentoGatewayOracle } from './infra/lancamento-gateway-oracle';
-import { criarRepositoriosLedger } from './infra/repositorios-oracle';
+import { ConsultaPorResponsavelPostgres } from './infra/consulta-por-responsavel-postgres';
+import { DadosLedgerPostgres } from './infra/dados-do-usuario-postgres';
+import { GravadorDeImportadosPostgres } from './infra/gravador-importados-postgres';
+import { LancamentoGatewayPostgres } from './infra/lancamento-gateway-postgres';
+import { criarRepositoriosLedger } from './infra/repositorios-postgres';
 
 export type ModuloLedger = {
   montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;
@@ -73,7 +73,7 @@ export function criarModuloLedger(d: {
   faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
   vinculoFatura?: (cx: Conexao, usuarioId: number) => VinculoFaturaGateway;
 }): ModuloLedger {
-  const uow = new UnitOfWorkOracle(d.pool);
+  const uow = new UnitOfWorkPostgres(d.pool);
   const deps: DepsLedger<Conexao> = {
     repos: criarRepositoriosLedger,
     cadastros: d.consultaCadastros,
@@ -84,10 +84,10 @@ export function criarModuloLedger(d: {
   };
   return {
     gravadorDeImportados: (cx, usuarioId) =>
-      new GravadorDeImportadosOracle(cx, usuarioId, d.consultaCadastros(cx, usuarioId)),
-    consultaPorResponsavel: (cx, usuarioId) => new ConsultaPorResponsavelOracle(cx, usuarioId),
+      new GravadorDeImportadosPostgres(cx, usuarioId, d.consultaCadastros(cx, usuarioId)),
+    consultaPorResponsavel: (cx, usuarioId) => new ConsultaPorResponsavelPostgres(cx, usuarioId),
     lancamentoGateway: (cx, usuarioId) =>
-      new LancamentoGatewayOracle(
+      new LancamentoGatewayPostgres(
         cx,
         usuarioId,
         d.consultaCadastros(cx, usuarioId),
@@ -136,5 +136,5 @@ export function criarModuloLedger(d: {
 
 /** Exportação e remoção dos dados do usuário nas tabelas de `ledger` (RF-CFG-02/03). */
 export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
-  return new DadosLedgerOracle();
+  return new DadosLedgerPostgres();
 }

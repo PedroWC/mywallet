@@ -1,16 +1,16 @@
-import type { Pool } from '../../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../../infra/oracle/unit-of-work';
+import type { Pool } from '../../../infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../../infra/postgres/unit-of-work';
 import { ok } from '../../../shared-kernel';
-import { OnboardingOracle } from '../infra/onboarding-oracle';
+import { OnboardingPostgres } from '../infra/onboarding-postgres';
 
-/** Só `code`/`errorNum` do erro (sem mensagem, que pode trazer nome, e-mail ou valores). */
+/** Só o SQLSTATE e o nome da constraint (sem mensagem, que pode trazer nome, e-mail ou valores). */
 export function descreverFalha(e: unknown): string {
-  const { code, errorNum } = (typeof e === 'object' && e !== null ? e : {}) as {
+  const { code, constraint } = (typeof e === 'object' && e !== null ? e : {}) as {
     code?: unknown;
-    errorNum?: unknown;
+    constraint?: unknown;
   };
   const partes = [`code=${typeof code === 'string' ? code : 'desconhecido'}`];
-  if (typeof errorNum === 'number') partes.push(`errorNum=${errorNum}`);
+  if (typeof constraint === 'string') partes.push(`constraint=${constraint}`);
   return partes.join(' ');
 }
 
@@ -19,16 +19,11 @@ export async function executarGarantirOnboarding(d: {
   pool: Pool;
   saida: (linha: string) => void;
 }): Promise<number> {
-  const cx = await d.pool.getConnection();
-  let usuarios: { id: number; nome: string }[];
-  try {
-    const r = await cx.execute<{ ID: number; NOME: string }>('SELECT id, nome FROM usuario ORDER BY id');
-    usuarios = (r.rows ?? []).map((l) => ({ id: l.ID, nome: l.NOME }));
-  } finally {
-    await cx.close();
-  }
-  const uow = new UnitOfWorkOracle(d.pool);
-  const onboarding = new OnboardingOracle();
+  const { rows: usuarios } = await d.pool.query<{ id: number; nome: string }>(
+    'SELECT id, nome FROM usuario ORDER BY id',
+  );
+  const uow = new UnitOfWorkPostgres(d.pool);
+  const onboarding = new OnboardingPostgres();
   let criados = 0;
   let prontos = 0;
   let codigo = 0;
@@ -47,20 +42,20 @@ export async function executarGarantirOnboarding(d: {
 }
 
 if (import.meta.main) {
-  const { criarPool } = await import('../../../infra/oracle/pool');
+  const { criarPool } = await import('../../../infra/postgres/pool');
   const url = process.env.DATABASE_URL;
   if (!url) {
     console.error('DATABASE_URL não definida.');
     process.exit(1);
   }
-  const pool = await criarPool(url, { min: 1, max: 1 });
+  const pool = criarPool(url, { max: 1 });
   let codigo = 1;
   try {
     codigo = await executarGarantirOnboarding({ pool, saida: (l) => console.log(l) });
   } catch (e) {
     console.error(`Falha ao garantir o onboarding (${descreverFalha(e)}).`);
   } finally {
-    await pool.close(0);
+    await pool.end();
   }
   process.exit(codigo);
 }

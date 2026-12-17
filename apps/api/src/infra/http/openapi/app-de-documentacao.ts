@@ -3,7 +3,7 @@ import { carregarAmbiente } from '../../../config/ambiente';
 import { relogioDoSistema } from '../../../shared-kernel';
 import { criarLogger } from '../../logger';
 import { MailSenderNulo } from '../../mail/mail-nulo';
-import type { Pool } from '../../oracle/pool';
+import type { Pool } from '../../postgres/pool';
 import { criarApp } from '../app';
 
 /**
@@ -12,7 +12,7 @@ import { criarApp } from '../app';
  */
 export function montarAppDeDocumentacao() {
   const ambiente = carregarAmbiente({
-    DATABASE_URL: 'oracle://documentacao:documentacao@localhost:1521/FREEPDB1',
+    DATABASE_URL: 'postgres://documentacao:documentacao@localhost:5432/extrato',
     JWT_SECRET: 'segredo-so-para-gerar-a-documentacao-0000',
     APP_URL: 'http://localhost:8080',
     TZ: 'America/Campo_Grande',

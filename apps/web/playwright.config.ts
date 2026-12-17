@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** Rodado por `bun run test:e2e` (scripts/e2e.ts), que sobe Oracle, API e Vite e define E2E_*. */
+/** Rodado por `bun run test:e2e` (scripts/e2e.ts), que sobe PostgreSQL, API e Vite e define E2E_*. */
 export default defineConfig({
   testDir: 'e2e',
   workers: 1,

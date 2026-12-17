@@ -1,0 +1,23 @@
+import type { Conexao } from '../../../infra/postgres/conexao';
+import type { RepositoriosIdentity } from '../domain/repositorios';
+import { AuditoriaConsultaPostgres } from './auditoria-consulta-postgres';
+import { AuditoriaExpurgoPostgres } from './auditoria-expurgo-postgres';
+import { ConviteRepositorioPostgres } from './convite-repositorio-postgres';
+import { RefreshTokenRepositorioPostgres } from './refresh-token-repositorio-postgres';
+import { ResetSenhaRepositorioPostgres } from './reset-senha-repositorio-postgres';
+import { UsuarioRepositorioPostgres } from './usuario-repositorio-postgres';
+
+export function criarRepositoriosPostgres(cx: Conexao): RepositoriosIdentity {
+  return {
+    transacao: {
+      tornarSomenteLeitura: async () =>
+        void (await cx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')),
+    },
+    usuarios: new UsuarioRepositorioPostgres(cx),
+    convites: new ConviteRepositorioPostgres(cx),
+    refreshTokens: new RefreshTokenRepositorioPostgres(cx),
+    resetSenha: new ResetSenhaRepositorioPostgres(cx),
+    auditoria: new AuditoriaConsultaPostgres(cx),
+    expurgoAuditoria: new AuditoriaExpurgoPostgres(cx),
+  };
+}

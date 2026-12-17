@@ -1,5 +1,5 @@
-import type { Pool } from '../../src/infra/oracle/pool';
-import { consultar } from './oracle';
+import type { Pool } from '../../src/infra/postgres/pool';
+import { consultar } from './postgres';
 
 const NOME_SEGURO = /^[A-Z_]+$/;
 
@@ -12,15 +12,17 @@ const NOME_SEGURO = /^[A-Z_]+$/;
 export async function colunasDeUsuario(pool: Pool): Promise<{ tabela: string; coluna: string }[]> {
   const linhas = await consultar<{ TABELA: string; COLUNA: string }>(
     pool,
-    `SELECT c.table_name AS tabela, c.column_name AS coluna
-       FROM user_tab_columns c JOIN user_tables t ON t.table_name = c.table_name
-      WHERE c.column_name = 'USUARIO_ID'
+    `SELECT upper(c.table_name) AS tabela, upper(c.column_name) AS coluna
+       FROM information_schema.columns c
+       JOIN information_schema.tables t
+         ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
+      WHERE c.table_schema = current_schema() AND c.column_name = 'usuario_id'
      UNION
-     SELECT cc.table_name, cc.column_name
-       FROM user_constraints fk
-       JOIN user_constraints pk ON pk.constraint_name = fk.r_constraint_name
-       JOIN user_cons_columns cc ON cc.constraint_name = fk.constraint_name
-      WHERE fk.constraint_type = 'R' AND pk.table_name = 'USUARIO'
+     SELECT upper(cl.relname), upper(a.attname)
+       FROM pg_constraint fk
+       JOIN pg_class cl ON cl.oid = fk.conrelid
+       JOIN pg_attribute a ON a.attrelid = fk.conrelid AND a.attnum = ANY(fk.conkey)
+      WHERE fk.contype = 'f' AND fk.confrelid = 'usuario'::regclass
      ORDER BY 1, 2`,
   );
   return linhas.map((l) => {

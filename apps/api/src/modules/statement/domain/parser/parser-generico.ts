@@ -22,7 +22,9 @@ interface Lido {
 }
 
 function normalizarLinha(bruta: string): string {
+  // O PostgreSQL não aceita o byte nulo em texto, e um PDF pode trazê-lo.
   return bruta
+    .replaceAll('\u0000', '')
     .replace(/[\u2212\u2013\u2014]/g, '-')
     .replace(/\s+/g, ' ')
     .trim();

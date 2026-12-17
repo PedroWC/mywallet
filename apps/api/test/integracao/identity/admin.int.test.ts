@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import oracledb, { type BindParameters } from 'oracledb';
-import type { Pool } from '../../../src/infra/oracle/pool';
+import type { Pool } from '../../../src/infra/postgres/pool';
 import { AlterarPapel } from '../../../src/modules/identity/application/alterar-papel';
 import { BloquearUsuario } from '../../../src/modules/identity/application/bloquear-usuario';
 import { CriarPrimeiroAdmin } from '../../../src/modules/identity/application/criar-primeiro-admin';
@@ -20,22 +19,12 @@ import {
   MailTravado,
   montarDepsDeTeste,
 } from '../../support/identity';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { consultar, inserir, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
-async function sql<T extends object>(pool: Pool, texto: string, binds: BindParameters = {}): Promise<T[]> {
-  const cx = await pool.getConnection();
-  try {
-    const r = await cx.execute<T>(texto, binds, {
-      autoCommit: true,
-      fetchInfo: { DETALHE: { type: oracledb.STRING } },
-    });
-    return r.rows ?? [];
-  } finally {
-    await cx.close();
-  }
-}
+const sql = <T extends object>(pool: Pool, texto: string, binds: Record<string, unknown> = {}) =>
+  consultar<T>(pool, texto, binds);
 
 const codigo = (r: Result<unknown>) => (r.ok ? null : r.erro.code);
 
@@ -45,7 +34,7 @@ function valor<T>(r: Result<T>): T {
 }
 
 async function montar() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
   const mail = new MailFalso();
   const deps = montarDepsDeTeste(pool, relogio, { mail });
@@ -209,23 +198,14 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
 
   test('RN-USR-08: a auditoria do admin só lista ações de conta/segurança (nada financeiro)', async () => {
     const m = await montar();
-    // Contagem relativa: o banco pode ter auditoria de outras execuções (ORACLE_TEST_URL).
+    // Contagem relativa: o banco pode ter auditoria de outras execuções (POSTGRES_TEST_URL).
     const antes = valor(await m.auditoria.rodar({ pagina: 1, tamanho: 1 }, m.ctxAdmin)).total;
-    const cx = await m.pool.getConnection();
-    let id = 0;
-    try {
-      // Sem data fixa: a linha financeira é a mais recente e cairia no topo se não fosse filtrada.
-      const r = await cx.execute<{ id: number[] }>(
-        `INSERT INTO auditoria (ator_id, acao, entidade)
-         VALUES (:ator, 'LANCAMENTO_CRIADO', 'lancamento')
-         RETURNING id INTO :id`,
-        { ator: m.admin.id, id: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER } },
-        { autoCommit: true },
-      );
-      id = (r.outBinds as { id: number[] }).id[0] as number;
-    } finally {
-      await cx.close();
-    }
+    // Sem data fixa: a linha financeira é a mais recente e cairia no topo se não fosse filtrada.
+    const id = await inserir(
+      m.pool,
+      `INSERT INTO auditoria (ator_id, acao, entidade) VALUES (:ator, 'LANCAMENTO_CRIADO', 'lancamento')`,
+      { ator: m.admin.id },
+    );
     try {
       const pagina = valor(await m.auditoria.rodar({ pagina: 1, tamanho: 100 }, m.ctxAdmin));
       expect(pagina.itens.some((i) => i.id === id)).toBe(false);

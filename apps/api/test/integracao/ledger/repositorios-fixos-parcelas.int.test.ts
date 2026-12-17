@@ -1,26 +1,26 @@
 import { describe, expect, test } from 'bun:test';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import type { DadosLancamento } from '../../../src/modules/ledger/domain/lancamento';
 import type { DadosParcelamento } from '../../../src/modules/ledger/domain/parcelamento';
 import type { DadosRecorrencia } from '../../../src/modules/ledger/domain/recorrencia';
 import type { RepositoriosLedger } from '../../../src/modules/ledger/domain/repositorios';
-import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
+import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { Competencia, ok, type Result } from '../../../src/shared-kernel';
 import { cadastrosBasicos } from '../../support/lancamentos';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 /** Uma UoW (transação) por chamada, como nos casos de uso. */
 async function uow<T>(usuarioId: number, fn: (r: RepositoriosLedger) => Promise<T>): Promise<T> {
-  const { pool } = await obterOracleDeTeste();
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) =>
+  const { pool } = await obterBancoDeTeste();
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) =>
     ok(await fn(criarRepositoriosLedger(cx, usuarioId))),
   );
   return (r as Extract<Result<T>, { ok: true }>).valor;
 }
 
 async function cenario() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const u = await criarUsuarioDeTeste(pool);
   const c = await cadastrosBasicos(pool, u.id);
   return { u, c };
@@ -134,8 +134,8 @@ describe('recorrências (RF-REC, RN-REC)', () => {
   test('inserirSeAusente: id e depois null; a transação continua usável', async () => {
     const { u, c } = await cenario();
     const rid = await uow(u.id, (r) => r.recorrencias.criar(recorrencia(c)));
-    const { pool } = await obterOracleDeTeste();
-    const resultado = await new UnitOfWorkOracle(pool).executar(async (cx) => {
+    const { pool } = await obterBancoDeTeste();
+    const resultado = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
       const r = criarRepositoriosLedger(cx, u.id);
       const a = await r.lancamentos.inserirSeAusente(lanc(c, { recorrenciaId: rid }));
       const b = await r.lancamentos.inserirSeAusente(lanc(c, { recorrenciaId: rid }));

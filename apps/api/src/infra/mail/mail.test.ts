@@ -5,7 +5,7 @@ import { criarMailSender, opcoesSmtp } from './criar-mail-sender';
 import { MailSenderNulo } from './mail-nulo';
 import { MailSenderSmtp } from './mail-smtp';
 
-const amb = carregarAmbiente({ DATABASE_URL: 'oracle://u:p@h/S', JWT_SECRET: 'x'.repeat(32) });
+const amb = carregarAmbiente({ DATABASE_URL: 'postgres://u:p@h/S', JWT_SECRET: 'x'.repeat(32) });
 
 describe('e-mail', () => {
   test('SMTP envia com o remetente configurado', async () => {

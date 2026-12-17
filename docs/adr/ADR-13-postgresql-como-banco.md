@@ -1,6 +1,6 @@
 # ADR-13: PostgreSQL como banco de dados
 
-- **Status:** Aceito (implementação em curso; ver `docs/superpowers/plans/2026-12-16-troca-oracle-por-postgresql.md`)
+- **Status:** Aceito e implementado; VPS virado em 2026-12-16
 - **Data:** 2026-12-16
 - **Substitui:** ADR-11
 - **Relacionados:** ADR-02, ADR-03, P-07, `docs/operacao.md`
@@ -9,14 +9,14 @@
 
 O Oracle Free não cabe com folga no VPS de produção (Hostinger KVM 1: 1 vCPU, cerca de 3,9 GiB de RAM, 48 GB de disco). Medido em 2026-12-16, com o app vazio:
 
-| Recurso | Oracle Free (medido) | Meta com PostgreSQL | PostgreSQL (medido) |
-|---|---|---|---|
-| RAM do container do banco | 2,26 GiB | menos de 250 MiB | a medir na Fase 4 |
-| Imagem do banco | 2,85 GB (`gvenzl/oracle-free:23-slim`) | menos de 400 MB | a medir na Fase 4 |
-| Volume de dados vazio | 3,0 GB | menos de 100 MB | a medir na Fase 4 |
-| Início a frio | minutos | segundos | a medir na Fase 4 |
+| Recurso | Oracle Free (medido no VPS) | Meta com PostgreSQL | PostgreSQL (medido localmente) | PostgreSQL no VPS |
+|---|---|---|---|---|
+| RAM do container do banco | 2,26 GiB | menos de 250 MiB | 52 MiB | 50 MiB |
+| Imagem do banco | 2,85 GB (`gvenzl/oracle-free:23-slim`) | menos de 400 MB | 310 MB (arm64) | 449 MB (amd64): **acima da meta** |
+| Volume de dados vazio | 3,0 GB | menos de 100 MB | 67 MB | 67 MB |
+| Início a frio | minutos | segundos | stack inteira saudável em 45 s, com o build | stack saudável em 12 s sem build; 40 s com o build |
 
-A tabela é preenchida depois da virada; ganho sem número não conta.
+A medição local é de 2026-12-16, com o banco recém-criado, em Docker no macOS (arm64). A coluna do VPS foi medida logo depois da virada, com o banco vazio (9 MB). A memória usada no servidor inteiro ficou em 769 MiB de 3,8 GiB. A imagem passou da meta em 49 MB, ainda 6 vezes menor que a do Oracle.
 
 ## Decisão
 
@@ -49,10 +49,10 @@ Convenções:
 **Custos e riscos**
 
 - Reescrita de 15 repositórios e consultas, mais o harness de testes; a rede de segurança são os 43 testes de integração.
-- `''` deixa de ser `NULL`: os textos opcionais precisam ser revisados.
+- `''` deixa de ser `NULL`: os textos opcionais foram revisados e as colunas obrigatórias ganharam `CHECK (... <> '')`.
 - Datas e `numeric` exigem parsers próprios no driver para não perder dia nem centavo.
 - **Exceção ao "nunca edite migração aplicada":** as migrações Oracle 001..007 são substituídas por um único `001_schema.sql` em PostgreSQL. Justificativa: a base de produção está vazia e o Oracle foi removido. As migrações Oracle ficam no histórico do Git e na tag `v-oracle-final`. A partir daí a regra volta a valer.
 
 ## Evidência no código
 
-Preenchida ao fim de cada fase: `apps/api/src/infra/postgres/`, `db/migrations/001_schema.sql`, `docker-compose.yml`.
+`apps/api/src/infra/postgres/`, `db/migrations/001_schema.sql`, `docker-compose.yml`.

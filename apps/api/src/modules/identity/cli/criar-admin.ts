@@ -1,16 +1,16 @@
 import { parseArgs } from 'node:util';
 import { MailSenderNulo } from '../../../infra/mail/mail-nulo';
-import { AuditorOracle } from '../../../infra/oracle/auditor-oracle';
-import type { Conexao } from '../../../infra/oracle/conexao';
-import type { Pool } from '../../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../../infra/oracle/unit-of-work';
+import { AuditorPostgres } from '../../../infra/postgres/auditor-postgres';
+import type { Conexao } from '../../../infra/postgres/conexao';
+import type { Pool } from '../../../infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../../infra/postgres/unit-of-work';
 import { ErroDeNegocio, type Relogio } from '../../../shared-kernel';
-import { OnboardingOracle } from '../../registry/infra/onboarding-oracle';
+import { OnboardingPostgres } from '../../registry/infra/onboarding-postgres';
 import { CriarPrimeiroAdmin } from '../application/criar-primeiro-admin';
 import type { DepsIdentity } from '../application/deps';
 import { HasherArgon2 } from '../infra/hasher-argon2';
 import { EmissorJwt } from '../infra/jwt-jose';
-import { criarRepositoriosOracle } from '../infra/repositorios-oracle';
+import { criarRepositoriosPostgres } from '../infra/repositorios-postgres';
 import { TokensOpacos } from '../infra/tokens-opacos';
 
 export type DepsCriarAdmin = {
@@ -47,19 +47,19 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
 
   const senha = d.env.ADMIN_SENHA ?? (await d.lerStdin()).split(/\r?\n/)[0] ?? '';
   const deps: DepsIdentity<Conexao> = {
-    repos: criarRepositoriosOracle,
+    repos: criarRepositoriosPostgres,
     relogio: d.relogio,
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     // Não emite tokens aqui; o EmissorJwt só satisfaz a interface das dependências.
     jwt: new EmissorJwt(crypto.randomUUID() + crypto.randomUUID(), d.relogio),
     mail: new MailSenderNulo(),
-    onboarding: new OnboardingOracle(),
+    onboarding: new OnboardingPostgres(),
     // O bootstrap não exporta nem remove dados financeiros.
     dadosDoUsuario: [],
     appUrl: d.env.APP_URL ?? 'http://localhost:5173',
   };
-  const caso = new CriarPrimeiroAdmin(new UnitOfWorkOracle(d.pool), (cx) => new AuditorOracle(cx), deps);
+  const caso = new CriarPrimeiroAdmin(new UnitOfWorkPostgres(d.pool), (cx) => new AuditorPostgres(cx), deps);
   const r = await caso.rodar(
     { email: valores.email, nome: valores.nome, senha, forcar: valores.forcar ?? false },
     { usuarioId: null, papel: null, requestId: crypto.randomUUID() },
@@ -73,14 +73,14 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
 }
 
 if (import.meta.main) {
-  const { criarPool } = await import('../../../infra/oracle/pool');
+  const { criarPool } = await import('../../../infra/postgres/pool');
   const { relogioDoSistema } = await import('../../../shared-kernel');
   const url = process.env.DATABASE_URL;
   if (!url) {
     console.error('DATABASE_URL não definida.');
     process.exit(1);
   }
-  const pool = await criarPool(url, { min: 1, max: 1 });
+  const pool = criarPool(url, { max: 1 });
   let codigo = 1;
   try {
     codigo = await executarCriarAdmin(process.argv.slice(2), {
@@ -93,7 +93,7 @@ if (import.meta.main) {
   } catch {
     console.error('Falha ao criar o administrador.');
   } finally {
-    await pool.close(0);
+    await pool.end();
   }
   process.exit(codigo);
 }

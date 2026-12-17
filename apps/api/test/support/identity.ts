@@ -3,17 +3,17 @@ import type { BaseUseCase, UnidadeDeTrabalho } from '../../src/application/base-
 import type { ContextoAnonimo, ContextoAutenticado } from '../../src/application/contexto';
 import type { MailSender } from '../../src/application/mail';
 import { dadosDoUsuarioDosModulos } from '../../src/composicao';
-import { AuditorOracle } from '../../src/infra/oracle/auditor-oracle';
-import type { Conexao } from '../../src/infra/oracle/conexao';
-import type { Pool } from '../../src/infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
+import { AuditorPostgres } from '../../src/infra/postgres/auditor-postgres';
+import type { Conexao } from '../../src/infra/postgres/conexao';
+import type { Pool } from '../../src/infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../src/infra/postgres/unit-of-work';
 import type { DepsIdentity } from '../../src/modules/identity/application/deps';
 import type { Papel } from '../../src/modules/identity/domain/usuario';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
-import { criarRepositoriosOracle } from '../../src/modules/identity/infra/repositorios-oracle';
+import { criarRepositoriosPostgres } from '../../src/modules/identity/infra/repositorios-postgres';
 import { TokensOpacos } from '../../src/modules/identity/infra/tokens-opacos';
-import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
+import { OnboardingPostgres } from '../../src/modules/registry/infra/onboarding-postgres';
 import type { Relogio } from '../../src/shared-kernel';
 
 export const SEGREDO_JWT_TESTE = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -44,13 +44,13 @@ export function montarDepsDeTeste(
   return {
     ...(opcoes.log ? { log: opcoes.log } : {}),
     ...(opcoes.tetoEnvioEmailMs === undefined ? {} : { tetoEnvioEmailMs: opcoes.tetoEnvioEmailMs }),
-    repos: criarRepositoriosOracle,
+    repos: criarRepositoriosPostgres,
     relogio,
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt: new EmissorJwt(SEGREDO_JWT_TESTE, relogio),
     mail: opcoes.mail ?? new MailFalso(),
-    onboarding: new OnboardingOracle(),
+    onboarding: new OnboardingPostgres(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),
     appUrl: 'http://app.teste',
   };
@@ -62,13 +62,13 @@ type ConstrutorDeCasoDeUso<E, S> = new (
   deps: DepsIdentity<Conexao>,
 ) => BaseUseCase<E, S, Conexao>;
 
-/** Instancia o caso de uso com a UoW e o auditor Oracle reais. */
+/** Instancia o caso de uso com a UoW e o auditor PostgreSQL reais. */
 export function casoDeUso<E, S>(
   Classe: ConstrutorDeCasoDeUso<E, S>,
   pool: Pool,
   deps: DepsIdentity<Conexao>,
 ): BaseUseCase<E, S, Conexao> {
-  return new Classe(new UnitOfWorkOracle(pool), (cx) => new AuditorOracle(cx), deps);
+  return new Classe(new UnitOfWorkPostgres(pool), (cx) => new AuditorPostgres(cx), deps);
 }
 
 export function linkDoUltimoEmail(mail: MailFalso): string {

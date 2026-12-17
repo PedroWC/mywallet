@@ -1,10 +1,10 @@
 import type { Logger } from 'pino';
-import type { Conexao } from '../../src/infra/oracle/conexao';
-import { UnitOfWorkOracle } from '../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../src/infra/postgres/conexao';
+import { UnitOfWorkPostgres } from '../../src/infra/postgres/unit-of-work';
 import type { FaturaFechadaGateway } from '../../src/modules/ledger/application/fatura-gateways';
-import { OnboardingOracle } from '../../src/modules/registry/infra/onboarding-oracle';
+import { OnboardingPostgres } from '../../src/modules/registry/infra/onboarding-postgres';
 import { ok } from '../../src/shared-kernel';
-import { consultar, obterOracleDeTeste } from './oracle';
+import { consultar, obterBancoDeTeste } from './postgres';
 import { relogioAjustavel } from './relogio';
 import { criarAppDeTeste, criarUsuarioDeTeste, emitirAccessToken } from './usuarios';
 
@@ -13,7 +13,7 @@ export const AGORA_LEDGER = '2026-12-07T15:00:00Z';
 type Item = { id: number; nome: string };
 
 /**
- * App completo sobre o Oracle de teste, com um usuário com onboarding.
+ * App completo sobre o PostgreSQL de teste, com um usuário com onboarding.
  * `comCredito` (padrão) cria o meio "C6 crédito" com fechamento 10.
  */
 export async function montarLedger(
@@ -23,7 +23,7 @@ export async function montarLedger(
     logger?: Logger;
   } = {},
 ) {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel(AGORA_LEDGER);
   const app = await criarAppDeTeste({
     relogio,
@@ -33,8 +33,8 @@ export async function montarLedger(
 
   async function novoUsuario(nome: string) {
     const u = await criarUsuarioDeTeste(pool, { nome });
-    const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
-      await new OnboardingOracle().garantir(cx, u.id, u.nome);
+    const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
+      await new OnboardingPostgres().garantir(cx, u.id, u.nome);
       return ok(undefined);
     });
     if (!r.ok) throw r.erro;

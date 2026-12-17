@@ -15,7 +15,12 @@ export const valorCentavosSchema = z
   .min(1, 'Informe um valor maior que zero.')
   .max(VALOR_MAXIMO_CENTAVOS, 'Valor muito alto.');
 
-export const idSchema = z.number().int().positive();
+/** Maior valor de uma coluna `integer`; acima disso o banco recusa a consulta. */
+export const ID_MAXIMO = 2_147_483_647;
+
+export const idSchema = z.number().int().positive().max(ID_MAXIMO);
+/** Id que chega como texto (caminho ou query). */
+export const idDeTextoSchema = z.coerce.number().int().positive().max(ID_MAXIMO);
 
 export const MENSAGEM_ESTABELECIMENTO = 'Informe o estabelecimento.';
 
@@ -77,9 +82,9 @@ const booleanoTexto = z.enum(['true', 'false']).transform((v) => v === 'true');
 export const filtroLancamentosSchema = z
   .object({
     competencia: competenciaSchema.optional(),
-    meioId: z.coerce.number().int().positive().optional(),
-    responsavelId: z.coerce.number().int().positive().optional(),
-    categoriaId: z.coerce.number().int().positive().optional(),
+    meioId: idDeTextoSchema.optional(),
+    responsavelId: idDeTextoSchema.optional(),
+    categoriaId: idDeTextoSchema.optional(),
     semCategoria: z.literal('true').optional(),
     tipo: tipoLancamentoSchema.optional(),
     texto: z
@@ -89,7 +94,7 @@ export const filtroLancamentosSchema = z
       .transform((v) => (v === '' ? undefined : v))
       .optional(),
     conferido: booleanoTexto.optional(),
-    pagina: z.coerce.number().int().min(1).default(1),
+    pagina: z.coerce.number().int().min(1).max(ID_MAXIMO).default(1),
     tamanho: z.coerce.number().int().min(1).max(100).default(50),
   })
   .superRefine((v, ctx) => {

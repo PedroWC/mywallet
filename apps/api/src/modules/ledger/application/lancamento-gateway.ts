@@ -50,7 +50,7 @@ export interface LancamentoGateway {
   /** Só DESPESA e ESTORNO. Ids alheios ou inexistentes são ignorados; o chamador valida com `buscar`. */
   marcarConferido(ids: number[], conferido: boolean): Promise<void>;
   /**
-   * RN-FAT-15: grava valor e/ou data, mantém a competência, `a_confirmar = 0`, `conferido = 1`.
+   * RN-FAT-15: grava valor e/ou data, mantém a competência, `a_confirmar = false`, `conferido = true`.
    * O `statement` passa o valor ABSOLUTO do item (positivo). Valor fora de 1..máximo ou data muito
    * futura voltam como falha, sem gravar. Recusar ajuste em fatura fechada é do `statement`.
    * Lançamento alheio/inexistente: não grava (o `statement` valida com `buscar`).

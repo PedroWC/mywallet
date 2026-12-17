@@ -35,7 +35,7 @@ export interface RepositorioLancamentos {
   ): Promise<{ itens: LancamentoVisao[]; total: number; saidas: Centavos; entradas: Centavos }>;
   sugerir(prefixoNormalizado: string, limite: number): Promise<SugestaoEstabelecimento[]>;
   ultimoMeioAtivoUsado(): Promise<number | null>;
-  /** `null` quando `ux_lanc_recorrencia_comp` já tem a recorrência na competência (ORA-00001). */
+  /** `null` quando `ux_lanc_recorrencia_comp` já tem a recorrência na competência. */
   inserirSeAusente(d: DadosLancamento): Promise<number | null>;
   atualizarCategoria(id: number, categoriaId: number): Promise<void>;
   /** Ids do usuário encontrados, travados com `FOR UPDATE` (RF-LAN-11). */
@@ -63,7 +63,7 @@ export interface RepositorioRecorrencias {
   atualizar(id: number, d: DadosRecorrencia): Promise<void>;
   definirAtiva(id: number, ativa: boolean): Promise<void>;
   encerrar(id: number, fim: Competencia): Promise<void>;
-  /** ORA-02292 vira `recorrenciaComLancamentos`. */
+  /** Violação de chave estrangeira vira `recorrenciaComLancamentos`. */
   excluir(id: number): Promise<Result<void>>;
   aplicaveis(c: Competencia): Promise<Recorrencia[]>;
   /** Ids de recorrências que já têm lançamento na competência. */

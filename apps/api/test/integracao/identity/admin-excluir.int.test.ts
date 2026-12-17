@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { EventoAuditoriaDto, PaginaDto } from '@extrato/shared';
 import type { AppHono } from '../../../src/infra/http/app';
 import { pedirComo, usuariosComOnboarding } from '../../support/isolamento';
-import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { povoar } from '../../support/povoamento';
 import { linhasDoUsuario } from '../../support/residuos';
 import {
@@ -30,18 +30,18 @@ async function problema(res: Response): Promise<Record<string, unknown>> {
   return (await res.json()) as Record<string, unknown>;
 }
 
-async function existe(pool: Awaited<ReturnType<typeof obterOracleDeTeste>>['pool'], id: number) {
+async function existe(pool: Awaited<ReturnType<typeof obterBancoDeTeste>>['pool'], id: number) {
   return (await consultar(pool, 'SELECT id FROM usuario WHERE id = :id', { id })).length > 0;
 }
 
 async function montar() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const app = await criarAppDeTeste();
   return { app, pool, ...(await usuariosComOnboarding(app, pool)) };
 }
 
 /** Só os admins criados pelo teste ficam ativos (a regra do último admin vale para o banco todo). */
-async function soEstesAdmins(pool: Awaited<ReturnType<typeof obterOracleDeTeste>>['pool'], ids: number[]) {
+async function soEstesAdmins(pool: Awaited<ReturnType<typeof obterBancoDeTeste>>['pool'], ids: number[]) {
   await consultar(pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
   for (const id of ids) await consultar(pool, "UPDATE usuario SET status = 'ATIVO' WHERE id = :id", { id });
 }
@@ -251,8 +251,7 @@ describe('admin exclui usuário (RF-USR-07, HU-05 #3 e #6, UC-04)', () => {
        VALUES (:admin, 'CONVITE_CRIADO', 'CONVITE', :detalhe)`,
       { admin: m.adminC.usuario.id, detalhe: JSON.stringify({ email: misto, papel: 'USER' }) },
     );
-    const comEmail =
-      'SELECT COUNT(*) AS n FROM auditoria WHERE LOWER(DBMS_LOB.SUBSTR(detalhe, 4000, 1)) LIKE :p';
+    const comEmail = 'SELECT COUNT(*) AS n FROM auditoria WHERE lower(detalhe::text) LIKE :p';
     const p = `%${email}%`;
     expect((await consultar<{ N: number }>(m.pool, comEmail, { p }))[0]?.N).toBeGreaterThan(0);
 

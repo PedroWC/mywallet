@@ -1,24 +1,24 @@
 import { describe, expect, test } from 'bun:test';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import type { DadosLancamento } from '../../../src/modules/ledger/domain/lancamento';
 import type { RepositoriosLedger } from '../../../src/modules/ledger/domain/repositorios';
-import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
+import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { Competencia, ok, type Result } from '../../../src/shared-kernel';
 import { cadastrosBasicos, inserirLancamentoDireto } from '../../support/lancamentos';
-import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 /** Uma UoW (transação) por chamada, como nos casos de uso. */
 async function uow<T>(usuarioId: number, fn: (r: RepositoriosLedger) => Promise<T>): Promise<T> {
-  const { pool } = await obterOracleDeTeste();
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) =>
+  const { pool } = await obterBancoDeTeste();
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) =>
     ok(await fn(criarRepositoriosLedger(cx, usuarioId))),
   );
   return (r as Extract<Result<T>, { ok: true }>).valor;
 }
 
 async function cenario() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const u = await criarUsuarioDeTeste(pool);
   const c = await cadastrosBasicos(pool, u.id);
   const base = { meioId: c.contaPropriaId, responsavelId: c.titularId };
@@ -166,7 +166,7 @@ describe('repositório de lançamentos (RF-LAN-01..05)', () => {
     expect(s[0]?.categoriaId).toBe(c.mercadoId);
     expect(s[0]?.meioPagamentoId).toBe(c.contaPropriaId);
 
-    await consultar(pool, 'UPDATE categoria SET ativa = 0 WHERE id = :id', { id: c.mercadoId });
+    await consultar(pool, 'UPDATE categoria SET ativa = false WHERE id = :id', { id: c.mercadoId });
     const s2 = await uow(u.id, (r) => r.lancamentos.sugerir('comp', 5));
     expect(s2[0]?.categoriaId).toBeNull();
     expect(await uow(u.id, (r) => r.lancamentos.sugerir('comp', 1))).toHaveLength(1);
@@ -186,7 +186,7 @@ describe('repositório de lançamentos (RF-LAN-01..05)', () => {
       data: '2026-12-02',
     });
     expect(await uow(u.id, (r) => r.lancamentos.ultimoMeioAtivoUsado())).toBe(c.creditoId);
-    await consultar(pool, 'UPDATE meio_pagamento SET ativo = 0 WHERE id = :id', { id: c.creditoId });
+    await consultar(pool, 'UPDATE meio_pagamento SET ativo = false WHERE id = :id', { id: c.creditoId });
     expect(await uow(u.id, (r) => r.lancamentos.ultimoMeioAtivoUsado())).toBe(c.contaPropriaId);
   });
 

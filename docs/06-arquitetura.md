@@ -7,10 +7,10 @@ flowchart LR
   U[Usuário no celular\nPWA] -->|HTTPS| P[Proxy reverso\nTLS]
   P --> W[Web estática\nReact + Vite]
   P --> A[API\nBun + Hono]
-  A --> O[(Oracle 19c+/Free)]
+  A --> O[(PostgreSQL 18)]
   A -.->|opcional| S[SMTP]
   A -.->|opcional, opt-in| L[API Anthropic\nfallback de PDF]
-  B[Rotina de backup\nData Pump] --> O
+  B[Rotina de backup\npg_dump] --> O
 ```
 
 ## 2. Stack
@@ -20,7 +20,7 @@ flowchart LR
 | Linguagem | TypeScript `strict` | Tipos ponta a ponta, mesmo idioma no front e no back |
 | Runtime | Bun | Rápido, testes e hash argon2 nativos |
 | API | Hono + `@hono/zod-validator` | Leve e tipado. O contrato OpenAPI é gerado das rotas e dos schemas (ADR-12) |
-| Banco | Oracle, driver `oracledb` (modo Thin) | Banco de uso corrente do projeto, sem Instant Client |
+| Banco | PostgreSQL 18, driver `pg` | Leve o bastante para o VPS de produção (ADR-13) |
 | Validação | zod, schemas em `packages/shared` | Contrato único entre front e back |
 | Front | React 18 + Vite + React Router | PWA leve |
 | Estado do servidor | TanStack Query | Cache, repetição e invalidação |
@@ -31,7 +31,7 @@ flowchart LR
 | PDF | `unpdf` (texto) | Extração sem dependência nativa |
 | Planilha | `exceljs` | Leitura do `.xlsx` |
 | Logs | `pino` | JSON estruturado |
-| Testes | `bun test`, Playwright, Testcontainers com `gvenzl/oracle-free` | Unidade, integração e ponta a ponta |
+| Testes | `bun test`, Playwright, Testcontainers com `postgres:18.7-alpine` | Unidade, integração e ponta a ponta |
 | Contêineres | Docker Compose | Portabilidade (RNF-27) |
 
 ## 3. Estrutura do repositório
@@ -55,7 +55,7 @@ extrato/
 │  │     │  └─ importing/           # planilha xlsx
 │  │     └─ infra/
 │  │        ├─ http/                # rotas, middlewares, erros, contrato OpenAPI
-│  │        ├─ oracle/              # pool, unit of work, migrações
+│  │        ├─ postgres/             # pool, unit of work, migrações
 │  │        └─ mail/
 │  └─ web/
 │     └─ src/
@@ -76,7 +76,7 @@ Cada módulo da API segue a mesma estrutura interna:
 modules/ledger/
 ├─ domain/            # entidades, objetos de valor, serviços de domínio, portas (interfaces)
 ├─ application/       # casos de uso (um arquivo por caso de uso)
-├─ infra/             # repositórios Oracle, adaptadores
+├─ infra/             # repositórios SQL, adaptadores
 └─ http/              # rotas e DTOs
 ```
 
@@ -100,8 +100,8 @@ Comunicação entre módulos: por interfaces (portas) expostas pela camada de ap
 
 | Padrão | Onde | Finalidade |
 |---|---|---|
-| Repository | Um por agregado | Isolar o Oracle do domínio |
-| Unit of Work | `infra/oracle` | Transação por caso de uso |
+| Repository | Um por agregado | Isolar o banco do domínio |
+| Unit of Work | `infra/postgres` | Transação por caso de uso |
 | Strategy | `FaturaParser` (genérico implementado; C6, PicPay, Mercado Pago e LLM **planejados**) | Parser plugável por emissor |
 | Strategy | `RegraDeCasamento` (exata, parcela, provável, divergente) | Casamento extensível e testável |
 | Strategy | `PoliticaDeOrcamento` (sem modo, 50/30/20) | Modo opcional sem `if` espalhado |
@@ -219,8 +219,10 @@ Pontuação: `0,6·valor + 0,25·data + 0,15·descrição`, usada só para desem
 
 ## 10. Persistência
 
-- `oracledb` em modo Thin, pool único, `autoCommit` desligado. O Unit of Work abre a transação, executa o caso de uso e confirma ou desfaz.
-- Mapeamento manual entre linha e agregado (sem ORM), com `Money` convertido de `NUMBER(14,2)` para centavos.
+- Driver `pg`, pool único. O Unit of Work faz `BEGIN`, executa o caso de uso e faz `COMMIT` ou `ROLLBACK`.
+- Uma violação de unicidade ou de chave estrangeira aborta a transação no PostgreSQL: quem precisa continuar depois dela usa `SAVEPOINT` (`comPontoDeSalvamento`) ou `ON CONFLICT`.
+- Relatórios e exportação leem um retrato único (`REPEATABLE READ READ ONLY`).
+- Mapeamento manual entre linha e agregado (sem ORM), com `Money` convertido de `numeric(14,2)` (texto, sem ponto flutuante) para centavos.
 - Migrações: arquivos SQL numerados em `db/migrations`, aplicados por um executor próprio que registra em `schema_version`.
 - Consultas de leitura do módulo `budget` usam SQL agregado direto, sem passar pelos agregados.
 
@@ -230,14 +232,14 @@ Pontuação: `0,6·valor + 0,25·data + 0,15·descrição`, usada só para desem
 flowchart TB
   subgraph Host["Servidor Linux (Docker Compose)"]
     N[nginx\nTLS + estáticos do front] --> API[api\nBun]
-    API --> DB[(oracle-free)]
-    BK[backup\nData Pump + cron] --> DB
+    API --> DB[(postgres)]
+    BK[backup\npg_dump diário] --> DB
   end
   Internet --> N
   BK --> Off[(Cópia fora do servidor)]
 ```
 
-- Serviços: `web` (nginx com os estáticos), `api`, `oracle` (imagem Free) e `backup`.
+- Serviços: `web` (nginx com os estáticos), `api`, `postgres` e `backup`.
 - Variáveis de ambiente: `DATABASE_URL`, `JWT_SECRET`, `APP_URL`, `SMTP_*`, `TZ=America/Campo_Grande`. `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` estão reservadas para o fallback com IA (planejado): o compose as repassa, mas a API ainda não as lê.
 - Saúde: `/health` (processo vivo) e `/ready` (banco acessível).
 - CI: lint, tipos, testes de unidade e integração, build, ponta a ponta (Playwright), varredura de segredos, Lighthouse.
@@ -249,7 +251,7 @@ Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contex
 | ID | Decisão | Alternativa descartada | Motivo |
 |---|---|---|---|
 | [ADR-01](adr/ADR-01-monolito-modular.md) | Monólito modular | Microsserviços | Uma pessoa, um banco, custo operacional baixo |
-| [ADR-02](adr/ADR-02-sem-orm-sql-explicito.md) | Sem ORM, repositórios com SQL explícito | TypeORM, Prisma | Controle sobre SQL Oracle e transações |
+| [ADR-02](adr/ADR-02-sem-orm-sql-explicito.md) | Sem ORM, repositórios com SQL explícito | TypeORM, Prisma | Controle sobre o SQL e as transações |
 | [ADR-03](adr/ADR-03-dinheiro-em-centavos-inteiros.md) | Centavos inteiros no domínio | `number` decimal, `decimal.js` | Aritmética exata e simples |
 | [ADR-04](adr/ADR-04-parcelas-geradas-de-uma-vez.md) | Parcelas geradas de uma vez | Geração mês a mês | Projeção e consultas simples |
 | [ADR-05](adr/ADR-05-pdf-extraido-localmente-ia-opcional.md) | Extração de PDF local; IA como fallback opcional (**planejado**) | IA como caminho principal | Custo, privacidade e determinismo |
@@ -267,7 +269,7 @@ Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contex
 | Nível | Alvo | Ferramenta |
 |---|---|---|
 | Unidade | Domínio: `Money`, competência, regras de casamento, política 50/30/20, parsers com PDFs sintéticos | `bun test` |
-| Integração | Repositórios e casos de uso contra Oracle real | Testcontainers |
+| Integração | Repositórios e casos de uso contra PostgreSQL real | Testcontainers |
 | Contrato | Schemas zod compartilhados e `docs/api/openapi.json` | `bun test`: falha se o arquivo estiver desatualizado, se uma rota não estiver no catálogo ou se uma rota ficar pública sem querer |
 | Isolamento | Cada endpoint com dois usuários: o segundo nunca acessa dados do primeiro | `bun test` |
 | Ponta a ponta | Login, lançamento rápido, conferência de fatura | Playwright (viewport 390×844) |

@@ -6,7 +6,7 @@
 
 ## Contexto
 
-O banco é Oracle (ADR-11) e o sistema depende de comportamentos que um ORM esconderia: transação única por caso de uso, travas de linha, índices funcionais e parciais (`UPPER(nome)`, `CASE WHEN ... THEN ...`), datas de negócio sem fuso e conversão exata de `NUMBER(14,2)`. Os ORMs do ecossistema TypeScript avaliados na época tinham suporte limitado a Oracle.
+O banco é PostgreSQL (ADR-13; na decisão original, Oracle, ADR-11) e o sistema depende de comportamentos que um ORM esconderia: transação única por caso de uso, travas de linha, índices funcionais e parciais (`upper(nome)`, `WHERE ...`), datas de negócio sem fuso e conversão exata de `numeric(14,2)`. Os ORMs do ecossistema TypeScript avaliados na época tinham suporte limitado a Oracle, o banco da época.
 
 ## Decisão
 
@@ -14,14 +14,14 @@ SQL escrito à mão em repositórios por agregado, só com **bind variables**, c
 
 ## Alternativas consideradas
 
-- **TypeORM ou Prisma:** menos código repetitivo, mas suporte a Oracle limitado e pouco controle sobre SQL e transação.
+- **TypeORM ou Prisma:** menos código repetitivo, mas pouco controle sobre SQL e transação.
 - **Query builder (Knex):** meio-termo, mas ainda esconde o SQL das consultas agregadas do orçamento.
 
 ## Consequências
 
 **Boas**
 
-- O SQL é revisável e testável contra um Oracle real (Testcontainers).
+- O SQL é revisável e testável contra um PostgreSQL real (Testcontainers).
 - Sem injeção por construção: nada concatena valor em SQL.
 - Consultas de leitura do `budget` podem ser agregadas à mão, com plano de execução conferido.
 
@@ -33,6 +33,6 @@ SQL escrito à mão em repositórios por agregado, só com **bind variables**, c
 
 ## Evidência no código
 
-- `apps/api/src/infra/oracle/` (`conexao.ts`, `pool.ts`, `unit-of-work.ts`, `migrador.ts`)
-- `apps/api/src/modules/*/infra/*-repositorio-oracle.ts`
-- `apps/api/test/integracao/` (testes contra Oracle Free real)
+- `apps/api/src/infra/postgres/` (`conexao.ts`, `pool.ts`, `unit-of-work.ts`, `migrador.ts`)
+- `apps/api/src/modules/*/infra/*-repositorio-postgres.ts`
+- `apps/api/test/integracao/` (testes contra PostgreSQL real)

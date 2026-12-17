@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { LancamentoDto, PreviaGeracaoDto, RecorrenciaDto, ResultadoGeracaoDto } from '@extrato/shared';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { sha256Hex } from '../../../src/infra/sha256';
 import type { DepsLedger } from '../../../src/modules/ledger/application/deps';
 import {
@@ -8,9 +8,9 @@ import {
   SemVinculoFatura,
 } from '../../../src/modules/ledger/application/fatura-gateways';
 import { GerarFixos } from '../../../src/modules/ledger/application/gerar-fixos';
-import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
+import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import { montarLedger } from '../../support/ledger-http';
 
 const corpo = async <T>(res: Response) => (await res.json()) as T;
@@ -247,7 +247,7 @@ describe('HTTP de fixos (HU-13, HU-14)', () => {
   test('RNF-20: falha no meio da geração desfaz tudo', async () => {
     const l = await montarLedger();
     for (const d of ['Internet', 'Aluguel', 'Academia']) await criarFixo(l, { descricao: d });
-    const uow = new UnitOfWorkOracle(l.pool);
+    const uow = new UnitOfWorkPostgres(l.pool);
     const deps: DepsLedger<Parameters<typeof criarRepositoriosLedger>[0]> = {
       repos: (cx, usuarioId) => {
         const repos = criarRepositoriosLedger(cx, usuarioId);

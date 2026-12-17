@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import type { RelatorioAnualDto, ReservaDto, ResumoMesDto } from '@extrato/shared';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { DefinirMetaReserva } from '../../../src/modules/budget/application/definir-meta-reserva';
-import { RepositorioMetasOracle } from '../../../src/modules/budget/infra/meta-repositorio-oracle';
+import { RepositorioMetasPostgres } from '../../../src/modules/budget/infra/meta-repositorio-postgres';
 import { relogioFixo } from '../../../src/shared-kernel';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
+import { consultar } from '../../support/postgres';
 import { emitirAccessToken, errosDoApp, marcaDeErros } from '../../support/usuarios';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
@@ -277,7 +277,7 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
 
   test('UoW: falha depois de gravar a meta desfaz a gravação (rollback)', async () => {
     const l = await montar();
-    const caso = new DefinirMetaReserva(new UnitOfWorkOracle(l.pool), {
+    const caso = new DefinirMetaReserva(new UnitOfWorkPostgres(l.pool), {
       consulta: () => {
         throw new Error('não usado');
       },
@@ -291,7 +291,7 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
       anual: () => {
         throw new Error('não usado');
       },
-      metas: (cx, usuarioId) => new RepositorioMetasOracle(cx, usuarioId),
+      metas: (cx, usuarioId) => new RepositorioMetasPostgres(cx, usuarioId),
       relogio: relogioFixo('2026-12-15T15:00:00Z'),
     });
     const ctx = { usuarioId: l.u.id, papel: 'USER', requestId: 't' } as never;

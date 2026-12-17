@@ -34,12 +34,12 @@ export interface RepositorioFaturas {
   /** Competência desc, depois nome do meio. */
   listar(): Promise<FaturaListada[]>;
   /**
-   * ORA-00001 de hash ou competência → `faturaJaImportada` (achou o hash; sem data, que depende do
+   * Violação de unicidade de hash ou competência → `faturaJaImportada` (achou o hash; sem data, que depende do
    * fuso: o caso de uso completa) ou `faturaExistente`.
    */
   criar(d: NovaFatura): Promise<Result<number>>;
   /**
-   * Total, datas, hash, diferença e `importada_em` (substituição, RN-FAT-01). ORA-00001 do hash
+   * Total, datas, hash, diferença e `importada_em` (substituição, RN-FAT-01). violação de unicidade do hash
    * (corrida com outra importação do mesmo PDF) → `faturaJaImportada` sem data, como em `criar`.
    */
   substituirCabecalho(id: number, d: CabecalhoFatura): Promise<Result<void>>;

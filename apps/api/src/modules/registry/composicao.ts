@@ -2,9 +2,9 @@ import type { MiddlewareHandler } from 'hono';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { OnboardingFinanceiro } from '../../application/onboarding';
 import type { RotasV1 } from '../../infra/http/app';
-import type { Conexao } from '../../infra/oracle/conexao';
-import type { Pool } from '../../infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../infra/oracle/unit-of-work';
+import type { Conexao } from '../../infra/postgres/conexao';
+import type { Pool } from '../../infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { AlterarAtivoCategoria } from './application/alterar-ativo-categoria';
 import { AlterarAtivoMeio } from './application/alterar-ativo-meio';
 import { AlterarAtivoResponsavel } from './application/alterar-ativo-responsavel';
@@ -25,9 +25,9 @@ import { ListarCategorias } from './application/listar-categorias';
 import { ListarMeios } from './application/listar-meios';
 import { ListarResponsaveis } from './application/listar-responsaveis';
 import { rotasRegistry } from './http/rotas';
-import { DadosRegistryOracle } from './infra/dados-do-usuario-oracle';
-import { OnboardingOracle } from './infra/onboarding-oracle';
-import { criarRepositoriosRegistry } from './infra/repositorios-oracle';
+import { DadosRegistryPostgres } from './infra/dados-do-usuario-postgres';
+import { OnboardingPostgres } from './infra/onboarding-postgres';
+import { criarRepositoriosRegistry } from './infra/repositorios-postgres';
 
 export type ModuloRegistry = {
   montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;
@@ -36,10 +36,10 @@ export type ModuloRegistry = {
 };
 
 export function criarModuloRegistry(d: { pool: Pool }): ModuloRegistry {
-  const uow = new UnitOfWorkOracle(d.pool);
+  const uow = new UnitOfWorkPostgres(d.pool);
   const deps: DepsRegistry<Conexao> = { repos: criarRepositoriosRegistry };
   return {
-    onboarding: new OnboardingOracle(),
+    onboarding: new OnboardingPostgres(),
     consultaCadastros: (cx, usuarioId) => criarConsultaCadastros(criarRepositoriosRegistry(cx, usuarioId)),
     montarRotas(v1, autenticado) {
       rotasRegistry(v1, {
@@ -74,5 +74,5 @@ export function criarModuloRegistry(d: { pool: Pool }): ModuloRegistry {
 
 /** Exportação e remoção dos dados do usuário nas tabelas de `registry` (RF-CFG-02/03). */
 export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
-  return new DadosRegistryOracle();
+  return new DadosRegistryPostgres();
 }

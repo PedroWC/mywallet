@@ -8,7 +8,7 @@
 | RNF-04 | Segurança | Limite de taxa: 10 tentativas de login por IP em 15 min; 100 requisições por minuto por usuário. | Teste de carga leve |
 | RNF-05 | Segurança | Isolamento por usuário: toda consulta filtra `usuario_id`. Recurso de outro usuário responde 404. | Teste automatizado de isolamento por endpoint |
 | RNF-06 | Segurança | HTTPS obrigatório, HSTS, CSP restritiva, `X-Content-Type-Options`, `Referrer-Policy`. | Verificação de cabeçalhos |
-| RNF-07 | Segurança | Validação de toda entrada com schema (zod). Consultas Oracle só com bind variables. | Revisão de código e lint |
+| RNF-07 | Segurança | Validação de toda entrada com schema (zod). Consultas SQL só com parâmetros (bind variables). | Revisão de código e lint |
 | RNF-08 | Segurança | Upload de PDF limitado a 10 MB, tipo verificado por assinatura (`%PDF`), processado em memória e descartado. | Teste de integração |
 | RNF-09 | Segurança | Segredos (JWT, SMTP, API key) só em variáveis de ambiente. Nenhum segredo no repositório. | Varredura no CI |
 | RNF-10 | Privacidade | Conformidade com a LGPD: exportação (RF-CFG-02), exclusão (RF-CFG-03) e coleta mínima. | Revisão funcional |
@@ -20,11 +20,11 @@
 | RNF-16 | Usabilidade | Mobile first a partir de 360 px. Desktop como adaptação secundária. | Teste visual |
 | RNF-17 | Acessibilidade | WCAG 2.2 AA: contraste, foco visível, rótulos, leitor de tela. | Auditoria com axe |
 | RNF-18 | Compatibilidade | Safari iOS 16+, Chrome Android 110+, Chrome/Firefox/Edge atuais. PWA instalável. | Matriz de testes |
-| RNF-19 | Confiabilidade | Valores monetários nunca em ponto flutuante. Centavos inteiros no domínio, `NUMBER(14,2)` no banco. | Teste de propriedade em `Money` |
+| RNF-19 | Confiabilidade | Valores monetários nunca em ponto flutuante. Centavos inteiros no domínio, `numeric(14,2)` no banco. | Teste de propriedade em `Money` |
 | RNF-20 | Confiabilidade | Operações compostas (parcelamento, geração de fixos, conferência) em transação única. | Teste de rollback |
 | RNF-21 | Confiabilidade | `POST` de lançamento aceita `Idempotency-Key` para repetição segura após falha de rede. | Teste de integração |
 | RNF-22 | Disponibilidade | Meta de 99% ao mês, melhor esforço. Janela de manutenção avisada. | Monitoramento |
-| RNF-23 | Recuperação | Backup lógico diário do Oracle (Data Pump), retenção de 30 dias, cópia fora do servidor. RPO ≤ 24 h, RTO ≤ 4 h. Restauração testada a cada trimestre. | Registro do teste |
+| RNF-23 | Recuperação | Backup lógico diário do PostgreSQL (`pg_dump`), retenção de 30 dias, cópia fora do servidor. RPO ≤ 24 h, RTO ≤ 4 h. Restauração testada a cada trimestre. | Registro do teste |
 | RNF-24 | Observabilidade | Logs estruturados JSON (pino) com `request_id`. Endpoint `/health` e `/ready`. Métricas básicas de latência e erro. | Verificação operacional |
 | RNF-25 | Manutenibilidade | Clean Architecture com dependências voltadas ao domínio. Cobertura ≥ 80% em domínio e aplicação. | Relatório de cobertura no CI |
 | RNF-26 | Manutenibilidade | TypeScript em modo `strict`. Lint e formatação no CI. Migrações SQL versionadas. | CI |

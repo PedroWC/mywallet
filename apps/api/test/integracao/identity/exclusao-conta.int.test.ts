@@ -3,15 +3,15 @@ import type { ConviteCriadoDto, EventoAuditoriaDto, PaginaDto } from '@extrato/s
 import type { DadosDoUsuarioDoModulo } from '../../../src/application/dados-do-usuario';
 import { dadosDoUsuarioDosModulos } from '../../../src/composicao';
 import type { AppHono } from '../../../src/infra/http/app';
-import type { Conexao } from '../../../src/infra/oracle/conexao';
-import type { Pool } from '../../../src/infra/oracle/pool';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
-import { ConviteRepositorioOracle } from '../../../src/modules/identity/infra/convite-repositorio-oracle';
-import { ResetSenhaRepositorioOracle } from '../../../src/modules/identity/infra/reset-senha-repositorio-oracle';
-import { OnboardingOracle } from '../../../src/modules/registry/infra/onboarding-oracle';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import type { Pool } from '../../../src/infra/postgres/pool';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
+import { ConviteRepositorioPostgres } from '../../../src/modules/identity/infra/convite-repositorio-postgres';
+import { ResetSenhaRepositorioPostgres } from '../../../src/modules/identity/infra/reset-senha-repositorio-postgres';
+import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
 import { ok } from '../../../src/shared-kernel';
 import { pedirComo, type UsuarioComToken, usuariosComOnboarding } from '../../support/isolamento';
-import { consultar, obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { importarPlanilha, povoar } from '../../support/povoamento';
 import { linhasDoUsuario } from '../../support/residuos';
 import {
@@ -65,7 +65,7 @@ async function entrar(app: AppHono, email: string, senha = SENHA_PADRAO_TESTE) {
 }
 
 async function naTransacao(pool: Pool, fn: (cx: Conexao) => Promise<void>): Promise<void> {
-  const r = await new UnitOfWorkOracle(pool).executar(async (cx) => {
+  const r = await new UnitOfWorkPostgres(pool).executar(async (cx) => {
     await fn(cx);
     return ok(undefined);
   });
@@ -83,7 +83,7 @@ async function codigo(res: Response): Promise<Record<string, unknown>> {
 }
 
 async function montar(opcoes: Parameters<typeof criarAppDeTeste>[0] = {}) {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const app = await criarAppDeTeste(opcoes);
   return { app, pool, ...(await usuariosComOnboarding(app, pool)) };
 }
@@ -129,12 +129,12 @@ async function povoarTudo(
   let conviteAceito = 0;
   let conviteCriado: number | null = null;
   await naTransacao(pool, async (cx) => {
-    await new ResetSenhaRepositorioOracle(cx).criar({
+    await new ResetSenhaRepositorioPostgres(cx).criar({
       usuarioId: a.usuario.id,
       tokenHash: hashFalso(),
       expiraEm: new Date(Date.now() + DIA_MS),
     });
-    const convites = new ConviteRepositorioOracle(cx);
+    const convites = new ConviteRepositorioPostgres(cx);
     const aceito = await convites.criar({
       email: a.usuario.email,
       papel: a.usuario.papel,
@@ -167,7 +167,7 @@ async function promover(pool: Pool, a: UsuarioComToken): Promise<UsuarioComToken
 
 async function adminComOnboarding(pool: Pool): Promise<UsuarioDeTeste & { token: string }> {
   const u = await criarUsuarioDeTeste(pool, { papel: 'ADMIN', nome: 'Admin Exclusão' });
-  await naTransacao(pool, async (cx) => void (await new OnboardingOracle().garantir(cx, u.id, u.nome)));
+  await naTransacao(pool, async (cx) => void (await new OnboardingPostgres().garantir(cx, u.id, u.nome)));
   return { ...u, token: await emitirAccessToken(u) };
 }
 
@@ -253,7 +253,7 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
   });
 
   test('Review Focus 2 / RN-USR-07: o único ADMIN ativo não exclui a própria conta (422 ULTIMO_ADMIN)', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const app = await criarAppDeTeste();
     await consultar(pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
     const admin = await adminComOnboarding(pool);
@@ -267,7 +267,7 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
   });
 
   test('Review Focus 2: dois admins se excluindo em paralelo → um 204, outro 422 ULTIMO_ADMIN; resta um ADMIN', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const app = await criarAppDeTeste();
     await consultar(pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
     const x = await adminComOnboarding(pool);
@@ -360,7 +360,7 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
     expect((await entrar(m.app, email)).res.status).toBe(200);
     expect((await excluir(m.app, token, 'senha-errada-000')).status).toBe(400);
 
-    const comEmail = `SELECT COUNT(*) AS n FROM auditoria WHERE DBMS_LOB.INSTR(detalhe, :email) > 0`;
+    const comEmail = `SELECT COUNT(*) AS n FROM auditoria WHERE strpos(detalhe::text, :email) > 0`;
     const comIp = `SELECT COUNT(*) AS n FROM auditoria
                    WHERE (ator_id = :id OR (ator_id IS NULL AND alvo_id = :id)) AND ip IS NOT NULL`;
     const [antesEmail] = await consultar<{ N: number }>(m.pool, comEmail, { email });
@@ -393,7 +393,7 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
     expect((await excluir(m.app, m.a.token, 'senha-errada-000')).status).toBe(400);
     const linhas = await consultar<{ ATOR_ID: number | null; DETALHE: string }>(
       m.pool,
-      "SELECT ator_id, DBMS_LOB.SUBSTR(detalhe, 4000, 1) AS detalhe FROM auditoria WHERE acao = 'AUTH_LOGIN_FALHA' AND alvo_id = :id",
+      "SELECT ator_id, detalhe::text AS detalhe FROM auditoria WHERE acao = 'AUTH_LOGIN_FALHA' AND alvo_id = :id",
       { id: m.a.usuario.id },
     );
     expect(linhas).toHaveLength(1);

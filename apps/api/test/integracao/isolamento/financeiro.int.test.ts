@@ -10,14 +10,14 @@ import {
   type UsuarioComToken,
   usuariosComOnboarding,
 } from '../../support/isolamento';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { obterBancoDeTeste } from '../../support/postgres';
 import { criarAppDeTeste, errosDoApp, marcaDeErros } from '../../support/usuarios';
 
 type Item = { id: number };
 const json = async <T>(r: Response) => (await r.json()) as T;
 
 async function montar() {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const app = await criarAppDeTeste();
   return { app, ...(await usuariosComOnboarding(app, pool)) };
 }

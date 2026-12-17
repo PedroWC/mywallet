@@ -11,7 +11,7 @@ export type LinhaMensal = {
   despesasVariaveis: Centavos;
   estornos: Centavos;
   aportes: Centavos;
-  /** DESPESA com `pago_com_reserva = 1`, todos os responsáveis (RN-RES-02). */
+  /** DESPESA com `pago_com_reserva`, todos os responsáveis (RN-RES-02). */
   retiradasReserva: Centavos;
 };
 

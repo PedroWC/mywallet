@@ -3,16 +3,16 @@ import { Writable } from 'node:stream';
 import type { PreviaPlanilhaDto, ResultadoImportacaoDto } from '@extrato/shared';
 import { mapeamentoPlanilhaSchema } from '@extrato/shared';
 import { criarLogger } from '../../../src/infra/logger';
-import type { Conexao } from '../../../src/infra/oracle/conexao';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import type { DepsImporting } from '../../../src/modules/importing/application/deps';
 import { ImportarPlanilha } from '../../../src/modules/importing/application/importar-planilha';
 import { criarDepsImporting } from '../../../src/modules/importing/composicao';
-import { ImportacaoRepositorioOracle } from '../../../src/modules/importing/infra/importacao-repositorio-oracle';
+import { ImportacaoRepositorioPostgres } from '../../../src/modules/importing/infra/importacao-repositorio-postgres';
 import type { LancamentoImportado } from '../../../src/modules/ledger/application/importacao-lancamentos';
-import { GravadorDeImportadosOracle } from '../../../src/modules/ledger/infra/gravador-importados-oracle';
+import { GravadorDeImportadosPostgres } from '../../../src/modules/ledger/infra/gravador-importados-postgres';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import { ok } from '../../../src/shared-kernel';
 import {
   abasDaFixture,
@@ -23,8 +23,8 @@ import {
   zipMinimo,
 } from '../../support/importacao';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
 import { gerarPlanilhaSintetica } from '../../support/planilha-sintetica';
+import { consultar } from '../../support/postgres';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
 type Item = { id: number };
@@ -201,7 +201,7 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
     }>(
       l.pool,
       `SELECT status, arquivo_nome, linhas_lidas, linhas_importadas, hash_arquivo,
-                JSON_SERIALIZE(relatorio RETURNING VARCHAR2(4000)) AS relatorio
+                relatorio::text AS relatorio
            FROM importacao WHERE usuario_id = :u`,
       { u: l.u.id },
     );
@@ -269,7 +269,7 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
     const cc = (cx: Conexao, u: number) => criarConsultaCadastros(criarRepositoriosRegistry(cx, u));
     const reais = criarDepsImporting({
       consultaCadastros: cc,
-      gravadorDeImportados: (cx, u) => new GravadorDeImportadosOracle(cx, u, cc(cx, u)),
+      gravadorDeImportados: (cx, u) => new GravadorDeImportadosPostgres(cx, u, cc(cx, u)),
     });
     const deps: DepsImporting<Conexao> = {
       ...reais,
@@ -284,7 +284,7 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
         };
       },
     };
-    const caso = new ImportarPlanilha(new UnitOfWorkOracle(l.pool), deps);
+    const caso = new ImportarPlanilha(new UnitOfWorkPostgres(l.pool), deps);
     const mapeamento = mapeamentoPlanilhaSchema.parse({ proprietarios: mapaCompleto(l, mae) });
     await expect(
       caso.rodar(
@@ -417,8 +417,8 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
       chaveImportacao: chave.padEnd(64, '0'),
     });
     await expect(
-      new UnitOfWorkOracle(l.pool).executar(async (cx) => {
-        const importacaoId = await new ImportacaoRepositorioOracle(cx, l.u.id).registrar({
+      new UnitOfWorkPostgres(l.pool).executar(async (cx) => {
+        const importacaoId = await new ImportacaoRepositorioPostgres(cx, l.u.id).registrar({
           arquivoNome: 'x.xlsx',
           hashArquivo: 'f'.repeat(64),
           linhasLidas: 2,
@@ -427,14 +427,14 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
           mapeamento: '{}',
           relatorio: '{}',
         });
-        // Sem estabelecimento normalizado: ORA-01400 em estabelecimento_normalizado (não é a chave).
-        await new GravadorDeImportadosOracle(cx, l.u.id, cc(cx, l.u.id)).gravar(
+        // Sem estabelecimento normalizado: not null em estabelecimento_normalizado (não é a chave).
+        await new GravadorDeImportadosPostgres(cx, l.u.id, cc(cx, l.u.id)).gravar(
           [linha('Boa', 'a'), linha('-', 'b')],
           importacaoId,
         );
         return ok(undefined);
       }),
-    ).rejects.toThrow('ORA-01400');
+    ).rejects.toThrow('estabelecimento_normalizado');
     expect(await contarLanc(l)).toBe(0);
     expect(await contarImportacoes(l)).toBe(0);
   });

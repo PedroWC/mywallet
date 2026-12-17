@@ -3,7 +3,7 @@ import { carregarAmbiente } from './ambiente';
 
 describe('carregarAmbiente', () => {
   test('aplica padrões', () => {
-    const a = carregarAmbiente({ DATABASE_URL: 'oracle://u:p@h:1521/S', JWT_SECRET: 'x'.repeat(32) });
+    const a = carregarAmbiente({ DATABASE_URL: 'postgres://u:p@h:5432/S', JWT_SECRET: 'x'.repeat(32) });
     expect(a.PORT).toBe(3000);
     expect(a.LOG_LEVEL).toBe('info');
     expect(a.TZ).toBe('America/Campo_Grande');
@@ -18,7 +18,7 @@ describe('carregarAmbiente', () => {
   test('não imprime valores inválidos', () => {
     let mensagem = '';
     try {
-      carregarAmbiente({ DATABASE_URL: 'oracle://u:segredo@h/S', JWT_SECRET: 'x'.repeat(32), PORT: 'x' });
+      carregarAmbiente({ DATABASE_URL: 'postgres://u:segredo@h/S', JWT_SECRET: 'x'.repeat(32), PORT: 'x' });
     } catch (e) {
       mensagem = (e as Error).message;
     }
@@ -28,7 +28,7 @@ describe('carregarAmbiente', () => {
 });
 
 describe('carregarAmbiente: JWT e SMTP', () => {
-  const base = { DATABASE_URL: 'oracle://u:p@h:1521/S', JWT_SECRET: 'x'.repeat(32) };
+  const base = { DATABASE_URL: 'postgres://u:p@h:5432/S', JWT_SECRET: 'x'.repeat(32) };
 
   test('JWT_SECRET com 31 caracteres lança sem vazar o valor', () => {
     let mensagem = '';
@@ -59,7 +59,7 @@ describe('carregarAmbiente: JWT e SMTP', () => {
 });
 
 describe('carregarAmbiente: LIMITE_LOGIN_TESTE', () => {
-  const base = { DATABASE_URL: 'oracle://u:p@h:1521/S', JWT_SECRET: 'x'.repeat(32) };
+  const base = { DATABASE_URL: 'postgres://u:p@h:5432/S', JWT_SECRET: 'x'.repeat(32) };
 
   test('ausente ou vazia vira undefined', () => {
     expect(carregarAmbiente(base).LIMITE_LOGIN_TESTE).toBeUndefined();
@@ -77,7 +77,7 @@ describe('carregarAmbiente: LIMITE_LOGIN_TESTE', () => {
 
 describe('carregarAmbiente: LIMITE_REQUISICOES_TESTE', () => {
   const base = {
-    DATABASE_URL: 'oracle://nao-usado',
+    DATABASE_URL: 'postgres://u:s@localhost/nao-usado',
     JWT_SECRET: 'segredo-de-teste-com-mais-de-32-caracteres',
     APP_URL: 'http://app.teste',
   };

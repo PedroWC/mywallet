@@ -13,7 +13,7 @@ Antes de tudo: o [README](README.md) explica como rodar o projeto e a [documenta
 
 ```bash
 bun run lint && bun run typecheck && bun run test   # rápido
-bun run test:int                                    # exige Docker (Oracle Free via Testcontainers)
+bun run test:int                                    # exige Docker (PostgreSQL via Testcontainers)
 bun audit --audit-level=high                        # a CI bloqueia vulnerabilidade alta ou crítica
 ```
 

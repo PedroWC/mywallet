@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { obterOracleDeTeste, consultar as sql } from '../../support/oracle';
+import { obterBancoDeTeste, consultar as sql } from '../../support/postgres';
 import { criarAppDeTeste, criarDoisUsuarios, emitirAccessToken, ROTAS_ADMIN } from '../../support/usuarios';
 
 describe('isolamento entre dois usuários', () => {
   test('RNF-05 / RN-USR-08: USER (A) nas rotas de admin → 403 e B segue intacto', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const app = await criarAppDeTeste();
     const { a, b } = await criarDoisUsuarios(pool);
     const token = await emitirAccessToken(a);
@@ -34,7 +34,7 @@ describe('isolamento entre dois usuários', () => {
   });
 
   test('GET /eu devolve sempre o próprio usuário', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const app = await criarAppDeTeste();
     const { a, b } = await criarDoisUsuarios(pool);
     for (const u of [a, b]) {

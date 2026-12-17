@@ -1,13 +1,13 @@
 /**
  * `bun run test:e2e`: Playwright ponta a ponta contra a API real (`apps/api/src/main.ts`) e o Vite.
  *
- * 1. Sobe UM Oracle de teste (ou usa `ORACLE_TEST_URL`) e aplica as migrações.
+ * 1. Sobe UM PostgreSQL de teste (ou usa `POSTGRES_TEST_URL`) e aplica as migrações.
  * 2. Cria um ADMIN descartável (com onboarding) e repassa e-mail/senha aos specs por variáveis.
  * 3. API em :3100 com NODE_ENV=test e LIMITE_LOGIN_TESTE=1000 e LIMITE_REQUISICOES_TESTE=1000; Vite em :5174 com proxy para ela.
  * 4. Roda o Playwright e sai com o código dele.
  * 5. Em `finally` (inclusive Ctrl+C) mata os processos, fecha o pool e para o contêiner.
  *
- * Com `ORACLE_TEST_URL`, só aceita host local (ou `E2E_PERMITIR_BANCO_EXTERNO=1`) e, no `finally`,
+ * Com `POSTGRES_TEST_URL`, só aceita host local (ou `E2E_PERMITIR_BANCO_EXTERNO=1`) e, no `finally`,
  * remove o usuário e2e criado, para não deixar um ADMIN com senha conhecida num banco que fica.
  *
  * API, Vite e Playwright são executados pelos binários (um processo cada, sem `bun run` no meio),
@@ -20,10 +20,10 @@ import { executarCriarAdmin } from '../apps/api/src/modules/identity/cli/criar-a
 import { relogioDoSistema } from '../apps/api/src/shared-kernel';
 import {
   consultar,
-  IMAGEM_ORACLE,
-  obterOracleDeTeste,
-  pararOracleDeTeste,
-} from '../apps/api/test/support/oracle';
+  IMAGEM_POSTGRES,
+  obterBancoDeTeste,
+  pararBancoDeTeste,
+} from '../apps/api/test/support/postgres';
 import { validarBancoDeE2e } from './banco-e2e';
 
 const RAIZ = join(import.meta.dir, '..');
@@ -34,12 +34,12 @@ const URL_WEB = `http://localhost:${PORTA_WEB}`;
 
 type Processo = ReturnType<typeof Bun.spawn>;
 
-function oraclesLigados(): string {
+function bancosLigados(): string {
   const r = Bun.spawnSync([
     'docker',
     'ps',
     '--filter',
-    `ancestor=${IMAGEM_ORACLE}`,
+    `ancestor=${IMAGEM_POSTGRES}`,
     '--format',
     '{{.Names}}',
   ]);
@@ -66,7 +66,7 @@ async function esperarPronto(nome: string, url: string, processo: Processo, praz
   throw new Error(`${nome} não respondeu 200 em ${url} dentro de ${prazoMs / 1000} s.`);
 }
 
-type PoolDeTeste = Awaited<ReturnType<typeof obterOracleDeTeste>>['pool'];
+type PoolDeTeste = Awaited<ReturnType<typeof obterBancoDeTeste>>['pool'];
 
 /**
  * Remove o usuário e2e de um banco que não é descartável, pelo mesmo caminho da exclusão de conta
@@ -112,24 +112,22 @@ export async function main({
   process.on('SIGINT', aoSinal);
   process.on('SIGTERM', aoSinal);
 
-  const urlExterna = process.env.ORACLE_TEST_URL;
+  const urlExterna = process.env.POSTGRES_TEST_URL;
   let limpeza: { pool: PoolDeTeste; email: string } | undefined;
   try {
     if (urlExterna) {
       const recusa = validarBancoDeE2e(urlExterna, process.env);
       if (recusa) throw new Error(recusa);
     }
-    let oracle: Awaited<ReturnType<typeof obterOracleDeTeste>>;
+    let banco: Awaited<ReturnType<typeof obterBancoDeTeste>>;
     try {
-      oracle = await obterOracleDeTeste();
+      banco = await obterBancoDeTeste();
     } catch (e) {
       console.error(
         [
-          'O Oracle de teste não ficou pronto.',
-          `Oracles ligados agora: ${oraclesLigados()}.`,
-          'Cada Oracle Free usa cerca de 2 GiB; sem memória no Docker o contêiner morre (OOM) antes de',
-          '"DATABASE IS READY" ("Log stream ended"). Libere memória ou aponte ORACLE_TEST_URL para um Oracle ligado.',
-          'Não rode test:int e test:e2e ao mesmo tempo.',
+          'O PostgreSQL de teste não ficou pronto.',
+          `Contêineres PostgreSQL ligados agora: ${bancosLigados()}.`,
+          'Confira se o Docker está rodando ou aponte POSTGRES_TEST_URL para um PostgreSQL ligado.',
         ].join('\n'),
       );
       throw e;
@@ -138,12 +136,12 @@ export async function main({
 
     const email = `e2e-${crypto.randomUUID().slice(0, 8)}@teste.dev`;
     const senha = `E2e-${randomBytes(18).toString('base64url')}`;
-    if (urlExterna) limpeza = { pool: oracle.pool, email };
+    if (urlExterna) limpeza = { pool: banco.pool, email };
     const saidaAdmin: string[] = [];
     const criado = await executarCriarAdmin(['--email', email, '--nome', 'Pessoa E2E', '--forcar'], {
       env: { ADMIN_SENHA: senha },
       lerStdin: async () => '',
-      pool: oracle.pool,
+      pool: banco.pool,
       relogio: relogioDoSistema('America/Campo_Grande'),
       saida: (linha) => saidaAdmin.push(linha),
     });
@@ -155,7 +153,7 @@ export async function main({
       env: {
         PATH: process.env.PATH,
         HOME: process.env.HOME,
-        DATABASE_URL: oracle.url,
+        DATABASE_URL: banco.url,
         JWT_SECRET: randomBytes(36).toString('base64url'), // 48 caracteres
         NODE_ENV: 'test',
         LIMITE_LOGIN_TESTE: '1000',
@@ -199,7 +197,7 @@ export async function main({
         console.error('Não foi possível remover o usuário e2e:', e instanceof Error ? e.message : e),
       );
     }
-    await pararOracleDeTeste();
+    await pararBancoDeTeste();
     process.off('SIGINT', aoSinal);
     process.off('SIGTERM', aoSinal);
   }

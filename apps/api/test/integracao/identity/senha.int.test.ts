@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { BindParameters } from 'oracledb';
 import type { MailSender } from '../../../src/application/mail';
-import type { Pool } from '../../../src/infra/oracle/pool';
 import { ConsultarRedefinicao } from '../../../src/modules/identity/application/consultar-redefinicao';
 import type { DepsIdentity } from '../../../src/modules/identity/application/deps';
 import { Entrar } from '../../../src/modules/identity/application/entrar';
@@ -19,21 +17,12 @@ import {
   MailFalso,
   montarDepsDeTeste,
 } from '../../support/identity';
-import { obterOracleDeTeste } from '../../support/oracle';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
 const HORA = 3_600_000;
 const NOVA_SENHA = 'nova-senha-segura-456';
-
-async function consultar<T extends object>(pool: Pool, sql: string, binds: BindParameters): Promise<T[]> {
-  const cx = await pool.getConnection();
-  try {
-    return (await cx.execute<T>(sql, binds)).rows ?? [];
-  } finally {
-    await cx.close();
-  }
-}
 
 function sessaoDe(r: Result<Desfecho<SessaoEmitida>>): SessaoEmitida {
   if (!r.ok) throw new Error(`falha inesperada: ${r.erro.code}`);
@@ -48,7 +37,7 @@ function codigo(r: Result<unknown> | Result<Desfecho<unknown>>): string | null {
 }
 
 async function montar(opcoes: { mail?: MailSender; log?: DepsIdentity<unknown>['log'] } = {}) {
-  const { pool } = await obterOracleDeTeste();
+  const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
   const mail = new MailFalso();
   const deps = montarDepsDeTeste(pool, relogio, { ...opcoes, mail: opcoes.mail ?? mail });
@@ -115,7 +104,7 @@ describe('Recuperação de senha (HU-02)', () => {
   });
 
   test('HU-02 #1: o e-mail sai só depois do commit, com o token já visível', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool);
     let pendentesNoEnvio: Promise<number> | undefined;
     const espiao: MailSender = {
@@ -136,7 +125,7 @@ describe('Recuperação de senha (HU-02)', () => {
   });
 
   test('HU-02 #1: falha no envio não desfaz o token e é registrada sem token nem e-mail', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool);
     let avisado: (v: [string, Record<string, unknown> | undefined]) => void = () => {};
     const aviso = new Promise<[string, Record<string, unknown> | undefined]>((r) => {
@@ -168,7 +157,7 @@ describe('Recuperação de senha (HU-02)', () => {
   });
 
   test('HU-02 #1: a resposta não espera o envio do e-mail', async () => {
-    const { pool } = await obterOracleDeTeste();
+    const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool);
     const travado: MailSender = { disponivel: true, enviar: () => new Promise<void>(() => {}) };
     const { solicitar } = await montar({ mail: travado });

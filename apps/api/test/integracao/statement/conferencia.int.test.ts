@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import type { CandidatoItemDto, ConferenciaDto, LancamentoDto } from '@extrato/shared';
-import type { Conexao } from '../../../src/infra/oracle/conexao';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { criarModuloLedger } from '../../../src/modules/ledger/composicao';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import type { DepsStatement } from '../../../src/modules/statement/application/deps';
 import { ReprocessarFatura } from '../../../src/modules/statement/application/reprocessar-fatura';
 import { ResolverItem } from '../../../src/modules/statement/application/resolver-item';
 import { criarDepsStatement } from '../../../src/modules/statement/composicao';
 import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
+import { consultar } from '../../support/postgres';
 
 const AGORA = '2026-12-20T15:00:00Z';
 type Problema = { code: string; detail: string };
@@ -277,7 +277,7 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     const c = await m.importar();
     const outro = await m.lancar('Outro', 2000, '2026-12-28');
     await m.resolver(c, 'FOOD TO SAVE', { acao: 'VINCULAR', lancamentoId: outro });
-    await consultar(m.l.pool, 'UPDATE lancamento SET conferido = 1 WHERE id = :id', { id: outro });
+    await consultar(m.l.pool, 'UPDATE lancamento SET conferido = true WHERE id = :id', { id: outro });
     expect((await m.lancamento(outro)).conferido).toBe(true);
     await m.importar(['06/12 OUTRA COISA 99,00'], '99,00', { substituir: true });
     // Item DIVERGENTE não marcou o lançamento; o conferido veio de outro lugar e fica.
@@ -348,7 +348,7 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     // O lançamento muda de competência por fora (SQL): sai do universo da fatura.
     await consultar(
       m.l.pool,
-      `UPDATE lancamento SET competencia = DATE '2027-01-01', competencia_manual = 1 WHERE id = :id`,
+      `UPDATE lancamento SET competencia = DATE '2027-01-01', competencia_manual = true WHERE id = :id`,
       { id: comper },
     );
     const d = await corpo<ConferenciaDto>(await m.u.pedir('POST', `/faturas/${c.fatura.id}/reprocessar`));
@@ -381,11 +381,9 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     );
     await esperarProblema(await m.patch(c.fatura.id, food.id, { acao: 'APAGAR' }), 400, 'ENTRADA_INVALIDA');
 
-    await consultar(
-      m.l.pool,
-      `UPDATE fatura SET status = 'FECHADA', fechada_em = SYSTIMESTAMP WHERE id = :id`,
-      { id: c.fatura.id },
-    );
+    await consultar(m.l.pool, `UPDATE fatura SET status = 'FECHADA', fechada_em = now() WHERE id = :id`, {
+      id: c.fatura.id,
+    });
     await esperarProblema(await m.patch(c.fatura.id, food.id, { acao: 'IGNORAR' }), 409, 'FATURA_JA_FECHADA');
     await esperarProblema(
       await m.u.pedir('POST', `/faturas/${c.fatura.id}/reprocessar`),
@@ -409,7 +407,7 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     const m = await montar();
     const c = await m.importar();
     const antes = await m.lancamentos();
-    const caso = new ResolverItem(new UnitOfWorkOracle(m.l.pool), depsQueFalham(m));
+    const caso = new ResolverItem(new UnitOfWorkPostgres(m.l.pool), depsQueFalham(m));
     await expect(
       caso.rodar(
         {
@@ -437,10 +435,10 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     const food = await m.lancar('Food to save', 2051, '2026-12-11');
     await consultar(
       m.l.pool,
-      `UPDATE lancamento SET competencia = DATE '2027-01-01', competencia_manual = 1 WHERE id = :id`,
+      `UPDATE lancamento SET competencia = DATE '2027-01-01', competencia_manual = true WHERE id = :id`,
       { id: comper },
     );
-    const caso = new ReprocessarFatura(new UnitOfWorkOracle(m.l.pool), depsQueFalham(m));
+    const caso = new ReprocessarFatura(new UnitOfWorkPostgres(m.l.pool), depsQueFalham(m));
     await expect(
       caso.rodar(
         { faturaId: c.fatura.id },

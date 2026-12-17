@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { LancamentoDto, PaginaLancamentosDto } from '@extrato/shared';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/oracle';
+import { consultar, executar } from '../../support/postgres';
 
 const corpo = async <T>(res: Response) => (await res.json()) as T;
 
@@ -274,19 +274,14 @@ describe('Lançamentos: criação, edição, exclusão e listagem (Fase 2)', () 
 
   test('HU-12 #3: 120 lançamentos paginados de 50', async () => {
     const { pool, u, contaPropria, titular, pedir } = await montarLedger();
-    const cx = await pool.getConnection();
-    try {
-      await cx.execute(
-        `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
-           estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id)
-         SELECT :u, 'DESPESA', DATE '2026-12-01', DATE '2026-12-01', 'Loja ' || LEVEL, 'loja ' || LEVEL,
-           1, :m, :r FROM dual CONNECT BY LEVEL <= 120`,
-        { u: u.id, m: contaPropria, r: titular },
-        { autoCommit: true },
-      );
-    } finally {
-      await cx.close();
-    }
+    await executar(
+      pool,
+      `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
+         estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id)
+       SELECT :u::integer, 'DESPESA', DATE '2026-12-01', DATE '2026-12-01', 'Loja ' || g, 'loja ' || g,
+         1, :m::integer, :r::integer FROM generate_series(1, 120) AS g`,
+      { u: u.id, m: contaPropria, r: titular },
+    );
     const p1 = await corpo<PaginaLancamentosDto>(
       await pedir('GET', '/lancamentos?competencia=2026-12&tamanho=50'),
     );

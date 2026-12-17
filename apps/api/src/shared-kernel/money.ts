@@ -20,7 +20,7 @@ const DECIMAL = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
  * sem aritmética de ponto flutuante. Arredonda meio-para-cima no valor absoluto
  * (meio longe do zero): 1.005 -> 101 e -1.005 -> -101.
  */
-export function deDecimalOracle(v: number | string): Centavos {
+export function deDecimal(v: number | string): Centavos {
   const texto = typeof v === 'number' ? String(v) : v.trim();
   const m = DECIMAL.exec(texto);
   const inteira = m?.[2] ?? '';
@@ -53,7 +53,7 @@ export function deDecimalOracle(v: number | string): Centavos {
   return centavos(n === 0 ? 0 : n);
 }
 
-export function paraDecimalOracle(c: Centavos): string {
+export function paraDecimal(c: Centavos): string {
   centavos(c);
   const abs = Math.abs(c);
   const reais = Math.trunc(abs / 100);

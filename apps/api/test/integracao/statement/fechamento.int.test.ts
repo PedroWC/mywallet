@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import type { ConferenciaDto, LancamentoDto, ParcelamentoDetalheDto } from '@extrato/shared';
-import type { Conexao } from '../../../src/infra/oracle/conexao';
-import { UnitOfWorkOracle } from '../../../src/infra/oracle/unit-of-work';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { sha256Hex } from '../../../src/infra/sha256';
 import type { DepsLedger } from '../../../src/modules/ledger/application/deps';
 import { ExcluirLancamento } from '../../../src/modules/ledger/application/excluir-lancamento';
 import { criarModuloLedger } from '../../../src/modules/ledger/composicao';
-import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-oracle';
+import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
-import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-oracle';
+import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import type { DepsStatement } from '../../../src/modules/statement/application/deps';
 import { FecharFatura } from '../../../src/modules/statement/application/fechar-fatura';
 import { criarDepsStatement, criarGatewaysFatura } from '../../../src/modules/statement/composicao';
@@ -323,7 +323,7 @@ describe('fechar e reabrir a fatura (HU-22, UC-12, RN-FAT-16/17, RN-LAN-09)', ()
         });
       },
     };
-    const caso = new FecharFatura(new UnitOfWorkOracle(m.l.pool), deps);
+    const caso = new FecharFatura(new UnitOfWorkPostgres(m.l.pool), deps);
     await expect(caso.rodar({ faturaId: c.fatura.id, nota: null }, ctx(m))).rejects.toThrow('falha simulada');
     const f = await m.fatura(c.fatura.id);
     expect(f.fatura.status).toBe('EM_CONFERENCIA');
@@ -530,7 +530,7 @@ describe('alterar lançamento vinculado desfaz o vínculo do item (RN-LAN-08, Re
       relogio: m.l.relogio,
       sha256: sha256Hex,
     };
-    const caso = new ExcluirLancamento(new UnitOfWorkOracle(m.l.pool), deps);
+    const caso = new ExcluirLancamento(new UnitOfWorkPostgres(m.l.pool), deps);
     await expect(caso.rodar({ id: drogaria, confirmarConferido: true }, ctx(m))).rejects.toThrow(
       'falha simulada',
     );

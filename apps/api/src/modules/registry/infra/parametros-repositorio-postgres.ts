@@ -1,0 +1,64 @@
+import type { Conexao } from '../../../infra/postgres/conexao';
+import { consultar, executar } from '../../../infra/postgres/linhas';
+import type { Preferencias } from '../domain/parametros';
+import type { RepositorioParametros } from '../domain/repositorios';
+
+type Linha = {
+  tolerancia_dias: number;
+  fuso: string;
+  modo_orcamento: boolean;
+  incluir_terceiros_no_saldo: boolean;
+  usar_llm: boolean;
+  pct_necessidades: string;
+  pct_desejos: string;
+  pct_poupanca: string;
+};
+
+export class ParametrosRepositorioPostgres implements RepositorioParametros {
+  constructor(
+    private readonly cx: Conexao,
+    private readonly usuarioId: number,
+  ) {}
+
+  async obter(): Promise<Preferencias> {
+    const [l] = await consultar<Linha>(
+      this.cx,
+      `SELECT tolerancia_dias, fuso, modo_orcamento, incluir_terceiros_no_saldo, usar_llm,
+              pct_necessidades, pct_desejos, pct_poupanca
+       FROM parametro_usuario WHERE usuario_id = $1`,
+      [this.usuarioId],
+    );
+    if (!l) throw new Error(`parametro_usuario ausente para o usuário ${this.usuarioId}`);
+    return {
+      toleranciaDias: l.tolerancia_dias,
+      fuso: l.fuso,
+      modoOrcamento: l.modo_orcamento,
+      incluirTerceirosNoSaldo: l.incluir_terceiros_no_saldo,
+      usarLlm: l.usar_llm,
+      pctNecessidades: Number(l.pct_necessidades),
+      pctDesejos: Number(l.pct_desejos),
+      pctPoupanca: Number(l.pct_poupanca),
+    };
+  }
+
+  async salvar(p: Preferencias): Promise<void> {
+    await executar(
+      this.cx,
+      `UPDATE parametro_usuario
+       SET tolerancia_dias = $1, fuso = $2, modo_orcamento = $3, incluir_terceiros_no_saldo = $4,
+           usar_llm = $5, pct_necessidades = $6, pct_desejos = $7, pct_poupanca = $8, atualizado_em = now()
+       WHERE usuario_id = $9`,
+      [
+        p.toleranciaDias,
+        p.fuso,
+        p.modoOrcamento,
+        p.incluirTerceirosNoSaldo,
+        p.usarLlm,
+        p.pctNecessidades,
+        p.pctDesejos,
+        p.pctPoupanca,
+        this.usuarioId,
+      ],
+    );
+  }
+}

@@ -34,7 +34,7 @@ export class AtualizarParcelamento<Cx> extends CasoDeUsoFinanceiro<
   ): Promise<Result<DetalheParcelamento>> {
     const repos = this.deps.repos(cx, usuarioId);
     // Trava as faturas ligadas às parcelas antes do parcelamento e das parcelas: mesma ordem
-    // fatura → lançamento do statement (evita ORA-00060). `daParcelamento` filtra `usuario_id`.
+    // fatura → lançamento do statement (evita deadlock). `daParcelamento` filtra `usuario_id`.
     const fechadas = await this.deps
       .faturaFechada(cx, usuarioId)
       .travarEVerificar((await repos.lancamentos.daParcelamento(id)).map((p) => p.id));

@@ -1,5 +1,6 @@
 import {
   categoriaEntradaSchema,
+  idDeTextoSchema,
   listarCadastrosQuerySchema,
   meioPagamentoEntradaSchema,
   preferenciasSchema,
@@ -40,7 +41,7 @@ export type DepsRotasRegistry = {
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
-const idValido = validar('param', z.object({ id: z.coerce.number().int().positive() }), (r, c) =>
+const idValido = validar('param', z.object({ id: idDeTextoSchema }), (r, c) =>
   r.success ? undefined : responderProblema(c, naoEncontrado()),
 );
 const queryLista = validar('query', listarCadastrosQuerySchema, ganchoValidacao);
