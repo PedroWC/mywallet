@@ -54,7 +54,7 @@ export function PaginaDetalheLancamento() {
               </div>
             )}
             {consulta.data.emFaturaFechada && (
-              <p role="note" className="flex gap-2 rounded-md border border-slate-500 p-3 text-sm">
+              <p role="note" className="flex gap-2 rounded-xl border border-campo p-3 text-sm">
                 <Icone nome="cadeado" className="size-4" />
                 {textos.lancamento.faturaFechada}
               </p>

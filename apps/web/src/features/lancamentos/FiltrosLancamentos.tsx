@@ -56,7 +56,7 @@ export function FiltrosLancamentos({
   const conferido = filtro.conferido === undefined ? '' : String(filtro.conferido);
 
   return (
-    <div className="grid grid-cols-1 gap-3 rounded-md border border-slate-300 p-3 sm:grid-cols-2 dark:border-slate-700">
+    <div className="grid grid-cols-1 gap-3 rounded-xl border border-linha p-3 sm:grid-cols-2">
       <Seletor
         rotulo={T.meio}
         value={filtro.meioId === undefined ? '' : String(filtro.meioId)}
