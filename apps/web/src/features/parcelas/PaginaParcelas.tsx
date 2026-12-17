@@ -113,7 +113,7 @@ function CorpoEdicao({
 
   return (
     <form noValidate onSubmit={handleSubmit(enviar)} className="flex flex-col gap-3 py-2">
-      <p className="text-sm text-slate-600 dark:text-slate-300">{T.soFuturas}</p>
+      <p className="text-sm text-texto-2">{T.soFuturas}</p>
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       <CampoTexto
         rotulo={T.valorParcela}
@@ -263,13 +263,15 @@ function ItemParcelamento({
       >
         <span className="flex w-full flex-wrap items-center gap-2">
           <span className="font-medium">{p.estabelecimento}</span>
-          {p.cancelado && <span className="rounded border border-slate-500 px-2 text-sm">{T.cancelado}</span>}
+          {p.cancelado && (
+            <span className="rounded-full border border-linha px-2 text-sm text-texto-2">{T.cancelado}</span>
+          )}
         </span>
-        <span className="text-sm text-slate-600 dark:text-slate-300">
+        <span className="text-sm text-texto-2">
           {T.parcelaVezes(formatarBRL(p.valorParcela), p.totalParcelas)}
         </span>
         {!p.cancelado && (
-          <span className="text-sm text-slate-600 dark:text-slate-300">
+          <span className="text-sm text-texto-2">
             {T.restam(p.parcelasRestantes, formatarBRL(p.valorRestante))}
           </span>
         )}
@@ -304,7 +306,7 @@ export function PaginaParcelas() {
     <section className="flex flex-col gap-4">
       <h1>{T.titulo}</h1>
       <section aria-labelledby="parcelas-a-vencer" className="flex flex-col gap-1">
-        <h2 id="parcelas-a-vencer" className="font-semibold">
+        <h2 id="parcelas-a-vencer" className="text-xl font-bold">
           {T.aVencer}
         </h2>
         <EstadoConsulta consulta={aVencer} vazio={{ mensagem: T.aVencerVazio }}>
@@ -318,7 +320,7 @@ export function PaginaParcelas() {
         </EstadoConsulta>
       </section>
       <EstadoConsulta consulta={lista} vazio={{ mensagem: T.vazio }}>
-        <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+        <ul className="divide-y divide-linha">
           {lista.data?.itens.map((p) => (
             <ItemParcelamento key={p.id} p={p} aberto={abertos.has(p.id)} alternar={() => alternar(p.id)} />
           ))}

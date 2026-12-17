@@ -1,10 +1,11 @@
-import { formatarBRL, formatarCompetenciaCurta, type RecorrenciaDto } from '@extrato/shared';
+import { formatarCompetenciaCurta, type RecorrenciaDto } from '@extrato/shared';
 import { useEffect, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -115,12 +116,17 @@ function ItemFixo({
         <span id={idNome} className="font-medium">
           {fixo.descricao}
         </span>
-        <span className="text-sm text-slate-600 dark:text-slate-300">
-          {`${formatarBRL(fixo.valorPadrao)}${T.mes}`} · {T.diaN(fixo.diaMes)}
+        <span className="text-sm text-texto-2">
+          <Valor centavos={fixo.valorPadrao} tamanho="pequeno" />
+          {T.mes} · {T.diaN(fixo.diaMes)}
         </span>
-        <span className="rounded border border-slate-500 px-2 text-sm">{situacaoTexto(fixo)}</span>
+        <span className="rounded-full border border-linha px-2 text-sm text-texto-2">
+          {situacaoTexto(fixo)}
+        </span>
         {fixo.valorVariavel && (
-          <span className="rounded border border-slate-500 px-2 text-sm">{T.valorVariaEtiqueta}</span>
+          <span className="rounded-full border border-linha px-2 text-sm text-texto-2">
+            {T.valorVariaEtiqueta}
+          </span>
         )}
       </div>
       {mensagem && painel !== 'excluir' && <Aviso tom="erro">{mensagem}</Aviso>}
@@ -280,7 +286,7 @@ export function PaginaFixos() {
         consulta={consulta}
         vazio={{ mensagem: T.vazio, acao: adicionando ? null : botaoAdicionar }}
       >
-        <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+        <ul className="divide-y divide-linha">
           {itens.map((f) => (
             <li key={f.id}>
               <ItemFixo fixo={f} mesAtual={mesAtual} focar={setFoco} />

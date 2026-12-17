@@ -39,7 +39,7 @@ export function GerarFixos({ competencia, onConcluido, onCancelar }: GerarFixosP
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       <EstadoConsulta consulta={previa} vazio={{ mensagem: T.nadaAGerar }}>
         {pendentes === 0 && <p>{T.nadaAGerar}</p>}
-        <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+        <ul className="divide-y divide-linha">
           {itens.map((i) => (
             <li key={i.recorrenciaId} className="min-h-11 py-2">
               {[
