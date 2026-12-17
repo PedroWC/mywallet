@@ -3,7 +3,7 @@ import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState 
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -108,7 +108,7 @@ export function DialogoExcluirUsuario({
         />
         {erro && <Aviso tom="erro">{erro}</Aviso>}
         <div className="flex gap-2">
-          <button type="submit" className={BOTAO_PRIMARIO} disabled={excluir.isPending}>
+          <button type="submit" className={BOTAO_PERIGO} disabled={excluir.isPending}>
             {textos.admin.excluirDefinitivamente}
           </button>
           <button type="button" className={BOTAO_SECUNDARIO} disabled={excluir.isPending} onClick={onFechar}>

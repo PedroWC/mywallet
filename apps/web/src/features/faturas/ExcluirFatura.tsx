@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useExcluirFatura } from './api';
@@ -61,7 +61,7 @@ export function ExcluirFatura({ faturaId }: { faturaId: number }) {
         <button
           ref={confirmar}
           type="button"
-          className={BOTAO_PRIMARIO}
+          className={BOTAO_PERIGO}
           disabled={excluir.isPending}
           onClick={() => void enviar()}
         >
