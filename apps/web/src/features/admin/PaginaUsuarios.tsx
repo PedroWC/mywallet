@@ -2,7 +2,7 @@ import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
@@ -12,9 +12,6 @@ import { useControleSessao, useSessao } from '../auth/ProvedorSessao';
 import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUsuarios } from './api';
 import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { LinkCopiavel } from './LinkCopiavel';
-
-const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
 
 function mensagemDaAcao(e: unknown): string {
   if (e instanceof ErroApi && e.code === CODIGOS.ULTIMO_ADMIN) return textos.admin.ultimoAdmin;
@@ -62,7 +59,7 @@ function LinhaUsuario({
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-slate-300 p-3 dark:border-slate-700">
+    <li className="flex flex-col gap-2 rounded-2xl border border-linha p-3">
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-medium">{`${usuario.nome} · ${textos.admin.papeis[usuario.papel]} · ${textos.admin.status[usuario.status]}`}</p>
@@ -213,7 +210,7 @@ export function PaginaUsuarios() {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 ref={titulo} tabIndex={-1} className="text-xl font-semibold">
+        <h1 ref={titulo} tabIndex={-1} className="text-xl font-bold">
           {textos.admin.usuarios}
         </h1>
         <Link to="/mais/admin/convites" className={LINK} aria-label={textos.admin.adicionarConvite}>

@@ -1,11 +1,9 @@
 import { useState } from 'react';
+import { BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { TAMANHO_PAGINA_AUDITORIA, useAuditoria } from './api';
-
-const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60';
 
 export function PaginaAuditoria() {
   const [pagina, setPagina] = useState(1);
@@ -18,7 +16,7 @@ export function PaginaAuditoria() {
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.admin.semEventos }}>
         <ul className="flex flex-col gap-3">
           {consulta.data?.itens.map((e) => (
-            <li key={e.id} className="rounded-md border border-slate-300 p-3 text-sm dark:border-slate-700">
+            <li key={e.id} className="rounded-2xl border border-linha p-3 text-sm">
               <p className="font-medium">{textos.admin.acoes[e.acao] ?? e.acao}</p>
               <p>{formatarDataHora(e.criadoEm)}</p>
               {e.ator && <p>{e.ator.nome || textos.admin.usuarioExcluido}</p>}

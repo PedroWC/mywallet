@@ -18,9 +18,7 @@ export function LinkCopiavel({ link }: { link: string }) {
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <code className="select-all break-all rounded-md bg-slate-100 p-2 text-sm dark:bg-slate-800">
-        {link}
-      </code>
+      <code className="select-all break-all rounded-xl bg-fundo p-2 text-sm">{link}</code>
       <button type="button" className={BOTAO_PRIMARIO} onClick={() => void copiar()}>
         {textos.admin.copiarLink}
       </button>

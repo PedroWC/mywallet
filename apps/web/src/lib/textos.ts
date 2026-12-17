@@ -1,4 +1,5 @@
 export const textos = {
+  marca: 'Extrato',
   nav: {
     principal: 'Navegação principal',
     mes: 'Mês',
