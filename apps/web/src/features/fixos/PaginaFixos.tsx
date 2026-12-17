@@ -209,7 +209,7 @@ function ItemFixo({
           <div className="flex gap-2">
             <button
               type="button"
-              className={BOTAO_PRIMARIO}
+              className={BOTAO_PERIGO}
               disabled={encerrar.isPending}
               onClick={() => void confirmarEncerrar()}
             >

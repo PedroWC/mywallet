@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { formatarMmSs } from '../../lib/formatadores';
@@ -182,7 +182,7 @@ function DialogoExcluirConta({ onFechar }: { onFechar(): void }) {
           {...register('senha')}
         />
         <div className="flex gap-2">
-          <button type="submit" className={BOTAO_PRIMARIO} disabled={bloqueado || isSubmitting}>
+          <button type="submit" className={BOTAO_PERIGO} disabled={bloqueado || isSubmitting}>
             {textos.conta.excluirDefinitivamente}
           </button>
           <button type="button" className={BOTAO_SECUNDARIO} disabled={isSubmitting} onClick={onFechar}>

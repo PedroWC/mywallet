@@ -2,7 +2,7 @@ import type { SessaoAtivaDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
@@ -101,7 +101,7 @@ export function SecaoSessoes() {
                     <button
                       ref={botaoConfirmar}
                       type="button"
-                      className={BOTAO_PRIMARIO}
+                      className={BOTAO_PERIGO}
                       disabled={encerrar.isPending}
                       onClick={() => encerrarUma(s)}
                     >
