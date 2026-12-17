@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
@@ -69,7 +69,7 @@ function LinhaAcerto({
           <div className="flex gap-2">
             <button
               type="button"
-              className={BOTAO_PRIMARIO}
+              className={BOTAO_PERIGO}
               disabled={excluir.isPending}
               onClick={() => void confirmar()}
             >

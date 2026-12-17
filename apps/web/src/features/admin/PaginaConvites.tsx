@@ -2,7 +2,7 @@ import { CODIGOS, type ConviteCriadoDto, type ConviteDto, criarConviteSchema } f
 import { type FormEvent, useId, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
@@ -163,7 +163,7 @@ function ItemConvite({
           <div className="flex gap-2">
             <button
               type="button"
-              className={BOTAO_PRIMARIO}
+              className={BOTAO_PERIGO}
               disabled={revogar.isPending}
               onClick={() => {
                 setConfirmando(false);

@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
@@ -120,7 +120,7 @@ export function ListaCadastro<T extends ItemBase>({
               {!emConfirmacao.emUso && (
                 <button
                   type="button"
-                  className={BOTAO_PRIMARIO}
+                  className={BOTAO_PERIGO}
                   disabled={excluir.isPending}
                   onClick={() => void confirmarExclusao(item.id)}
                 >

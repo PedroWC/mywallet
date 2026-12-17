@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
@@ -238,7 +238,7 @@ function ItemFixo({
             {!comLancamentos && (
               <button
                 type="button"
-                className={BOTAO_PRIMARIO}
+                className={BOTAO_PERIGO}
                 disabled={excluir.isPending}
                 onClick={() => void confirmarExcluir()}
               >
