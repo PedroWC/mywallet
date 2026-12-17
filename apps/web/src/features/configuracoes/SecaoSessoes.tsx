@@ -2,15 +2,13 @@ import type { SessaoAtivaDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useEncerrarOutrasSessoes, useEncerrarSessao, useSessoes } from './api';
 
-const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
 const MAX_UA = 60;
 
 /** `userAgent` resumido para caber na linha; o texto completo vai no `title`. */
@@ -78,15 +76,15 @@ export function SecaoSessoes() {
 
   return (
     <section aria-labelledby="titulo-sessoes" className="flex flex-col gap-3">
-      <h2 id="titulo-sessoes" ref={titulo} tabIndex={-1} className="text-lg font-semibold outline-none">
+      <h2 id="titulo-sessoes" ref={titulo} tabIndex={-1} className="text-xl font-bold outline-none">
         {textos.sessoes.titulo}
       </h2>
-      <p className="text-sm text-slate-600 dark:text-slate-300">{textos.sessoes.descricao}</p>
+      <p className="text-sm text-texto-2">{textos.sessoes.descricao}</p>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.sessoes.vazio }}>
         <ul className="flex flex-col gap-2">
           {itens.map((s) => (
-            <li key={s.id} className="flex flex-col gap-2 rounded-md border border-slate-300 p-3">
+            <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-linha p-3">
               <p className="font-medium" title={s.userAgent ?? undefined}>
                 {resumir(s.userAgent)}
                 {s.atual && <span className="ml-2 text-sm font-normal">({textos.sessoes.atual})</span>}

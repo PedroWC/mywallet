@@ -21,7 +21,7 @@ function TituloDoPasso({ id, children }: { id: string; children: ReactNode }) {
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => ref.current?.focus(), []);
   return (
-    <h2 id={id} ref={ref} tabIndex={-1} className="text-lg font-semibold">
+    <h2 id={id} ref={ref} tabIndex={-1} className="text-xl font-bold">
       {children}
     </h2>
   );
@@ -152,7 +152,7 @@ export function PaginaImportarPlanilha() {
               className="min-h-11 text-base"
             />
             {erroArquivo && (
-              <p id={idErroArquivo} className="text-sm text-red-700 dark:text-red-400">
+              <p id={idErroArquivo} className="text-sm text-perigo">
                 {erroArquivo}
               </p>
             )}
@@ -188,9 +188,9 @@ export function PaginaImportarPlanilha() {
                     [T.ambiguas, previa.contagem.ambiguas],
                   ] as const
                 ).map(([rotulo, n]) => (
-                  <div key={rotulo} className="rounded-md border border-slate-300 p-2">
+                  <div key={rotulo} className="rounded-2xl border border-linha p-2">
                     <dt className="text-sm">{rotulo}</dt>
-                    <dd className="text-lg font-semibold">{n}</dd>
+                    <dd className="text-xl font-bold">{n}</dd>
                   </div>
                 ))}
               </dl>

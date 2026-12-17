@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { formatarMmSs } from '../../lib/formatadores';
@@ -16,9 +16,6 @@ import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from '../auth/ProvedorSessao';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-const BOTAO_SECUNDARIO =
-  'min-h-11 rounded-md border border-slate-500 dark:border-slate-400 px-4 text-base focus-visible:outline-2 focus-visible:outline-offset-2';
-
 type Saida = { senha: string };
 
 /** S-20 / HU-27: exportar os próprios dados e excluir a conta (confirmação pela senha). */
@@ -47,7 +44,7 @@ export function SecaoMeusDados() {
 
   return (
     <section aria-labelledby="titulo-dados" className="flex flex-col gap-3">
-      <h2 id="titulo-dados" className="text-lg font-semibold">
+      <h2 id="titulo-dados" className="text-xl font-bold">
         {textos.conta.titulo}
       </h2>
       <Link to="/mais/configuracoes/importar" className={LINK}>
@@ -161,7 +158,7 @@ function DialogoExcluirConta({ onFechar }: { onFechar(): void }) {
       aria-modal="true"
       aria-labelledby={idTitulo}
       onKeyDown={aoTeclar}
-      className="flex flex-col gap-3 rounded-md border border-red-700 p-3"
+      className="flex flex-col gap-3 rounded-2xl border border-perigo p-3"
     >
       <h3 id={idTitulo} className="text-base font-semibold">
         {textos.conta.tituloExclusao}

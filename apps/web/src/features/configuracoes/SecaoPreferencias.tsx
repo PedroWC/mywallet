@@ -61,7 +61,7 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
       {salvas && <Aviso tom="sucesso">{textos.preferencias.salvas}</Aviso>}
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       <section aria-labelledby="titulo-orcamento">
-        <h2 id="titulo-orcamento" className="text-lg font-semibold">
+        <h2 id="titulo-orcamento" className="text-xl font-bold">
           {textos.preferencias.orcamento}
         </h2>
         <label className={`${CAIXA} mt-2`}>
@@ -107,7 +107,7 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
         )}
       </section>
       <section aria-labelledby="titulo-preferencias" className="flex flex-col gap-4">
-        <h2 id="titulo-preferencias" className="text-lg font-semibold">
+        <h2 id="titulo-preferencias" className="text-xl font-bold">
           {textos.preferencias.titulo}
         </h2>
         <CampoTexto
@@ -123,7 +123,7 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
           </label>
           <select
             id="pref-fuso"
-            className="min-h-11 rounded-md border border-slate-500 dark:border-slate-400 bg-white px-3 text-base text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+            className="min-h-11 rounded-xl border border-campo bg-superficie px-3 text-base text-texto"
             {...register('fuso')}
           >
             {fusos.map((f) => (

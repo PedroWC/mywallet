@@ -87,12 +87,16 @@ export function ListaCadastro<T extends ItemBase>({
             {item.nome}
           </span>
           {item.titular && (
-            <span className="rounded border border-slate-500 px-2 text-sm">{textos.cadastros.titular}</span>
+            <span className="rounded-full border border-linha px-2 text-sm text-texto-2">
+              {textos.cadastros.titular}
+            </span>
           )}
           {!item.ativo && (
-            <span className="rounded border border-slate-500 px-2 text-sm">{textos.cadastros.inativo}</span>
+            <span className="rounded-full border border-linha px-2 text-sm text-texto-2">
+              {textos.cadastros.inativo}
+            </span>
           )}
-          {detalhe && <span className="text-sm text-slate-600 dark:text-slate-300">{detalhe}</span>}
+          {detalhe && <span className="text-sm text-texto-2">{detalhe}</span>}
         </div>
         {emConfirmacao ? (
           <div className="flex flex-col gap-2 pb-2">
@@ -186,7 +190,7 @@ export function ListaCadastro<T extends ItemBase>({
   }
 
   const lista = (xs: T[]) => (
-    <ul className="divide-y divide-slate-300 dark:divide-slate-700">
+    <ul className="divide-y divide-linha">
       {xs.map((i) => (
         <li key={i.id}>{linha(i)}</li>
       ))}
@@ -203,7 +207,7 @@ export function ListaCadastro<T extends ItemBase>({
       {edicao?.id === null && <Formulario item={null} aoConcluir={() => setEdicao(null)} />}
       {inativos.length > 0 && (
         <section aria-labelledby={`inativos-${recurso}`}>
-          <h2 id={`inativos-${recurso}`} className="text-lg font-semibold">
+          <h2 id={`inativos-${recurso}`} className="text-xl font-bold">
             {textos.cadastros.inativos}
           </h2>
           {lista(inativos)}
