@@ -1,8 +1,9 @@
-import { descricaoComParcela, formatarBRL, type LancamentoDto } from '@extrato/shared';
+import { descricaoComParcela, type LancamentoDto } from '@extrato/shared';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BOTAO_SECUNDARIO } from '../../components/classes';
 import { Icone } from '../../components/Icone';
+import { Valor } from '../../components/Valor';
 import { textos } from '../../lib/textos';
 import { ConfirmarExclusao } from './ConfirmarExclusao';
 
@@ -30,7 +31,7 @@ export function ItemLancamento({
   const grupo =
     mostrarGrupo && l.categoria?.grupoOrcamento ? textos.cadastros.grupos[l.categoria.grupoOrcamento] : null;
   const detalhe = [l.meioPagamento.nome, l.responsavel.nome, grupo].filter(Boolean).join(' · ');
-  const sinal = l.tipo === 'DESPESA' || l.tipo === 'APORTE_RESERVA' ? '−' : '';
+  const sinal = l.tipo === 'DESPESA' || l.tipo === 'APORTE_RESERVA';
 
   return (
     <li
@@ -76,9 +77,12 @@ export function ItemLancamento({
             <span className="text-sm text-texto-2">{detalhe}</span>
           </span>
           <span className="flex flex-col items-end">
-            <span
-              className={`font-semibold tabular-nums ${l.tipo === 'RECEITA' ? 'text-ok-texto' : ''}`}
-            >{`${l.tipo === 'RECEITA' ? '+' : ''}${sinal}${formatarBRL(l.valor)}`}</span>
+            <Valor
+              centavos={sinal ? -l.valor : l.valor}
+              sinal={l.tipo === 'RECEITA'}
+              tom={l.tipo === 'RECEITA' ? 'ok' : 'neutro'}
+              className="font-semibold"
+            />
             <span className="flex items-center gap-1 text-xs text-texto-2">
               {l.conferido && (
                 <>

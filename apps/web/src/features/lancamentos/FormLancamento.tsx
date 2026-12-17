@@ -497,7 +497,7 @@ export function FormLancamento({
         onPaste={aoColarValor}
         onChange={(e) => aoMudarValor(e.target.value)}
         erro={erros.valor}
-        className="text-center text-4xl font-bold tabular-nums"
+        className="text-center font-mono text-[clamp(2rem,11vw,2.75rem)] font-bold tabular-nums"
       />
 
       {parcelando && (
