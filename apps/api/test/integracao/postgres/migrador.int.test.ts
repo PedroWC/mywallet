@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import type { Conexao } from '../../../src/infra/postgres/conexao';
 import { aplicarMigracoes } from '../../../src/infra/postgres/migrador';
+import { cadastrosBasicos, inserirLancamentoDireto } from '../../support/lancamentos';
 import { consultar, executar, inserir, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
@@ -106,6 +107,53 @@ describe('migrador', () => {
       await recusa(cx, '23514', () =>
         executar(cx, `INSERT INTO categoria (usuario_id, nome) VALUES (:u, '')`, { u: u.id }),
       );
+    });
+  });
+
+  test('CA-17: token_api exige nome, escopo e hash único, e some com a conta do dono', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const u = await criarUsuarioDeTeste(pool);
+    await descartando(async (cx) => {
+      const token = (nome: string, hash: string, escopos = "ARRAY['lancamentos:criar']") =>
+        executar(
+          cx,
+          `INSERT INTO token_api (usuario_id, nome, prefixo, token_hash, escopos, expira_em)
+           VALUES (:u, :n, 'ext_abcd', :h, ${escopos}::varchar[], now() + interval '30 days')`,
+          { u: u.id, n: nome, h: hash },
+        );
+      await token('agente', 'a'.repeat(64));
+      await recusa(cx, '23505', () => token('outro', 'a'.repeat(64)));
+      await recusa(cx, '23514', () => token('', 'b'.repeat(64)));
+      await recusa(cx, '23514', () => token('sem escopo', 'c'.repeat(64), 'ARRAY[]'));
+      await executar(cx, 'DELETE FROM usuario WHERE id = :u', { u: u.id });
+      const restantes = await consultar<{ N: number }>(
+        cx,
+        'SELECT count(*)::int AS n FROM token_api WHERE usuario_id = :u',
+        { u: u.id },
+      );
+      expect(restantes[0]?.N).toBe(0);
+    });
+  });
+
+  test('lancamento.origem assume APP e só aceita APP ou AGENTE (CA-05, CA-14)', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const u = await criarUsuarioDeTeste(pool);
+    const c = await cadastrosBasicos(pool, u.id);
+    const id = await inserirLancamentoDireto(pool, u.id, {
+      meioId: c.contaPropriaId,
+      responsavelId: c.titularId,
+    });
+    const [linha] = await consultar<{ ORIGEM: string }>(
+      pool,
+      'SELECT origem FROM lancamento WHERE id = :id',
+      { id },
+    );
+    expect(linha?.ORIGEM).toBe('APP');
+    await descartando(async (cx) => {
+      await recusa(cx, '23514', () =>
+        executar(cx, `UPDATE lancamento SET origem = 'ROBO' WHERE id = :id`, { id }),
+      );
+      await executar(cx, `UPDATE lancamento SET origem = 'AGENTE' WHERE id = :id`, { id });
     });
   });
 
