@@ -168,6 +168,12 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `acerto` | Pagamento ou recebimento entre o usuário e um responsável | `sentido` RECEBIDO ou PAGO; o "a receber" é calculado, não gravado |
 | `meta_mensal` | Meta da reserva por competência | Em valor **ou** em percentual da receita, nunca os dois (`ck_meta_tipo`) |
 
+### Telemetria
+
+| Tabela | Para quê | Pontos de atenção |
+|---|---|---|
+| `erro_cliente` | Falha do navegador relatada em `POST /api/v1/erros-cliente` (M-14) | **Sem `usuario_id` e sem IP** (rota pública; mínimo necessário, RNF-11). `id` vem do cliente e torna o reenvio idempotente. Campos truncados no teto da coluna; `rota` normalizada (sem query e com `:id`). Expurgo com 30 dias |
+
 ## Colunas reservadas (sem uso no código hoje)
 
 O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as lê ou grava com efeito:
@@ -186,5 +192,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 001 | Esquema completo (baseline PostgreSQL; consolida as migrações Oracle 001..007, ADR-13) |
 | 002 | `token_api` e `lancamento.origem` (ADR-15). Só aditiva |
 | 003 | Limites do token de API por usuário em `usuario` (RN-USR-13). Só aditiva |
+| 004 | Tabela `erro_cliente` (relatos de falha do navegador, M-14). Só aditiva |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.

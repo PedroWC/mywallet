@@ -18,6 +18,7 @@ import {
   criarModuloStatement,
   dadosDoUsuario as dadosStatement,
 } from './modules/statement/composicao';
+import { criarModuloTelemetria } from './modules/telemetria/composicao';
 
 export type DepsModulos = Omit<DepsModuloIdentity, 'onboarding' | 'dadosDoUsuario'> & {
   /** Substitui o gateway real de fatura fechada (testes). */
@@ -91,9 +92,11 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
     onboarding: registry.onboarding,
     dadosDoUsuario: dadosDoUsuario ?? dadosDoUsuarioDosModulos(),
   });
+  const telemetria = criarModuloTelemetria({ pool: depsIdentity.pool, logger: depsIdentity.logger });
   return {
     montarRotasV1(v1) {
       identity.montarRotas(v1);
+      telemetria.montarRotas(v1);
       registry.montarRotas(v1, identity.autenticado);
       ledger.montarRotas(v1, identity.autenticado, identity.autenticadoPorToken);
       settlement.montarRotas(v1, identity.autenticado);

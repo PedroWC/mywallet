@@ -2628,6 +2628,98 @@
         }
       }
     },
+    "/api/v1/erros-cliente": {
+      "post": {
+        "operationId": "post_erros_cliente",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Recebe o relato de uma falha do navegador (sem login)",
+        "description": "Rota pública e idempotente por `id`. Relato malformado é descartado com 204 para o cliente não reenviar. Limite de 8 KB e de 30 relatos por IP a cada 15 min. Não grava usuário nem IP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "mensagem": {
+                    "type": "string"
+                  },
+                  "pilha": {
+                    "type": "string"
+                  },
+                  "origem": {
+                    "type": "string",
+                    "enum": [
+                      "excecao",
+                      "promessa",
+                      "renderizacao",
+                      "api"
+                    ]
+                  },
+                  "rota": {
+                    "type": "string"
+                  },
+                  "requestId": {
+                    "type": "string"
+                  },
+                  "statusHttp": {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 599
+                  },
+                  "versaoApp": {
+                    "type": "string"
+                  },
+                  "ocorridoEm": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  }
+                },
+                "required": [
+                  "id",
+                  "mensagem",
+                  "origem"
+                ]
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eu": {
       "get": {
         "operationId": "get_eu",

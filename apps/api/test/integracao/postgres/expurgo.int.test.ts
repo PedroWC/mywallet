@@ -3,6 +3,7 @@ import { ACOES_AUDITORIA } from '../../../src/application/auditoria';
 import {
   expurgarAuditoriaLoginFalha,
   expurgarConvitesNaoAceitos,
+  expurgarErrosCliente,
   expurgarIdempotencia,
   expurgarRefreshTokens,
   expurgarResetsSenha,
@@ -181,6 +182,31 @@ describe('expurgo de sessões, redefinições, convites e auditoria (M-01)', () 
       [ACOES_AUDITORIA.AUTH_LOGIN_FALHA, 89],
       [ACOES_AUDITORIA.AUTH_REFRESH_REUSO, 400],
     ]);
+  });
+
+  test('CA-23: erro_cliente com mais de 30 dias some; o recente fica', async () => {
+    const { pool } = await comUsuarios();
+    const inserir = (id: string, dias: number) =>
+      executar(
+        pool,
+        `INSERT INTO erro_cliente (id, mensagem, origem, ocorrido_em, criado_em)
+         VALUES (:id::uuid, 'x', 'renderizacao', now(), now() - make_interval(days => :d))`,
+        { id, d: dias },
+      );
+    await inserir('00000000-0000-4000-8000-0000000000a1', 31);
+    await inserir('00000000-0000-4000-8000-0000000000a2', 29);
+    const cx = await pool.connect();
+    try {
+      expect(await expurgarErrosCliente(cx, new Date())).toBeGreaterThanOrEqual(1);
+    } finally {
+      cx.release();
+    }
+    const sobra = await consultar<{ ID: string }>(
+      pool,
+      "SELECT id::text AS id FROM erro_cliente WHERE id::text LIKE '00000000-0000-4000-8000-0000000000a%'",
+      {},
+    );
+    expect(sobra.map((r) => r.ID)).toEqual(['00000000-0000-4000-8000-0000000000a2']);
   });
 
   test('CA-11: apaga em lotes até esgotar e devolve o total', async () => {

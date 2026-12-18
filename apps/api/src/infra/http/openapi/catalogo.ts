@@ -43,6 +43,12 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     resumo: 'Renova a sessão com o cookie de refresh',
     descricao: 'O refresh token é rotativo; reutilizar um token já trocado revoga a família de sessões.',
   },
+  'POST /erros-cliente': {
+    resumo: 'Recebe o relato de uma falha do navegador (sem login)',
+    descricao:
+      'Rota pública e idempotente por `id`. Relato malformado é descartado com 204 para o cliente não reenviar. Limite de 8 KB e de 30 relatos por IP a cada 15 min. Não grava usuário nem IP.',
+    status: 204,
+  },
   'POST /auth/logout': { resumo: 'Encerra a sessão atual e limpa o cookie', status: 204 },
   'POST /auth/senha/esqueci': {
     resumo: 'Pede o link de redefinição de senha',

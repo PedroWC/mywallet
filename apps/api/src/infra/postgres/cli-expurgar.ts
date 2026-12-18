@@ -9,6 +9,7 @@ const ROTULOS: Record<string, string> = {
   reset_senha_token: 'Redefinições de senha',
   convite: 'Convites não aceitos',
   auditoria: 'Auditoria de falha de login',
+  erro_cliente: 'Relatos de falha do navegador',
 };
 
 const ambiente = carregarAmbiente(process.env);

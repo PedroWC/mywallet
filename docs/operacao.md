@@ -105,8 +105,21 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `reset_senha_token` | `expira_em` há mais de 7 dias | |
 | `convite` | nunca aceito (`usado_em` nulo) e `expira_em` há mais de 30 dias | convite aceito (histórico de quem entrou) |
 | `auditoria` | só `AUTH_LOGIN_FALHA`, com mais de 90 dias | as demais ações (conta e segurança) |
+| `erro_cliente` | `criado_em` há mais de 30 dias | |
 
 Cada limpeza apaga em lotes de 1.000 e roda em sequência; se uma tabela falhar, a API registra um aviso com o nome da tabela e segue com as outras (o comando sai com código 1). **Pendência:** as demais ações de auditoria ainda não expiram; definir o prazo (LGPD, mínimo necessário).
+
+### Falhas do navegador (M-14)
+
+O navegador relata exceções não tratadas, promessas rejeitadas, falhas de renderização e respostas 5xx da API para `POST /api/v1/erros-cliente` (rota pública, até 8 KB e 30 relatos por IP a cada 15 min). A tabela `erro_cliente` não guarda usuário nem IP. Para triar:
+
+```bash
+bun run erros:resumo                       # os 20 grupos mais frequentes (mensagem + rota + origem)
+bun run erros:resumo --limite 50
+bun run erros:resumo --ate 2026-12-31 --limpar   # apaga o que já foi triado, até o fim desse dia
+```
+
+Relato malformado é descartado com 204 e um aviso no log (sem o conteúdo). O erro de `origem = api` traz o `request_id`, que liga ao log do servidor.
 
 ## Importar a planilha antiga
 
