@@ -123,6 +123,13 @@ async function povoarTudo(
     { 'Idempotency-Key': `exclusao-${crypto.randomUUID()}` },
   );
   expect(comChave.status).toBe(201);
+  // CA-17: o token de API do usuário também some com a conta.
+  const comToken = await pedirComo(app, a.token, {
+    metodo: 'POST',
+    caminho: '/tokens-api',
+    corpo: { nome: 'Agente', validadeDias: 30, escopos: ['lancamentos:criar'] },
+  });
+  expect(comToken.status).toBe(201);
   const { res, cookie } = await entrar(app, a.usuario.email);
   expect(res.status).toBe(200);
 

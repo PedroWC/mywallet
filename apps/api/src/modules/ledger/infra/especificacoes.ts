@@ -1,7 +1,7 @@
 import type { Parametro } from '../../../infra/postgres/linhas';
 import type { Competencia } from '../../../shared-kernel';
 import type { FiltroLancamentos } from '../domain/filtro';
-import type { TipoLancamento } from '../domain/lancamento';
+import type { OrigemLancamento, TipoLancamento } from '../domain/lancamento';
 
 /** Registra um valor e devolve o marcador posicional dele (`$1`, `$2`...). */
 export type Marcar = (valor: Parametro) => string;
@@ -54,6 +54,11 @@ export const porConferido =
   (p) =>
     `l.conferido = ${p(b)}`;
 
+export const porOrigem =
+  (o: OrigemLancamento): Especificacao =>
+  (p) =>
+    `l.origem = ${p(o)}`;
+
 /** Junta com `AND`. */
 export const e =
   (...specs: Especificacao[]): Especificacao =>
@@ -77,5 +82,6 @@ export function deFiltro(usuarioId: number, f: FiltroLancamentos): Especificacao
   if (f.tipo) s.push(porTipo(f.tipo));
   if (f.texto) s.push(porTexto(f.texto));
   if (f.conferido !== undefined) s.push(porConferido(f.conferido));
+  if (f.origem) s.push(porOrigem(f.origem));
   return e(...s);
 }

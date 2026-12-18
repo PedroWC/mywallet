@@ -95,7 +95,7 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
     montarRotasV1(v1) {
       identity.montarRotas(v1);
       registry.montarRotas(v1, identity.autenticado);
-      ledger.montarRotas(v1, identity.autenticado);
+      ledger.montarRotas(v1, identity.autenticado, identity.autenticadoPorToken);
       settlement.montarRotas(v1, identity.autenticado);
       budget.montarRotas(v1, identity.autenticado);
       importing.montarRotas(v1, identity.autenticado);

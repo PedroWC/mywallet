@@ -1,6 +1,12 @@
 import type { Centavos, Competencia, DataCivil, Result } from '../../../shared-kernel';
 import type { FiltroLancamentos } from './filtro';
-import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from './lancamento';
+import type {
+  DadosLancamento,
+  Lancamento,
+  LancamentoVisao,
+  OrigemLancamento,
+  TipoLancamento,
+} from './lancamento';
 import type { DadosParcelamento, Parcelamento, ParcelamentoVisao } from './parcelamento';
 import type { DadosRecorrencia, Recorrencia, RecorrenciaVisao } from './recorrencia';
 
@@ -15,7 +21,8 @@ export interface SugestaoEstabelecimento {
 
 /** Construído com `(cx, usuarioId)`; filtra por `usuarioId` (RN-ISO-01). */
 export interface RepositorioLancamentos {
-  inserir(d: DadosLancamento): Promise<number>;
+  /** `origem` identifica quem criou (app ou agente); o padrão é o app. */
+  inserir(d: DadosLancamento, origem?: OrigemLancamento): Promise<number>;
   buscar(id: number): Promise<LancamentoVisao | null>;
   /** `SELECT ... FOR UPDATE`. */
   buscarParaAtualizar(id: number): Promise<Lancamento | null>;

@@ -24,6 +24,8 @@ export interface ConsultaCadastros {
   categorias(): Promise<
     { id: number; nome: string; grupoOrcamento: GrupoOrcamento | null; ativo: boolean }[]
   >;
+  /** Só os meios ativos, por nome: base da lista que o agente externo usa para traduzir "débito" em id. */
+  meiosAtivos(): Promise<{ id: number; nome: string; tipo: TipoMeio }[]>;
   preferencias(): Promise<Preferencias>;
   titular(): Promise<{ id: number; nome: string } | null>;
   primeiroMeioAtivo(): Promise<number | null>;
@@ -67,6 +69,11 @@ export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCad
         grupoOrcamento: c.grupoOrcamento,
         ativo: c.ativo,
       }));
+    },
+    async meiosAtivos() {
+      return (await repos.meios.listar({ incluirInativos: false }))
+        .map((m) => ({ id: m.id, nome: m.nome, tipo: m.tipo }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     },
     async preferencias() {
       return repos.parametros.obter();

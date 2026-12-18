@@ -22,7 +22,17 @@ export interface LancamentoDto {
   emFaturaFechada: boolean;
   recorrenciaId: number | null;
   parcela: { parcelamentoId: number; numero: number; total: number } | null;
+  /** `APP` = digitado no app; `AGENTE` = criado por token de API. */
+  origem: 'APP' | 'AGENTE';
   criadoEm: string;
+}
+
+/** `GET /agente/cadastros`: só cadastros ativos do dono do token, mais os padrões do formulário. */
+export interface CadastrosAgenteDto {
+  meios: { id: number; nome: string; tipo: string }[];
+  responsaveis: { id: number; nome: string; titular: boolean }[];
+  categorias: { id: number; nome: string }[];
+  padroes: { meioPagamentoId: number | null; responsavelId: number | null; hoje: string };
 }
 
 export interface PaginaLancamentosDto extends PaginaDto<LancamentoDto> {

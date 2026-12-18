@@ -14,6 +14,8 @@ export type VariaveisApp = {
   relogio: Relogio;
   /** Preenchido pelo middleware `autenticar`. */
   contexto: ContextoAutenticado | undefined;
+  /** Preenchido por `autenticarToken`: id do token de API da requisição (chave dos limites). */
+  tokenApiId: number | undefined;
 };
 export type AppHono = Hono<{ Variables: VariaveisApp }>;
 export type RotasV1 = AppHono;

@@ -2,6 +2,9 @@ import type { Centavos, Competencia, DataCivil } from '../../../shared-kernel';
 
 export type TipoLancamento = 'DESPESA' | 'RECEITA' | 'ESTORNO' | 'APORTE_RESERVA';
 
+/** De onde veio o lançamento: digitado no app ou criado por um token de API (agente externo). */
+export type OrigemLancamento = 'APP' | 'AGENTE';
+
 /** RN-LAN-01: receita e estorno entram; despesa e aporte à reserva saem. */
 export function efeito(t: TipoLancamento): 'SAIDA' | 'ENTRADA' {
   return t === 'RECEITA' || t === 'ESTORNO' ? 'ENTRADA' : 'SAIDA';
@@ -32,6 +35,7 @@ export interface DadosLancamento {
 
 export interface Lancamento extends DadosLancamento {
   id: number;
+  origem: OrigemLancamento;
   criadoEm: Date;
 }
 

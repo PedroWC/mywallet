@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
+import type { AutenticadoPorToken } from '../../infra/http/token-api';
 import type { Conexao } from '../../infra/postgres/conexao';
 import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
@@ -35,6 +36,7 @@ import {
 import { GerarFixos } from './application/gerar-fixos';
 import type { GravadorDeImportados } from './application/importacao-lancamentos';
 import type { LancamentoGateway } from './application/lancamento-gateway';
+import { ListarCadastrosAgente } from './application/listar-cadastros-agente';
 import { ListarLancamentos } from './application/listar-lancamentos';
 import { ListarParcelamentos } from './application/listar-parcelamentos';
 import { ListarRecorrencias } from './application/listar-recorrencias';
@@ -44,6 +46,7 @@ import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
 import { PreviaParcelamento } from './application/previa-parcelamento';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
 import { rotasLedger } from './http/rotas';
+import { rotasAgente } from './http/rotas-agente';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
 import { ConsultaPorResponsavelPostgres } from './infra/consulta-por-responsavel-postgres';
@@ -53,7 +56,7 @@ import { LancamentoGatewayPostgres } from './infra/lancamento-gateway-postgres';
 import { criarRepositoriosLedger } from './infra/repositorios-postgres';
 
 export type ModuloLedger = {
-  montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void;
+  montarRotas(v1: RotasV1, autenticado: MiddlewareHandler, autenticadoPorToken: AutenticadoPorToken): void;
   /** Porta de aplicação para o `importing` gravar lançamentos importados (RN-IMP-06). */
   gravadorDeImportados: (cx: Conexao, usuarioId: number) => GravadorDeImportados;
   /** Porta de aplicação para o `statement` conferir lançamentos (HU-20). */
@@ -94,7 +97,12 @@ export function criarModuloLedger(d: {
         criarRepositoriosLedger(cx, usuarioId).lancamentos,
         d.relogio,
       ),
-    montarRotas(v1, autenticado) {
+    montarRotas(v1, autenticado, autenticadoPorToken) {
+      rotasAgente(v1, {
+        autenticadoPorToken,
+        criar: new CriarLancamento(uow, deps),
+        cadastros: new ListarCadastrosAgente(uow, deps),
+      });
       rotasLedger(v1, {
         autenticado,
         criar: new CriarLancamento(uow, deps),
