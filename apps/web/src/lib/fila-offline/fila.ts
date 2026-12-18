@@ -39,6 +39,8 @@ interface Dependencias {
   agora(): Date;
   novoId(): string;
   novaChave(): string;
+  /** Falso quando a sessão deixou de ser deste usuário: a rodada para antes de enviar com o token de outro. */
+  ativo?(): boolean;
 }
 
 export function criarFila(d: Dependencias): Fila {
@@ -74,8 +76,12 @@ export function criarFila(d: Dependencias): Fila {
     for (const original of await armazem.listar(usuarioId)) {
       // ENVIANDO sobrou de um fechamento no meio do envio; reenviar é seguro pela idempotência.
       let item = original.estado === 'ENVIANDO' ? { ...original, estado: 'PENDENTE' as const } : original;
+      if (d.ativo && !d.ativo()) return resumo;
       if (item.estado !== 'PENDENTE') continue;
-      if (item.proximaTentativaEm !== null && Date.parse(item.proximaTentativaEm) > agora.getTime()) continue;
+      // Item em espera bloqueia os seguintes: a ordem de criação é preservada (CA-02, CA-09).
+      if (item.proximaTentativaEm !== null && Date.parse(item.proximaTentativaEm) > agora.getTime()) {
+        return resumo;
+      }
       item = { ...item, estado: 'ENVIANDO' };
       await armazem.atualizar(item);
       try {

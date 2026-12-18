@@ -15,7 +15,7 @@ import { temCadastrosLocais } from '../../lib/fila-offline/cadastros-locais';
 import { criarFila, type Fila, type ResultadoEnfileirar } from '../../lib/fila-offline/fila';
 import type { ArmazemFila, ItemFila } from '../../lib/fila-offline/tipos';
 import { invalidarFinanceiro } from '../../lib/invalidacao';
-import { useApi, useSessao } from '../auth/ProvedorSessao';
+import { useApi, useControleSessao, useSessao } from '../auth/ProvedorSessao';
 import type { CorpoLancamento } from './api';
 import { novoUuid } from './useChaveIdempotencia';
 
@@ -71,6 +71,7 @@ async function comTrava<T>(nome: string, fn: () => Promise<T>): Promise<T> {
 export function ProvedorFilaOffline({ armazem, children }: { armazem?: ArmazemFila; children: ReactNode }) {
   const sessao = useSessao();
   const api = useApi();
+  const controle = useControleSessao();
   const qc = useQueryClient();
   const usuarioId = sessao.status === 'autenticado' ? sessao.usuario.id : null;
   const armazemReal = useMemo(() => armazem ?? criarArmazemIndexedDb(), [armazem]);
@@ -95,8 +96,13 @@ export function ProvedorFilaOffline({ armazem, children }: { armazem?: ArmazemFi
             agora: () => new Date(),
             novoId: novoUuid,
             novaChave: novoUuid,
+            // Trocou o usuário da sessão no meio da rodada: nada de A sai com o token de B.
+            ativo: () => {
+              const s = controle.obter();
+              return s.status === 'autenticado' && s.usuario.id === usuarioId;
+            },
           }),
-    [usuarioId, armazemReal, api],
+    [usuarioId, armazemReal, api, controle],
   );
 
   const recarregar = useCallback(async () => {
@@ -186,12 +192,12 @@ export function ProvedorFilaOffline({ armazem, children }: { armazem?: ArmazemFi
         return r;
       },
       async reenviar(id, ajustes) {
-        await fila.reenviar(id, ajustes);
+        await comTrava(`extrato-fila-${usuarioId}`, () => fila.reenviar(id, ajustes));
         await recarregar();
         void rodar.current();
       },
       async descartar(id) {
-        await fila.descartar(id);
+        await comTrava(`extrato-fila-${usuarioId}`, () => fila.descartar(id));
         await recarregar();
       },
       async apagarTudo() {

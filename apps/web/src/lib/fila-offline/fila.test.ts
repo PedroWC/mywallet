@@ -150,6 +150,27 @@ describe('fila offline (RF-LAN-13)', () => {
     expect(n).toBe(2);
   });
 
+  test('CA-02: item em espera bloqueia os seguintes para manter a ordem de criação', async () => {
+    const enviados: string[] = [];
+    let falharA = true;
+    const t = montar({
+      enviar: async (c) => {
+        if (c.estabelecimento === 'A' && falharA) throw erro(0, 'ERRO_DE_REDE');
+        enviados.push(c.estabelecimento);
+      },
+    });
+    await t.fila.enfileirar(corpo('A'));
+    t.avancar(1000);
+    await t.fila.enfileirar(corpo('B'));
+    await t.fila.enviarPendentes(); // A falha e entra em espera
+    falharA = false;
+    await t.fila.enviarPendentes(); // A ainda em espera: B não passa na frente
+    expect(enviados).toEqual([]);
+    t.avancar(esperaMs(0) + 1);
+    await t.fila.enviarPendentes();
+    expect(enviados).toEqual(['A', 'B']);
+  });
+
   test('CA-07: duplicidade vira ATENCAO e não bloqueia o próximo item', async () => {
     const enviados: string[] = [];
     const t = montar({

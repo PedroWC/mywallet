@@ -29,6 +29,10 @@ describe('classificar a resposta do envio (RF-LAN-13, HU-28, HU-29)', () => {
     expect(classificar(new ErroApi(404, 'RECURSO_NAO_ENCONTRADO', 'Sumiu.')).tipo).toBe('ATENCAO');
     expect(classificar(new ErroApi(409, 'IDEMPOTENCIA_CONFLITO', 'x')).tipo).toBe('ATENCAO');
   });
+  test('qualquer 401 pausa a sessão e 408 repete', () => {
+    expect(classificar(new ErroApi(401, 'NAO_AUTORIZADO', 'x'))).toEqual({ tipo: 'PAUSAR_SESSAO' });
+    expect(classificar(new ErroApi(408, 'TIMEOUT', 'x'))).toEqual({ tipo: 'REPETIR' });
+  });
   test('erro desconhecido (não ErroApi) → REPETIR', () => {
     expect(classificar(new TypeError('boom'))).toEqual({ tipo: 'REPETIR' });
   });

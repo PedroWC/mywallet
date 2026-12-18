@@ -40,6 +40,7 @@ Fora do escopo: abrir o app do zero sem rede, Background Sync, editar, excluir, 
 - **Dado financeiro sem criptografia no aparelho** (descrição, valor, data) enquanto o item não for enviado. Mitigação: só o necessário, separado por usuário, apagado no logout manual e na exclusão da conta.
 - A chave de idempotência expira em 30 dias: item parado há mais de 25 dias recebe aviso, pois depois disso um reenvio deixaria de ser seguro.
 - Janela de 20 s no refresh: um token roubado reapresentado nesse intervalo também recebe sessão (risco aceito, `.claude/plano/decisoes.md`).
+- Editar o corpo de um item cujo primeiro `POST` já chegou ao servidor (resposta perdida) mantém a chave e o servidor responde `IDEMPOTENCIA_CONFLITO`: o item vira "precisa de atenção" e o lançamento original já está gravado. Caminho do usuário: descartar o item e conferir a lista. Gerar chave nova não é seguro, pois não se sabe se o original chegou.
 - Abrir o app sem rede continua impossível; o IndexedDB só é exercitado no e2e.
 
 ## Evidência no código

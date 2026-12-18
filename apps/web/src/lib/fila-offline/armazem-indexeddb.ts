@@ -87,7 +87,12 @@ export function criarArmazemIndexedDb(): ArmazemFila {
     atualizar: (item) =>
       gravar(
         (tx) => {
-          tx.objectStore(FILA).put(item);
+          // Só regrava se o item ainda existe: descartar ou apagar durante um envio não pode ressuscitá-lo.
+          const loja = tx.objectStore(FILA);
+          const atual = loja.get(item.id);
+          atual.onsuccess = () => {
+            if (atual.result !== undefined) loja.put(item);
+          };
         },
         [FILA],
       ),
