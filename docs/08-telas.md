@@ -211,11 +211,15 @@ Regras: o botão "Fechar fatura" só habilita sem pendências; os chips filtram 
 │ Ana    · USER  · Ativo        ⋮  │
 │ Léo    · USER  · Bloqueado    ⋮  │
 │ ⋮ → Bloquear / Desbloquear /     │
-│     Link de redefinição / Excluir│
+│     Link de redefinição /        │
+│     Limites do token de API /    │
+│     Excluir                      │
 │ Aviso: dados financeiros não     │
 │ ficam visíveis ao administrador. │
 └──────────────────────────────────┘
 ```
+
+Limites do token de API (RN-USR-13): o item do menu abre um diálogo inline modal com o limite de hoje ("Hoje: 20 por minuto e 300 por dia."), os campos "Por minuto" e "Por dia" (vazio = padrão do papel) e "Salvar limites". Foco no primeiro campo, foco preso, Esc cancela e o foco volta ao botão de ações.
 
 ### Fila offline de lançamentos (RF-LAN-13, HU-28..30, ADR-14)
 

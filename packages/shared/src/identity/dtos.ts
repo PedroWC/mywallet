@@ -44,6 +44,15 @@ export interface UsuarioAdminDto {
   papel: Papel;
   status: StatusUsuario;
   ultimoAcessoEm: string | null;
+  /** Só na listagem de usuários (RN-USR-13). */
+  limitesToken?: LimitesTokenDto;
+}
+
+export interface LimitesTokenDto {
+  /** O que vale hoje: ajuste individual, ou o padrão do papel quando não há ajuste. */
+  efetivo: { porMinuto: number; porDia: number };
+  /** O ajuste gravado pelo admin; `null` = usa o padrão do papel. */
+  ajuste: { porMinuto: number | null; porDia: number | null };
 }
 
 export interface LinkRedefinicaoDto {

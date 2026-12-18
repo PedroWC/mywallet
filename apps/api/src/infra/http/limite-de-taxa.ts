@@ -4,7 +4,8 @@ import { responderProblema } from './problema';
 
 export type OpcoesLimiteDeTaxa = {
   janelaMs: number;
-  maximo: number;
+  /** Fixo, ou calculado por requisição (ex.: limite do usuário dono do token). */
+  maximo: number | ((c: Context) => number);
   chave: (c: Context) => string | null;
   agora?: () => number;
   /** Teto de chaves em memória; ao estourar, a mais antiga é despejada. */
@@ -37,7 +38,8 @@ export function limitarTaxa(opcoes: OpcoesLimiteDeTaxa): MiddlewareHandler {
       contadores.set(chave, entrada);
     }
     entrada.total += 1;
-    if (entrada.total > opcoes.maximo) {
+    const maximo = typeof opcoes.maximo === 'function' ? opcoes.maximo(c) : opcoes.maximo;
+    if (entrada.total > maximo) {
       const restanteMs = entrada.inicio + opcoes.janelaMs - t;
       const resposta = responderProblema(
         c,

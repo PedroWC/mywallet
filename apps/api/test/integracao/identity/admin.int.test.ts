@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { Pool } from '../../../src/infra/postgres/pool';
+import { AjustarLimitesToken } from '../../../src/modules/identity/application/ajustar-limites-token';
 import { AlterarPapel } from '../../../src/modules/identity/application/alterar-papel';
 import { BloquearUsuario } from '../../../src/modules/identity/application/bloquear-usuario';
 import { CriarPrimeiroAdmin } from '../../../src/modules/identity/application/criar-primeiro-admin';
@@ -50,6 +51,7 @@ async function montar() {
     bloquear: casoDeUso(BloquearUsuario, pool, deps),
     desbloquear: casoDeUso(DesbloquearUsuario, pool, deps),
     papel: casoDeUso(AlterarPapel, pool, deps),
+    limites: casoDeUso(AjustarLimitesToken, pool, deps),
     listar: casoDeUso(ListarUsuarios, pool, deps),
     link: casoDeUso(GerarLinkRedefinicao, pool, deps),
     auditoria: casoDeUso(ListarAuditoria, pool, deps),
@@ -189,6 +191,7 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     expect(Object.keys(lista[0] ?? {}).sort()).toEqual([
       'email',
       'id',
+      'limitesToken',
       'nome',
       'papel',
       'status',
@@ -362,5 +365,70 @@ describe('CriarPrimeiroAdmin (bootstrap)', () => {
     expect(codigo(await m.primeiroAdmin.rodar({ ...outro, forcar: true }, ctxAnonimo()))).toBe(
       'EMAIL_JA_CADASTRADO',
     );
+  });
+});
+
+describe('Limites do token de API por usuário (RN-USR-13)', () => {
+  test('CA-L7: o admin ajusta, o efetivo reflete o ajuste e a ação é auditada', async () => {
+    const m = await montar();
+    const alvo = await criarUsuarioDeTeste(m.pool);
+    const r = valor(await m.limites.rodar({ usuarioId: alvo.id, porMinuto: 40, porDia: null }, m.ctxAdmin));
+    expect(r).toEqual({ efetivo: { porMinuto: 40, porDia: 300 }, ajuste: { porMinuto: 40, porDia: null } });
+    const [linha] = await sql<{ LIMITE_TOKEN_MINUTO: number; LIMITE_TOKEN_DIA: number | null }>(
+      m.pool,
+      'SELECT limite_token_minuto, limite_token_dia FROM usuario WHERE id = :id',
+      { id: alvo.id },
+    );
+    expect(linha).toEqual({ LIMITE_TOKEN_MINUTO: 40, LIMITE_TOKEN_DIA: null });
+    const [evento] = await sql<{ DETALHE: string; ATOR_ID: number }>(
+      m.pool,
+      "SELECT detalhe, ator_id FROM auditoria WHERE acao = 'USUARIO_LIMITES_TOKEN_ALTERADOS' AND alvo_id = :id",
+      { id: alvo.id },
+    );
+    expect(evento?.ATOR_ID).toBe(m.admin.id);
+    expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({
+      de: { porMinuto: null, porDia: null },
+      para: { porMinuto: 40, porDia: null },
+    });
+  });
+
+  test('CA-L8: null nos dois campos volta ao padrão do papel (admin → 100/1000)', async () => {
+    const m = await montar();
+    const outro = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
+    valor(await m.limites.rodar({ usuarioId: outro.id, porMinuto: 7, porDia: 9 }, m.ctxAdmin));
+    const r = valor(
+      await m.limites.rodar({ usuarioId: outro.id, porMinuto: null, porDia: null }, m.ctxAdmin),
+    );
+    expect(r.efetivo).toEqual({ porMinuto: 100, porDia: 1000 });
+  });
+
+  test('CA-L9: usuário comum não ajusta limites (ACESSO_NEGADO) e usuário inexistente é 404', async () => {
+    const m = await montar();
+    const comum = await criarUsuarioDeTeste(m.pool);
+    expect(
+      codigo(await m.limites.rodar({ usuarioId: comum.id, porMinuto: 1, porDia: 1 }, ctxDe(comum))),
+    ).toBe('ACESSO_NEGADO');
+    expect(codigo(await m.limites.rodar({ usuarioId: -1, porMinuto: 1, porDia: 1 }, m.ctxAdmin))).toBe(
+      'RECURSO_NAO_ENCONTRADO',
+    );
+  });
+});
+
+describe('Listagem mostra os limites do token de API (RN-USR-13)', () => {
+  test('CA-L10: cada usuário vem com o limite efetivo e o ajuste gravado', async () => {
+    const m = await montar();
+    const comum = await criarUsuarioDeTeste(m.pool);
+    valor(await m.limites.rodar({ usuarioId: comum.id, porMinuto: 40, porDia: null }, m.ctxAdmin));
+    const lista = valor(await m.listar.rodar(undefined, m.ctxAdmin));
+    const doComum = lista.find((u) => u.id === comum.id);
+    const doAdmin = lista.find((u) => u.id === m.admin.id);
+    expect(doComum?.limitesToken).toEqual({
+      efetivo: { porMinuto: 40, porDia: 300 },
+      ajuste: { porMinuto: 40, porDia: null },
+    });
+    expect(doAdmin?.limitesToken).toEqual({
+      efetivo: { porMinuto: 100, porDia: 1000 },
+      ajuste: { porMinuto: null, porDia: null },
+    });
   });
 });
