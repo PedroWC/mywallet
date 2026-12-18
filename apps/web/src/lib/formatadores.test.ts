@@ -5,6 +5,7 @@ import {
   formatarData,
   formatarDataHora,
   formatarMmSs,
+  hojeNoFuso,
   nomeDoMes,
 } from './formatadores';
 
@@ -33,5 +34,13 @@ describe('formatadores', () => {
   test('RN-MES-07: nomeDoMes devolve só o mês, em minúsculas', () => {
     expect(nomeDoMes('2026-12')).toBe('dezembro');
     expect(nomeDoMes('2027-03')).toBe('março');
+  });
+});
+
+describe('hojeNoFuso (RF-LAN-13)', () => {
+  test('usa o dia de America/Campo_Grande, não o UTC', () => {
+    // 01:30 UTC de 18/12 ainda é 21:30 de 17/12 em Campo Grande (UTC-4).
+    expect(hojeNoFuso(new Date('2026-12-18T01:30:00Z'))).toBe('2026-12-17');
+    expect(hojeNoFuso(new Date('2026-12-18T05:00:00Z'))).toBe('2026-12-18');
   });
 });
