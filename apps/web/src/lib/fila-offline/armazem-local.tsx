@@ -3,7 +3,7 @@ import type { ArmazemFila } from './tipos';
 
 export interface ArmazemLocal {
   armazem: ArmazemFila;
-  usuarioId: number;
+  usuarioId: string;
 }
 
 /** Fornecido pelo `ProvedorFilaOffline` só com sessão autenticada; `null` = sem cópia local. */

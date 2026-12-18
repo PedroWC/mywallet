@@ -15,6 +15,7 @@ import {
 import { BrowserRouter } from 'react-router-dom';
 import { ProvedorSessao } from '../features/auth/ProvedorSessao';
 import { criarSessao } from '../features/auth/sessao';
+import { ProvedorFilaOffline } from '../features/lancamentos/ProvedorFilaOffline';
 import { criarClienteApi } from '../lib/api';
 import type { Fetcher } from '../lib/fetcher';
 
@@ -28,7 +29,9 @@ export function Provedores({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ProvedorSessao sessao={sessao} cliente={cliente}>
-        <BrowserRouter>{children}</BrowserRouter>
+        <ProvedorFilaOffline>
+          <BrowserRouter>{children}</BrowserRouter>
+        </ProvedorFilaOffline>
       </ProvedorSessao>
     </QueryClientProvider>
   );

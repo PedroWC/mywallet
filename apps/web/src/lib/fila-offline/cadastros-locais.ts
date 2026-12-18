@@ -15,7 +15,7 @@ export const CHAVES_CADASTRO = {
  */
 export async function comCopiaLocal<T>(d: {
   armazem: ArmazemFila;
-  usuarioId: number;
+  usuarioId: string;
   chave: string;
   buscar(): Promise<T>;
 }): Promise<T> {
@@ -37,7 +37,7 @@ export async function comCopiaLocal<T>(d: {
 }
 
 /** Há tudo de que a folha precisa para lançar sem rede neste aparelho, para este usuário? */
-export async function temCadastrosLocais(armazem: ArmazemFila, usuarioId: number): Promise<boolean> {
+export async function temCadastrosLocais(armazem: ArmazemFila, usuarioId: string): Promise<boolean> {
   try {
     const chaves = [CHAVES_CADASTRO.padroes, CHAVES_CADASTRO.meios, CHAVES_CADASTRO.responsaveis];
     const copias = await Promise.all(chaves.map((c) => armazem.lerCadastro(usuarioId, c)));

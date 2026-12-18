@@ -4,7 +4,7 @@ import type { ArmazemFila, ItemFila } from './tipos';
 export function criarArmazemMemoria(opcoes: { disponivel?: boolean } = {}): ArmazemFila {
   const itens = new Map<string, ItemFila>();
   const cadastros = new Map<string, unknown>();
-  const chaveCadastro = (usuarioId: number, chave: string) => `${usuarioId}:${chave}`;
+  const chaveCadastro = (usuarioId: string, chave: string) => `${usuarioId}:${chave}`;
   return {
     async disponivel() {
       return opcoes.disponivel ?? true;

@@ -20,7 +20,7 @@ const corpo = (estabelecimento = 'Padaria'): CorpoLancamento => ({
 
 type Enviar = (c: CorpoLancamento, chave: string) => Promise<void>;
 
-function montar(opcoes: { enviar?: Enviar; armazem?: ArmazemFila; usuarioId?: number } = {}) {
+function montar(opcoes: { enviar?: Enviar; armazem?: ArmazemFila; usuarioId?: string } = {}) {
   let relogio = new Date('2026-12-17T12:00:00Z');
   let n = 0;
   const armazem = opcoes.armazem ?? criarArmazemMemoria();
@@ -38,7 +38,7 @@ function montar(opcoes: { enviar?: Enviar; armazem?: ArmazemFila; usuarioId?: nu
     });
   const fila = criarFila({
     armazem,
-    usuarioId: opcoes.usuarioId ?? 1,
+    usuarioId: opcoes.usuarioId ?? '1',
     enviar,
     agora: () => relogio,
     novoId: () => `id-${++n}`,
@@ -248,8 +248,8 @@ describe('fila offline (RF-LAN-13)', () => {
 
   test('CA-10: dois usuários no mesmo armazém não enxergam os itens um do outro', async () => {
     const armazem = criarArmazemMemoria();
-    const a = montar({ armazem, usuarioId: 1 });
-    const b = montar({ armazem, usuarioId: 2 });
+    const a = montar({ armazem, usuarioId: '1' });
+    const b = montar({ armazem, usuarioId: '2' });
     await a.fila.enfileirar(corpo('do A'));
     expect(await b.fila.listar()).toEqual([]);
     const r = await b.fila.enviarPendentes();
@@ -268,8 +268,8 @@ describe('fila offline (RF-LAN-13)', () => {
 
   test('descartar remove o item; apagarTudo remove só os do usuário', async () => {
     const armazem = criarArmazemMemoria();
-    const a = montar({ armazem, usuarioId: 1 });
-    const b = montar({ armazem, usuarioId: 2 });
+    const a = montar({ armazem, usuarioId: '1' });
+    const b = montar({ armazem, usuarioId: '2' });
     const enf = await a.fila.enfileirar(corpo('A1'));
     await a.fila.enfileirar(corpo('A2'));
     await b.fila.enfileirar(corpo('B1'));

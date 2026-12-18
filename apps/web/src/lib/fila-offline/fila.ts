@@ -34,7 +34,7 @@ export interface Fila {
 
 interface Dependencias {
   armazem: ArmazemFila;
-  usuarioId: number;
+  usuarioId: string;
   enviar(corpo: CorpoLancamento, chave: string): Promise<void>;
   agora(): Date;
   novoId(): string;

@@ -11,7 +11,7 @@ const FILA = 'fila';
 const CADASTROS = 'cadastros';
 
 interface RegistroCadastro {
-  usuarioId: number;
+  usuarioId: string;
   chave: string;
   valor: unknown;
 }
