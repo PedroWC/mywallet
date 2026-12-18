@@ -5,11 +5,12 @@ import { criarLogger } from './infra/logger';
 import { criarMailSender } from './infra/mail/criar-mail-sender';
 import { agendarExpurgo } from './infra/postgres/expurgo';
 import { criarPool } from './infra/postgres/pool';
+import { instalarTratadoresDeProcesso } from './infra/processo';
 import { relogioDoSistema } from './shared-kernel';
 
 const ambiente = carregarAmbiente(process.env);
 const logger = criarLogger(ambiente.LOG_LEVEL);
-const pool = criarPool(ambiente.DATABASE_URL);
+const pool = criarPool(ambiente.DATABASE_URL, { logger });
 
 async function prontidao(): Promise<boolean> {
   await pool.query('SELECT 1');
@@ -35,11 +36,11 @@ const expurgo = ambiente.NODE_ENV === 'test' ? { parar() {} } : agendarExpurgo({
 
 let encerrando = false;
 
-async function encerrar(sinal: string): Promise<void> {
+async function encerrar(sinal: string, codigoDeSaida = 0): Promise<void> {
   if (encerrando) return;
   encerrando = true;
   logger.info({ sinal }, 'encerrando');
-  let codigo = 0;
+  let codigo = codigoDeSaida;
   try {
     expurgo.parar();
     await servidor.stop();
@@ -53,3 +54,4 @@ async function encerrar(sinal: string): Promise<void> {
 
 process.on('SIGTERM', () => void encerrar('SIGTERM'));
 process.on('SIGINT', () => void encerrar('SIGINT'));
+instalarTratadoresDeProcesso({ processo: process, logger, encerrar });

@@ -123,7 +123,8 @@ describe('PaginaUsuarios (S-23)', () => {
         return n === 1 ? respostaProblema(500, 'ERRO_INTERNO', 'x') : respostaJson(200, USUARIOS);
       },
     });
-    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    // 5xx mostra também o código da requisição (E-03).
+    expect(await screen.findByText(/Algo deu errado\. Código: req-1/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
     expect(await screen.findByText('Ana · Usuário · Bloqueado')).toBeTruthy();
     expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.endsWith('/admin/usuarios'))).toHaveLength(2);

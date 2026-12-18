@@ -293,7 +293,8 @@ describe('PaginaFixos', () => {
     abrirApp('/mais/fixos', {
       'GET /api/v1/recorrencias': () => respostaProblema(500, 'ERRO_INTERNO', 'x'),
     });
-    expect(await screen.findByText('Algo deu errado.')).toBeTruthy();
+    // 5xx mostra também o código da requisição (E-03).
+    expect(await screen.findByText(/Algo deu errado\. Código: req-1/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
     await ocioso();
   });

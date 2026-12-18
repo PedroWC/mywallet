@@ -1,5 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { ErroApi } from '../lib/api';
 import { CalendarioMes, type DiaCalendario } from './CalendarioMes';
 import { EstadoConsulta } from './EstadoConsulta';
 import { Secao } from './Secao';
@@ -113,5 +114,32 @@ describe('EstadoConsulta', () => {
       </EstadoConsulta>,
     );
     expect(screen.getByTestId('esq')).toBeTruthy();
+  });
+
+  const comErro = (error?: unknown) => (
+    <EstadoConsulta
+      consulta={{
+        isPending: false,
+        isError: true,
+        error: error as never,
+        data: undefined,
+        refetch: (async () => undefined) as never,
+      }}
+      vazio={{ mensagem: 'vazio' }}
+    >
+      <p>ok</p>
+    </EstadoConsulta>
+  );
+
+  test('CA-22: erro 5xx mostra o código em texto e mantém "Tentar de novo"', () => {
+    render(comErro(new ErroApi(500, 'ERRO_INTERNO', 'x', [], null, 'abc-123')));
+    expect(screen.getByText(/Código: abc-123/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+  });
+
+  test('CA-22: sem erro detalhado, só a mensagem genérica (comportamento anterior)', () => {
+    render(comErro());
+    expect(screen.getByText('Algo deu errado.')).toBeTruthy();
+    expect(screen.queryByText(/Código:/)).toBeNull();
   });
 });

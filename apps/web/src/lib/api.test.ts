@@ -273,3 +273,34 @@ describe('ADR-09: token só em memória', () => {
     });
   });
 });
+
+describe('request_id do erro (E-03)', () => {
+  const capturar = async (p: Promise<unknown>) =>
+    (await p.then(
+      () => null,
+      (e: unknown) => e,
+    )) as ErroApi;
+
+  test('CA-19: vem do corpo problem+json', async () => {
+    const { api } = montar({
+      'GET /api/v1/x': () => respostaProblema(500, 'ERRO_INTERNO', 'x', { request_id: 'abc-123' }),
+    });
+    const e = await capturar(api.requisitar('/x'));
+    expect(e).toBeInstanceOf(ErroApi);
+    expect(e.requestId).toBe('abc-123');
+  });
+
+  test('CA-19: sem corpo JSON, vem do cabeçalho X-Request-Id', async () => {
+    const { api } = montar({
+      'GET /api/v1/x': () => new Response('<html>', { status: 502, headers: { 'X-Request-Id': 'xyz-9' } }),
+    });
+    const e = await capturar(api.requisitar('/x'));
+    expect(e.code).toBe('ERRO_DESCONHECIDO');
+    expect(e.requestId).toBe('xyz-9');
+  });
+
+  test('sem corpo nem cabeçalho, requestId é null', async () => {
+    const { api } = montar({ 'GET /api/v1/x': () => new Response('x', { status: 502 }) });
+    expect((await capturar(api.requisitar('/x'))).requestId).toBeNull();
+  });
+});
