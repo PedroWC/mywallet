@@ -21,6 +21,7 @@ import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
 import { ConsultarRedefinicao } from './application/consultar-redefinicao';
 import { CriarConvite } from './application/criar-convite';
+import { CriarTokenApi } from './application/criar-token-api';
 import type { DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { EncerrarOutrasSessoes } from './application/encerrar-outras-sessoes';
@@ -33,12 +34,14 @@ import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
 import { ListarAuditoria } from './application/listar-auditoria';
 import { ListarConvites } from './application/listar-convites';
 import { ListarSessoes } from './application/listar-sessoes';
+import { ListarTokensApi } from './application/listar-tokens-api';
 import { ListarUsuarios } from './application/listar-usuarios';
 import { RedefinirSenha } from './application/redefinir-senha';
 import { ReemitirConvite } from './application/reemitir-convite';
 import { removerConta } from './application/remocao-de-conta';
 import { RenovarSessao } from './application/renovar-sessao';
 import { RevogarConvite } from './application/revogar-convite';
+import { RevogarTokenApi } from './application/revogar-token-api';
 import { Sair } from './application/sair';
 import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
 import { TrocarSenha } from './application/trocar-senha';
@@ -46,6 +49,7 @@ import { autenticar, exigirPapel } from './http/autenticar';
 import { rotasAdmin } from './http/rotas-admin';
 import { rotasAuth } from './http/rotas-auth';
 import { rotasConvites } from './http/rotas-convites';
+import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
 import { HasherArgon2 } from './infra/hasher-argon2';
 import { EmissorJwt } from './infra/jwt-jose';
@@ -180,6 +184,13 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         limiteRefresh,
         limitePublico,
         autenticado,
+      });
+      rotasTokensApi(v1, {
+        criar: new CriarTokenApi(uow, auditor, deps),
+        listar: new ListarTokensApi(uow, auditor, deps),
+        revogar: new RevogarTokenApi(uow, auditor, deps),
+        autenticado,
+        agora: () => d.relogio.agora(),
       });
       rotasConvites(v1, {
         consultarConvite: new ConsultarConvite(uow, auditor, deps),

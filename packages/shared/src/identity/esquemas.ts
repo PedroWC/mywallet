@@ -111,3 +111,24 @@ export const excluirContaSchema = z.object({
 export const excluirUsuarioSchema = z.object({ email: emailSchema });
 
 export const familiaSessaoSchema = z.string().uuid('Sessão inválida.');
+
+/** Espelha `ESCOPOS_TOKEN_API` do domínio da API (um teste garante que as listas coincidem). */
+export const ESCOPOS_TOKEN_API = ['lancamentos:criar', 'cadastros:ler'] as const;
+export const VALIDADE_MAXIMA_DIAS_TOKEN_API = 365;
+
+export const criarTokenApiSchema = z.object({
+  nome: z
+    .string()
+    .trim()
+    .min(1, 'Informe um nome para o token.')
+    .max(60, 'O nome pode ter no máximo 60 caracteres.'),
+  validadeDias: z
+    .number({ error: 'Informe a validade em dias.' })
+    .int('A validade deve ser um número inteiro de dias.')
+    .min(1, 'A validade mínima é 1 dia.')
+    .max(VALIDADE_MAXIMA_DIAS_TOKEN_API, `A validade máxima é ${VALIDADE_MAXIMA_DIAS_TOKEN_API} dias.`),
+  escopos: z
+    .array(z.enum(ESCOPOS_TOKEN_API, 'Escopo inválido.'))
+    .min(1, 'Escolha ao menos uma permissão.')
+    .refine((l) => new Set(l).size === l.length, 'Há permissões repetidas.'),
+});

@@ -56,11 +56,9 @@ export class TokenApiRepositorioPostgres implements RepositorioTokensApi {
   }
 
   async buscarPorHash(hash: string): Promise<TokenApi | null> {
-    const [l] = await consultar<Linha>(
-      this.cx,
-      `SELECT ${COLUNAS} FROM token_api WHERE token_hash = $1`,
-      [hash],
-    );
+    const [l] = await consultar<Linha>(this.cx, `SELECT ${COLUNAS} FROM token_api WHERE token_hash = $1`, [
+      hash,
+    ]);
     return l ? paraTokenApi(l) : null;
   }
 

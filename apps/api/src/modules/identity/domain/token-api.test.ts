@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  ESCOPOS_TOKEN_API as ESCOPOS_COMPARTILHADOS,
+  VALIDADE_MAXIMA_DIAS_TOKEN_API as MAXIMO_COMPARTILHADO,
+} from '@extrato/shared';
+import {
+  ESCOPOS_TOKEN_API,
   ehTokenApi,
   escopoInsuficiente,
   expiracaoDoTokenApi,
@@ -7,8 +12,8 @@ import {
   PREFIXO_TOKEN_API,
   prefixoDeExibicao,
   statusDoTokenApi,
-  temEscopo,
   type TokenApi,
+  temEscopo,
   VALIDADE_MAXIMA_DIAS_TOKEN_API,
 } from './token-api';
 
@@ -85,4 +90,9 @@ describe('escopos (CA-07)', () => {
     expect(e.tipo).toBe('PROIBIDO');
     expect(e.code).toBe('ESCOPO_INSUFICIENTE');
   });
+});
+
+test('as listas do domínio e do contrato compartilhado não divergem', () => {
+  expect([...ESCOPOS_TOKEN_API]).toEqual([...ESCOPOS_COMPARTILHADOS]);
+  expect(VALIDADE_MAXIMA_DIAS_TOKEN_API).toBe(MAXIMO_COMPARTILHADO);
 });
