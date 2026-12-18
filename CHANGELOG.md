@@ -12,8 +12,14 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 - Lançamentos ganham `origem` (`APP` ou `AGENTE`), exposta no DTO e filtrável em `GET /lancamentos?origem=`.
 - Migração 002 (`token_api` e `lancamento.origem`), só aditiva.
 
+### Corrigido
+
+- **Importação de fatura** (M-02): linha de PDF com descrição só de símbolos (ex.: `05/12 *** 10,00`) não derruba mais a importação; o item entra na conferência com a descrição original e a coluna normalizada recebe `sem descricao`.
+- **Erros de constraint do PostgreSQL** (M-04): violação `23xxx` que o domínio deixou passar responde `422 DADO_INCONSISTENTE`, sem texto do banco, em vez de `500`.
+
 ### Alterado
 
+- **Expurgo diário ampliado** (M-01): além da idempotência (30 dias), remove refresh tokens e redefinições de senha expirados há mais de 7 dias, convites nunca aceitos vencidos há mais de 30 dias e a auditoria `AUTH_LOGIN_FALHA` com mais de 90 dias. A retenção está em `docs/operacao.md`.
 - **O banco passou de Oracle Free para PostgreSQL 18** (ADR-13), com o driver `pg`. As migrações Oracle 001..007 viraram um único `db/migrations/001_schema.sql`; a tag `v-oracle-final` guarda o último estado com Oracle.
 - O backup usa `pg_dump` em formato custom (mesma retenção de 30 dias e mesmo `BACKUP_COPIA_CMD`) e a restauração usa `pg_restore`.
 - **Ação necessária ao atualizar:** no `.env`, sai `ORACLE_PASSWORD` e entra `POSTGRES_PASSWORD` (administrador do banco); `APP_USER` e `APP_USER_PASSWORD` continuam e agora são o usuário do app no PostgreSQL, sem privilégios de administração. Os dados do Oracle não são migrados.
