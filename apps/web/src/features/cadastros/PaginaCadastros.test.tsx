@@ -274,3 +274,38 @@ describe('PaginaCadastros ?aba=', () => {
     expect(await screen.findByText('Nenhum meio de pagamento ainda.')).toBeTruthy();
   });
 });
+
+describe('cadastros e telas derivadas (M-08)', () => {
+  test('CA-34: salvar um cadastro invalida o que deriva dele (resumo do mês, a receber, faturas, parcelas)', async () => {
+    const f = criarFetchFalso({
+      'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+      'GET /api/v1/responsaveis': () => respostaJson(200, { itens: [] }),
+      'GET /api/v1/categorias': () => respostaJson(200, { itens: [] }),
+      'POST /api/v1/responsaveis': () =>
+        respostaJson(201, { id: 3, nome: 'Mãe', titular: false, ativo: true }),
+    });
+    const { queryClient } = renderizarComApp(undefined, {
+      rota: '/mais/cadastros',
+      fetch: f.fetch,
+      sessaoInicial: sessaoDto('USER'),
+    });
+    const derivadas = [
+      ['resumo-mes', '2026-12'],
+      ['a-receber'],
+      ['faturas'],
+      ['fatura', 5],
+      ['parcelamentos'],
+    ];
+    for (const chave of derivadas) queryClient.setQueryData(chave, { itens: [] });
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Responsáveis' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar' }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Mãe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => {
+      for (const chave of derivadas) expect(queryClient.getQueryState(chave)?.isInvalidated).toBe(true);
+    });
+  });
+});

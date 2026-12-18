@@ -21,6 +21,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 ### Alterado
 
 - **Expurgo diário ampliado** (M-01): além da idempotência (30 dias), remove refresh tokens e redefinições de senha expirados há mais de 7 dias, convites nunca aceitos vencidos há mais de 30 dias e a auditoria `AUTH_LOGIN_FALHA` com mais de 90 dias. A retenção está em `docs/operacao.md`.
+- **Cache do cliente** (M-08): consultas ficam frescas por 30 s (trocar de aba ou voltar o foco não refaz tudo em rede móvel) e não repetem em erro 4xx (o detalhe de algo inexistente mostra o erro na hora); falha de rede e 5xx repetem uma vez. A conferência de fatura e seus candidatos seguem sempre atualizadas (`staleTime` 0).
 - **O banco passou de Oracle Free para PostgreSQL 18** (ADR-13), com o driver `pg`. As migrações Oracle 001..007 viraram um único `db/migrations/001_schema.sql`; a tag `v-oracle-final` guarda o último estado com Oracle.
 - O backup usa `pg_dump` em formato custom (mesma retenção de 30 dias e mesmo `BACKUP_COPIA_CMD`) e a restauração usa `pg_restore`.
 - **Ação necessária ao atualizar:** no `.env`, sai `ORACLE_PASSWORD` e entra `POSTGRES_PASSWORD` (administrador do banco); `APP_USER` e `APP_USER_PASSWORD` continuam e agora são o usuário do app no PostgreSQL, sem privilégios de administração. Os dados do Oracle não são migrados.

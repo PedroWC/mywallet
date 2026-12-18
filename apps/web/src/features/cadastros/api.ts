@@ -9,6 +9,7 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useArmazemLocal } from '../../lib/fila-offline/armazem-local';
 import { CHAVES_CADASTRO, comCopiaLocal } from '../../lib/fila-offline/cadastros-locais';
+import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
 
 export type Recurso = 'meios-pagamento' | 'responsaveis' | 'categorias';
@@ -42,16 +43,16 @@ export const useResponsaveis = (incluirInativos: boolean) =>
 export const useCategorias = (incluirInativos: boolean) =>
   useLista<CategoriaDto>('categorias', incluirInativos);
 
-/** Toda mutação invalida a lista do recurso e os lançamentos (que exibem nomes e inativos). */
+/**
+ * Toda mutação invalida a lista do recurso e tudo o que deriva dos lançamentos: nomes, inativos e o
+ * fechamento do cartão aparecem no resumo do mês, no a receber, nas faturas e nas parcelas (M-08).
+ */
 function useMutacao<V, R>(recurso: Recurso, fn: (v: V) => Promise<R>) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ['cadastros', recurso] }),
-        qc.invalidateQueries({ queryKey: ['lancamentos'] }),
-      ]),
+      Promise.all([qc.invalidateQueries({ queryKey: ['cadastros', recurso] }), invalidarFinanceiro(qc)]),
   });
 }
 

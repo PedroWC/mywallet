@@ -22,6 +22,8 @@ export const useConferencia = (id: number) => {
   return useQuery({
     enabled: Number.isInteger(id) && id > 0,
     queryKey: ['fatura', id],
+    // Conferência depende de dado fresco: nunca vale o cache de 30 s do cliente (M-08).
+    staleTime: 0,
     queryFn: () => api.requisitar<ConferenciaDto>(`/faturas/${id}`),
   });
 };
@@ -78,6 +80,7 @@ export function useCandidatos(faturaId: number, itemId: number, habilitado: bool
   return useQuery({
     enabled: habilitado,
     queryKey: ['fatura', faturaId, 'candidatos', itemId],
+    staleTime: 0,
     queryFn: () =>
       api.requisitar<ListaDto<CandidatoItemDto>>(`/faturas/${faturaId}/itens/${itemId}/candidatos`),
   });
