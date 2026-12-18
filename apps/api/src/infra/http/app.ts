@@ -78,7 +78,7 @@ export function criarApp(deps: DepsApp): AppHono {
     // Rede de segurança (M-04): regra do banco que o domínio esqueceu. Nada do erro do banco vai na
     // resposta nem no log além do código e do nome da constraint (pode haver dado financeiro em `detail`).
     if (ehViolacaoDeIntegridade(erro)) {
-      const { code, constraint } = erro as { code: string; constraint?: unknown };
+      const { code, constraint } = erro as unknown as { code: string; constraint?: unknown };
       logger.warn(
         { sqlstate: code, constraint: typeof constraint === 'string' ? constraint : undefined },
         'violacao de integridade nao tratada',

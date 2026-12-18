@@ -29,7 +29,8 @@ describe('erros do PostgreSQL', () => {
     expect(ehFilhoExistente(erro('23505'))).toBe(false);
   });
   test('ehViolacaoDeIntegridade reconhece a classe 23 e nada além dela (M-04)', () => {
-    for (const code of ['23514', '23502', '23503', '23505']) expect(ehViolacaoDeIntegridade(erro(code))).toBe(true);
+    for (const code of ['23514', '23502', '23503', '23505'])
+      expect(ehViolacaoDeIntegridade(erro(code))).toBe(true);
     expect(ehViolacaoDeIntegridade(erro('22021'))).toBe(false);
     expect(ehViolacaoDeIntegridade(erro('40001'))).toBe(false);
     expect(ehViolacaoDeIntegridade(new Error('x'))).toBe(false);

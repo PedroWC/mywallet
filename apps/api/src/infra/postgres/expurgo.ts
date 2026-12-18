@@ -1,37 +1,148 @@
+import { ACOES_AUDITORIA } from '../../application/auditoria';
 import type { Relogio } from '../../shared-kernel';
 import type { Conexao } from './conexao';
 import { executar } from './linhas';
 import type { Pool } from './pool';
 
-export const DIAS_RETENCAO_IDEMPOTENCIA = 30;
+/** Retenção por tabela, em dias (documentada em `docs/operacao.md`). */
+export const RETENCAO_DIAS = {
+  idempotencia: 30,
+  /** Contados a partir de `expira_em`: o refresh vive 30 dias, então a linha dura ~37 dias. */
+  refreshToken: 7,
+  resetSenha: 7,
+  conviteNaoAceito: 30,
+  auditoriaLoginFalha: 90,
+} as const;
+/** Mantido por compatibilidade com quem já importava a constante. */
+export const DIAS_RETENCAO_IDEMPOTENCIA = RETENCAO_DIAS.idempotencia;
 const LOTE = 1000;
 const DIA_MS = 86_400_000;
 const UMA_HORA_MS = 3_600_000;
 
+type TabelaExpurgavel = 'idempotencia' | 'refresh_token' | 'reset_senha_token' | 'convite' | 'auditoria';
+
+const antesDe = (agora: Date, dias: number): Date => new Date(agora.getTime() - dias * DIA_MS);
+
 /**
- * Remove chaves de idempotência com mais de 30 dias.
- * Única consulta sem `usuario_id` do sistema: é manutenção (vale para todas as contas) e não
- * devolve dados, só a contagem. Apaga em lotes e, fora de transação explícita, cada lote já é
- * confirmado ao terminar, para não segurar a tabela.
+ * Apaga em lotes (cada lote já é confirmado ao terminar, fora de transação explícita, para não segurar a
+ * tabela). `tabela` e `condicao` são literais deste módulo, nunca entrada externa; os valores vão como
+ * parâmetros: `$1` = limite de data, `$2` = tamanho do lote, `$3…` = `extras`.
  */
-export async function expurgarIdempotencia(cx: Conexao, agora: Date): Promise<number> {
-  const limite = new Date(agora.getTime() - DIAS_RETENCAO_IDEMPOTENCIA * DIA_MS);
+async function apagarEmLotes(
+  cx: Conexao,
+  tabela: TabelaExpurgavel,
+  condicao: string,
+  limite: Date,
+  lote: number,
+  extras: readonly string[] = [],
+): Promise<number> {
   let total = 0;
   for (;;) {
     const n = await executar(
       cx,
-      'DELETE FROM idempotencia WHERE id IN (SELECT id FROM idempotencia WHERE criado_em < $1 LIMIT $2)',
-      [limite, LOTE],
+      `DELETE FROM ${tabela} WHERE id IN (SELECT id FROM ${tabela} WHERE ${condicao} LIMIT $2)`,
+      [limite, lote, ...extras],
     );
     total += n;
-    if (n < LOTE) return total;
+    if (n < lote) return total;
   }
 }
+
+/**
+ * Única família de consultas sem `usuario_id` do sistema: é manutenção (vale para todas as contas) e só
+ * devolve a contagem, nunca dados.
+ */
+export function expurgarIdempotencia(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'idempotencia',
+    'criado_em < $1',
+    antesDe(agora, RETENCAO_DIAS.idempotencia),
+    lote,
+  );
+}
+
+/** Refresh token expirado há mais de 7 dias (sessão ativa nunca entra). */
+export function expurgarRefreshTokens(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'refresh_token',
+    'expira_em < $1',
+    antesDe(agora, RETENCAO_DIAS.refreshToken),
+    lote,
+  );
+}
+
+export function expurgarResetsSenha(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'reset_senha_token',
+    'expira_em < $1',
+    antesDe(agora, RETENCAO_DIAS.resetSenha),
+    lote,
+  );
+}
+
+/** Só convite nunca aceito: o aceito é histórico de quem entrou e fica. */
+export function expurgarConvitesNaoAceitos(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'convite',
+    'usado_em IS NULL AND expira_em < $1',
+    antesDe(agora, RETENCAO_DIAS.conviteNaoAceito),
+    lote,
+  );
+}
+
+/** Só a falha de login (ruído e dado pessoal: ip); as demais ações de auditoria não expiram. */
+export function expurgarAuditoriaLoginFalha(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'auditoria',
+    'criado_em < $1 AND acao = $3',
+    antesDe(agora, RETENCAO_DIAS.auditoriaLoginFalha),
+    lote,
+    [ACOES_AUDITORIA.AUTH_LOGIN_FALHA],
+  );
+}
+
+const TAREFAS: ReadonlyArray<{
+  tabela: TabelaExpurgavel;
+  rodar: (cx: Conexao, agora: Date) => Promise<number>;
+}> = [
+  { tabela: 'idempotencia', rodar: expurgarIdempotencia },
+  { tabela: 'refresh_token', rodar: expurgarRefreshTokens },
+  { tabela: 'reset_senha_token', rodar: expurgarResetsSenha },
+  { tabela: 'convite', rodar: expurgarConvitesNaoAceitos },
+  { tabela: 'auditoria', rodar: expurgarAuditoriaLoginFalha },
+];
 
 type LogExpurgo = {
   info(o: object, m: string): void;
   warn(o: object, m: string): void;
 };
+
+/**
+ * Roda as cinco limpezas em sequência. Falha em uma tabela vira aviso (só o nome da tabela e do erro) e
+ * não impede as outras.
+ */
+export async function expurgarTudo(
+  cx: Conexao,
+  agora: Date,
+  logger: LogExpurgo,
+): Promise<{ removidas: Record<string, number>; falhas: string[] }> {
+  const removidas: Record<string, number> = {};
+  const falhas: string[] = [];
+  for (const { tabela, rodar } of TAREFAS) {
+    try {
+      removidas[tabela] = await rodar(cx, agora);
+    } catch (erro) {
+      falhas.push(tabela);
+      logger.warn({ tabela, erro: erro instanceof Error ? erro.name : 'desconhecido' }, 'falha no expurgo');
+    }
+  }
+  return { removidas, falhas };
+}
 
 /** Rotina diária: roda 60 s após subir e depois a cada `intervaloMs` (24 h). Nunca derruba o processo. */
 export function agendarExpurgo(d: {
@@ -45,16 +156,13 @@ export function agendarExpurgo(d: {
     try {
       const cx = await d.pool.connect();
       try {
-        const removidas = await expurgarIdempotencia(cx, d.relogio.agora());
-        d.logger.info({ removidas }, 'expurgo de idempotencia');
+        const { removidas } = await expurgarTudo(cx, d.relogio.agora(), d.logger);
+        d.logger.info({ removidas }, 'expurgo');
       } finally {
         cx.release();
       }
     } catch (erro) {
-      d.logger.warn(
-        { erro: erro instanceof Error ? erro.name : 'desconhecido' },
-        'falha no expurgo de idempotencia',
-      );
+      d.logger.warn({ erro: erro instanceof Error ? erro.name : 'desconhecido' }, 'falha no expurgo');
     }
   };
   const inicial = setTimeout(() => void rodar(), d.atrasoInicialMs ?? 60_000);

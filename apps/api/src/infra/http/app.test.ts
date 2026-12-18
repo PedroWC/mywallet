@@ -261,8 +261,12 @@ describe('violação de integridade do PostgreSQL sem tratamento (M-04)', () => 
     const texto = await res.text();
     expect(JSON.parse(texto).code).toBe('DADO_INCONSISTENTE');
     expect(texto).not.toContain('segredo');
-    const registros = linhas.map((x) => JSON.parse(x) as { level: number; constraint?: string; sqlstate?: string });
-    expect(registros.some((r) => r.level === 40 && r.constraint === 'ck_x' && r.sqlstate === '23514')).toBe(true);
+    const registros = linhas.map(
+      (x) => JSON.parse(x) as { level: number; constraint?: string; sqlstate?: string },
+    );
+    expect(registros.some((r) => r.level === 40 && r.constraint === 'ck_x' && r.sqlstate === '23514')).toBe(
+      true,
+    );
     expect(registros.some((r) => r.level >= 50)).toBe(false);
     expect(linhas.join('')).not.toContain('segredo');
   });
