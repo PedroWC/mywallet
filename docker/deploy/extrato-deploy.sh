@@ -43,9 +43,17 @@ rsync -a --delete --exclude=/.env --exclude=/.versao-atual --exclude=/.versao-an
 cd "$DESTINO"
 export EXTRATO_TAG="$tag"
 
-# Backup antes de subir, porque as migrações rodam na partida da API.
+# Backup antes de subir, porque as migrações rodam na partida da API. Código 3 = o dump local existe,
+# mas a cópia externa não está em dia: só avisa (não impede corrigir um incidente por deploy).
 if docker compose ps --status running --services | grep -qx postgres; then
-  docker compose run --rm -T backup /backup.sh agora
+  rc=0
+  docker compose run --rm -T backup /backup.sh agora || rc=$?
+  if [ "$rc" -eq 3 ]; then
+    echo "AVISO: backup local feito, mas a cópia fora do servidor não está em dia" >&2
+  elif [ "$rc" -ne 0 ]; then
+    echo "ERRO: o backup antes do deploy falhou (código $rc); deploy cancelado" >&2
+    exit "$rc"
+  fi
 fi
 
 # Constrói com os containers antigos ainda no ar; a indisponibilidade é só a troca.
@@ -63,6 +71,10 @@ if subir; then
   gravar .versao-atual "$tag"
   docker compose up -d backup
   docker compose ps --format '{{.Service}} {{.Status}}'
+  # Backup fora do servidor ou restauração sem teste recente: só avisa (D-7).
+  if ! motivo=$(docker compose exec -T backup sh /saude.sh 2>&1); then
+    echo "AVISO: backup com pendência (${motivo//$'\n'/; })" >&2
+  fi
   echo "Versão no ar: $tag"
   exit 0
 fi

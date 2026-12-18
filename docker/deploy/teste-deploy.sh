@@ -19,6 +19,8 @@ cat > "$RAIZ/bin/docker" <<'DOC'
 echo "docker $* [EXTRATO_TAG=${EXTRATO_TAG-}]" >> "$FAKE_LOG"
 case "$*" in
   *"ps --status running"*) [ "${FAKE_RODANDO-}" = 1 ] && echo postgres; exit 0 ;;
+  *"backup /backup.sh agora"*) exit "${FAKE_BACKUP_RC-0}" ;;
+  *"exec -T backup sh /saude.sh"*) [ "${FAKE_BACKUP_SAUDE-}" = ruim ] && { echo "backup externo: nenhuma cópia fora do servidor registrada"; exit 1; }; exit 0 ;;
   *"up -d --wait"*) [ -n "${FAKE_UP_FALHA_TAG-}" ] && [ "${EXTRATO_TAG-}" = "$FAKE_UP_FALHA_TAG" ] && exit 1; exit 0 ;;
 esac
 exit 0
@@ -42,7 +44,7 @@ novo_caso() {
   [ -n "${1-}" ] && echo "$1" > "$D/.versao-atual"
   echo "services: {}" > "$PACOTE/docker-compose.yml"
   echo "novo" > "$PACOTE/novo.txt"
-  unset FAKE_UP_FALHA_TAG FAKE_SAUDE_FALHA_TAG FAKE_RODANDO SSH_ORIGINAL_COMMAND
+  unset FAKE_UP_FALHA_TAG FAKE_SAUDE_FALHA_TAG FAKE_RODANDO FAKE_BACKUP_RC FAKE_BACKUP_SAUDE SSH_ORIGINAL_COMMAND
   SAIDA="$D.saida"
 }
 
@@ -122,6 +124,21 @@ verificar "CA-04 sem SHA: avisa" contem "$(cat "$SAIDA")" "AVISO: deploy sem SHA
 # --- backup só quando o banco está no ar
 novo_caso "$A"; export FAKE_RODANDO=1; rodar "$B"
 verificar "backup antes do build quando o postgres está no ar" contem "$(chamadas)" "run --rm -T backup /backup.sh agora"
+
+# --- CA-13: backup externo atrasado só avisa
+novo_caso "$A"; export FAKE_BACKUP_SAUDE=ruim; rodar "$B"; codigo=$?
+verificar "CA-13 deploy não falha" igual "$codigo" 0
+verificar "CA-13 avisa com o motivo" contem "$(cat "$SAIDA")" "AVISO: backup com pendência (backup externo: nenhuma cópia"
+verificar "CA-13 .versao-atual avança mesmo assim" igual "$(cat "$D/.versao-atual")" "$B"
+
+# --- backup: cópia externa pendente (código 3) só avisa; dump falho (código 1) cancela
+novo_caso "$A"; export FAKE_RODANDO=1 FAKE_BACKUP_RC=3; rodar "$B"; codigo=$?
+verificar "backup rc=3: deploy segue" igual "$codigo" 0
+verificar "backup rc=3: avisa" contem "$(cat "$SAIDA")" "AVISO: backup local feito"
+novo_caso "$A"; export FAKE_RODANDO=1 FAKE_BACKUP_RC=1; rodar "$B"; codigo=$?
+verificar "backup rc=1: deploy cancelado" igual "$codigo" 1
+verificar "backup rc=1: sem build" bash -c "! grep -q ' build' '$FAKE_LOG'"
+verificar "backup rc=1: .versao-atual intacto" igual "$(cat "$D/.versao-atual")" "$A"
 
 echo
 if [ "$FALHAS" -ne 0 ]; then echo "$FALHAS verificação(ões) falharam"; exit 1; fi

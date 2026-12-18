@@ -1,7 +1,9 @@
 #!/bin/bash
 # Backup do banco do app com pg_dump, formato custom (RNF-23).
-# Uso: backup.sh          -> laço diário às 03:00 (TZ)
+# Uso: backup.sh          -> laço diário às 03:00 (TZ), com teste de restauração aos domingos
 #      backup.sh agora    -> uma execução imediata
+# Código de saída de `agora`: 0 ok; 1 o dump falhou; 3 o dump existe mas a cópia externa não está
+# configurada (com BACKUP_EXIGE_COPIA=true) ou falhou. O deploy tolera o 3 e avisa (M-05).
 # A conexão vem de PGHOST, PGUSER, PGPASSWORD e PGDATABASE (a senha não vai para o argv).
 set -uo pipefail
 umask 077
@@ -9,10 +11,17 @@ umask 077
 DIR_DUMPS="${BACKUP_DIR:-/backups}"
 RETENCAO_DIAS="${BACKUP_RETENCAO_DIAS:-30}"
 HORA_ALVO="${BACKUP_HORA:-03:00}"
+EXIGE_COPIA="${BACKUP_EXIGE_COPIA:-true}"
+RESTAURAR="${BACKUP_RESTAURAR_CMD:-/restaurar-teste.sh}"
 
 PARCIAL=""
 # Parar o container no meio do pg_dump não deixa arquivo parcial no volume.
 limpar_parcial() { [ -z "${PARCIAL}" ] || rm -f "${PARCIAL}"; }
+
+# Marcadores lidos por saude.sh: segundos desde a época, escritos de forma atômica.
+gravar_marcador() {
+  printf '%s\n' "$(date +%s)" > "${DIR_DUMPS}/$1.tmp" && mv "${DIR_DUMPS}/$1.tmp" "${DIR_DUMPS}/$1"
+}
 trap limpar_parcial EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -30,14 +39,20 @@ executar_backup() {
   fi
   mv "${PARCIAL}" "${dump}"
   PARCIAL=""
+  [ -e "${DIR_DUMPS}/primeiro_dump" ] || gravar_marcador primeiro_dump
   echo "[backup] dump criado: ${dump} ($(du -h "${dump}" | cut -f1))"
   find "${DIR_DUMPS}" -type f \( -name 'extrato_*.dump' -o -name 'extrato_*.parcial' \) -mtime "+${RETENCAO_DIAS}" -print -delete
   if [ -n "${BACKUP_COPIA_CMD:-}" ]; then
     echo "[backup] copiando para fora do servidor"
-    bash -c "${BACKUP_COPIA_CMD}" -- "${dump}" || {
+    if bash -c "${BACKUP_COPIA_CMD}" -- "${dump}"; then
+      gravar_marcador ultimo_ok_externo
+    else
       echo "[backup] ERRO: cópia externa falhou" >&2
-      status=1
-    }
+      status=3
+    fi
+  elif [ "${EXIGE_COPIA}" = "true" ]; then
+    echo "[backup] ERRO: cópia externa não configurada (defina BACKUP_COPIA_CMD)" >&2
+    status=3
   fi
   return "${status}"
 }
@@ -64,4 +79,8 @@ while true; do
   sleep "${espera}" &
   wait "$!"
   executar_backup || true
+  # Aos domingos prova que o dump mais recente restaura (M-05); falha só aparece no log e na saúde.
+  if [ "$(date +%u)" = 7 ] && [ -x "${RESTAURAR}" ]; then
+    "${RESTAURAR}" || echo "[backup] ERRO: teste de restauração falhou" >&2
+  fi
 done

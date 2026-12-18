@@ -94,9 +94,21 @@ services:
       PGDATABASE: extrato
       TZ: ${TZ:-America/Campo_Grande}
       BACKUP_COPIA_CMD: ${BACKUP_COPIA_CMD:-}
+      # Sem cópia fora do servidor o serviço fica `unhealthy` (M-05). Em desenvolvimento local, false.
+      BACKUP_EXIGE_COPIA: ${BACKUP_EXIGE_COPIA:-true}
     volumes:
       - backups:/backups
       - ./docker/backup/backup.sh:/backup.sh:ro
+      - ./docker/backup/restaurar-teste.sh:/restaurar-teste.sh:ro
+      - ./docker/backup/saude.sh:/saude.sh:ro
+      - ./db/migrations:/migracoes:ro
+    healthcheck:
+      # Lê os marcadores de cópia externa (36 h) e de restauração testada (8 dias).
+      test: ["CMD", "sh", "/saude.sh"]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      start_period: 1m
 
 volumes:
   postgres-dados:

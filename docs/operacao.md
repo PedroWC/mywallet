@@ -31,6 +31,8 @@ Quando a CI da `main` fica verde, o workflow `.github/workflows/deploy.yml` envi
 - **Volta automática (M-05).** O workflow passa o SHA do commit como comando SSH (`$SSH_ORIGINAL_COMMAND`); o script só aceita 40 caracteres hexadecimais minúsculos (sem SHA, usa `manual-AAAAMMDDHHMMSS` e avisa). As imagens levam esse SHA como etiqueta (`extrato-api:<sha>`, `extrato-web:<sha>`). Em `/opt/extrato` ficam `.versao-atual` (a etiqueta no ar) e `.versao-anterior`. Se `up --wait` ou o `/health` falharem, o script sobe de novo a etiqueta anterior, confere a saúde e **sai com código diferente de 0** (o workflow fica vermelho). Sem `.versao-atual` não há para onde voltar e o script diz isso.
 - **Primeiro deploy com este script (uma vez só):** o que está no ar foi construído sem etiqueta. Antes do merge, confira com `docker images | grep extrato` (deve haver `extrato-api` e `extrato-web` com a etiqueta `latest`) e grave `echo latest > /opt/extrato/.versao-atual`. Sem isso, uma falha nesse primeiro deploy não tem volta automática.
 - **A volta é só de código.** Migrações rodam na partida da API e **não têm `down`**. Por isso toda migração precisa ser compatível com a versão anterior do código: adicionar coluna nullable, tabela ou índice é seguro; remover ou renomear coluna e criar `NOT NULL` sem padrão exigem dois deploys (primeiro o código que para de usar, depois a migração que remove). O migrador ignora versões já aplicadas que a imagem não conhece (CA-05).
+- O resumo final do deploy mostra `AVISO: backup com pendência (...)` quando a cópia externa ou a restauração testada está atrasada (ver "Backup e restauração"); o deploy não falha por isso.
+- **Reinstale o script no servidor** sempre que `docker/deploy/extrato-deploy.sh` mudar (ele é uma cópia instalada pelo root, de propósito: a chave de deploy não executa o que chega no pacote).
 - Testes do script: `bash docker/deploy/teste-deploy.sh` (roda na CI, job `scripts`).
 - Segredos do repositório: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS`.
 
@@ -49,6 +51,18 @@ Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token
 ## Backup e restauração (RNF-23)
 
 O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor. O dump é escrito como `.parcial` e renomeado só quando termina.
+
+**Cópia fora do servidor é exigida** (`BACKUP_EXIGE_COPIA`, padrão `true`; use `false` só em desenvolvimento local). Sem `BACKUP_COPIA_CMD`, ou se o comando falhar, o `backup.sh agora` sai com **código 3** (o dump local existe; código 1 é falha do `pg_dump`) e o serviço fica `unhealthy` em `docker compose ps`. O deploy **não é bloqueado**: o backup antes do deploy tolera o código 3 e o resumo final imprime `AVISO: backup com pendência (...)`.
+
+**Marcadores em `/backups`** (segundos desde a época), lidos pelo `healthcheck` (`docker/backup/saude.sh`, a cada 5 min):
+
+| Marcador | Escrito por | Saudável quando |
+|---|---|---|
+| `ultimo_ok_externo` | `backup.sh`, só depois da cópia externa bem-sucedida | tem até 36 h (se a cópia é exigida) |
+| `ultimo_restore_ok` | `restaurar-teste.sh`, só se a sanidade passou | tem até 8 dias |
+| `primeiro_dump` | `backup.sh`, uma vez | carência de 8 dias até a primeira restauração testada |
+
+**Restauração testada toda semana.** Aos domingos, depois do backup, o laço roda `restaurar-teste.sh`: sobe um PostgreSQL temporário **só por socket**, em diretório e porta próprios (nunca toca no banco real), restaura o dump mais recente, confere `schema_version` (sem lacunas e sem versão que o código não conhece), as tabelas `usuario`, `lancamento`, `fatura` e `refresh_token` e a leitura de contagens, e apaga tudo. O log traz só contagens, nunca dado. À mão: `docker compose run --rm backup /restaurar-teste.sh`. Os testes (`docker/backup/teste-backup.sh` e `teste-restauracao.sh`, este com Docker) rodam na CI, job `scripts`.
 
 Backup manual agora:
 
