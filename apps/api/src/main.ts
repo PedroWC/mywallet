@@ -8,9 +8,6 @@ import { criarPool } from './infra/postgres/pool';
 import { instalarTratadoresDeProcesso } from './infra/processo';
 import { relogioDoSistema } from './shared-kernel';
 
-// TESTE DA VOLTA AUTOMÁTICA DO DEPLOY (M-05): derruba a API só em produção. Reverter em seguida.
-if (process.env.NODE_ENV === 'production') throw new Error('teste da volta automática do deploy');
-
 const ambiente = carregarAmbiente(process.env);
 const logger = criarLogger(ambiente.LOG_LEVEL);
 const pool = criarPool(ambiente.DATABASE_URL, { logger });
