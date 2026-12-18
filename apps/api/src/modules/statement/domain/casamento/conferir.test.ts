@@ -80,6 +80,16 @@ describe('conferir (docs/06 §7)', () => {
     ]);
   });
 
+  test('CA-31 / RN-FAT-10: itens distintos só de símbolos (mesmo rótulo gravado) não são duplicados', () => {
+    const sem = { descricaoNormalizada: 'sem descricao' };
+    const i = [item(1, '2026-12-05', '***', 1000, sem), item(2, '2026-12-05', '###', 1000, sem)];
+    const r = conferir(i, [], CTX);
+    expect([1, 2].map((id) => status(r, id))).toEqual(['SO_NA_FATURA', 'SO_NA_FATURA']);
+    // A mesma descrição original, mesma data e valor continua sendo duplicado.
+    const iguais = [item(3, '2026-12-05', '***', 1000, sem), item(4, '2026-12-05', '***', 1000, sem)];
+    expect(status(conferir(iguais, [], CTX), 4)).toBe('DUPLICADO');
+  });
+
   test('RN-FAT-10: PAGAMENTO repetido não vira DUPLICADO; o primeiro duplicado é o de menor id', () => {
     const pg = { categoriaItem: 'PAGAMENTO' as const };
     const i = [

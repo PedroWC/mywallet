@@ -49,4 +49,33 @@ describe('item de fatura sem descrição legível (M-02)', () => {
     const p = await corpo<{ erros?: { campo: string }[] }>(res);
     expect(p.erros?.some((e) => e.campo === 'estabelecimento')).toBe(true);
   });
+
+  test('CA-32: criar lançamento a partir do item "***" exige estabelecimento; informado, cria', async () => {
+    const { u, credito } = await montar();
+    const res = await u.pedir(
+      'POST',
+      '/faturas/importar',
+      formularioDaFatura(pdfDeFatura(['05/12 *** 10,00'], '10,00'), { meioPagamentoId: credito }),
+    );
+    expect(res.status).toBe(201);
+    const c = await corpo<ConferenciaDto>(res);
+    const item = c.itens[0];
+    expect(item?.descricao).toBe('***');
+    const rota = `/faturas/${c.fatura.id}/itens/${item?.id}`;
+
+    const sem = await u.pedir('PATCH', rota, { acao: 'CRIAR_LANCAMENTO', responsavelId: u.titular });
+    expect(sem.status).toBeLessThan(500);
+    expect(sem.status).toBeGreaterThanOrEqual(400);
+    const depoisDaFalha = await u.pedir('GET', `/faturas/${c.fatura.id}`);
+    const pendente = (await corpo<ConferenciaDto>(depoisDaFalha)).itens[0];
+    expect(pendente?.status).toBe('SO_NA_FATURA');
+    expect(pendente?.lancamento).toBeNull();
+
+    const com = await u.pedir('PATCH', rota, {
+      acao: 'CRIAR_LANCAMENTO',
+      responsavelId: u.titular,
+      estabelecimento: 'Banca da esquina',
+    });
+    expect(com.status).toBe(200);
+  });
 });

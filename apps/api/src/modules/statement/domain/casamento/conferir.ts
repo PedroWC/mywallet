@@ -1,3 +1,4 @@
+import { DESCRICAO_NORMALIZADA_PADRAO } from '../descricao';
 import type { StatusItem } from '../fatura';
 import {
   type Avaliacao,
@@ -45,7 +46,12 @@ const porId = <T extends { id: number }>(a: T, b: T) => a.id - b.id;
 
 /** RN-FAT-10: mesma data, descrição normalizada, valor e parcela n/N. */
 function chaveDuplicado(i: ItemFatura): string {
-  return `${i.data}|${i.descricaoNormalizada}|${i.valor}|${i.parcelaNumero ?? ''}/${i.parcelaTotal ?? ''}`;
+  // Itens só de símbolos compartilham o rótulo gravado: a descrição original os distingue (M-02).
+  const descricao =
+    i.descricaoNormalizada === DESCRICAO_NORMALIZADA_PADRAO
+      ? `${i.descricaoNormalizada}:${i.descricao}`
+      : i.descricaoNormalizada;
+  return `${i.data}|${descricao}|${i.valor}|${i.parcelaNumero ?? ''}/${i.parcelaTotal ?? ''}`;
 }
 
 /**

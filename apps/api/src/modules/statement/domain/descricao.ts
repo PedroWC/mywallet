@@ -29,8 +29,8 @@ export function normalizarDescricaoItem(descricao: string): string {
 export const DESCRICAO_NORMALIZADA_PADRAO = 'sem descricao';
 
 /**
- * Normalizada para a coluna do banco. Fica separada de `normalizarDescricaoItem` de propósito:
- * `similaridade` usa aquela, e duas descrições vazias não podem parecer iguais.
+ * Normalizada para a coluna do banco. Fica separada de `normalizarDescricaoItem` porque aquela é a
+ * medida de texto (`similaridade` a usa e trata o vazio como "sem texto para comparar").
  */
 export function normalizarDescricaoParaGravar(descricao: string): string {
   return normalizarDescricaoItem(descricao) || DESCRICAO_NORMALIZADA_PADRAO;
@@ -49,6 +49,8 @@ function bigramas(s: string): Map<string, number> {
 export function similaridade(a: string, b: string): number {
   const x = normalizarDescricaoItem(a).replaceAll(' ', '');
   const y = normalizarDescricaoItem(b).replaceAll(' ', '');
+  // Só símbolos não é evidência de que é o mesmo estabelecimento (M-02).
+  if (x === '' || y === '') return 0;
   if (x.length < 2 || y.length < 2) return x === y ? 1 : 0;
   const bx = bigramas(x);
   const by = bigramas(y);

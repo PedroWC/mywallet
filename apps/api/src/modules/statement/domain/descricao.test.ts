@@ -44,6 +44,10 @@ describe('normalizarDescricaoParaGravar (M-02)', () => {
 });
 
 describe('similaridade (RN-FAT-07)', () => {
+  test('CA-30: texto só de símbolos nunca casa por similaridade, nem com outro só de símbolos', () => {
+    expect(similaridade('***', '###')).toBe(0);
+    expect(similaridade('***', 'COMPER')).toBe(0);
+  });
   test('ignora caixa e acentos', () =>
     expect(similaridade('DROGARIA SAO PAULO', 'Drogaria São Paulo')).toBe(1));
   test('ignora parcela', () => expect(similaridade('GTA6 03/04', 'gta6')).toBe(1));
