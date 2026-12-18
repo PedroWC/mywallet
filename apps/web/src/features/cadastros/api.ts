@@ -7,16 +7,31 @@ import type {
   ResponsavelDto,
 } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useArmazemLocal } from '../../lib/fila-offline/armazem-local';
+import { CHAVES_CADASTRO, comCopiaLocal } from '../../lib/fila-offline/cadastros-locais';
 import { useApi } from '../auth/ProvedorSessao';
 
 export type Recurso = 'meios-pagamento' | 'responsaveis' | 'categorias';
 
+const CHAVE_LOCAL: Record<Recurso, string> = {
+  'meios-pagamento': CHAVES_CADASTRO.meios,
+  responsaveis: CHAVES_CADASTRO.responsaveis,
+  categorias: CHAVES_CADASTRO.categorias,
+};
+
 function useLista<T>(recurso: Recurso, incluirInativos: boolean) {
   const api = useApi();
+  const local = useArmazemLocal();
+  // Só a lista de ativos alimenta a folha de lançamento; ela é a que ganha cópia local (RF-LAN-13).
+  const copiar = local !== null && !incluirInativos;
   return useQuery({
     queryKey: ['cadastros', recurso, incluirInativos],
-    queryFn: () =>
-      api.requisitar<ListaDto<T>>(`/${recurso}${incluirInativos ? '?incluirInativos=true' : ''}`),
+    queryFn: () => {
+      const buscar = () =>
+        api.requisitar<ListaDto<T>>(`/${recurso}${incluirInativos ? '?incluirInativos=true' : ''}`);
+      return copiar ? comCopiaLocal({ ...local, chave: CHAVE_LOCAL[recurso], buscar }) : buscar();
+    },
+    networkMode: copiar ? 'always' : 'online',
   });
 }
 
