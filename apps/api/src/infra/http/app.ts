@@ -38,7 +38,8 @@ export function criarApp(deps: DepsApp): AppHono {
     c.set('logger', filho);
     c.set('relogio', deps.relogio);
     await next();
-    filho.info(
+    // Relê o logger: a autenticação o troca por um filho com `usuario_id` (O-01).
+    c.get('logger').info(
       {
         metodo: c.req.method,
         rota: c.req.routePath,
