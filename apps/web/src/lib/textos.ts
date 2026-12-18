@@ -200,6 +200,17 @@ export const textos = {
     salvar: 'Salvar',
     salvarENovo: 'Salvar e novo',
     salvo: 'Lançamento salvo.',
+    offline: {
+      guardado: 'Guardado no aparelho. Será enviado quando a rede voltar.',
+      aviso: 'Sem conexão. Este lançamento será guardado no aparelho e enviado quando a rede voltar.',
+      cheia:
+        'A fila do aparelho está cheia (50 lançamentos). Aguarde o envio ou descarte algum para lançar sem rede.',
+      indisponivel:
+        'Este aparelho não consegue guardar lançamentos sem rede (armazenamento indisponível ou cheio). Conecte-se para lançar.',
+      semCadastros:
+        'Para lançar sem rede, abra o app uma vez com internet neste aparelho e depois tente de novo.',
+      semConexaoAcao: 'Sem conexão. Esta ação precisa de internet.',
+    },
     valorObrigatorio: 'Informe um valor maior que zero.',
     valorColadoInvalido: 'Valor colado inválido. Use o formato 1.234,56.',
     estabelecimentoObrigatorio: 'Informe o estabelecimento.',

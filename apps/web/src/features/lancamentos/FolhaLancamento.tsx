@@ -105,6 +105,10 @@ export function FolhaLancamento({
               anunciar(textos.parcelas.salvo);
               onFechar();
             }}
+            onGuardadoOffline={({ novo }) => {
+              anunciar(textos.lancamento.offline.guardado);
+              if (!novo) onFechar();
+            }}
             onSalvo={(_l, { novo }) => {
               anunciar(textos.lancamento.salvo);
               if (!novo) onFechar();

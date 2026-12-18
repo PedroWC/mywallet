@@ -4,6 +4,15 @@ import { textos } from './textos';
 
 /** Mensagem de tela para um erro: o `detail` da API (pt-BR) só em 4xx com código; senão, o genérico. */
 export function mensagemDoErro(e: unknown): string {
+  // Sem rede de fato (RF-LAN-13, CA-16): diz que a ação precisa de internet, em vez do erro genérico.
+  if (
+    e instanceof ErroApi &&
+    e.status === 0 &&
+    typeof navigator !== 'undefined' &&
+    navigator.onLine === false
+  ) {
+    return textos.lancamento.offline.semConexaoAcao;
+  }
   if (e instanceof ErroApi && e.status >= 400 && e.status < 500 && e.code !== 'ERRO_DESCONHECIDO') {
     return e.detail;
   }
