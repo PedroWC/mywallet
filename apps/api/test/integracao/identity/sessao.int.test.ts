@@ -3,7 +3,11 @@ import type { Pool } from '../../../src/infra/postgres/pool';
 import { Entrar } from '../../../src/modules/identity/application/entrar';
 import { RenovarSessao } from '../../../src/modules/identity/application/renovar-sessao';
 import { Sair } from '../../../src/modules/identity/application/sair';
-import type { Desfecho, SessaoEmitida } from '../../../src/modules/identity/application/sessao';
+import {
+  type Desfecho,
+  JANELA_REUSO_REFRESH_MS,
+  type SessaoEmitida,
+} from '../../../src/modules/identity/application/sessao';
 import type { RepositorioRefreshTokens } from '../../../src/modules/identity/domain/repositorios';
 import { criarRepositoriosPostgres } from '../../../src/modules/identity/infra/repositorios-postgres';
 import type { Result } from '../../../src/shared-kernel';
@@ -197,8 +201,8 @@ describe('Entrar (HU-01)', () => {
 });
 
 describe('RenovarSessao e Sair', () => {
-  test('RN-USR-11: rotação na mesma família; reuso de R1 revoga a família inteira', async () => {
-    const { pool, login, renovacao } = await montar();
+  test('CA-05 / RN-USR-11: reuso de R1 depois da janela revoga a família inteira e audita AUTH_REFRESH_REUSO', async () => {
+    const { pool, relogio, login, renovacao } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     const s1 = sessaoDe(await login(u, u.senha));
     const s2 = sessaoDe(await renovacao(s1.refreshToken));
@@ -210,6 +214,7 @@ describe('RenovarSessao e Sair', () => {
     );
     expect(familias).toHaveLength(1);
 
+    relogio.avancar(JANELA_REUSO_REFRESH_MS + 1_000);
     expect(codigoRecusado(await renovacao(s1.refreshToken))).toBe('SESSAO_INVALIDA');
     expect(codigoRecusado(await renovacao(s2.refreshToken))).toBe('SESSAO_INVALIDA');
 
@@ -218,22 +223,59 @@ describe('RenovarSessao e Sair', () => {
     expect(JSON.parse(reuso[0]?.DETALHE ?? '{}')).toEqual({ familiaId: familias[0]?.F });
   });
 
-  test('Review Focus 5: duas renovações simultâneas com R1 emitem um único token novo', async () => {
+  test('CA-04 / RN-USR-11: reuso do mesmo token dentro da janela emite sessão na mesma família e não revoga', async () => {
+    const { pool, relogio, login, renovacao } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s1 = sessaoDe(await login(u, u.senha));
+    sessaoDe(await renovacao(s1.refreshToken));
+    relogio.avancar(JANELA_REUSO_REFRESH_MS - 1_000);
+    const retentativa = sessaoDe(await renovacao(s1.refreshToken));
+    expect(retentativa.refreshToken).not.toBe(s1.refreshToken);
+
+    const familias = await consultar<{ F: string }>(
+      pool,
+      'SELECT DISTINCT familia_id AS f FROM refresh_token WHERE usuario_id = :id',
+      { id: u.id },
+    );
+    expect(familias).toHaveLength(1);
+    const revogados = await consultar<{ N: number }>(
+      pool,
+      'SELECT COUNT(*) AS n FROM refresh_token WHERE usuario_id = :id AND revogado_em IS NOT NULL',
+      { id: u.id },
+    );
+    expect(revogados[0]?.N).toBe(0);
+    expect(await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_REFRESH_REUSO'", { id: u.id })).toHaveLength(
+      0,
+    );
+    // A sessão nova segue renovável.
+    sessaoDe(await renovacao(retentativa.refreshToken));
+  });
+
+  test('RN-USR-11: reuso de token revogado (logout) continua recusado mesmo dentro da janela', async () => {
+    const { pool, login, renovacao, sair } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const s1 = sessaoDe(await login(u, u.senha));
+    sessaoDe(await renovacao(s1.refreshToken));
+    await sair.rodar({ refreshToken: s1.refreshToken }, ctxAnonimo());
+    expect(codigoRecusado(await renovacao(s1.refreshToken))).toBe('SESSAO_INVALIDA');
+  });
+
+  test('CA-04 / Review Focus 5: duas renovações simultâneas com R1 dentro da janela recebem sessão, sem revogar', async () => {
     const { pool, login, renovacao } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     const s1 = sessaoDe(await login(u, u.senha));
     const resultados = await Promise.all([renovacao(s1.refreshToken), renovacao(s1.refreshToken)]);
     const sucessos = resultados.filter((r) => r.ok && r.valor.tipo === 'SUCESSO');
-    expect(sucessos).toHaveLength(1);
+    expect(sucessos).toHaveLength(2);
     const [contagem] = await consultar<{ N: number }>(
       pool,
       'SELECT COUNT(*) AS n FROM refresh_token WHERE usuario_id = :id',
       { id: u.id },
     );
-    expect(contagem?.N).toBe(2);
+    expect(contagem?.N).toBe(3);
   });
 
-  test('Review Focus 5: corrida de verdade não revoga a família e o vencedor continua renovável', async () => {
+  test('CA-04 / Review Focus 5: na corrida de verdade o perdedor também recebe sessão e nada é revogado', async () => {
     const { pool, deps, login, renovacao } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     const s1 = sessaoDe(await login(u, u.senha));
@@ -251,7 +293,7 @@ describe('RenovarSessao e Sair', () => {
       renovarNaCorrida.rodar({ refreshToken: s1.refreshToken, userAgent: 'teste' }, ctxAnonimo());
     const resultados = await Promise.all([correr(), correr()]);
     const vencedores = resultados.filter((r) => r.ok && r.valor.tipo === 'SUCESSO').map(sessaoDe);
-    expect(vencedores).toHaveLength(1);
+    expect(vencedores).toHaveLength(2);
     expect(await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_REFRESH_REUSO'", { id: u.id })).toHaveLength(
       0,
     );

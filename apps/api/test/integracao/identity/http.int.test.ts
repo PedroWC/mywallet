@@ -6,6 +6,7 @@ import { criarApp } from '../../../src/infra/http/app';
 import { criarLogger } from '../../../src/infra/logger';
 import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
 import type { Pool } from '../../../src/infra/postgres/pool';
+import { JANELA_REUSO_REFRESH_MS } from '../../../src/modules/identity/application/sessao';
 import { criarModuloIdentity } from '../../../src/modules/identity/composicao';
 import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
 import { aguardarAte } from '../../support/esperar';
@@ -184,7 +185,7 @@ describe('HTTP de sessão', () => {
 
   test('HU-01 #5 / RN-USR-11: refresh rotaciona; reuso do antigo derruba a família', async () => {
     const { pool } = await obterBancoDeTeste();
-    const { pedir, entrar } = await montar();
+    const { pedir, entrar, relogio } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     const { cookie: antigo } = await entrar(u);
     const renovado = await pedir('POST', '/auth/refresh', { cookie: antigo });
@@ -194,6 +195,11 @@ describe('HTTP de sessão', () => {
     expect(novo).toHaveLength(43);
     expect(novo).not.toBe(antigo);
 
+    // CA-04: reapresentar logo em seguida (resposta perdida) é tolerado.
+    expect((await pedir('POST', '/auth/refresh', { cookie: antigo })).status).toBe(200);
+
+    // CA-05: depois da janela é reuso e derruba a família.
+    relogio.avancar(JANELA_REUSO_REFRESH_MS + 1_000);
     const reuso = await pedir('POST', '/auth/refresh', { cookie: antigo });
     expect(reuso.status).toBe(401);
     expect((await reuso.json()).code).toBe('SESSAO_INVALIDA');
