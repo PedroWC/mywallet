@@ -73,10 +73,22 @@ docker compose exec postgres dropdb -U postgres restauracao
 ## Manutenção
 
 ```sh
-bun run db:expurgar   # remove registros de idempotência com mais de 30 dias
+bun run db:expurgar   # aplica a retenção abaixo e imprime quantas linhas saíram de cada tabela
 ```
 
 O expurgo também roda sozinho uma vez por dia dentro do processo da API. O comando exige o `.env` completo.
+
+### Retenção de dados
+
+| Tabela | Remove quando | Nunca remove |
+|---|---|---|
+| `idempotencia` | `criado_em` há mais de 30 dias | |
+| `refresh_token` | `expira_em` há mais de 7 dias (o refresh vive 30 dias, então a linha dura cerca de 37) | sessão ativa |
+| `reset_senha_token` | `expira_em` há mais de 7 dias | |
+| `convite` | nunca aceito (`usado_em` nulo) e `expira_em` há mais de 30 dias | convite aceito (histórico de quem entrou) |
+| `auditoria` | só `AUTH_LOGIN_FALHA`, com mais de 90 dias | as demais ações (conta e segurança) |
+
+Cada limpeza apaga em lotes de 1.000 e roda em sequência; se uma tabela falhar, a API registra um aviso com o nome da tabela e segue com as outras (o comando sai com código 1). **Pendência:** as demais ações de auditoria ainda não expiram; definir o prazo (LGPD, mínimo necessário).
 
 ## Importar a planilha antiga
 

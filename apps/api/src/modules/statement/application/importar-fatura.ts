@@ -19,7 +19,7 @@ import {
   faturaJaImportada,
   faturaNaoReconhecida,
   meioNaoECredito,
-  normalizarDescricaoItem,
+  normalizarDescricaoParaGravar,
   type RepositorioFaturas,
 } from '../domain';
 import type { DepsStatement } from './deps';
@@ -146,7 +146,7 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
           ordem: n + 1,
           data: i.data,
           descricaoOriginal: i.descricao,
-          descricaoNormalizada: normalizarDescricaoItem(i.descricao),
+          descricaoNormalizada: normalizarDescricaoParaGravar(i.descricao),
           valor: i.valor,
           parcelaNumero: i.parcelaNumero,
           parcelaTotal: i.parcelaTotal,

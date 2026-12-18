@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { expurgarIdempotencia } from '../../../src/infra/postgres/expurgo';
+import { ACOES_AUDITORIA } from '../../../src/application/auditoria';
+import {
+  expurgarAuditoriaLoginFalha,
+  expurgarConvitesNaoAceitos,
+  expurgarIdempotencia,
+  expurgarRefreshTokens,
+  expurgarResetsSenha,
+} from '../../../src/infra/postgres/expurgo';
 import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
@@ -45,5 +52,160 @@ describe('expurgo da idempotencia', () => {
       { a: a.id, b: b.id },
     );
     expect(resto.map((r) => r.CHAVE)).toEqual(['recente-a']);
+  });
+});
+
+describe('expurgo de sessões, redefinições, convites e auditoria (M-01)', () => {
+  const hash64 = () => crypto.randomUUID().replaceAll('-', '').padEnd(64, '0');
+
+  async function comUsuarios() {
+    const { pool } = await obterBancoDeTeste();
+    const [a, b] = [await criarUsuarioDeTeste(pool), await criarUsuarioDeTeste(pool)];
+    return { pool, a, b };
+  }
+  const restantes = async (
+    pool: Awaited<ReturnType<typeof obterBancoDeTeste>>['pool'],
+    sql: string,
+    p: Record<string, unknown>,
+  ) => (await consultar<{ ROTULO: string }>(pool, sql, p)).map((r) => r.ROTULO).sort();
+
+  test('CA-07: refresh só some depois de 7 dias de expirado; sessão ativa fica', async () => {
+    const { pool, a, b } = await comUsuarios();
+    const inserir = (u: number, rotulo: string, dias: number) =>
+      executar(
+        pool,
+        `INSERT INTO refresh_token (usuario_id, familia_id, token_hash, expira_em, user_agent)
+         VALUES (:u, :f, :h, now() + make_interval(days => :d), :r)`,
+        { u, f: crypto.randomUUID(), h: hash64(), d: dias, r: rotulo },
+      );
+    await inserir(a.id, 'vencido-a', -8);
+    await inserir(b.id, 'vencido-b', -8);
+    await inserir(a.id, 'recente-a', -6);
+    await inserir(a.id, 'ativo-a', 10);
+    const cx = await pool.connect();
+    try {
+      expect(await expurgarRefreshTokens(cx, new Date())).toBeGreaterThanOrEqual(2);
+    } finally {
+      cx.release();
+    }
+    expect(
+      await restantes(pool, 'SELECT user_agent AS rotulo FROM refresh_token WHERE usuario_id IN (:a, :b)', {
+        a: a.id,
+        b: b.id,
+      }),
+    ).toEqual(['ativo-a', 'recente-a']);
+  });
+
+  test('CA-08: redefinição de senha segue a mesma regra de 7 dias', async () => {
+    const { pool, a } = await comUsuarios();
+    const hashes = { velho: hash64(), recente: hash64() };
+    for (const [h, d] of [
+      [hashes.velho, -8],
+      [hashes.recente, -6],
+    ] as const) {
+      await executar(
+        pool,
+        `INSERT INTO reset_senha_token (usuario_id, token_hash, expira_em)
+         VALUES (:u, :h, now() + make_interval(days => :d))`,
+        { u: a.id, h, d },
+      );
+    }
+    const cx = await pool.connect();
+    try {
+      await expurgarResetsSenha(cx, new Date());
+    } finally {
+      cx.release();
+    }
+    const sobra = await consultar<{ H: string }>(
+      pool,
+      'SELECT token_hash AS h FROM reset_senha_token WHERE usuario_id = :u',
+      {
+        u: a.id,
+      },
+    );
+    expect(sobra.map((r) => r.H.trim())).toEqual([hashes.recente]);
+  });
+
+  test('CA-09: só convite nunca aceito e vencido há mais de 30 dias some; aceito e pendente ficam', async () => {
+    const { pool, a } = await comUsuarios();
+    const inserir = (rotulo: string, dias: number, aceito: boolean) =>
+      executar(
+        pool,
+        `INSERT INTO convite (email, token_hash, expira_em, usado_em, usuario_id)
+         VALUES (:e, :h, now() + make_interval(days => :d), CASE WHEN :ac THEN now() END, CASE WHEN :ac THEN :u::integer END)`,
+        { e: `${rotulo}-${crypto.randomUUID()}@teste.dev`, h: hash64(), d: dias, ac: aceito, u: a.id },
+      );
+    await inserir('vencido', -31, false);
+    await inserir('recente', -29, false);
+    await inserir('pendente', 5, false);
+    await inserir('aceito', -400, true);
+    const cx = await pool.connect();
+    try {
+      await expurgarConvitesNaoAceitos(cx, new Date());
+    } finally {
+      cx.release();
+    }
+    const sobra = await consultar<{ E: string }>(
+      pool,
+      "SELECT email AS e FROM convite WHERE email LIKE ANY (ARRAY['vencido-%', 'recente-%', 'pendente-%', 'aceito-%']) AND (usuario_id = :u OR usado_em IS NULL)",
+      { u: a.id },
+    );
+    const rotulos = sobra.map((r) => r.E.split('-')[0]);
+    expect(rotulos).not.toContain('vencido');
+    expect(rotulos).toEqual(expect.arrayContaining(['recente', 'pendente', 'aceito']));
+  });
+
+  test('CA-10: só AUTH_LOGIN_FALHA com mais de 90 dias some; outras ações ficam', async () => {
+    const { pool, a } = await comUsuarios();
+    const inserir = (acao: string, dias: number) =>
+      executar(
+        pool,
+        `INSERT INTO auditoria (alvo_id, acao, criado_em) VALUES (:u, :a, now() - make_interval(days => :d))`,
+        { u: a.id, a: acao, d: dias },
+      );
+    await inserir(ACOES_AUDITORIA.AUTH_LOGIN_FALHA, 91);
+    await inserir(ACOES_AUDITORIA.AUTH_LOGIN_FALHA, 89);
+    await inserir(ACOES_AUDITORIA.AUTH_REFRESH_REUSO, 400);
+    const cx = await pool.connect();
+    try {
+      await expurgarAuditoriaLoginFalha(cx, new Date());
+    } finally {
+      cx.release();
+    }
+    const sobra = await consultar<{ ACAO: string; DIAS: number }>(
+      pool,
+      'SELECT acao, round(extract(epoch FROM now() - criado_em) / 86400)::integer AS dias FROM auditoria WHERE alvo_id = :u ORDER BY dias',
+      { u: a.id },
+    );
+    expect(sobra.map((r) => [r.ACAO, r.DIAS])).toEqual([
+      [ACOES_AUDITORIA.AUTH_LOGIN_FALHA, 89],
+      [ACOES_AUDITORIA.AUTH_REFRESH_REUSO, 400],
+    ]);
+  });
+
+  test('CA-11: apaga em lotes até esgotar e devolve o total', async () => {
+    const { pool, a } = await comUsuarios();
+    for (let i = 0; i < 5; i++) {
+      await executar(
+        pool,
+        `INSERT INTO refresh_token (usuario_id, familia_id, token_hash, expira_em)
+         VALUES (:u, :f, :h, now() - interval '9 days')`,
+        { u: a.id, f: crypto.randomUUID(), h: hash64() },
+      );
+    }
+    const cx = await pool.connect();
+    try {
+      expect(await expurgarRefreshTokens(cx, new Date(), 2)).toBeGreaterThanOrEqual(5);
+    } finally {
+      cx.release();
+    }
+    const [n] = await consultar<{ N: number }>(
+      pool,
+      'SELECT COUNT(*) AS n FROM refresh_token WHERE usuario_id = :u',
+      {
+        u: a.id,
+      },
+    );
+    expect(n?.N).toBe(0);
   });
 });

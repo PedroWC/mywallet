@@ -20,3 +20,9 @@ export function ehViolacaoDoIndice(e: unknown, nome: string): boolean {
 export function ehFilhoExistente(e: unknown): boolean {
   return codigo(e) === '23503';
 }
+
+/** Classe SQLSTATE 23 (check, not null, FK, unicidade): regra do banco que o domínio deixou passar. */
+export function ehViolacaoDeIntegridade(e: unknown): boolean {
+  const c = codigo(e);
+  return typeof c === 'string' && c.startsWith('23');
+}

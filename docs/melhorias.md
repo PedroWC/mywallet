@@ -29,7 +29,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 
 ## Achados, ordenados por impacto em relação ao esforço
 
-### M-01. Tabelas que só crescem: `refresh_token`, `reset_senha_token`, `convite`, `auditoria` — Confirmado
+### M-01. Tabelas que só crescem: `refresh_token`, `reset_senha_token`, `convite`, `auditoria` — Confirmado — **Feito (2026-12-18)**: expurgo em `expurgo.ts`, retenção em `docs/operacao.md`
 
 - **Onde**: `apps/api/src/infra/postgres/expurgo.ts:15-31` (só apaga `idempotencia`), `db/migrations/001_schema.sql:70-85` (refresh), `:88-98` (reset), `:100-114` (auditoria). A busca por `DELETE FROM refresh_token|reset_senha_token|auditoria` só acha a exclusão da conta (`refresh-token-repositorio-postgres.ts:103`, `reset-senha-repositorio-postgres.ts:43`).
 - **Problema**: cada rotação gera uma linha nova em `refresh_token` (`renovar-sessao.ts:57` → `emitirSessao`). O cliente guarda o access token só em memória (`sessao.ts:29`), então **cada recarga de página** também faz refresh. Linhas usadas, revogadas e expiradas ficam para sempre. `auditoria` recebe uma linha por falha de login (`entrar.ts:31-36`).
@@ -37,7 +37,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Solução**: estender `agendarExpurgo` com `DELETE ... WHERE expira_em < now() - interval '7 days'` em refresh e reset (em lotes, como `expurgarIdempotencia`), convites vencidos há mais de N dias e auditoria de falha de login com mais de 90 dias. Definir a retenção de cada uma em `docs/`.
 - **Esforço**: P. **Prioridade**: alta.
 
-### M-02. Descrição de fatura só com símbolos causa 500 — Confirmado por leitura (SQL não executado)
+### M-02. Descrição de fatura só com símbolos causa 500 — Confirmado por leitura (SQL não executado) — **Feito (2026-12-18)**: `normalizarDescricaoParaGravar` (rótulo `sem descricao`)
 
 - **Onde**: `apps/api/src/modules/statement/domain/parser/parser-generico.ts:8` (regex `(.+?)` aceita qualquer texto), `application/importar-fatura.ts:149` (`normalizarDescricaoItem` sem checagem), `db/migrations/001_schema.sql:434` (`CHECK (descricao_normalizada <> '')`).
 - **Comprovado**: rodei `normalizarDescricaoItem` com `'***'`, `'- 1/3'` e `'?'`: as três devolvem `""`.
@@ -56,7 +56,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Solução**: tolerar reuso do **mesmo** token por 10 a 30 s após `usado_em` (reemitir sem revogar, ou devolver o sucessor da família). Fora da janela, manter a revogação. O teste `sessao.int.test.ts:221` cobre a corrida simultânea; falta o cenário sequencial dentro e fora da janela.
 - **Esforço**: M. **Prioridade**: alta.
 
-### M-04. Erros de constraint do PostgreSQL viram 500 — Confirmado
+### M-04. Erros de constraint do PostgreSQL viram 500 — Confirmado — **Feito (2026-12-18)**: `422 DADO_INCONSISTENTE` em `app.ts`
 
 - **Onde**: `apps/api/src/infra/http/app.ts:75-80` traduz só `22021` e `22003`.
 - **Problema**: `23514` (check), `23502` (not null) e `23503` (FK) chegam como "erro não tratado", com `logger.error`. Foi assim que o M-02 apareceu. Cada regra nova no banco que o domínio esquecer vira 500.
