@@ -217,6 +217,90 @@ LIMIT 50;
 
 ---
 
+## Erros, confirmação de ações e observabilidade
+
+Revisão dirigida a esses três temas (2026-12-17). Três itens de cada, escolhidos por impacto em relação ao esforço. Outros já listados acima: M-04 (traduzir erros `23xxx`) e M-14 (reporte de erros do cliente) são parte deste tema e continuam valendo.
+
+### Tratamento de erro
+
+#### E-01. Erro do pool do PostgreSQL é engolido sem log — Confirmado
+
+- **Onde**: `apps/api/src/infra/postgres/pool.ts:23-25` (`pool.on('error', () => {})` e `cx.on('error', () => {})`).
+- **Problema**: evitar que o processo caia está certo, mas se o banco reiniciar ou a conexão cair não fica rastro nenhum. O sintoma aparece depois, como 500 sem causa visível.
+- **Solução**: receber um `logger` em `criarPool` e registrar em `warn` só `code` e nome do erro, pelo mesmo `serializarErro` de `infra/logger.ts` (o erro do `pg` pode trazer dado da linha, RNF-09). Teste: emitir `error` no pool e verificar uma linha de log sem `detail`.
+- **Esforço**: P. **Prioridade**: média.
+
+#### E-02. Sem `uncaughtException` nem `unhandledRejection` — Confirmado
+
+- **Onde**: `apps/api/src/main.ts` (a busca por esses termos em `apps/api/src` não acha nada).
+- **Problema**: uma promessa esquecida deixa o processo num estado indefinido ou o derruba sem log estruturado.
+- **Solução**: registrar os dois handlers, logar em `fatal` (com `err`) e encerrar pelo `encerrar()` já existente, com código de saída 1, para o orquestrador reiniciar o contêiner. Extrair a função de instalação para testá-la sem matar o runner.
+- **Esforço**: P. **Prioridade**: média.
+
+#### E-03. O usuário nunca vê o `request_id` do erro — Confirmado
+
+- **Onde**: a API devolve `request_id` no problem+json (`infra/http/problema.ts`) e em `X-Request-Id`; `apps/web/src/lib/erros.ts` (`mensagemDoErro`) devolve só o texto genérico em 5xx, e `ErroApi` não guarda o `request_id` (a busca por `request_id` em `apps/web/src` fora de testes não acha nada).
+- **Problema**: quando o usuário avisa "deu erro", não há como achar a linha do log.
+- **Solução**: ler `request_id` do corpo (ou do cabeçalho) em `ErroApi` e, em 5xx, acrescentar à mensagem "Código: `<id>`" em texto selecionável. Só em 5xx; em 4xx a mensagem de negócio basta. É também o elo que o M-14 usa.
+- **Esforço**: P. **Prioridade**: média.
+
+### Confirmação de ações
+
+A cobertura atual é boa (lançamento, cadastro, fatura, convite, sessão e usuário confirmam inline, sem `window.confirm`). Os itens abaixo tratam do que ainda falta.
+
+#### C-01. Nenhuma exclusão pode ser desfeita — Confirmado
+
+- **Onde**: `lancamentos/ConfirmarExclusao.tsx`, `fixos/PaginaFixos.tsx` (`useExcluirRecorrencia`), `a-receber/PaginaResponsavelAReceber.tsx` (`useExcluirAcerto`). Só a conferência de fatura tem "Desfazer" (`PaginaConferencia.tsx`).
+- **Problema**: no celular, o toque errado no "Confirmar" é o risco real, e a confirmação prévia não ajuda quando o usuário confirma por reflexo.
+- **Solução**: depois de excluir, mostrar "Excluído. Desfazer" por cerca de 8 s. **Decisão de produto pendente**: (a) exclusão lógica no servidor, com expurgo depois (mais segura, exige migração e filtrar em toda consulta); ou (b) recriar o item a partir dos dados guardados no cliente (mais simples, mas o `id` muda e vínculos como acerto ou conferência se perdem). Começar por lançamento.
+- **Esforço**: M. **Prioridade**: média.
+
+#### C-02. Confirmação sem mostrar o impacto — A verificar (depende do que a API já devolve)
+
+- **Onde**: `parcelas/PaginaParcelas.tsx` (`useCancelarParcelamento`), `a-receber` (excluir acerto), `fixos` (encerrar e excluir recorrência).
+- **Problema**: "Tem certeza?" genérico leva a confirmar sem ler. Para cancelar parcelamento ou excluir recorrência, o que importa é o efeito.
+- **Solução**: mostrar a consequência concreta antes do botão perigoso ("12 parcelas futuras, R$ 960,00, serão removidas"; "o saldo de Fulano volta a R$ X"). Se a API não devolver a contagem, calcular no cliente a partir da prévia já carregada.
+- **Esforço**: P a M. **Prioridade**: baixa.
+
+#### C-03. Cada confirmação é implementada de um jeito — Confirmado
+
+- **Onde**: `lancamentos/ConfirmarExclusao.tsx`, `admin/DialogoExcluirUsuario.tsx`, `faturas/ExcluirFatura.tsx`, estado `confirmandoReabrir` em `faturas/FecharFatura.tsx`, `cadastros/ListaCadastro.tsx`.
+- **Problema**: foco, `Escape`, estado de carregando, erro e rótulo variam de uma para outra. Cada correção de acessibilidade precisa ser repetida.
+- **Solução**: componente `ConfirmarAcao` (texto, rótulo do botão perigoso, impacto opcional, `onConfirmar` assíncrono, foco inicial, `Escape`, erro inline) e migrar uma tela por PR, começando por `ConfirmarExclusao`. Pela regra das três repetições já há motivo (são mais de três). Manter o segundo passo "conferido" como extensão do componente.
+- **Esforço**: M. **Prioridade**: baixa.
+
+### Observabilidade
+
+#### O-01. O log de requisição não identifica o usuário — Confirmado
+
+- **Onde**: `apps/api/src/infra/http/app.ts:33-43` registra `request_id`, método, rota, status e duração; o `usuarioId` só existe no contexto depois do middleware `autenticar` (`identity/http/autenticar.ts`).
+- **Problema**: com o `request_id` você acha uma requisição, mas não filtra "tudo que aconteceu com este usuário" quando ele relata um problema.
+- **Solução**: depois do `next()`, acrescentar `usuario_id` (só o id numérico, nunca e-mail ou nome) à linha `requisicao` quando `c.get('contexto')` existir. Acrescenta-se também `request_id` e `usuario_id` ao filho do logger usado nos casos de uso. Teste: requisição autenticada loga o id; anônima não loga o campo.
+- **Esforço**: P. **Prioridade**: média.
+
+#### O-02. Casos de uso financeiros não deixam rastro no log — Confirmado
+
+- **Onde**: `apps/api/src/application/base-use-case.ts` e `caso-de-uso-financeiro.ts` (o auditor financeiro é sem efeito de propósito, RN-USR-08, e a auditoria cobre só conta e segurança).
+- **Problema**: o log mostra "POST /lancamentos 201", mas não qual caso de uso rodou, com que resultado de negócio (`Result` ok ou erro com `code`) nem quanto tempo levou dentro da transação.
+- **Solução**: uma linha `info` por execução no `BaseUseCase`: `{ caso_de_uso, usuario_id, resultado: 'ok' | code, duracao_ms }`. **Nunca** valores, descrições, nomes de estabelecimento ou conteúdo de PDF (RNF-09, RNF-11). Isso não é auditoria: não persiste e não é visível ao admin, então não contraria D-04.
+- **Esforço**: M. **Prioridade**: baixa.
+
+#### O-03. Consulta lenta não aparece em lugar nenhum — Confirmado
+
+- **Onde**: `apps/api/src/infra/postgres/` (só `statement_timeout` de 30 s em `pool.ts:19`; a busca por `slow` e `lento` não acha nada).
+- **Problema**: os itens M-09, M-11 e M-12 estão como "a verificar" justamente porque não há medida. Sem registro de duração, a verificação vira trabalho manual de `EXPLAIN`.
+- **Solução**: envolver a execução de consulta do Unit of Work com um cronômetro e logar em `warn` quando passar de 500 ms (limite em variável de ambiente), com o **nome do caso de uso e do repositório**, nunca o SQL com parâmetros. Isso alimenta a decisão dos itens M-09, M-11 e M-12 com número real.
+- **Esforço**: P. **Prioridade**: baixa.
+
+### Ordem sugerida para este bloco
+
+1. E-01, E-02, E-03 e O-01 num único PR (P cada, sem migração).
+2. M-04 e a primeira fatia de M-14 (`ErrorBoundary` com tela em pt-BR e botão de recarregar).
+3. O-03 e O-02, para o M-09, M-11 e M-12 passarem a ser decididos com medida.
+4. C-03 antes de C-01 e C-02, para as mudanças de confirmação serem feitas uma vez só; C-01 depende da decisão (a) ou (b) acima.
+
+---
+
 ## Testes: o que falta
 
 A cobertura é ampla (unidade, integração com Testcontainers, isolamento por endpoint, e2e e Lighthouse na CI). Faltam casos pontuais ligados aos achados:
