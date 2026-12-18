@@ -345,6 +345,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 | 6 | **[Adiada: IA e mensageria]** Registro de lançamentos por Telegram (depois WhatsApp), com texto, foto e PDF | Lançar em segundos pelo app de mensagens que já está aberto, sem abrir o Extrato | M (texto) a G (foto e PDF) |
 | 7 | Lançamentos por tipo e rótulo da fatura | Formulário que muda por tipo (aporte só com valor, receita sem categoria), preenchimento automático e fatura nomeada pelo mês anterior à competência | M |
 | 8 | Estatísticas do veículo (km, preço do litro, consumo por período) | Saber quanto o carro consome e roda, sem contar o carro de terceiros | M a G |
+| 9 | Layout para computador, edição direta de lançamentos e painel operacional do administrador | Editar vários lançamentos sem abrir cada um e usar a tela larga; o admin vê o estado do sistema, sem dado financeiro (D-04) | M a G |
 
 1. **Lançamento offline — Feito (2026-12-17, ADR-14, RF-LAN-13, HU-28..30).** Fila em IndexedDB, reenvio com a mesma chave e selo de pendente. Texto original da sugestão:
 
@@ -400,6 +401,10 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 
    Spec completa, com modelo de dados, fórmulas, contrato da API, fatias F1 a F5, perguntas em aberto (Q-1 a Q-7) e critérios de aceitação CA-01 a CA-23: [`spec-estatisticas-veiculo.md`](spec-estatisticas-veiculo.md). F1 (cadastro) e F2 (registro) já começam a coletar histórico; quanto antes entrarem, mais dado as estatísticas terão.
 
+9. **Layout para computador, edição direta e painel do administrador — Proposta, nada implementada.** Três partes: (9a) barra lateral e colunas a partir de 1024 px, o que ajusta o RNF-16 e pede ADR; (9b) lista de lançamentos como tabela editável no lugar, sem abrir cada item; (9c) painel só com **métricas operacionais** (usuários, importações, erros do cliente, 5xx e latência), porque a D-04 impede o administrador de ver dado financeiro de outros usuários.
+
+   Spec completa, com fatias F1 a F5, perguntas em aberto (Q-1 a Q-5) e critérios de aceitação CA-01 a CA-14: [`spec-layout-desktop.md`](spec-layout-desktop.md).
+
 ## Plano de implementação (2026-12-18)
 
 Ordenado por impacto em relação ao esforço e, depois, por dependência. Vale como ordem de execução; substitui a lista anterior.
@@ -450,6 +455,8 @@ Numeração das migrações: a 002 é a do token de API.
 | M-09, M-11, M-12 | P a M cada | Só se o O-03 mostrar número ruim. |
 | Funcionalidades 3 e 4 (teto por categoria, lembretes) | M cada | Sem urgência; escolher pelo uso real. Lembretes por e-mail (SMTP) ou Web Push, nunca por mensageria externa. |
 | Funcionalidade 8, F5 (agente e "Completar abastecimento") | M | Depois de F3, quando houver uso. |
+| Funcionalidade 9, F1 a F4 (layout de desktop e edição direta) | M a G | Decisão de produto sobre o RNF-16 e desenho das telas; depois do C-03 para a exclusão. Pode subir para depois da Onda 3 se virar prioridade. |
+| Funcionalidade 9, F5 (painel operacional do administrador) | P a M | Depois de M-14, O-02 e O-03; só métricas sem dado financeiro (D-04). |
 
 ### Primeiro passo
 
