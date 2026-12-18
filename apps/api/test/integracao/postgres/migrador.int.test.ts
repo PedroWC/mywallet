@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Conexao } from '../../../src/infra/postgres/conexao';
 import { aplicarMigracoes } from '../../../src/infra/postgres/migrador';
@@ -34,6 +36,18 @@ describe('migrador', () => {
     const versoes = await consultar<{ VERSAO: number }>(pool, 'SELECT versao FROM schema_version');
     expect(versoes.map((r) => r.VERSAO)).toEqual(expect.arrayContaining([1]));
     expect(await aplicarMigracoes(pool, MIGRACOES)).toEqual({ aplicadas: [] });
+  });
+
+  test('CA-05: código anterior sobe sobre schema mais novo (migrações aplicadas que a imagem não conhece)', async () => {
+    const { pool } = await obterBancoDeTeste();
+    // A imagem anterior só traz a 001; o banco já tem as seguintes. Não pode falhar nem reaplicar nada.
+    const dir = await mkdtemp(join(tmpdir(), 'migracoes-'));
+    try {
+      await copyFile(join(MIGRACOES, '001_schema.sql'), join(dir, '001_schema.sql'));
+      expect(await aplicarMigracoes(pool, dir)).toEqual({ aplicadas: [] });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test('duas migrações ao mesmo tempo não se atropelam (advisory lock)', async () => {

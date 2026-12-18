@@ -26,8 +26,12 @@ Guia de implantação, manutenção e recuperação. O passo a passo para rodar 
 
 Quando a CI da `main` fica verde, o workflow `.github/workflows/deploy.yml` envia o código ao servidor por SSH e sobe a stack. Também dá para rodar a mão em Actions > Deploy > Run workflow.
 
-- A chave de deploy só executa `/usr/local/bin/extrato-deploy` (cópia de `docker/deploy/extrato-deploy.sh`, instalada pelo root; mudou o script? reinstale a mão). O script troca os arquivos de `/opt/extrato`, preservando o `.env`, faz um backup, reconstrói e sobe com `--wait`.
-- Há uns 5 a 15 segundos de indisponibilidade na troca da API e do web. Migrações novas rodam nessa partida e só avançam: para desfazer uma mudança, faça um commit corrigindo na `main`.
+- A chave de deploy só executa `/usr/local/bin/extrato-deploy` (cópia de `docker/deploy/extrato-deploy.sh`, instalada pelo root; mudou o script? reinstale a mão). O script troca os arquivos de `/opt/extrato`, preservando o `.env` e os marcadores de versão, faz um backup, reconstrói e sobe com `--wait`.
+- Há uns 5 a 15 segundos de indisponibilidade na troca da API e do web.
+- **Volta automática (M-05).** O workflow passa o SHA do commit como comando SSH (`$SSH_ORIGINAL_COMMAND`); o script só aceita 40 caracteres hexadecimais minúsculos (sem SHA, usa `manual-AAAAMMDDHHMMSS` e avisa). As imagens levam esse SHA como etiqueta (`extrato-api:<sha>`, `extrato-web:<sha>`). Em `/opt/extrato` ficam `.versao-atual` (a etiqueta no ar) e `.versao-anterior`. Se `up --wait` ou o `/health` falharem, o script sobe de novo a etiqueta anterior, confere a saúde e **sai com código diferente de 0** (o workflow fica vermelho). Sem `.versao-atual` não há para onde voltar e o script diz isso.
+- **Primeiro deploy com este script (uma vez só):** o que está no ar foi construído sem etiqueta. Antes do merge, confira com `docker images | grep extrato` (deve haver `extrato-api` e `extrato-web` com a etiqueta `latest`) e grave `echo latest > /opt/extrato/.versao-atual`. Sem isso, uma falha nesse primeiro deploy não tem volta automática.
+- **A volta é só de código.** Migrações rodam na partida da API e **não têm `down`**. Por isso toda migração precisa ser compatível com a versão anterior do código: adicionar coluna nullable, tabela ou índice é seguro; remover ou renomear coluna e criar `NOT NULL` sem padrão exigem dois deploys (primeiro o código que para de usar, depois a migração que remove). O migrador ignora versões já aplicadas que a imagem não conhece (CA-05).
+- Testes do script: `bash docker/deploy/teste-deploy.sh` (roda na CI, job `scripts`).
 - Segredos do repositório: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS`.
 
 ## Token de API para um agente externo (RF-AUT-09, ADR-15)

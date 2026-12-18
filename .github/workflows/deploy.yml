@@ -39,10 +39,12 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          # Vai por variável de ambiente (nunca interpolado no script) e o servidor só aceita 40 hexadecimais.
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           git archive --format=tar HEAD | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes "deploy@${DEPLOY_HOST}"
+            -o StrictHostKeyChecking=yes "deploy@${DEPLOY_HOST}" "${SHA}"

@@ -153,7 +153,9 @@ describe('PaginaMes (S-04)', () => {
     expect(f.chamadas.some((c) => c.method === 'POST' && c.url.endsWith('/recorrencias/geracao'))).toBe(true);
     expect(resumos(f).length).toBeGreaterThanOrEqual(2);
     await ocioso();
-  });
+    // Fluxo longo (gerar, confirmar, recarregar): sob carga passava de 5 s no `bun test` da raiz, onde o
+    // `timeout` do bunfig.toml não vale; o script do web usa --timeout 20000.
+  }, 20000);
 
   test('HU-14 #1: sem fixos pendentes não há aviso', async () => {
     abrirApp('/mes', RESUMO());
