@@ -338,3 +338,25 @@ Fase 6 · 2 pontos · RF-LAN-13 · ADR-14
 2. **CA-11** · **Dado** logout manual com itens pendentes, **então** o app pede confirmação de perigo antes de apagar a fila e os cadastros locais daquele usuário.
 3. **Dado** exclusão de conta, **então** fila e cadastros locais são apagados.
 4. **Dado** sessão expirada, **então** nada é apagado.
+
+### Rastreabilidade da fila offline (HU-28..30)
+
+Cada critério tem pelo menos um teste automatizado com o ID no nome. Unidade e componente em `apps/web/src`, integração em `apps/api/test/integracao/identity`, e2e em `apps/web/e2e/fila-offline.spec.ts`.
+
+| CA | Testes |
+|---|---|
+| CA-01 | `FolhaLancamentoOffline.test.tsx` (CA-01: offline, salvar guarda no aparelho…); e2e CA-01/CA-02 |
+| CA-02 | `fila.test.ts` (envia em ordem; item em espera bloqueia os seguintes); `ProvedorFilaOffline.test.tsx` (evento online); e2e CA-01/CA-02 |
+| CA-03 | `fila.test.ts` (mesma chave; resposta perdida); `FolhaLancamentoOffline.test.tsx` (POST com erro de rede enfileira com a mesma chave); e2e CA-03 |
+| CA-04, CA-05 | `sessao.int.test.ts` e `http.int.test.ts` (janela de 20 s; corrida; reuso fora da janela) |
+| CA-06 | `fila.test.ts` (PAUSAR_SESSAO); `ProvedorFilaOffline.test.tsx`; `SaidaFilaOffline.test.tsx` (sessão expirada não apaga); e2e CA-06 |
+| CA-07 | `classificar.test.ts`; `fila.test.ts`; `ItemDaFila.test.tsx` |
+| CA-08 | `classificar.test.ts`; `fila.test.ts`; `ItemDaFila.test.tsx` |
+| CA-09 | `fila.test.ts` (espera crescente; item em espera); `ProvedorFilaOffline.test.tsx` (503) |
+| CA-10 | `armazem-memoria.test.ts`; `fila.test.ts`; `cadastros-locais.test.ts`; `ProvedorFilaOffline.test.tsx`; `SaidaFilaOffline.test.tsx` |
+| CA-11 | `SaidaFilaOffline.test.tsx`; e2e CA-11 |
+| CA-12 | `fila.test.ts`; `FolhaLancamentoOffline.test.tsx` |
+| CA-13 | `fila.test.ts` (indisponível; cota); `FolhaLancamentoOffline.test.tsx` |
+| CA-14 | `ProvedorFilaOffline.test.tsx` (trava entre abas) |
+| CA-15 | `cadastros-locais.test.ts`; `FolhaLancamentoOffline.test.tsx` |
+| CA-16 | `FolhaLancamentoOffline.test.tsx` (editar sem rede) |
