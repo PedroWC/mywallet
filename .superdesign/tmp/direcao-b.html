@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Extrato - Mês</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: '#111214',
+            surface: '#1B1D21',
+            text: '#F2F2EE',
+            muted: '#9A9DA3',
+            lime: '#C8F55A',
+            orange: '#FF8A3D',
+            blue: '#7CB7FF',
+            border: '#2A2D33'
+          },
+          fontFamily: {
+            sans: ['"Space Grotesk"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #111214; }
+    html { scroll-padding-bottom: 6rem; }
+  </style>
+</head>
+<body>
+  <div class="w-full min-h-screen flex flex-col bg-bg text-text font-sans">
+    <main class="flex-1 overflow-y-auto pb-24 relative">
+      
+      <!-- HERO SECTION -->
+      <section class="p-4 pt-14 border-b border-border flex flex-col gap-8">
+        <!-- Month Nav -->
+        <div class="flex items-center justify-between">
+          <button aria-label="Mês anterior" class="text-muted w-10 h-10 flex items-center justify-center active:text-text">
+            <iconify-icon icon="lucide:chevron-left" class="text-2xl"></iconify-icon>
+          </button>
+          <h1 class="text-lg font-bold uppercase tracking-widest text-text">DEZ 2026</h1>
+          <button aria-label="Próximo mês" class="text-muted w-10 h-10 flex items-center justify-center active:text-text">
+            <iconify-icon icon="lucide:chevron-right" class="text-2xl"></iconify-icon>
+          </button>
+          <a href="#" id="nav-config" aria-label="Configurações" class="w-10 h-10 flex items-center justify-center text-muted ml-auto active:text-text">
+            <iconify-icon icon="lucide:settings-2" class="text-xl"></iconify-icon>
+          </a>
+        </div>
+
+        <!-- Saldo -->
+        <div class="flex flex-col gap-1">
+          <div class="text-muted text-xs font-bold uppercase tracking-widest">Livre até 31/12</div>
+          <div class="text-5xl font-mono font-extrabold text-lime tracking-tight">R$ 1.532,10</div>
+        </div>
+
+        <!-- Tanque de dias & Ritmo -->
+        <div class="flex flex-col gap-6">
+          <!-- Dias -->
+          <div class="flex flex-col gap-2">
+            <div class="text-[10px] font-bold text-muted uppercase tracking-widest">14 dias restantes <span class="font-mono lowercase text-text ml-1">(R$ 109,43/dia)</span></div>
+            <div class="flex gap-[2px] h-3">
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+              <div class="flex-1 bg-lime rounded-sm"></div>
+            </div>
+          </div>
+          
+          <!-- Ritmo -->
+          <div class="flex flex-col gap-2">
+            <div class="text-[10px] font-bold text-muted uppercase flex justify-between tracking-widest">
+              <span>Ritmo atual: <span class="font-mono text-text">R$ 254/dia</span></span>
+              <span class="text-orange flex items-center gap-1"><iconify-icon icon="lucide:triangle-alert"></iconify-icon> Acima do limite</span>
+            </div>
+            <div class="w-full bg-surface h-2 relative border border-border rounded-sm overflow-hidden">
+              <div class="absolute top-0 left-0 h-full bg-lime" style="width: 43%;"></div>
+              <div class="absolute top-0 left-[43%] h-full bg-orange" style="width: 57%;"></div>
+              <div class="absolute top-0 left-[43%] h-full w-px bg-bg z-10"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tension Text -->
+        <div class="text-sm text-muted bg-surface p-4 border border-border rounded-lg leading-relaxed flex flex-col gap-2">
+          <p><strong class="text-orange font-normal">Você já usou 76% da renda e o mês está em 55%.</strong></p>
+          <p>No ritmo atual (<span class="font-mono text-text">R$ 254,00/dia</span>) a projeção é <span class="font-mono text-orange">R$ 7.874,00</span>, acima da receita.</p>
+        </div>
+      </section>
+
+      <!-- ASYMMETRIC ALERTS & QUICK STATS -->
+      <section class="p-4 flex flex-col gap-4 border-b border-border">
+        <div class="flex flex-col gap-3">
+          <div class="flex items-center justify-between p-3 border border-orange/30 bg-orange/10 rounded-md">
+            <div class="flex items-center gap-2 text-orange text-sm">
+               <iconify-icon icon="lucide:bell-ring" class="text-lg"></iconify-icon>
+               Fixos ainda não gerados
+            </div>
+            <button type="button" class="px-3 py-1.5 bg-orange text-bg text-[10px] font-bold uppercase tracking-widest rounded-sm active:bg-orange/80">Gerar</button>
+          </div>
+          <div class="flex items-center justify-between p-3 border border-orange/30 bg-orange/10 rounded-md">
+            <div class="flex items-center gap-2 text-orange text-sm">
+               <iconify-icon icon="lucide:tag" class="text-lg"></iconify-icon>
+               3 sem categoria
+            </div>
+            <button type="button" class="px-3 py-1.5 bg-orange text-bg text-[10px] font-bold uppercase tracking-widest rounded-sm active:bg-orange/80">Classificar</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+          <div class="p-4 border border-border bg-surface flex flex-col justify-between gap-3 rounded-md">
+             <div class="text-[10px] font-bold text-muted uppercase tracking-widest flex items-center justify-between">
+                Reserva
+                <iconify-icon icon="lucide:shield-check" class="text-lime"></iconify-icon>
+             </div>
+             <div class="font-mono text-sm">R$ 650 <span class="text-muted">/ 650</span></div>
+          </div>
+          <div class="p-4 border border-border bg-surface flex flex-col justify-between gap-3 rounded-md">
+             <div class="text-[10px] font-bold text-muted uppercase tracking-widest flex items-center justify-between">
+                Vs Novembro
+                <iconify-icon icon="lucide:arrow-down-right" class="text-lime"></iconify-icon>
+             </div>
+             <div class="text-xs text-lime leading-tight">Despesas R$ 126,06 menores</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- POR CATEGORIA -->
+      <section class="p-4 border-b border-border flex flex-col gap-5">
+        <div class="flex items-center justify-between">
+           <h2 class="text-xs font-bold uppercase tracking-widest text-text">Por Categoria</h2>
+           <span class="font-mono text-xs text-muted">R$ 4.317,90</span>
+        </div>
+        
+        <div class="h-6 w-full flex overflow-hidden border border-border rounded-sm">
+          <div class="bg-lime" style="width: 43%"></div>
+          <div class="bg-blue" style="width: 25%"></div>
+          <div class="bg-[#9b8af4]" style="width: 12%"></div>
+          <div class="bg-orange" style="width: 9%"></div>
+          <div class="bg-muted" style="width: 7%"></div>
+          <div class="bg-[#4A4D53]" style="width: 4%"></div>
+        </div>
+
+        <ul class="flex flex-col gap-3 text-sm">
+          <li class="flex justify-between items-center">
+            <div class="flex items-center gap-3"><div class="w-2 h-2 rounded-full bg-lime"></div>Moradia</div>
+            <div class="font-mono">R$ 1.850,00</div>
+          </li>
+          <li class="flex justify-between items-center">
+            <div class="flex items-center gap-3"><div class="w-2 h-2 rounded-full bg-blue"></div>Mercado</div>
+            <div class="font-mono">R$ 1.102,40</div>
+          </li>
+          <li class="flex justify-between items-center">
+            <div class="flex items-center gap-3"><div class="w-2 h-2 rounded-full bg-[#9b8af4]"></div>Transporte</div>
+            <div class="font-mono">R$ 512,80</div>
+          </li>
+          <li class="flex justify-between items-center">
+            <div class="flex items-center gap-3"><div class="w-2 h-2 rounded-full bg-orange"></div>Lazer</div>
+            <div class="font-mono">R$ 398,20</div>
+          </li>
+          <li class="flex justify-between items-center">
+            <div class="flex items-center gap-3"><div class="w-2 h-2 rounded-full bg-muted"></div>Saúde</div>
+            <div class="font-mono">R$ 290,00</div>
+          </li>
+          <li class="flex justify-between items-center">
+            <div class="flex items-center gap-3"><div class="w-2 h-2 rounded-full bg-[#4A4D53]"></div>Sem categoria</div>
+            <div class="font-mono">R$ 164,50</div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- POR CARTAO / RESPONSAVEL -->
+      <section class="p-4 border-b border-border flex flex-col gap-5">
+        <div class="flex p-1 bg-surface border border-border rounded-md">
+          <button type="button" class="flex-1 text-center text-[10px] font-bold uppercase tracking-widest py-2.5 bg-bg text-lime rounded shadow-sm border border-border">Por Cartão</button>
+          <button type="button" class="flex-1 text-center text-[10px] font-bold uppercase tracking-widest py-2.5 text-muted">Por Responsável</button>
+        </div>
+        <ul class="flex flex-col gap-3 text-sm">
+          <li class="flex justify-between items-center">
+             <div class="text-muted flex items-center gap-2"><iconify-icon icon="lucide:credit-card"></iconify-icon>Conta corrente</div>
+             <div class="font-mono">R$ 2.434,73</div>
+          </li>
+          <li class="flex justify-between items-center">
+             <div class="text-muted flex items-center gap-2"><iconify-icon icon="lucide:credit-card"></iconify-icon>Nubank</div>
+             <div class="font-mono">R$ 1.172,32</div>
+          </li>
+          <li class="flex justify-between items-center">
+             <div class="text-muted flex items-center gap-2"><iconify-icon icon="lucide:credit-card"></iconify-icon>Itaú crédito</div>
+             <div class="font-mono">R$ 618,45</div>
+          </li>
+          <li class="flex justify-between items-center">
+             <div class="text-muted flex items-center gap-2"><iconify-icon icon="lucide:qr-code"></iconify-icon>Pix</div>
+             <div class="font-mono">R$ 92,40</div>
+          </li>
+        </ul>
+      </section>
+
+      <!-- MODULO 50/30/20 -->
+      <section class="p-4 border-b border-border flex flex-col gap-5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-widest text-text">Módulo 50/30/20</h2>
+          <span class="text-[9px] font-bold tracking-widest bg-lime/10 border border-lime/30 text-lime px-2 py-1 rounded uppercase">Ativo</span>
+        </div>
+        <ul class="flex flex-col gap-5">
+          <li class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[10px] font-bold text-muted uppercase tracking-widest">
+              <span>Necessidades</span>
+              <span class="text-orange flex items-center gap-1">101% <iconify-icon icon="lucide:alert-circle"></iconify-icon> Excedido</span>
+            </div>
+            <div class="font-mono text-sm">R$ 3.282,50 <span class="text-muted text-xs">/ R$ 3.250,00</span></div>
+            <div class="h-1.5 w-full bg-surface border border-border rounded-full overflow-hidden">
+               <div class="h-full bg-orange" style="width: 100%"></div>
+            </div>
+          </li>
+          <li class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[10px] font-bold text-muted uppercase tracking-widest">
+              <span>Desejos</span>
+              <span class="text-lime">53%</span>
+            </div>
+            <div class="font-mono text-sm">R$ 1.035,40 <span class="text-muted text-xs">/ R$ 1.950,00</span></div>
+            <div class="h-1.5 w-full bg-surface border border-border rounded-full overflow-hidden">
+               <div class="h-full bg-lime" style="width: 53%"></div>
+            </div>
+          </li>
+          <li class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-[10px] font-bold text-muted uppercase tracking-widest">
+              <span>Poupança e dívidas</span>
+              <span class="text-orange flex items-center gap-1">100% <iconify-icon icon="lucide:triangle-alert"></iconify-icon> Atenção</span>
+            </div>
+            <div class="font-mono text-sm">R$ 1.300,00 <span class="text-muted text-xs">/ R$ 1.300,00</span></div>
+            <div class="h-1.5 w-full bg-surface border border-border rounded-full overflow-hidden">
+               <div class="h-full bg-orange" style="width: 100%"></div>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+    </main>
+
+    <!-- BOTTOM NAV -->
+    <nav class="fixed bottom-0 w-full bg-bg border-t border-border flex items-center justify-around pb-[max(env(safe-area-inset-bottom),16px)] pt-3 px-2 z-50">
+      <a href="#" id="nav-mes" class="flex flex-col items-center gap-1.5 text-lime w-16">
+        <iconify-icon icon="lucide:calendar-days" class="text-2xl"></iconify-icon>
+        <span class="text-[9px] uppercase font-bold tracking-widest">Mês</span>
+      </a>
+      <a href="#" id="nav-list" class="flex flex-col items-center gap-1.5 text-muted hover:text-text w-16">
+        <iconify-icon icon="lucide:list" class="text-2xl"></iconify-icon>
+        <span class="text-[9px] uppercase tracking-widest">Lista</span>
+      </a>
+      <button type="button" aria-label="Novo lançamento" class="w-14 h-14 rounded-full bg-lime text-bg flex items-center justify-center -mt-8 shadow-[0_0_20px_rgba(200,245,90,0.25)] active:scale-95 transition-transform shrink-0 border-4 border-bg">
+        <iconify-icon icon="lucide:plus" class="text-3xl"></iconify-icon>
+      </button>
+      <a href="#" id="nav-faturas" class="flex flex-col items-center gap-1.5 text-muted hover:text-text w-16">
+        <iconify-icon icon="lucide:receipt" class="text-2xl"></iconify-icon>
+        <span class="text-[9px] uppercase tracking-widest">Faturas</span>
+      </a>
+      <a href="#" id="nav-mais" class="flex flex-col items-center gap-1.5 text-muted hover:text-text w-16">
+        <iconify-icon icon="lucide:more-horizontal" class="text-2xl"></iconify-icon>
+        <span class="text-[9px] uppercase tracking-widest">Mais</span>
+      </a>
+    </nav>
+  </div>
+</body>
+</html>

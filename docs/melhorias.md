@@ -88,7 +88,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Onde**: `identity/http/autenticar.ts:29-32`, `identity/infra/jwt-jose.ts:6` (`ACCESS_TOKEN_TTL_S = 900`). O `jti` é emitido e verificado, mas não é consultado em lugar nenhum.
 - **Problema**: o middleware só confere se o usuário está `ATIVO`. Revogar a família de refresh (`trocar-senha.ts:65`, `encerrar-sessao`) não invalida o access token já emitido.
 - **Impacto**: token roubado sobrevive à troca de senha por até 15 min. Bloqueio de usuário já vale na hora (RN-USR-06), então o resto da janela é pequeno.
-- **Solução**: coluna `tokens_validos_apos timestamptz` em `usuario`, atualizada nessas operações; `consultarAcesso` já faz um `SELECT` por requisição (`consultar-acesso.ts:9`), então basta trazer o campo e comparar com o `iat`. Exige migração 002.
+- **Solução**: coluna `tokens_validos_apos timestamptz` em `usuario`, atualizada nessas operações; `consultarAcesso` já faz um `SELECT` por requisição (`consultar-acesso.ts:9`), então basta trazer o campo e comparar com o `iat`. Exige migração (003, na mesma de M-10 e M-14; a 002 já é a do token de API).
 - **Esforço**: P a M. **Prioridade**: baixa.
 
 ### M-08. Cliente sem `staleTime` e com `retry` em erro 4xx — Confirmado
@@ -110,7 +110,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 
 - **Onde**: `identity/infra/auditoria-consulta-postgres.ts:30-50` filtra por `acao IN (...)` e ordena por `criado_em`; `auditoria-expurgo-postgres.ts:26-31` filtra por `ator_id IS NULL AND alvo_id = $1`. Índices existentes: `001_schema.sql:113-114` (`criado_em`, `ator_id`); não há índice em `alvo_id` nem em `acao`.
 - **Impacto**: a tela de auditoria do admin e a exclusão de conta varrem a tabela. Com M-01 resolvido o volume fica contido; sem ele, piora.
-- **Solução**: índice parcial `(criado_em DESC) WHERE acao IN (...)` para as ações de conta e `ix_auditoria_alvo (alvo_id)`. Migração 002.
+- **Solução**: índice parcial `(criado_em DESC) WHERE acao IN (...)` para as ações de conta e `ix_auditoria_alvo (alvo_id)`. Migração 003 (a mesma de M-07 e M-14).
 - **Esforço**: P. **Prioridade**: baixa.
 
 ### M-11. Sugestão de estabelecimento percorre todo o prefixo — A verificar
@@ -140,7 +140,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Objetivo**: todo erro inesperado no navegador (exceção, promessa rejeitada, falha de renderização, resposta 5xx da API) é enviado à API, que o grava em uma tabela. Periodicamente alguém consulta a tabela, decide quais erros merecem correção e limpa o resto.
 - **Princípio de projeto**: o caminho de reporte precisa ser mais simples e mais robusto que o resto do app. Por isso: um endpoint, uma tabela, um arquivo no cliente, nenhuma biblioteca nova, nenhum serviço externo.
 
-**Tabela (migração 002, junto com M-07 e M-10)**
+**Tabela (migração 003, junto com M-07 e M-10; a 002 já é a do token de API)**
 
 ```sql
 CREATE TABLE erro_cliente (
@@ -338,20 +338,22 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 | # | Funcionalidade | Valor para o usuário | Custo |
 |---|---|---|---|
 | 1 | Lançar sem internet, com fila de envio | Registrar o gasto na hora, mesmo no metrô ou em local sem sinal, que é o momento em que se esquece | M |
-| 2 | Cobrança do "a receber" por mensagem | Em um toque, gera o texto com o que cada responsável deve e abre o WhatsApp ou copia | P |
+| 2 | **[Adiada]** Cobrança do "a receber" por mensagem | Em um toque, gera o texto com o que cada responsável deve e abre o WhatsApp ou copia | P |
 | 3 | Teto por categoria com aviso | Avisa antes de estourar o mês numa categoria, não só no total | M |
 | 4 | Lembretes (vencimento da fatura e fixos a confirmar) | Evita juros e esquecimento de fixo de valor variável | M |
-| 5 | Parsers específicos por emissor e fallback com IA na fatura | Menos itens para conferir à mão e menos PDFs rejeitados | G |
-| 6 | Registro de lançamentos por Telegram (depois WhatsApp), com texto, foto e PDF | Lançar em segundos pelo app de mensagens que já está aberto, sem abrir o Extrato | M (texto) a G (foto e PDF) |
+| 5 | **[Adiada: usa IA]** Parsers específicos por emissor e fallback com IA na fatura | Menos itens para conferir à mão e menos PDFs rejeitados | G |
+| 6 | **[Adiada: IA e mensageria]** Registro de lançamentos por Telegram (depois WhatsApp), com texto, foto e PDF | Lançar em segundos pelo app de mensagens que já está aberto, sem abrir o Extrato | M (texto) a G (foto e PDF) |
+| 7 | Lançamentos por tipo e rótulo da fatura | Formulário que muda por tipo (aporte só com valor, receita sem categoria), preenchimento automático e fatura nomeada pelo mês anterior à competência | M |
+| 8 | Estatísticas do veículo (km, preço do litro, consumo por período) | Saber quanto o carro consome e roda, sem contar o carro de terceiros | M a G |
 
 1. **Lançamento offline — Feito (2026-12-17, ADR-14, RF-LAN-13, HU-28..30).** Fila em IndexedDB, reenvio com a mesma chave e selo de pendente. Texto original da sugestão:
 
    **Lançamento offline.** Custo M porque o serviço de service worker já existe (`vite-plugin-pwa`) e a API já tem idempotência de lançamento (`rotas-parcelamentos.ts`, `catalogo.ts`). Falta fila em IndexedDB, reenvio ao voltar a rede com a mesma chave de idempotência e indicação de "pendente de envio" na lista. Risco: conflito de competência calculada no servidor; mostrar como provisória até confirmar.
-2. **Cobrança por mensagem.** Custo P: os saldos por responsável já existem (`a-receber`). É montar o texto no cliente e usar `https://wa.me/?text=` ou a área de transferência. Nada novo no backend nem dado novo.
+2. **Cobrança por mensagem — Adiada (2026-12-18, fora do plano por envolver WhatsApp).** Custo P: os saldos por responsável já existem (`a-receber`). É montar o texto no cliente e usar `https://wa.me/?text=` ou a área de transferência. Nada novo no backend nem dado novo.
 3. **Teto por categoria.** Custo M: hoje `meta_mensal` guarda só uma meta total por competência (`meta-repositorio-postgres.ts`). Precisa de tabela `meta_categoria`, consulta de consumo por categoria (o resumo já agrega) e destaque na tela do mês. Respeitar D-03: só aparece se o usuário ligar.
 4. **Lembretes.** Custo M: Web Push exige chaves VAPID, tabela de assinaturas e um agendador no mesmo processo da API. O SMTP já existe e serve como alternativa mais barata (custo P) se o envio por e-mail bastar.
-5. **Parsers por emissor e IA.** Custo G: o registro de parsers já escolhe por emissor (`parser/registry.ts`), mas só existe o `ParserGenerico`. Exige amostras reais de faturas de cada emissor, testes de caracterização para cada um e, para a IA, decisão sobre enviar o texto da fatura a um serviço externo, o que conflita com D-06 (PDF só em memória) e com a privacidade; precisaria de consentimento e de mascarar dados antes.
-6. **Registro de lançamentos por mensagem — Proposta, nada implementado.** O usuário manda ao bot "45 mercado no débito", a foto de um comprovante ou um PDF; o sistema interpreta, mostra o que entendeu e só grava depois da confirmação. Começar pelo **Telegram**: a API de bots é gratuita e sem aprovação. O **WhatsApp** exige conta Business da Meta, número dedicado e modelos de mensagem aprovados, então fica como segunda etapa, atrás da mesma porta.
+5. **Parsers por emissor e IA — Adiada (2026-12-18, fora do plano por usar IA).** Custo G: o registro de parsers já escolhe por emissor (`parser/registry.ts`), mas só existe o `ParserGenerico`. Exige amostras reais de faturas de cada emissor, testes de caracterização para cada um e, para a IA, decisão sobre enviar o texto da fatura a um serviço externo, o que conflita com D-06 (PDF só em memória) e com a privacidade; precisaria de consentimento e de mascarar dados antes.
+6. **Registro de lançamentos por mensagem — Proposta, nada implementado. Adiada (2026-12-18, fora do plano por usar IA e Telegram/WhatsApp).** O usuário manda ao bot "45 mercado no débito", a foto de um comprovante ou um PDF; o sistema interpreta, mostra o que entendeu e só grava depois da confirmação. Começar pelo **Telegram**: a API de bots é gratuita e sem aprovação. O **WhatsApp** exige conta Business da Meta, número dedicado e modelos de mensagem aprovados, então fica como segunda etapa, atrás da mesma porta.
 
    **Desenho (a validar com ADR antes do código)**
    - **Porta de entrada**: módulo novo `mensageria` (ou `canais` dentro de `importing`), com um adaptador por canal. A interpretação e a gravação são as mesmas para qualquer canal; só o adaptador muda.
@@ -381,14 +383,77 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 
    **Testes a prever**: isolamento (chat de um usuário nunca grava em outro), webhook com segredo errado rejeitado, pareamento expirado e reusado, idempotência por `update_id`, confirmação obrigatória antes de gravar, extração com dados ambíguos ("45" sem descrição) pedindo esclarecimento em vez de gravar, e falha do modelo sem lançamento parcial.
 
-## Ordem sugerida de execução
+7. **Lançamentos por tipo e rótulo da fatura — Proposta, nada implementado.** Cada tipo (`DESPESA`, `RECEITA`, `ESTORNO`, `APORTE_RESERVA`) passa a aceitar só os campos que fazem sentido para ele e a preencher o resto sozinho, para registrar mais rápido. Pontos principais:
+   - O estabelecimento vira "descrição" livre em todos os tipos.
+   - O aporte à reserva não tem meio de pagamento nem categoria (a reserva não é dividida por conta), então precisa de `meio_pagamento_id` nulo e de `LEFT JOIN` nas consultas.
+   - Receita não usa categoria nem cartão de crédito.
+   - O mês de referência é o mês atual: compras até o fechamento (C6, dia 3/12) têm competência de dezembro e a fatura aparece como "Fatura de novembro". A competência não muda; muda só o rótulo.
 
-1. M-01, M-02 e M-04 juntos (P cada; um PR de "robustez operacional").
-2. M-03 (M) isolado, com teste de janela.
-3. M-05 (M), antes do próximo deploy relevante.
-4. Decisão de produto sobre M-06; depois M-07, M-10 e M-14 na mesma migração 002. O expurgo de M-14 entra no mesmo PR de M-01. Quanto antes M-14 estiver no ar, mais cedo os próximos itens passam a ser guiados por erro real e não por suspeita.
-5. M-08 e, se o volume pedir, M-09, M-11 e M-12 depois de medir.
-6. Registro por mensagem (funcionalidade 6): decisão de privacidade e ADR primeiro; depois 6a. Não depende dos itens M-, mas se beneficia de M-14 (erros do bot e do cliente visíveis) e de O-02 (rastro dos casos de uso).
+   Spec completa, com matriz de campos, fatias F1 a F5, perguntas em aberto (Q-1 a Q-5) e critérios de aceitação CA-01 a CA-20: [`spec-lancamentos-por-tipo.md`](spec-lancamentos-por-tipo.md). A fatia F1 (rótulo da fatura) não depende das outras e não exige migração.
+
+8. **Estatísticas do veículo — Proposta, nada implementada.** O usuário cadastra seus carros e, ao registrar um gasto com combustível, escolhe **opcionalmente** o veículo e informa a quilometragem e o preço do litro. Sem veículo (por exemplo, abastecer o carro de outra pessoa) o lançamento segue como despesa comum e não entra em estatística. Pontos principais:
+   - Veículo é cadastro do usuário (nome, combustível padrão, inativar). Os dados do abastecimento ficam em tabela própria, 1:1 com o lançamento; `lancamento` não muda.
+   - O bloco "Abastecimento" aparece quando a categoria é marcada como combustível.
+   - Consumo (km/l) só é calculado entre dois **tanques cheios**, ponderado por litros, e a amostra é sempre exibida; com dado insuficiente aparece "dados insuficientes", não zero.
+   - As estatísticas por período (consumo, km rodados, gasto, preço médio do litro, custo por km) usam a **data do abastecimento**, não a competência.
+   - O odômetro de cada veículo cresce com a data; valor incoerente é recusado (ou avisado, ver Q-4 da spec).
+
+   Spec completa, com modelo de dados, fórmulas, contrato da API, fatias F1 a F5, perguntas em aberto (Q-1 a Q-7) e critérios de aceitação CA-01 a CA-23: [`spec-estatisticas-veiculo.md`](spec-estatisticas-veiculo.md). F1 (cadastro) e F2 (registro) já começam a coletar histórico; quanto antes entrarem, mais dado as estatísticas terão.
+
+## Plano de implementação (2026-12-18)
+
+Ordenado por impacto em relação ao esforço e, depois, por dependência. Vale como ordem de execução; substitui a lista anterior.
+
+**Fora do plano por decisão do autor (2026-12-18):** tudo que usa API de IA ou envia mensagem por WhatsApp ou Telegram. São a funcionalidade 6 (registro por mensagem), a parte de IA da 5 (fallback na fatura) e a 2 (cobrança do "a receber", que abre o WhatsApp). Voltam a ser consideradas quando o autor decidir; a 2 poderia voltar só com "copiar texto", sem WhatsApp. Também ficam sem ação agora: M-13 (só registrar a premissa em `docs/06-arquitetura.md`) e os parsers por emissor da funcionalidade 5, que exigem amostras reais (G).
+
+Já feitos e fora da fila: M-03, funcionalidade 1 (lançamento offline) e token de API (ADR-15).
+
+### Onda 1: robustez sem migração (cerca de 2 dias)
+
+| Ordem | Itens | Esforço | Motivo |
+|---|---|---|---|
+| 1 | M-01 (expurgo), M-02 (descrição vazia na fatura), M-04 (`23xxx` vira 422) em um PR | P+P+P | M-01 tem prioridade alta. M-04 vem antes de qualquer migração nova com `CHECK` (funcionalidades 7 e 8). O expurgo de M-14 entra depois, no mesmo molde. |
+| 2 | E-01, E-02, E-03 e O-01 em um PR | P×4 | Sem banco; dão diagnóstico para todo o resto. |
+| 3 | M-08 (`staleTime` e `retry`) | P | Poucas linhas; melhora o uso no celular. |
+
+### Onda 2: operação e visibilidade (cerca de 4 a 5 dias)
+
+| Ordem | Itens | Esforço | Motivo |
+|---|---|---|---|
+| 4 | M-05 (deploy com volta, backup externo, teste de restauração) | M | Prioridade alta; antes de acumular mudança de schema. |
+| 5 | M-14, começando pelo `ErrorBoundary` com tela em pt-BR; o expurgo de `erro_cliente` entra no `agendarExpurgo` do M-01 | M | O E-03 já entrega o `request_id` que ele usa. |
+| 6 | O-03, depois O-02 | P, M | Dão a medida para decidir M-09, M-11 e M-12. |
+
+### Onda 3: ganho de produto barato
+
+| Ordem | Itens | Esforço | Motivo |
+|---|---|---|---|
+| 7 | Funcionalidade 7, F1 (rótulo "Fatura de novembro") | P | Independente, sem migração; CA-12 a CA-15 da spec. |
+
+### Onda 4: funcionalidades com migração (cerca de 2 semanas)
+
+Numeração das migrações: a 002 é a do token de API.
+
+| Ordem | Itens | Migração | Esforço |
+|---|---|---|---|
+| 8 | M-14 (`erro_cliente`), M-07 (`tokens_validos_apos`) e M-10 (índices de auditoria), todos na mesma | 003 | P a M |
+| 9 | Funcionalidade 8, F1 e F2 (cadastro de veículo e registro de abastecimento). Antecipadas porque só coletam dado: quanto antes entrarem, mais histórico as estatísticas terão. Responder Q-1 a Q-4 da spec antes. | 004 | M |
+| 10 | Funcionalidade 8, F3 e F4 (cálculo, tela e gráfico) | não | M |
+| 11 | Funcionalidade 7, F2 a F5 (formulário por tipo; F4 traz o aporte sem meio). Responder Q-1 a Q-5 da spec antes. | 005 | M |
+
+### Onda 5: depende de decisão ou de medida
+
+| Item | Esforço | Condição |
+|---|---|---|
+| C-03, depois C-01 e C-02 | M, M, P a M | C-01 precisa da decisão entre exclusão lógica no servidor (a) e recriar pelo cliente (b). |
+| M-06 (bloqueio de conta e enumeração de e-mail) | M | Decisão de produto antes do código; risco baixo com convite fechado. |
+| M-09, M-11, M-12 | P a M cada | Só se o O-03 mostrar número ruim. |
+| Funcionalidades 3 e 4 (teto por categoria, lembretes) | M cada | Sem urgência; escolher pelo uso real. Lembretes por e-mail (SMTP) ou Web Push, nunca por mensageria externa. |
+| Funcionalidade 8, F5 (agente e "Completar abastecimento") | M | Depois de F3, quando houver uso. |
+
+### Primeiro passo
+
+Onda 1, item 1: M-01, M-02 e M-04 em um PR. Sem migração e sem decisão pendente.
 
 ## Pendências do token de API (ADR-15)
 
