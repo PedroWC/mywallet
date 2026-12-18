@@ -90,7 +90,12 @@ export function criarFila(d: Dependencias): Fila {
           return resumo;
         }
         if (efeito.tipo === 'ATENCAO') {
-          await armazem.atualizar({ ...item, estado: 'ATENCAO', motivo: efeito.motivo });
+          await armazem.atualizar({
+            ...item,
+            estado: 'ATENCAO',
+            motivo: efeito.motivo,
+            duplicidade: efeito.duplicidade,
+          });
           resumo.atencao++;
           continue;
         }
@@ -121,6 +126,7 @@ export function criarFila(d: Dependencias): Fila {
         corpo: ajustes.confirmarDuplicidade ? { ...base, confirmarDuplicidade: true } : base,
         estado: 'PENDENTE',
         motivo: null,
+        duplicidade: false,
         proximaTentativaEm: null,
       });
     },

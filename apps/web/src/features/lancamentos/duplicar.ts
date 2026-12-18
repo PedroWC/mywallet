@@ -1,4 +1,5 @@
 import type { LancamentoDto } from '@extrato/shared';
+import type { ItemFila } from '../../lib/fila-offline/tipos';
 
 /**
  * RF-LAN-10: base do formulário "Duplicar". Mantém valor, estabelecimento, meio, responsável,
@@ -15,4 +16,30 @@ export function paraDuplicar(l: LancamentoDto, hoje: string): LancamentoDto {
     parcela: null,
     recorrenciaId: null,
   };
+}
+
+/**
+ * RF-LAN-13: base do formulário ao editar um item da fila. Os nomes dos cadastros ficam vazios porque
+ * o modo `novo` só usa os ids (o formulário lê os nomes das listas de ativos).
+ */
+export function paraEdicaoDaFila(item: ItemFila): LancamentoDto {
+  const c = item.corpo;
+  return {
+    id: 0,
+    tipo: c.tipo,
+    data: c.data,
+    competencia: c.competencia ?? '',
+    competenciaManual: typeof c.competencia === 'string',
+    estabelecimento: c.estabelecimento,
+    observacao: c.observacao,
+    valor: c.valor,
+    meioPagamento: { id: c.meioPagamentoId, nome: '' },
+    responsavel: { id: c.responsavelId, nome: '', titular: false },
+    categoria: c.categoriaId === null ? null : { id: c.categoriaId, nome: '', grupoOrcamento: null },
+    pagoComReserva: c.pagoComReserva,
+    aConfirmar: false,
+    conferido: false,
+    emFaturaFechada: false,
+    criadoEm: item.criadoEm,
+  } as LancamentoDto;
 }

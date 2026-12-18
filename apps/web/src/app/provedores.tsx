@@ -18,6 +18,7 @@ import { criarSessao } from '../features/auth/sessao';
 import { ProvedorFilaOffline } from '../features/lancamentos/ProvedorFilaOffline';
 import { criarClienteApi } from '../lib/api';
 import type { Fetcher } from '../lib/fetcher';
+import type { ItemFila } from '../lib/fila-offline/tipos';
 
 export function Provedores({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
@@ -59,7 +60,9 @@ export type OrigemFolha =
       aoConcluir?(): void;
     }
   /** RF-LAN-10: abre o formulário de novo lançamento preenchido a partir deste. */
-  | { duplicarDe: LancamentoDto };
+  | { duplicarDe: LancamentoDto }
+  /** RF-LAN-13: edita um item da fila offline, mantendo a chave de idempotência. */
+  | { itemDaFila: ItemFila };
 
 interface ContextoFolha {
   abrir(origem?: OrigemFolha): void;
@@ -88,7 +91,9 @@ export function ProvedorFolhaLancamento({
   const [itemOrigem, setItemOrigem] = useState<OrigemFolha | null>(null);
   const abrir = useCallback((dados?: OrigemFolha) => {
     // `abrir` também serve de onClick: só aceita a origem quando ela tem o item da fatura.
-    setItemOrigem(dados && ('itemFatura' in dados || 'duplicarDe' in dados) ? dados : null);
+    setItemOrigem(
+      dados && ('itemFatura' in dados || 'duplicarDe' in dados || 'itemDaFila' in dados) ? dados : null,
+    );
     const ativo = document.activeElement;
     origem.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;
     setAberta(true);

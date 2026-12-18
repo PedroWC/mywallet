@@ -12,6 +12,8 @@ export interface ItemFila {
   criadoEm: string;
   estado: EstadoItem;
   motivo: string | null;
+  /** O servidor avisou possível duplicidade: o usuário pode confirmar com "Salvar mesmo assim". */
+  duplicidade?: boolean;
   tentativas: number;
   proximaTentativaEm: string | null;
 }

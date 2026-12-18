@@ -7,8 +7,12 @@ import {
   type RotasFalsas,
   renderizarComApp,
   respostaJson,
+  respostaProblema,
   sessaoDto,
 } from '../../../test/utilitarios';
+import { Rotas } from '../../app/rotas';
+import type { ArmazemFila, ItemFila } from '../../lib/fila-offline/tipos';
+import { ProvedorFilaOffline } from './ProvedorFilaOffline';
 
 export const PREFS = {
   toleranciaDias: 3,
@@ -79,7 +83,7 @@ export async function ocioso() {
   await waitFor(() => expect((qcAtual?.isFetching() ?? 0) + (qcAtual?.isMutating() ?? 0)).toBe(0));
 }
 
-export function abrirApp(rota: string, rotas: RotasFalsas = {}) {
+export function abrirApp(rota: string, rotas: RotasFalsas = {}, armazem?: ArmazemFila) {
   const f = criarFetchFalso({
     'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
     'GET /api/v1/lancamentos/padroes': () =>
@@ -96,7 +100,12 @@ export function abrirApp(rota: string, rotas: RotasFalsas = {}) {
       respostaJson(200, { itens: [{ id: 7, nome: 'Mercado', grupoOrcamento: 'NECESSIDADES', ativo: true }] }),
     ...rotas,
   });
-  const { queryClient, ...resto } = renderizarComApp(undefined, {
+  const ui = armazem ? (
+    <ProvedorFilaOffline armazem={armazem}>
+      <Rotas />
+    </ProvedorFilaOffline>
+  ) : undefined;
+  const { queryClient, ...resto } = renderizarComApp(ui, {
     rota,
     fetch: f.fetch,
     sessaoInicial: sessaoDto('USER'),
@@ -113,3 +122,34 @@ export const listagens = (f: { chamadas: Request[] }) =>
   f.chamadas
     .filter((c) => c.method === 'GET' && new URL(c.url).pathname === '/api/v1/lancamentos')
     .map((c) => new URL(c.url).searchParams);
+
+export function itemDeTeste(n: number, extra: Partial<ItemFila> = {}): ItemFila {
+  return {
+    id: `i${n}`,
+    usuarioId: '1',
+    chave: `c${n}`,
+    corpo: {
+      tipo: 'DESPESA',
+      valor: 1250,
+      estabelecimento: `Loja ${n}`,
+      data: '2026-12-07',
+      meioPagamentoId: 2,
+      responsavelId: 1,
+      categoriaId: null,
+      observacao: null,
+      pagoComReserva: false,
+      confirmarDuplicidade: false,
+    },
+    criadoEm: new Date().toISOString(),
+    estado: 'PENDENTE',
+    motivo: null,
+    tentativas: 0,
+    proximaTentativaEm: new Date(Date.now() + 3_600_000).toISOString(),
+    ...extra,
+  };
+}
+
+// O envio automático do provedor é recusado (503) para o item permanecer na fila durante o teste.
+export const ROTAS_SEM_ENVIO = {
+  'POST /api/v1/lancamentos': () => respostaProblema(503, 'INDISPONIVEL', 'x'),
+};

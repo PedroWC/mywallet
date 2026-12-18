@@ -24,6 +24,7 @@ import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../component
 import { Icone } from '../../components/Icone';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
+import type { ItemFila } from '../../lib/fila-offline/tipos';
 import { textos } from '../../lib/textos';
 import { useOnline } from '../../lib/useOnline';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
@@ -71,6 +72,9 @@ export interface FormLancamentoProps {
   onParcelado?(): void;
   /** Lançamento novo guardado na fila do aparelho (RF-LAN-13); sem esta função, não se lança offline. */
   onGuardadoOffline?(opcoes: { novo: boolean }): void;
+  /** RF-LAN-13: edita este item da fila (mantém a chave); ao salvar, só atualiza o item. */
+  itemDaFila?: ItemFila;
+  onItemAtualizado?(): void;
 }
 
 function camposIniciais(l: LancamentoDto | undefined): Campos {
@@ -114,6 +118,8 @@ export function FormLancamento({
   onSalvo,
   onParcelado,
   onGuardadoOffline,
+  itemDaFila,
+  onItemAtualizado,
   travado = false,
 }: FormLancamentoProps) {
   const meiosAtivos = useMeios(false).data;
@@ -387,6 +393,11 @@ export function FormLancamento({
       let salvo: LancamentoDto;
       if (modo === 'edicao' && inicial) {
         salvo = await atualizar.mutateAsync({ id: inicial.id, corpo });
+      } else if (itemDaFila) {
+        // Item da fila editado: continua na fila com a mesma chave e é reenviado (RF-LAN-13).
+        await fila.reenviar(itemDaFila.id, { corpo });
+        onItemAtualizado?.();
+        return;
       } else {
         // A confirmação de duplicidade não muda a chave (o servidor também a ignora no hash).
         const { confirmarDuplicidade: _, ...semConfirmacao } = corpo;
@@ -565,7 +576,7 @@ export function FormLancamento({
       )}
 
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
-      {modo === 'novo' && !online && !parcelando && (
+      {modo === 'novo' && !online && !parcelando && !itemDaFila && (
         <Aviso tom="info">
           {!fila.disponivel
             ? textos.lancamento.offline.indisponivel
@@ -766,7 +777,7 @@ export function FormLancamento({
                 {T.pagoComReserva}
               </label>
             )}
-            {modo === 'novo' && campos.tipo === 'DESPESA' && (
+            {modo === 'novo' && !itemDaFila && campos.tipo === 'DESPESA' && (
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" className="size-5" {...register('parcelar')} />
                 {TP.parcelar}
@@ -786,7 +797,7 @@ export function FormLancamento({
         >
           {T.salvar}
         </button>
-        {modo === 'novo' && !parcelando && (
+        {modo === 'novo' && !parcelando && !itemDaFila && (
           <button
             type="button"
             className={`${BOTAO_SECUNDARIO} flex-1 ${podeSalvar ? '' : 'opacity-60'}`}
