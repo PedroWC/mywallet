@@ -45,7 +45,7 @@ export function ItemDaFila({ item }: { item: ItemFila }) {
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap gap-2" role="group" aria-label={T.acoesDe(nome)}>
+          <div className="flex flex-wrap gap-2">
             {duplicidade ? (
               <button
                 type="button"
