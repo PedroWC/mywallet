@@ -56,6 +56,8 @@ O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, ma
 
 **Cópia fora do servidor é exigida** (`BACKUP_EXIGE_COPIA`, padrão `true`; use `false` só em desenvolvimento local). Sem `BACKUP_COPIA_CMD`, ou se o comando falhar, o `backup.sh agora` sai com **código 3** (o dump local existe; código 1 é falha do `pg_dump`) e o serviço fica `unhealthy` em `docker compose ps`. O deploy **não é bloqueado**: o backup antes do deploy tolera o código 3 e o resumo final imprime `AVISO: backup com pendência (...)`.
 
+**Decisão em produção (2026-12-18): cópia externa desligada.** Em produção, `BACKUP_EXIGE_COPIA=false` e `BACKUP_COPIA_CMD` não está definida, por escolha do dono. O dump diário e a restauração semanal testada seguem valendo, mas o dump fica no mesmo servidor e no mesmo disco do banco: perder o disco ou a máquina perde o banco e os backups juntos. É um risco aceito, não uma pendência esquecida. Antes de mudança grande, baixe um dump para outra máquina (`docker compose run --rm -T backup /backup.sh agora`, depois `docker compose cp` do arquivo mais recente de `/backups` e `scp`). Para voltar a exigir a cópia, defina `BACKUP_COPIA_CMD` e remova `BACKUP_EXIGE_COPIA=false`.
+
 **Marcadores em `/backups`** (segundos desde a época), lidos pelo `healthcheck` (`docker/backup/saude.sh`, a cada 5 min):
 
 | Marcador | Escrito por | Saudável quando |
