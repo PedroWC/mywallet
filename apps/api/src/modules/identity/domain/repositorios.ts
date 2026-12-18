@@ -1,5 +1,6 @@
 import type { Result } from '../../../shared-kernel';
 import type { Convite } from './convite';
+import type { EscopoTokenApi, TokenApi } from './token-api';
 import type { Papel, StatusUsuario, Usuario } from './usuario';
 
 export interface RepositorioUsuarios {
@@ -129,6 +130,25 @@ export interface ConsultaAuditoria {
   listar(p: { pagina: number; tamanho: number }): Promise<{ itens: RegistroAuditoria[]; total: number }>;
 }
 
+export interface RepositorioTokensApi {
+  criar(d: {
+    usuarioId: number;
+    nome: string;
+    prefixo: string;
+    tokenHash: string;
+    escopos: readonly EscopoTokenApi[];
+    expiraEm: Date;
+  }): Promise<TokenApi>;
+  /** Credencial: a busca é pelo hash, sem filtro de dono (o dono vem da linha). */
+  buscarPorHash(hash: string): Promise<TokenApi | null>;
+  /** `criado_em DESC`, só do usuário (CA-02). */
+  listarDoUsuario(usuarioId: number): Promise<TokenApi[]>;
+  /** Só se for do usuário e ainda não revogado: 0 linhas = inexistente, alheio ou já revogado (CA-04). */
+  revogar(usuarioId: number, id: number, agora: Date): Promise<boolean>;
+  /** Grava `ultimo_uso_em` no máximo uma vez por minuto, para não escrever a cada requisição. */
+  registrarUso(id: number, agora: Date): Promise<void>;
+}
+
 /** Controle da transação corrente da unidade de trabalho. */
 export interface TransacaoIdentity {
   /** Primeira instrução da transação: retrato único das leituras seguintes, sem gravação. */
@@ -141,6 +161,7 @@ export interface RepositoriosIdentity {
   convites: RepositorioConvites;
   refreshTokens: RepositorioRefreshTokens;
   resetSenha: RepositorioResetSenha;
+  tokensApi: RepositorioTokensApi;
   auditoria: ConsultaAuditoria;
   expurgoAuditoria: ExpurgoAuditoria;
 }
