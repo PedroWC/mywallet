@@ -74,6 +74,7 @@ describe('instalarTratadoresDeProcesso (E-02)', () => {
   test('o código SQLSTATE de um erro do banco vai ao log (ajuda a diagnosticar)', () => {
     const m = montar();
     m.tratadores.get('uncaughtException')?.(Object.assign(new Error('x'), { code: '57P01' }));
-    expect((m.fatais[0]?.[0] as { err: { code?: string } }).err.code).toBe('57P01');
+    const registro = m.fatais[0]?.[0] as { err: { code?: string } } | undefined;
+    expect(registro?.err.code).toBe('57P01');
   });
 });
