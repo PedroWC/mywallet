@@ -401,7 +401,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 
    Spec completa, com modelo de dados, fórmulas, contrato da API, fatias F1 a F5, perguntas em aberto (Q-1 a Q-7) e critérios de aceitação CA-01 a CA-23: [`spec-estatisticas-veiculo.md`](spec-estatisticas-veiculo.md). F1 (cadastro) e F2 (registro) já começam a coletar histórico; quanto antes entrarem, mais dado as estatísticas terão.
 
-9. **Layout para computador, edição direta e painel do administrador — Proposta, nada implementada.** Três partes: (9a) barra lateral e colunas a partir de 1024 px, o que ajusta o RNF-16 e pede ADR; (9b) lista de lançamentos como tabela editável no lugar, sem abrir cada item; (9c) painel só com **métricas operacionais** (usuários, importações, erros do cliente, 5xx e latência), porque a D-04 impede o administrador de ver dado financeiro de outros usuários.
+9. **Layout para computador, edição direta e painel do administrador — F1 feita (2026-12-18, opção B, ADR-17); F2 a F5 propostas.** Três partes: (9a) barra lateral e colunas a partir de 1024 px, o que ajusta o RNF-16 e pede ADR; (9b) lista de lançamentos como tabela editável no lugar, sem abrir cada item; (9c) painel só com **métricas operacionais** (usuários, importações, erros do cliente, 5xx e latência), porque a D-04 impede o administrador de ver dado financeiro de outros usuários.
 
    Spec completa, com fatias F1 a F5, perguntas em aberto (Q-1 a Q-5) e critérios de aceitação CA-01 a CA-14: [`spec-layout-desktop.md`](spec-layout-desktop.md).
 

@@ -1,6 +1,6 @@
 # Spec: layout para computador, edição direta de lançamentos e painel do administrador
 
-Status: **proposta, nada implementada** (2026-12-18). Origem: pedido do autor em conversa. Nenhum código foi lido além das regras do projeto (`.claude/rules/web.md`) e dos requisitos citados; itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código.
+Status: **F1 implementada (2026-12-18, opção B, ADR-17); F2 a F5 propostas** (2026-12-18). Origem: pedido do autor em conversa. Nenhum código foi lido além das regras do projeto (`.claude/rules/web.md`) e dos requisitos citados; itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código.
 
 Registrada em [`melhorias.md`](melhorias.md), funcionalidade 9. Quando for implementada, as regras viram RN- em `03-regras-de-negocio.md`, as histórias entram em `05-historias-de-usuario.md`, as telas em `08-telas.md` e o desenho visual em `10-design-system.md`.
 

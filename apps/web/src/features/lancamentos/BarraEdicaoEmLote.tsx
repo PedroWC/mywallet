@@ -51,7 +51,7 @@ export function BarraEdicaoEmLote({
   return (
     <section
       aria-label={T.edicaoEmLote}
-      className="fixed inset-x-0 bottom-28 z-10 mx-auto flex max-w-3xl flex-col gap-2 border-t border-linha bg-superficie p-3 text-texto"
+      className="fixed inset-x-0 bottom-28 z-10 lg:bottom-4 mx-auto flex max-w-3xl flex-col gap-2 border-t border-linha bg-superficie p-3 text-texto"
     >
       {/* Região viva presente desde o início; só recebe texto depois da primeira seleção. */}
       <p role="status" className="min-h-6 font-medium">
