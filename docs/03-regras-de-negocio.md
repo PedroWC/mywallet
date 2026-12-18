@@ -12,7 +12,7 @@
 - **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso).
 - **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail.
 - **RN-USR-10** Cinco falhas de senha seguidas bloqueiam o login por 15 minutos. Login correto zera o contador.
-- **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão.
+- **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão, **salvo** se o mesmo token for reapresentado em até 20 s do consumo (`JANELA_REUSO_REFRESH_MS`): é retentativa legítima (resposta de renovação perdida, abas renovando juntas) e emite um token novo na mesma família, sem revogar e sem auditar reuso. Token revogado (logout) continua recusado.
 - **RN-USR-12** Excluir a conta (pelo próprio usuário, com senha, ou pelo administrador, com o e-mail) remove todos os dados financeiros, sessões, links e o convite aceito; convites criados pela conta ficam sem autor. A auditoria guarda só ids: o e-mail no detalhe dos eventos de convite é anulado, e o IP é anulado onde a conta excluída é a autora ou o alvo de evento sem autor (o IP do administrador é preservado) (decisão da Fase 5).
 
 ## Isolamento (RN-ISO)

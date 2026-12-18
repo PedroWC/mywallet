@@ -5,6 +5,13 @@ import type { DepsIdentity } from './deps';
 
 export const REFRESH_TTL_MS = 2_592_000_000;
 
+/**
+ * Tolerância ao reapresentar um refresh token já consumido (RN-USR-11): a resposta da renovação pode se
+ * perder (rede instável) ou duas abas renovarem juntas. Dentro da janela é retentativa legítima; depois
+ * dela, é reuso e revoga a família. Risco aceito: token roubado reapresentado na janela também recebe sessão.
+ */
+export const JANELA_REUSO_REFRESH_MS = 20_000;
+
 /** Recusa com efeito colateral (precisa de commit), por isso não é `falha`. A HTTP traduz em problem+json. */
 export type Desfecho<T> = { tipo: 'SUCESSO'; valor: T } | { tipo: 'RECUSADO'; erro: ErroDeNegocio };
 
