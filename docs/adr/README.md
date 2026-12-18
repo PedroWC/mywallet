@@ -18,6 +18,7 @@ Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decis
 | [ADR-12](ADR-12-contrato-openapi-gerado-do-codigo.md) | Gerar o contrato OpenAPI a partir do código | Aceito |
 | [ADR-13](ADR-13-postgresql-como-banco.md) | PostgreSQL como banco de dados | Aceito (implementação em curso) |
 | [ADR-14](ADR-14-fila-offline-de-lancamentos.md) | Fila offline de lançamentos no aparelho | Aceito |
+| [ADR-15](ADR-15-token-de-api-para-agente-externo.md) | Token de API de poder mínimo para um agente externo | Aceito |
 
 ## Como registrar uma nova decisão
 

@@ -30,6 +30,18 @@ Quando a CI da `main` fica verde, o workflow `.github/workflows/deploy.yml` envi
 - Há uns 5 a 15 segundos de indisponibilidade na troca da API e do web. Migrações novas rodam nessa partida e só avançam: para desfazer uma mudança, faça um commit corrigindo na `main`.
 - Segredos do repositório: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS`.
 
+## Token de API para um agente externo (RF-AUT-09, ADR-15)
+
+Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token, sem a sua senha.
+
+- **Criar:** em Ajustes > Acesso para agentes, informe um nome e a validade e escolha as permissões. O token (`ext_...`) aparece **uma única vez**: copie e guarde num arquivo seu, com permissão `600`, fora do repositório.
+- **Usar:** `Authorization: Bearer ext_...` em `GET /api/v1/agente/cadastros` (meios, responsáveis e categorias ativos, e os padrões) e `POST /api/v1/agente/lancamentos` (mesmo corpo de `POST /lancamentos`; envie sempre `Idempotency-Key`). Em produção: `https://mywallet.carvalhaes.dev/api/v1/agente/...`.
+- **Revogar:** na mesma tela, "Revogar". Vale na hora.
+- **Revisar o que o agente criou:** `GET /lancamentos?origem=AGENTE`.
+- **Emergência (suspeita de vazamento, sem acesso ao app):** `docker compose exec postgres psql -U postgres -d extrato -c "UPDATE token_api SET revogado_em = now() WHERE revogado_em IS NULL"`. Revoga todos os tokens de todos os usuários.
+- Limites: 20 requisições por minuto e 300 por dia por token. Ficam em memória e zeram a cada deploy.
+- Mensagens de log `token de API recusado` trazem só o motivo (`desconhecido`, `expirado`, `revogado`, `usuario_inativo`, `formato`), nunca o token.
+
 ## Backup e restauração (RNF-23)
 
 O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor. O dump é escrito como `.parcial` e renomeado só quando termina.

@@ -6,6 +6,12 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Token de API para um agente externo** (RF-AUT-09, RN-USR-13, ADR-15): em Ajustes > Acesso para agentes o usuário cria, lista e revoga tokens `ext_...` de poder mínimo (validade de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`). O token vale só em `POST /agente/lancamentos` e `GET /agente/cadastros`, com limite de 20 por minuto e 300 por dia, e nunca nas demais rotas.
+- Lançamentos ganham `origem` (`APP` ou `AGENTE`), exposta no DTO e filtrável em `GET /lancamentos?origem=`.
+- Migração 002 (`token_api` e `lancamento.origem`), só aditiva.
+
 ### Alterado
 
 - **O banco passou de Oracle Free para PostgreSQL 18** (ADR-13), com o driver `pg`. As migrações Oracle 001..007 viraram um único `db/migrations/001_schema.sql`; a tag `v-oracle-final` guarda o último estado com Oracle.

@@ -377,7 +377,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
    | 6c | PDF e foto de fatura, ligados à conferência existente | G |
    | 6d | Adaptador do WhatsApp (Meta Cloud API) | M |
 
-   **Protótipo pessoal antes**: um agente fora do repositório, usado só pelo autor pelo terminal do Claude Code e chamando a API com token, valida o schema de extração e o texto de confirmação com dados reais. Ele não faz parte do produto; o que der certo vira a fase 6a.
+   **Protótipo pessoal antes**: um agente fora do repositório, usado só pelo autor pelo terminal do Claude Code e chamando a API com token, valida o schema de extração e o texto de confirmação com dados reais. Ele não faz parte do produto; o que der certo vira a fase 6a. **A credencial do protótipo já existe** (2026-12-17, ADR-15, RF-AUT-09): token de API com escopo mínimo e as rotas `POST /agente/lancamentos` e `GET /agente/cadastros`. O módulo de mensageria da fase 6a não precisa desse token: chamará o caso de uso `CriarLancamento` por dentro da API.
 
    **Testes a prever**: isolamento (chat de um usuário nunca grava em outro), webhook com segredo errado rejeitado, pareamento expirado e reusado, idempotência por `update_id`, confirmação obrigatória antes de gravar, extração com dados ambíguos ("45" sem descrição) pedindo esclarecimento em vez de gravar, e falha do modelo sem lançamento parcial.
 
