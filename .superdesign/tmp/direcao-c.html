@@ -1,0 +1,383 @@
+<!DOCTYPE html><html lang="pt-BR"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Extrato - Mês</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              bg: '#FBF8F3',
+              surface: '#FFFFFF',
+              ink: '#23213A',
+              muted: '#6E6A80',
+              violet: '#5B4BDB',
+              mint: '#2F9E77',
+              coral: '#E0573E',
+              butter: '#F5C451',
+            }
+          },
+          fontFamily: {
+            display: ['Bricolage Grotesque', 'sans-serif'],
+            body: ['Manrope', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Manrope', sans-serif;
+      background-color: #FBF8F3;
+      color: #23213A;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Bricolage Grotesque', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;  /* IE and Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
+  </style>
+</head>
+<body>
+  <div class="w-full min-h-screen flex flex-col bg-brand-bg">
+    <main class="flex-1 overflow-y-auto pb-32 relative">
+      
+      <!-- Header Nav -->
+      <header class="flex items-center justify-between px-4 pt-14 pb-4 sticky top-0 bg-brand-bg/90 backdrop-blur-md z-30">
+        <button type="button" aria-label="Mês anterior" class="flex items-center justify-center w-11 h-11 text-brand-ink">
+          <iconify-icon icon="lucide:chevron-left" class="text-2xl"></iconify-icon>
+        </button>
+        <h1 class="text-lg font-display font-semibold tracking-tight">dezembro de 2026</h1>
+        <button type="button" aria-label="Próximo mês" class="flex items-center justify-center w-11 h-11 text-brand-ink">
+          <iconify-icon icon="lucide:chevron-right" class="text-2xl"></iconify-icon>
+        </button>
+        <a href="#" class="flex items-center justify-center w-11 h-11 text-brand-ink" id="nav-settings">
+          <iconify-icon icon="lucide:settings" class="text-xl"></iconify-icon>
+        </a>
+      </header>
+
+      <div class="px-4 flex flex-col gap-8">
+        
+        <!-- Conversational Hero -->
+        <section class="flex flex-col gap-2 pt-2">
+          <p class="text-brand-muted font-medium text-lg">Oi! Em dezembro você ainda pode gastar</p>
+          <p class="font-display font-bold text-5xl tracking-tighter text-brand-ink tabular-nums">R$ 1.532,10</p>
+          <div class="inline-flex items-center gap-2 mt-1">
+            <span class="bg-brand-mint/10 text-brand-mint px-3 py-1 rounded-full text-sm font-bold tabular-nums">
+              R$ 109,43 / dia
+            </span>
+            <span class="text-brand-muted text-sm font-medium">nos 14 dias restantes</span>
+          </div>
+          
+          <div class="mt-4 flex flex-col gap-3">
+            <p class="bg-brand-butter/30 px-4 py-3 rounded-2xl text-brand-ink text-sm font-medium leading-snug">
+              Você já usou <strong>76% da renda</strong> e o mês está em <strong>55%</strong>.
+            </p>
+            <p class="text-brand-muted text-sm leading-snug px-1">
+              No ritmo atual <span class="tabular-nums">(R$ 254,00/dia)</span> a projeção é <strong class="text-brand-ink tabular-nums">R$ 7.874,00</strong>, acima da receita.
+            </p>
+          </div>
+        </section>
+
+        <!-- Alerts -->
+        <section class="flex flex-col gap-3">
+          <div class="flex items-center justify-between bg-brand-surface border border-brand-butter/50 p-4 rounded-2xl shadow-sm">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-brand-butter/20 text-brand-butter flex items-center justify-center">
+                <iconify-icon icon="lucide:alert-circle" class="text-xl"></iconify-icon>
+              </div>
+              <div>
+                <p class="font-display font-semibold text-brand-ink text-sm">Fixos ainda não gerados</p>
+              </div>
+            </div>
+            <button class="px-4 py-2 bg-brand-ink text-brand-surface rounded-full text-sm font-bold">
+              Gerar
+            </button>
+          </div>
+
+          <a href="#" id="alert-uncategorized" class="flex items-center justify-between bg-brand-surface p-4 rounded-2xl shadow-sm border border-brand-ink/5">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-brand-muted/10 text-brand-muted flex items-center justify-center">
+                <iconify-icon icon="lucide:tag" class="text-xl"></iconify-icon>
+              </div>
+              <div>
+                <p class="font-display font-semibold text-brand-ink text-sm">3 lançamentos sem categoria</p>
+              </div>
+            </div>
+            <span class="text-brand-violet text-sm font-bold">Classificar</span>
+          </a>
+        </section>
+
+        <!-- Calendar Heatmap -->
+        <section class="flex flex-col gap-4">
+          <h2 class="font-display font-semibold text-xl text-brand-ink">Calendário do mês</h2>
+          <div class="bg-brand-surface p-4 rounded-3xl shadow-sm">
+            <div class="grid grid-cols-7 gap-2 mb-2">
+              <span class="text-center text-xs font-bold text-brand-muted">D</span>
+              <span class="text-center text-xs font-bold text-brand-muted">S</span>
+              <span class="text-center text-xs font-bold text-brand-muted">T</span>
+              <span class="text-center text-xs font-bold text-brand-muted">Q</span>
+              <span class="text-center text-xs font-bold text-brand-muted">Q</span>
+              <span class="text-center text-xs font-bold text-brand-muted">S</span>
+              <span class="text-center text-xs font-bold text-brand-muted">S</span>
+            </div>
+            <div class="grid grid-cols-7 gap-2">
+              <!-- Empty days for alignment (assuming Dec 2026 starts on Tuesday) -->
+              <div></div><div></div>
+              <!-- Days 1-17 (Past & Today) -->
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">1</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-coral/20 text-brand-coral flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">2</span>
+                <iconify-icon icon="lucide:x" class="text-[8px] mt-0.5"></iconify-icon>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">3</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">4</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-coral/20 text-brand-coral flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">5</span>
+                <iconify-icon icon="lucide:x" class="text-[8px] mt-0.5"></iconify-icon>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">6</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">7</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">8</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-coral/20 text-brand-coral flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">9</span>
+                <iconify-icon icon="lucide:x" class="text-[8px] mt-0.5"></iconify-icon>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">10</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">11</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">12</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-coral/20 text-brand-coral flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">13</span>
+                <iconify-icon icon="lucide:x" class="text-[8px] mt-0.5"></iconify-icon>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">14</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">15</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-mint/20 text-brand-mint flex flex-col items-center justify-center relative">
+                <span class="text-sm font-bold">16</span>
+                <div class="w-1 h-1 rounded-full bg-brand-mint mt-0.5"></div>
+              </div>
+              <!-- Today -->
+              <div class="aspect-square rounded-xl border-2 border-brand-ink flex flex-col items-center justify-center relative bg-brand-surface">
+                <span class="text-sm font-bold text-brand-ink">17</span>
+              </div>
+              <!-- Future Days -->
+              <div class="aspect-square rounded-xl bg-brand-bg flex flex-col items-center justify-center opacity-50">
+                <span class="text-xs font-semibold text-brand-muted">18</span>
+                <span class="text-[8px] text-brand-muted tabular-nums">109</span>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-bg flex flex-col items-center justify-center opacity-50">
+                <span class="text-xs font-semibold text-brand-muted">19</span>
+                <span class="text-[8px] text-brand-muted tabular-nums">109</span>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-bg flex flex-col items-center justify-center opacity-50">
+                <span class="text-xs font-semibold text-brand-muted">20</span>
+                <span class="text-[8px] text-brand-muted tabular-nums">109</span>
+              </div>
+              <!-- Snipped for brevity in generation, showing a few more -->
+              <div class="aspect-square rounded-xl bg-brand-bg flex flex-col items-center justify-center opacity-50">
+                <span class="text-xs font-semibold text-brand-muted">21</span>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-bg flex flex-col items-center justify-center opacity-50">
+                <span class="text-xs font-semibold text-brand-muted">22</span>
+              </div>
+              <div class="aspect-square rounded-xl bg-brand-bg flex flex-col items-center justify-center opacity-50">
+                <span class="text-xs font-semibold text-brand-muted">23</span>
+              </div>
+              <div class="col-span-7 flex justify-end pt-2">
+                 <span class="text-xs text-brand-muted flex items-center gap-2">
+                   <span class="flex items-center gap-1"><div class="w-2 h-2 rounded-full bg-brand-mint"></div> Dentro</span>
+                   <span class="flex items-center gap-1"><div class="w-2 h-2 rounded-full bg-brand-coral"></div> Acima</span>
+                 </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Comparação e Reserva -->
+        <section class="flex flex-col gap-4">
+          <div class="bg-brand-violet/5 text-brand-violet p-5 rounded-3xl flex flex-col gap-2">
+            <p class="font-display font-semibold text-lg leading-tight">
+              As despesas estão <strong class="font-bold">R$ 126,06 menores</strong> que em novembro.
+            </p>
+            <p class="text-sm opacity-80 font-medium">
+              Receitas: R$ 6.500,00 (&#x2212;R$ 1.200,00)<br>
+              Despesas: R$ 4.317,90
+            </p>
+          </div>
+          
+          <div class="bg-brand-surface p-5 rounded-3xl shadow-sm flex items-center justify-between border border-brand-ink/5">
+             <div>
+               <h3 class="font-display font-semibold text-brand-ink">Reserva do mês</h3>
+               <p class="text-sm text-brand-muted mt-1">Meta atingida!</p>
+             </div>
+             <p class="font-display font-bold text-lg text-brand-mint tabular-nums">R$ 650,00 <span class="text-sm text-brand-muted font-body font-medium">/ 650,00</span></p>
+          </div>
+        </section>
+
+        <!-- Categorias (Pills) -->
+        <section class="flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display font-semibold text-xl text-brand-ink">Para onde foi</h2>
+            <a href="#" id="link-all-categories" class="text-sm font-bold text-brand-violet">Ver tudo</a>
+          </div>
+          
+          <div class="flex flex-wrap gap-2">
+            <a href="#" id="cat-moradia" class="flex items-center gap-2 bg-brand-surface px-4 py-3 rounded-full shadow-sm border border-brand-ink/5">
+              <span class="text-lg">🏠</span>
+              <span class="font-semibold text-sm">Moradia</span>
+              <span class="text-brand-muted text-sm tabular-nums ml-1">R$ 1.850,00</span>
+            </a>
+            <a href="#" id="cat-mercado" class="flex items-center gap-2 bg-brand-surface px-4 py-3 rounded-full shadow-sm border border-brand-ink/5">
+              <span class="text-lg">🛒</span>
+              <span class="font-semibold text-sm">Mercado</span>
+              <span class="text-brand-muted text-sm tabular-nums ml-1">R$ 1.102,40</span>
+            </a>
+            <a href="#" id="cat-transporte" class="flex items-center gap-2 bg-brand-surface px-4 py-3 rounded-full shadow-sm border border-brand-ink/5">
+              <span class="text-lg">🚗</span>
+              <span class="font-semibold text-sm">Transporte</span>
+              <span class="text-brand-muted text-sm tabular-nums ml-1">R$ 512,80</span>
+            </a>
+            <a href="#" id="cat-lazer" class="flex items-center gap-2 bg-brand-surface px-4 py-3 rounded-full shadow-sm border border-brand-ink/5">
+              <span class="text-lg">🍿</span>
+              <span class="font-semibold text-sm">Lazer</span>
+              <span class="text-brand-muted text-sm tabular-nums ml-1">R$ 398,20</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Secondary Views (Tabs) -->
+        <section class="flex flex-col gap-4 bg-brand-surface p-5 rounded-3xl shadow-sm border border-brand-ink/5">
+           <!-- Tabs -->
+           <div class="flex bg-brand-bg p-1 rounded-xl">
+             <button class="flex-1 py-2 text-sm font-bold bg-brand-surface shadow-sm rounded-lg text-brand-ink">Por cartão</button>
+             <button class="flex-1 py-2 text-sm font-bold text-brand-muted">Por responsável</button>
+           </div>
+           
+           <!-- Tab Content -->
+           <div class="flex flex-col gap-4 mt-2">
+             <div class="flex justify-between items-center">
+               <span class="font-medium text-sm">Conta corrente</span>
+               <span class="font-bold text-sm tabular-nums">R$ 2.434,73</span>
+             </div>
+             <div class="w-full h-px bg-brand-ink/5"></div>
+             <div class="flex justify-between items-center">
+               <span class="font-medium text-sm">Nubank</span>
+               <span class="font-bold text-sm tabular-nums">R$ 1.172,32</span>
+             </div>
+             <div class="w-full h-px bg-brand-ink/5"></div>
+             <div class="flex justify-between items-center">
+               <span class="font-medium text-sm">Itaú crédito</span>
+               <span class="font-bold text-sm tabular-nums">R$ 618,45</span>
+             </div>
+           </div>
+        </section>
+
+        <!-- 50/30/20 -->
+        <section class="flex flex-col gap-4 pb-8">
+          <h2 class="font-display font-semibold text-xl text-brand-ink">Método 50/30/20 <span class="text-xs font-body font-normal text-brand-muted bg-brand-muted/10 px-2 py-1 rounded-full ml-2 align-middle">Opcional</span></h2>
+          <div class="bg-brand-surface p-5 rounded-3xl shadow-sm border border-brand-ink/5 flex flex-col gap-5">
+            <div>
+              <div class="flex justify-between text-sm mb-2">
+                <span class="font-semibold">Necessidades</span>
+                <span class="font-bold text-brand-coral">101%</span>
+              </div>
+              <div class="h-2 bg-brand-bg rounded-full overflow-hidden">
+                <div class="h-full bg-brand-coral w-full"></div>
+              </div>
+              <p class="text-xs text-brand-muted mt-2 tabular-nums">R$ 3.282,50 de R$ 3.250,00</p>
+            </div>
+            <div>
+              <div class="flex justify-between text-sm mb-2">
+                <span class="font-semibold">Desejos</span>
+                <span class="font-bold text-brand-mint">53%</span>
+              </div>
+              <div class="h-2 bg-brand-bg rounded-full overflow-hidden">
+                <div class="h-full bg-brand-mint w-[53%]"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-sm mb-2">
+                <span class="font-semibold">Poupança e dívidas</span>
+                <span class="font-bold text-brand-butter">100%</span>
+              </div>
+              <div class="h-2 bg-brand-bg rounded-full overflow-hidden">
+                <div class="h-full bg-brand-butter w-full"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+    <!-- Floating Bottom Nav -->
+    <nav aria-label="Menu principal" class="fixed bottom-6 left-4 right-4 z-40 bg-brand-surface rounded-3xl shadow-lg border border-brand-ink/5 px-2 py-2 flex items-center justify-between">
+      <a href="#" id="nav-home" class="flex flex-col items-center justify-center w-14 h-12 gap-1 text-brand-violet">
+        <iconify-icon icon="lucide:calendar-days" class="text-xl"></iconify-icon>
+        <span class="text-[10px] font-bold">Mês</span>
+      </a>
+      <a href="#" id="nav-list" class="flex flex-col items-center justify-center w-14 h-12 gap-1 text-brand-muted">
+        <iconify-icon icon="lucide:list" class="text-xl"></iconify-icon>
+        <span class="text-[10px] font-bold">Lista</span>
+      </a>
+      
+      <button type="button" id="nav-add" aria-label="Novo lançamento" class="w-14 h-14 bg-brand-violet text-brand-surface rounded-2xl flex items-center justify-center shadow-md transform -translate-y-4">
+        <iconify-icon icon="lucide:plus" class="text-2xl"></iconify-icon>
+      </button>
+      
+      <a href="#" id="nav-invoices" class="flex flex-col items-center justify-center w-14 h-12 gap-1 text-brand-muted">
+        <iconify-icon icon="lucide:credit-card" class="text-xl"></iconify-icon>
+        <span class="text-[10px] font-bold">Faturas</span>
+      </a>
+      <a href="#" id="nav-more" class="flex flex-col items-center justify-center w-14 h-12 gap-1 text-brand-muted">
+        <iconify-icon icon="lucide:menu" class="text-xl"></iconify-icon>
+        <span class="text-[10px] font-bold">Mais</span>
+      </a>
+    </nav>
+  </div>
+</body>
+</html>
