@@ -244,7 +244,7 @@ describe('PaginaResponsavelAReceber (S-16)', () => {
         ++tentativa === 1 ? respostaProblema(500, 'ERRO_INTERNO', 'Falha.') : respostaJson(201, ACERTO),
     });
     await preencherEEnviar('10,00');
-    await screen.findByText('Algo deu errado.');
+    await screen.findByText(/Algo deu errado\. Código: req-1/);
     fireEvent.click(screen.getByRole('button', { name: 'Salvar acerto' }));
     await waitFor(() => expect(f.chamadas.filter((c) => c.method === 'POST').length).toBe(2));
     const [a, b] = f.chamadas.filter((c) => c.method === 'POST');
