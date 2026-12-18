@@ -1,4 +1,5 @@
 import type { Centavos, Competencia, DataCivil, Result } from '../../../shared-kernel';
+import type { AbastecimentoVisao, Combustivel, DadosAbastecimento, PontoDoOdometro } from './abastecimento';
 import type { FiltroLancamentos } from './filtro';
 import type {
   DadosLancamento,
@@ -61,6 +62,29 @@ export interface RepositorioLancamentos {
   daParcelamento(parcelamentoId: number): Promise<LancamentoVisao[]>;
 }
 
+export interface VeiculoParaAbastecimento {
+  id: number;
+  nome: string;
+  ativo: boolean;
+  combustivelPadrao: Combustivel;
+}
+
+/** Construído com `(cx, usuarioId)`; todo SQL filtra `usuario_id` (RN-ISO-01). */
+export interface RepositorioAbastecimentos {
+  /** `FOR UPDATE` no veículo: serializa gravações do mesmo carro, para a checagem de odômetro valer. */
+  travarVeiculo(id: number): Promise<VeiculoParaAbastecimento | null>;
+  /** `anterior`: último com (data, km) <= ao dado; `proximo`: primeiro com (data, km) maior. */
+  vizinhos(
+    veiculoId: number,
+    ponto: PontoDoOdometro,
+    excetoLancamentoId: number | null,
+  ): Promise<{ anterior: PontoDoOdometro | null; proximo: PontoDoOdometro | null }>;
+  /** Insere ou substitui o abastecimento do lançamento. */
+  gravar(lancamentoId: number, d: DadosAbastecimento): Promise<void>;
+  remover(lancamentoId: number): Promise<void>;
+  dosLancamentos(ids: number[]): Promise<Map<number, AbastecimentoVisao>>;
+}
+
 export interface RepositorioRecorrencias {
   /** Ativas, pausadas e encerradas; depois por descrição. */
   listar(): Promise<RecorrenciaVisao[]>;
@@ -107,4 +131,5 @@ export interface RepositoriosLedger {
   idempotencia: RepositorioIdempotencia;
   recorrencias: RepositorioRecorrencias;
   parcelamentos: RepositorioParcelamentos;
+  abastecimentos: RepositorioAbastecimentos;
 }

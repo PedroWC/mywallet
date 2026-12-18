@@ -29,7 +29,10 @@
 - **RN-CAD-03** Nomes são únicos por usuário dentro do tipo de cadastro (sem diferença de maiúsculas).
 - **RN-CAD-04** Item com lançamentos vinculados só pode ser inativado. Item sem vínculo pode ser excluído.
 - **RN-CAD-05** Item inativo não aparece nos seletores de novos lançamentos, mas continua nos históricos e filtros.
-- **RN-VEI-01** Veículo é cadastro do usuário, com nome único sem diferenciar maiúsculas; guarda só apelido e combustível padrão. Pode ser inativado e só é excluído quando não tem abastecimento (`CADASTRO_EM_USO`). *(Implementada na F1; RN-VEI-02 a 07 seguem a spec e entram com a F2 e a F3.)*
+- **RN-VEI-01** Veículo é cadastro do usuário, com nome único sem diferenciar maiúsculas; guarda só apelido e combustível padrão. Pode ser inativado e só é excluído quando não tem abastecimento (`CADASTRO_EM_USO`). 
+- **RN-VEI-02** O abastecimento é opcional: despesa sem veículo não tem linha de abastecimento e não entra em estatística. Litros ausentes são derivados do valor (`round(valor × 10000 ÷ preço em milésimos)`); o informado prevalece. Preço em milésimos de real e litros em mililitros, sempre inteiros.
+- **RN-VEI-03** Só `DESPESA` à vista pode ter abastecimento: receita, estorno, aporte, parcela e fixo respondem `422 ABASTECIMENTO_NAO_APLICAVEL`. Veículo inativo não recebe abastecimento novo (`VEICULO_INATIVO`); os existentes continuam visíveis e editáveis. Em fatura fechada o abastecimento é imutável (RN-LAN-09).
+- **RN-VEI-04** O odômetro de um veículo cresce com a data (empate de data, por odômetro): cada abastecimento fica estritamente entre o anterior e o seguinte, senão `422 ODOMETRO_INCOERENTE` com os km vizinhos na mensagem. Vale na criação, na edição e ao mudar a data. *(RN-VEI-05 a 07, de estatística, entram com a F3.)*
 
 ## Lançamentos (RN-LAN)
 

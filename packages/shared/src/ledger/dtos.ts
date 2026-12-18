@@ -1,8 +1,18 @@
 import type { Centavos } from '../dinheiro';
 import type { PaginaDto } from '../identity/dtos';
-import type { GrupoOrcamento } from '../registry/dtos';
+import type { Combustivel, GrupoOrcamento } from '../registry/dtos';
 
 export type TipoLancamento = 'DESPESA' | 'RECEITA' | 'ESTORNO' | 'APORTE_RESERVA';
+
+/** Preço em milésimos de real e litros em mililitros: inteiros, sem ponto flutuante (ADR-03). */
+export interface AbastecimentoDto {
+  veiculo: { id: number; nome: string };
+  odometroKm: number;
+  precoLitro: number;
+  litros: number;
+  combustivel: Combustivel;
+  tanqueCheio: boolean;
+}
 
 export interface LancamentoDto {
   id: number;
@@ -22,6 +32,8 @@ export interface LancamentoDto {
   emFaturaFechada: boolean;
   recorrenciaId: number | null;
   parcela: { parcelamentoId: number; numero: number; total: number } | null;
+  /** Só em despesa de combustível com veículo escolhido; `null` nos demais (RN-VEI-02). */
+  abastecimento: AbastecimentoDto | null;
   /** `APP` = digitado no app; `AGENTE` = criado por token de API. */
   origem: 'APP' | 'AGENTE';
   criadoEm: string;

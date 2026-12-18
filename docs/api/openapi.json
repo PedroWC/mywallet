@@ -1457,6 +1457,50 @@
                   "confirmarDuplicidade": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "abastecimento": {
+                    "type": "object",
+                    "properties": {
+                      "veiculoId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "odometroKm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9999999
+                      },
+                      "precoLitro": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99999
+                      },
+                      "litros": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999
+                      },
+                      "combustivel": {
+                        "type": "string",
+                        "enum": [
+                          "GASOLINA",
+                          "ETANOL",
+                          "DIESEL",
+                          "GNV",
+                          "OUTRO"
+                        ]
+                      },
+                      "tanqueCheio": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "veiculoId",
+                      "odometroKm",
+                      "precoLitro"
+                    ]
                   }
                 },
                 "required": [
@@ -3984,6 +4028,50 @@
                   "confirmarDuplicidade": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "abastecimento": {
+                    "type": "object",
+                    "properties": {
+                      "veiculoId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "odometroKm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9999999
+                      },
+                      "precoLitro": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99999
+                      },
+                      "litros": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999
+                      },
+                      "combustivel": {
+                        "type": "string",
+                        "enum": [
+                          "GASOLINA",
+                          "ETANOL",
+                          "DIESEL",
+                          "GNV",
+                          "OUTRO"
+                        ]
+                      },
+                      "tanqueCheio": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "veiculoId",
+                      "odometroKm",
+                      "precoLitro"
+                    ]
                   }
                 },
                 "required": [
@@ -4352,6 +4440,57 @@
                   "confirmarDuplicidade": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "abastecimento": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "veiculoId": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "odometroKm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9999999
+                          },
+                          "precoLitro": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 99999
+                          },
+                          "litros": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 999999999
+                          },
+                          "combustivel": {
+                            "type": "string",
+                            "enum": [
+                              "GASOLINA",
+                              "ETANOL",
+                              "DIESEL",
+                              "GNV",
+                              "OUTRO"
+                            ]
+                          },
+                          "tanqueCheio": {
+                            "default": true,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "veiculoId",
+                          "odometroKm",
+                          "precoLitro"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "confirmarConferido": {
                     "default": false,
@@ -8154,6 +8293,9 @@
               "DATA_INVALIDA",
               "DATA_MUITO_FUTURA",
               "RESERVA_SO_DESPESA",
+              "ABASTECIMENTO_NAO_APLICAVEL",
+              "VEICULO_INATIVO",
+              "ODOMETRO_INCOERENTE",
               "POSSIVEL_DUPLICIDADE",
               "CONFIRMACAO_CONFERIDO_NECESSARIA",
               "FATURA_FECHADA",

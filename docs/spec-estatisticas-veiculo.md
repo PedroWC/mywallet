@@ -1,6 +1,6 @@
 # Spec: estatísticas do veículo (abastecimento, consumo e km rodados)
 
-Status: **F1 implementada (2026-12-18, migração 005); F2 a F5 propostas** (2026-12-18). Origem: pedido do autor em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita; nada do código foi lido além do esquema (`db/migrations/001_schema.sql`) e das specs existentes.
+Status: **F1 e F2 (API) implementadas (2026-12-18, migração 005); F2 (interface) e F3 a F5 propostas** (2026-12-18). Origem: pedido do autor em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita; nada do código foi lido além do esquema (`db/migrations/001_schema.sql`) e das specs existentes.
 
 Registrada em [`melhorias.md`](melhorias.md), funcionalidade 8. Quando for implementada, as regras viram RN- em `03-regras-de-negocio.md`, as histórias entram em `05-historias-de-usuario.md`, as telas em `08-telas.md` e a migração segue a skill `nova-migracao`.
 

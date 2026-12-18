@@ -444,7 +444,7 @@ Numeração das migrações: a 002 é a do token de API, a 003 é a dos limites 
 | Ordem | Itens | Migração | Esforço |
 |---|---|---|---|
 | 8 | M-07 (`tokens_validos_apos`) e M-10 (índices de auditoria), na mesma migração (M-14 já saiu na Onda 2, com a 004) | 006 | P a M |
-| 9 | Funcionalidade 8, F1 e F2 (cadastro de veículo e registro de abastecimento). Antecipadas porque só coletam dado: quanto antes entrarem, mais histórico as estatísticas terão. Q-1 a Q-4 respondidas (recomendações da spec, 2026-12-18). **F1 feita (2026-12-18, migração 005).** | 005 | M |
+| 9 | Funcionalidade 8, F1 e F2 (cadastro de veículo e registro de abastecimento). Antecipadas porque só coletam dado: quanto antes entrarem, mais histórico as estatísticas terão. Q-1 a Q-4 respondidas (recomendações da spec, 2026-12-18). **F1 feita e API da F2 feita (2026-12-18, migração 005); falta a interface da F2.** | 005 | M |
 | 10 | Funcionalidade 8, F3 e F4 (cálculo, tela e gráfico) | não | M |
 | 11 | Funcionalidade 7, F2 a F5 (formulário por tipo; F4 traz o aporte sem meio). Responder Q-1 a Q-5 da spec antes. | 007 | M |
 

@@ -87,3 +87,34 @@ export const primeiraCompetenciaMuitoFutura = () => {
 
 export const parcelamentoCancelado = () =>
   new ErroDeNegocio('CONFLITO', 'PARCELAMENTO_CANCELADO', 'Este parcelamento já foi cancelado.');
+
+/** RN-VEI-03: só despesa à vista (nem parcela, nem fixo) pode ter abastecimento. */
+export const abastecimentoNaoAplicavel = (motivo: string) =>
+  new ErroDeNegocio('REGRA', 'ABASTECIMENTO_NAO_APLICAVEL', motivo, {
+    erros: [{ campo: 'abastecimento', mensagem: motivo }],
+  });
+
+export const veiculoInativo = () =>
+  new ErroDeNegocio(
+    'REGRA',
+    'VEICULO_INATIVO',
+    'Este veículo está inativo e não pode receber abastecimentos.',
+    {
+      erros: [{ campo: 'abastecimento.veiculoId', mensagem: 'Este veículo está inativo.' }],
+    },
+  );
+
+const km = (n: number) => `${n.toLocaleString('pt-BR')} km`;
+
+/** RN-VEI-04: o odômetro cresce com a data; a mensagem traz os km vizinhos para o usuário corrigir. */
+export const odometroIncoerente = (anterior: number | null, proximo: number | null) => {
+  const partes: string[] = [];
+  if (anterior !== null) partes.push(`o abastecimento anterior tem ${km(anterior)}`);
+  if (proximo !== null) partes.push(`o seguinte tem ${km(proximo)}`);
+  const mensagem = `A quilometragem não bate com o histórico do veículo: ${partes.join(' e ')}.`;
+  return new ErroDeNegocio('REGRA', 'ODOMETRO_INCOERENTE', mensagem, {
+    erros: [{ campo: 'abastecimento.odometroKm', mensagem }],
+    kmAnterior: anterior,
+    kmSeguinte: proximo,
+  });
+};

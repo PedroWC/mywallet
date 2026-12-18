@@ -1,4 +1,5 @@
 import type {
+  AbastecimentoDto,
   GrupoOrcamento,
   LancamentoDto,
   PadroesLancamentoDto,
@@ -17,9 +18,19 @@ import type { LancamentoDetalhado } from '../application/deps';
 import type { ParcelasPorCompetencia } from '../application/parcelas-a-vencer';
 import type { SaidaPrevia } from '../application/previa-geracao-fixos';
 import type { PlanoParcelamento } from '../application/previa-parcelamento';
+import type { AbastecimentoVisao } from '../domain/abastecimento';
 import type { ParcelamentoVisao } from '../domain/parcelamento';
 import { type RecorrenciaVisao, situacao } from '../domain/recorrencia';
 import type { SugestaoEstabelecimento } from '../domain/repositorios';
+
+const paraAbastecimentoDto = (a: AbastecimentoVisao): AbastecimentoDto => ({
+  veiculo: { id: a.veiculoId, nome: a.veiculoNome },
+  odometroKm: a.odometroKm,
+  precoLitro: a.precoLitroMilesimos,
+  litros: a.litrosMl,
+  combustivel: a.combustivel,
+  tanqueCheio: a.tanqueCheio,
+});
 
 /** `emFaturaFechada` vem sempre do gateway de fatura fechada (RN-LAN-09). */
 export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
@@ -50,6 +61,7 @@ export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
     l.parcelamentoId !== null && l.parcelaNumero !== null && l.parcelaTotal !== null
       ? { parcelamentoId: l.parcelamentoId, numero: l.parcelaNumero, total: l.parcelaTotal }
       : null,
+  abastecimento: l.abastecimento === null ? null : paraAbastecimentoDto(l.abastecimento),
   origem: l.origem,
   criadoEm: l.criadoEm.toISOString(),
 });
