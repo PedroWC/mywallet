@@ -194,6 +194,9 @@ export const textos = {
     atualizado: 'Lançamento atualizado. Será enviado em instantes.',
     tituloEditar: 'Editar lançamento pendente',
     acoesDe: (nome: string) => `Ações de ${nome}`,
+    sairComPendentes: (n: number) =>
+      `Você tem ${n} ${n === 1 ? 'lançamento guardado' : 'lançamentos guardados'} neste aparelho que ainda ${n === 1 ? 'não foi enviado' : 'não foram enviados'}. Se sair agora, eles serão perdidos.`,
+    sairEPerder: 'Sair e perder os lançamentos',
   },
   lancamento: {
     novo: 'Novo lançamento',

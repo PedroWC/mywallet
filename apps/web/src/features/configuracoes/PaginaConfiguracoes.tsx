@@ -6,13 +6,14 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO } from '../../components/classes';
+import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { formatarMmSs } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from '../auth/ProvedorSessao';
+import { useFilaOffline } from '../lancamentos/ProvedorFilaOffline';
 import { SecaoMeusDados } from './SecaoMeusDados';
 import { SecaoPreferencias } from './SecaoPreferencias';
 import { SecaoSessoes } from './SecaoSessoes';
@@ -24,6 +25,8 @@ export function PaginaConfiguracoes() {
   const sessao = useControleSessao();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const fila = useFilaOffline();
+  const [confirmandoSaida, setConfirmandoSaida] = useState(false);
   const [trocada, setTrocada] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const { restante, bloqueado, iniciar, prefixo, sufixo } = useContagemRegressiva();
@@ -53,7 +56,13 @@ export function PaginaConfiguracoes() {
     }
   }
 
+  /** Logout manual: apaga fila e cadastros locais deste usuário (HU-30); sessão expirada não passa por aqui. */
   async function sair() {
+    try {
+      await fila.apagarTudo();
+    } catch {
+      // Sem acesso ao armazenamento não há o que apagar; o logout segue.
+    }
     try {
       await sessao.sair();
     } finally {
@@ -111,10 +120,28 @@ export function PaginaConfiguracoes() {
         </form>
       </section>
       <SecaoSessoes />
-      <div>
-        <button type="button" className={BOTAO_PRIMARIO} onClick={() => void sair()}>
-          {textos.auth.sair}
-        </button>
+      <div className="flex flex-col items-start gap-3">
+        {confirmandoSaida ? (
+          <>
+            <Aviso tom="erro">{textos.fila.sairComPendentes(fila.itens.length)}</Aviso>
+            <div className="flex gap-2">
+              <button type="button" className={BOTAO_PERIGO} onClick={() => void sair()}>
+                {textos.fila.sairEPerder}
+              </button>
+              <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setConfirmandoSaida(false)}>
+                {textos.fila.cancelar}
+              </button>
+            </div>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={BOTAO_PRIMARIO}
+            onClick={() => (fila.itens.length > 0 ? setConfirmandoSaida(true) : void sair())}
+          >
+            {textos.auth.sair}
+          </button>
+        )}
       </div>
     </section>
   );
