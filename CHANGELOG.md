@@ -11,6 +11,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 - **Token de API para um agente externo** (RF-AUT-09, RN-USR-13, ADR-15): em Ajustes > Acesso para agentes o usuário cria, lista e revoga tokens `ext_...` de poder mínimo (validade de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`). O token vale só em `POST /agente/lancamentos` e `GET /agente/cadastros`, com limite de 20 por minuto e 300 por dia, e nunca nas demais rotas.
 - Lançamentos ganham `origem` (`APP` ou `AGENTE`), exposta no DTO e filtrável em `GET /lancamentos?origem=`.
 - Migração 002 (`token_api` e `lancamento.origem`), só aditiva.
+- **Diagnóstico de erros** (E-01, E-02, E-03, O-01): erro de conexão do pool do PostgreSQL vai ao log em `warn` só com código e nome; `uncaughtException` e `unhandledRejection` registram `fatal` e encerram o processo com código 1 (saída forçada após 10 s); toda linha `requisicao` de usuário autenticado (sessão ou token de API) leva `usuario_id`; em falha 5xx a tela mostra "Código: <request_id>" para achar a linha do log.
 
 ### Alterado
 

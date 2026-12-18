@@ -223,21 +223,21 @@ Revisão dirigida a esses três temas (2026-12-17). Três itens de cada, escolhi
 
 ### Tratamento de erro
 
-#### E-01. Erro do pool do PostgreSQL é engolido sem log — Confirmado
+#### E-01. Erro do pool do PostgreSQL é engolido sem log — Confirmado — **Feito (2026-12-18)**
 
 - **Onde**: `apps/api/src/infra/postgres/pool.ts:23-25` (`pool.on('error', () => {})` e `cx.on('error', () => {})`).
 - **Problema**: evitar que o processo caia está certo, mas se o banco reiniciar ou a conexão cair não fica rastro nenhum. O sintoma aparece depois, como 500 sem causa visível.
 - **Solução**: receber um `logger` em `criarPool` e registrar em `warn` só `code` e nome do erro, pelo mesmo `serializarErro` de `infra/logger.ts` (o erro do `pg` pode trazer dado da linha, RNF-09). Teste: emitir `error` no pool e verificar uma linha de log sem `detail`.
 - **Esforço**: P. **Prioridade**: média.
 
-#### E-02. Sem `uncaughtException` nem `unhandledRejection` — Confirmado
+#### E-02. Sem `uncaughtException` nem `unhandledRejection` — Confirmado — **Feito (2026-12-18)**: `infra/processo.ts`
 
 - **Onde**: `apps/api/src/main.ts` (a busca por esses termos em `apps/api/src` não acha nada).
 - **Problema**: uma promessa esquecida deixa o processo num estado indefinido ou o derruba sem log estruturado.
 - **Solução**: registrar os dois handlers, logar em `fatal` (com `err`) e encerrar pelo `encerrar()` já existente, com código de saída 1, para o orquestrador reiniciar o contêiner. Extrair a função de instalação para testá-la sem matar o runner.
 - **Esforço**: P. **Prioridade**: média.
 
-#### E-03. O usuário nunca vê o `request_id` do erro — Confirmado
+#### E-03. O usuário nunca vê o `request_id` do erro — Confirmado — **Feito (2026-12-18)**: `ErroApi.requestId` e `codigoDoErro`
 
 - **Onde**: a API devolve `request_id` no problem+json (`infra/http/problema.ts`) e em `X-Request-Id`; `apps/web/src/lib/erros.ts` (`mensagemDoErro`) devolve só o texto genérico em 5xx, e `ErroApi` não guarda o `request_id` (a busca por `request_id` em `apps/web/src` fora de testes não acha nada).
 - **Problema**: quando o usuário avisa "deu erro", não há como achar a linha do log.
@@ -271,7 +271,7 @@ A cobertura atual é boa (lançamento, cadastro, fatura, convite, sessão e usu�
 
 ### Observabilidade
 
-#### O-01. O log de requisição não identifica o usuário — Confirmado
+#### O-01. O log de requisição não identifica o usuário — Confirmado — **Feito (2026-12-18)**: `usuario_id` no logger do contexto
 
 - **Onde**: `apps/api/src/infra/http/app.ts:33-43` registra `request_id`, método, rota, status e duração; o `usuarioId` só existe no contexto depois do middleware `autenticar` (`identity/http/autenticar.ts`).
 - **Problema**: com o `request_id` você acha uma requisição, mas não filtra "tudo que aconteceu com este usuário" quando ele relata um problema.
