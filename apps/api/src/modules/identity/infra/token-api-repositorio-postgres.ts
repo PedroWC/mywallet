@@ -81,6 +81,14 @@ export class TokenApiRepositorioPostgres implements RepositorioTokensApi {
     return n > 0;
   }
 
+  async revogarTodosDoUsuario(usuarioId: number, agora: Date): Promise<number> {
+    return executar(
+      this.cx,
+      'UPDATE token_api SET revogado_em = $2 WHERE usuario_id = $1 AND revogado_em IS NULL',
+      [usuarioId, agora],
+    );
+  }
+
   async registrarUso(id: number, agora: Date): Promise<void> {
     await executar(
       this.cx,

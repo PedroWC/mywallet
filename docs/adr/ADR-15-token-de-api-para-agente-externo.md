@@ -21,6 +21,8 @@ Um **token de API** separado do JWT, com poder mínimo e revogável:
 - Gerir tokens (`/tokens-api`) exige sessão de pessoa (JWT): um token de API nunca cria, lista nem revoga tokens.
 - Limites próprios por token (20 por minuto, 300 por dia) e por IP antes de consultar o banco (300 por 15 minutos), sem gastar a cota do JWT do usuário.
 - O lançamento entra valendo (sem etapa de aprovação) e leva `lancamento.origem = 'AGENTE'`, para o dono filtrar (`GET /lancamentos?origem=AGENTE`) e revisar.
+- **Revogação automática:** bloquear o usuário e redefinir a senha pelo link de recuperação revogam todos os seus tokens de API (conta possivelmente comprometida); desbloquear não os reativa. Trocar a senha estando logado e "encerrar outras sessões" **não** revogam: o dono criou o token de propósito e pode revogá-lo na tela.
+- O `autenticar` (JWT) recusa `ext_` de forma explícita, sem depender do verificador de JWT falhar.
 - Auditoria de conta: `TOKEN_API_CRIADO` e `TOKEN_API_REVOGADO`, sem o token e sem o nome (texto livre).
 
 ## Alternativas consideradas
@@ -43,6 +45,8 @@ Um **token de API** separado do JWT, com poder mínimo e revogável:
 - Um token vazado cria lançamentos até ser revogado ou expirar. Aceito, pelo limite e pela revogação.
 - Os limites ficam em memória e zeram a cada deploy (mesma limitação de M-13 em `docs/melhorias.md`).
 - `ultimo_uso_em` é gravado no máximo uma vez por minuto, para não escrever a cada requisição.
+- O escopo é conferido antes do limite por token: um token válido sem o escopo da rota recebe 403 sem gastar a cota; só o limite por IP o contém.
+- A `Idempotency-Key` é por usuário e compartilhada entre app e agente: a mesma chave pelos dois caminhos devolve o lançamento original, com a origem do primeiro.
 - O token não entra na exportação dos dados da conta (RF-CFG-02); fica como pendência.
 - Nova superfície a manter: tabela, rotas, tela em Ajustes e testes de isolamento e de escopo.
 

@@ -38,6 +38,39 @@ const pedir = (a: ReturnType<typeof app>['a'], auth?: string) =>
   });
 
 describe('autenticar', () => {
+  test('CA-07: token de API (ext_) é recusado de forma explícita, sem consultar o JWT nem o banco', async () => {
+    const verificados: string[] = [];
+    const emissor: EmissorDeAccessToken = {
+      emitir: jwt.emitir,
+      // Um emissor que aceitasse qualquer texto abriria a brecha: a recusa não pode depender dele.
+      verificar: async (t) => {
+        verificados.push(t);
+        return { usuarioId: 7, papel: 'ADMIN', jti: 'j' };
+      },
+    };
+    const consultas: number[] = [];
+    const a = criarApp({
+      logger: pino({ level: 'silent' }),
+      prontidao: async () => true,
+      relogio: relogioFixo('2026-12-07T12:00:00Z'),
+      montarRotasV1: (v1) => {
+        const mw = autenticar({
+          jwt: emissor,
+          consultarAcesso: async (id) => {
+            consultas.push(id);
+            return { status: 'ATIVO', papel: 'USER' };
+          },
+        });
+        v1.get('/p', mw, (c) => c.json(c.get('contexto')));
+      },
+    });
+    const res = await pedir(a, `Bearer ext_${'a'.repeat(43)}`);
+    expect(res.status).toBe(401);
+    expect((await res.json()).code).toBe('SESSAO_INVALIDA');
+    expect(verificados).toEqual([]);
+    expect(consultas).toEqual([]);
+  });
+
   test('sem Bearer → 401 NAO_AUTENTICADO', async () => {
     const res = await pedir(app({ status: 'ATIVO', papel: 'USER' }).a);
     expect(res.status).toBe(401);

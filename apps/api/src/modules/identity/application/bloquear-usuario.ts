@@ -32,6 +32,8 @@ export class BloquearUsuario<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
     // RN-USR-06: sem sessão e sem link de redefinição pendente.
     await repos.refreshTokens.revogarTodasDoUsuario(alvo.id, agora);
     await repos.resetSenha.invalidarPendentes(alvo.id, agora);
+    // ADR-15: o token de API não pode voltar a valer só porque o usuário foi desbloqueado depois.
+    await repos.tokensApi.revogarTodosDoUsuario(alvo.id, agora);
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.USUARIO_BLOQUEADO,
       atorId: ctx.usuarioId,

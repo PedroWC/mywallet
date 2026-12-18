@@ -145,6 +145,8 @@ export interface RepositorioTokensApi {
   listarDoUsuario(usuarioId: number): Promise<TokenApi[]>;
   /** Só se for do usuário e ainda não revogado: 0 linhas = inexistente, alheio ou já revogado (CA-04). */
   revogar(usuarioId: number, id: number, agora: Date): Promise<boolean>;
+  /** Revoga os tokens ainda ativos do usuário (bloqueio e redefinição de senha); devolve quantos. */
+  revogarTodosDoUsuario(usuarioId: number, agora: Date): Promise<number>;
   /** Grava `ultimo_uso_em` no máximo uma vez por minuto, para não escrever a cada requisição. */
   registrarUso(id: number, agora: Date): Promise<void>;
 }

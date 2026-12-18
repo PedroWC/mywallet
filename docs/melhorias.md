@@ -389,3 +389,9 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 4. Decisão de produto sobre M-06; depois M-07, M-10 e M-14 na mesma migração 002. O expurgo de M-14 entra no mesmo PR de M-01. Quanto antes M-14 estiver no ar, mais cedo os próximos itens passam a ser guiados por erro real e não por suspeita.
 5. M-08 e, se o volume pedir, M-09, M-11 e M-12 depois de medir.
 6. Registro por mensagem (funcionalidade 6): decisão de privacidade e ADR primeiro; depois 6a. Não depende dos itens M-, mas se beneficia de M-14 (erros do bot e do cliente visíveis) e de O-02 (rastro dos casos de uso).
+
+## Pendências do token de API (ADR-15)
+
+- Incluir os tokens de API (sem o segredo) na exportação dos dados da conta (RF-CFG-02).
+- Testes a acrescentar: limite diário de 300 e limite por IP; paridade de competência por cartão entre app e agente; CA-13 com meio e responsável inativos; varredura de todas as rotas no CA-07.
+- Os limites de taxa seguem em memória (M-13).
