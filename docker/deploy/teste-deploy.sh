@@ -21,6 +21,9 @@ case "$*" in
   *"ps --status running"*) [ "${FAKE_RODANDO-}" = 1 ] && echo postgres; exit 0 ;;
   *"backup /backup.sh agora"*) exit "${FAKE_BACKUP_RC-0}" ;;
   *"exec -T backup sh /saude.sh"*) [ "${FAKE_BACKUP_SAUDE-}" = ruim ] && { echo "backup externo: nenhuma cópia fora do servidor registrada"; exit 1; }; exit 0 ;;
+  *"compose pull"*) [ "${FAKE_PULL_FALHA-}" = 1 ] && exit 1; exit 0 ;;
+  *"image ls"*) printf '%s\n' ${FAKE_IMAGENS-}; exit 0 ;;
+  *"image inspect"*) exit "${FAKE_INSPECT_RC-0}" ;;
   *"up -d --wait"*) [ -n "${FAKE_UP_FALHA_TAG-}" ] && [ "${EXTRATO_TAG-}" = "$FAKE_UP_FALHA_TAG" ] && exit 1; exit 0 ;;
 esac
 exit 0
@@ -44,7 +47,7 @@ novo_caso() {
   [ -n "${1-}" ] && echo "$1" > "$D/.versao-atual"
   echo "services: {}" > "$PACOTE/docker-compose.yml"
   echo "novo" > "$PACOTE/novo.txt"
-  unset FAKE_UP_FALHA_TAG FAKE_SAUDE_FALHA_TAG FAKE_RODANDO FAKE_BACKUP_RC FAKE_BACKUP_SAUDE SSH_ORIGINAL_COMMAND
+  unset FAKE_PULL_FALHA FAKE_IMAGENS FAKE_INSPECT_RC FAKE_UP_FALHA_TAG FAKE_SAUDE_FALHA_TAG FAKE_RODANDO FAKE_BACKUP_RC FAKE_BACKUP_SAUDE SSH_ORIGINAL_COMMAND
   SAIDA="$D.saida"
 }
 
@@ -140,6 +143,33 @@ verificar "backup rc=1: deploy cancelado" igual "$codigo" 1
 verificar "backup rc=1: sem build" bash -c "! grep -q ' build' '$FAKE_LOG'"
 verificar "backup rc=1: .versao-atual intacto" igual "$(cat "$D/.versao-atual")" "$A"
 
-echo
+
+# --- CA-06: com .imagens o servidor faz pull e nunca build
+novo_caso "$A"; echo "ghcr.io/dono/" > "$PACOTE/.imagens"; rodar "$B"; codigo=$?
+verificar "CA-06 sai com 0" igual "$codigo" 0
+verificar "CA-06 faz pull de api e web" contem "$(chamadas)" "compose pull api web"
+verificar "CA-06 não faz build" nao_contem "$(chamadas)" "compose build"
+
+# --- CA-06: pull falha, cai para o build local e avisa
+novo_caso "$A"; echo "ghcr.io/dono/" > "$PACOTE/.imagens"; export FAKE_PULL_FALHA=1; rodar "$B"; codigo=$?
+verificar "CA-06 (pull falha) ainda sobe" igual "$codigo" 0
+verificar "CA-06 (pull falha) constrói no servidor" contem "$(chamadas)" "compose build"
+verificar "CA-06 (pull falha) avisa" contem "$(cat "$SAIDA")" "AVISO: pull de ghcr.io/dono/ falhou"
+
+# --- CA-06: sem .imagens (ou prefixo inválido) constrói localmente
+novo_caso "$A"; rodar "$B"; codigo=$?
+verificar "CA-06 (sem .imagens) constrói" contem "$(chamadas)" "compose build"
+novo_caso "$A"; echo 'ghcr.io/x; rm -rf /' > "$PACOTE/.imagens"; rodar "$B"; codigo=$?
+verificar "CA-06 (prefixo inválido) ignora e constrói" contem "$(chamadas)" "compose build"
+verificar "CA-06 (prefixo inválido) não faz pull" nao_contem "$(chamadas)" "compose pull"
+
+# --- CA-07: só as 3 últimas etiquetas ficam, com a atual (B) e a anterior (A)
+novo_caso "$A"; echo "ghcr.io/dono/" > "$PACOTE/.imagens"; export FAKE_IMAGENS="$B ccc ddd eee $A"; rodar "$B"; codigo=$?
+verificar "CA-07 remove a 4ª etiqueta" contem "$(chamadas)" "image rm ghcr.io/dono/extrato-api:eee"
+verificar "CA-07 remove a 4ª etiqueta também do web" contem "$(chamadas)" "image rm ghcr.io/dono/extrato-web:eee"
+verificar "CA-07 mantém as 3 mais novas" nao_contem "$(chamadas)" "image rm ghcr.io/dono/extrato-api:ddd"
+verificar "CA-07 nunca remove a atual" nao_contem "$(chamadas)" "image rm ghcr.io/dono/extrato-api:$B"
+verificar "CA-07 nunca remove a anterior" nao_contem "$(chamadas)" "image rm ghcr.io/dono/extrato-api:$A"
+
 if [ "$FALHAS" -ne 0 ]; then echo "$FALHAS verificação(ões) falharam"; exit 1; fi
 echo "todas as verificações passaram"
