@@ -8,6 +8,8 @@ export class ErroApi extends Error {
   readonly detail: string;
   readonly erros: { campo: string; mensagem: string }[];
   readonly dados: ProblemaDto | null;
+  /** Id da requisição no servidor (corpo problem+json ou `X-Request-Id`); liga o erro ao log. */
+  readonly requestId: string | null;
 
   constructor(
     status: number,
@@ -15,6 +17,7 @@ export class ErroApi extends Error {
     detail: string,
     erros: { campo: string; mensagem: string }[] = [],
     dados: ProblemaDto | null = null,
+    requestId: string | null = null,
   ) {
     super(detail);
     this.name = 'ErroApi';
@@ -23,6 +26,7 @@ export class ErroApi extends Error {
     this.detail = detail;
     this.erros = erros;
     this.dados = dados;
+    this.requestId = requestId;
   }
 }
 
@@ -118,10 +122,11 @@ export function criarClienteApi(
     } catch {
       problema = null;
     }
+    const requestId = problema?.request_id ?? r.headers.get('X-Request-Id');
     if (!problema || typeof problema.code !== 'string') {
-      throw new ErroApi(r.status, 'ERRO_DESCONHECIDO', textos.estado.erro);
+      throw new ErroApi(r.status, 'ERRO_DESCONHECIDO', textos.estado.erro, [], null, requestId);
     }
-    throw new ErroApi(r.status, problema.code, problema.detail, problema.erros ?? [], problema);
+    throw new ErroApi(r.status, problema.code, problema.detail, problema.erros ?? [], problema, requestId);
   }
 
   async function executar(caminho: string, opcoes: OpcoesRequisicao): Promise<Response> {

@@ -29,7 +29,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 
 ## Achados, ordenados por impacto em relação ao esforço
 
-### M-01. Tabelas que só crescem: `refresh_token`, `reset_senha_token`, `convite`, `auditoria` — Confirmado
+### M-01. Tabelas que só crescem: `refresh_token`, `reset_senha_token`, `convite`, `auditoria` — Confirmado — **Feito (2026-12-18)**: expurgo em `expurgo.ts`, retenção em `docs/operacao.md`
 
 - **Onde**: `apps/api/src/infra/postgres/expurgo.ts:15-31` (só apaga `idempotencia`), `db/migrations/001_schema.sql:70-85` (refresh), `:88-98` (reset), `:100-114` (auditoria). A busca por `DELETE FROM refresh_token|reset_senha_token|auditoria` só acha a exclusão da conta (`refresh-token-repositorio-postgres.ts:103`, `reset-senha-repositorio-postgres.ts:43`).
 - **Problema**: cada rotação gera uma linha nova em `refresh_token` (`renovar-sessao.ts:57` → `emitirSessao`). O cliente guarda o access token só em memória (`sessao.ts:29`), então **cada recarga de página** também faz refresh. Linhas usadas, revogadas e expiradas ficam para sempre. `auditoria` recebe uma linha por falha de login (`entrar.ts:31-36`).
@@ -37,7 +37,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Solução**: estender `agendarExpurgo` com `DELETE ... WHERE expira_em < now() - interval '7 days'` em refresh e reset (em lotes, como `expurgarIdempotencia`), convites vencidos há mais de N dias e auditoria de falha de login com mais de 90 dias. Definir a retenção de cada uma em `docs/`.
 - **Esforço**: P. **Prioridade**: alta.
 
-### M-02. Descrição de fatura só com símbolos causa 500 — Confirmado por leitura (SQL não executado)
+### M-02. Descrição de fatura só com símbolos causa 500 — Confirmado por leitura (SQL não executado) — **Feito (2026-12-18)**: `normalizarDescricaoParaGravar` (rótulo `sem descricao`)
 
 - **Onde**: `apps/api/src/modules/statement/domain/parser/parser-generico.ts:8` (regex `(.+?)` aceita qualquer texto), `application/importar-fatura.ts:149` (`normalizarDescricaoItem` sem checagem), `db/migrations/001_schema.sql:434` (`CHECK (descricao_normalizada <> '')`).
 - **Comprovado**: rodei `normalizarDescricaoItem` com `'***'`, `'- 1/3'` e `'?'`: as três devolvem `""`.
@@ -56,7 +56,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Solução**: tolerar reuso do **mesmo** token por 10 a 30 s após `usado_em` (reemitir sem revogar, ou devolver o sucessor da família). Fora da janela, manter a revogação. O teste `sessao.int.test.ts:221` cobre a corrida simultânea; falta o cenário sequencial dentro e fora da janela.
 - **Esforço**: M. **Prioridade**: alta.
 
-### M-04. Erros de constraint do PostgreSQL viram 500 — Confirmado
+### M-04. Erros de constraint do PostgreSQL viram 500 — Confirmado — **Feito (2026-12-18)**: `422 DADO_INCONSISTENTE` em `app.ts`
 
 - **Onde**: `apps/api/src/infra/http/app.ts:75-80` traduz só `22021` e `22003`.
 - **Problema**: `23514` (check), `23502` (not null) e `23503` (FK) chegam como "erro não tratado", com `logger.error`. Foi assim que o M-02 apareceu. Cada regra nova no banco que o domínio esquecer vira 500.
@@ -223,21 +223,21 @@ Revisão dirigida a esses três temas (2026-12-17). Três itens de cada, escolhi
 
 ### Tratamento de erro
 
-#### E-01. Erro do pool do PostgreSQL é engolido sem log — Confirmado
+#### E-01. Erro do pool do PostgreSQL é engolido sem log — Confirmado — **Feito (2026-12-18)**
 
 - **Onde**: `apps/api/src/infra/postgres/pool.ts:23-25` (`pool.on('error', () => {})` e `cx.on('error', () => {})`).
 - **Problema**: evitar que o processo caia está certo, mas se o banco reiniciar ou a conexão cair não fica rastro nenhum. O sintoma aparece depois, como 500 sem causa visível.
 - **Solução**: receber um `logger` em `criarPool` e registrar em `warn` só `code` e nome do erro, pelo mesmo `serializarErro` de `infra/logger.ts` (o erro do `pg` pode trazer dado da linha, RNF-09). Teste: emitir `error` no pool e verificar uma linha de log sem `detail`.
 - **Esforço**: P. **Prioridade**: média.
 
-#### E-02. Sem `uncaughtException` nem `unhandledRejection` — Confirmado
+#### E-02. Sem `uncaughtException` nem `unhandledRejection` — Confirmado — **Feito (2026-12-18)**: `infra/processo.ts`
 
 - **Onde**: `apps/api/src/main.ts` (a busca por esses termos em `apps/api/src` não acha nada).
 - **Problema**: uma promessa esquecida deixa o processo num estado indefinido ou o derruba sem log estruturado.
 - **Solução**: registrar os dois handlers, logar em `fatal` (com `err`) e encerrar pelo `encerrar()` já existente, com código de saída 1, para o orquestrador reiniciar o contêiner. Extrair a função de instalação para testá-la sem matar o runner.
 - **Esforço**: P. **Prioridade**: média.
 
-#### E-03. O usuário nunca vê o `request_id` do erro — Confirmado
+#### E-03. O usuário nunca vê o `request_id` do erro — Confirmado — **Feito (2026-12-18)**: `ErroApi.requestId` e `codigoDoErro`
 
 - **Onde**: a API devolve `request_id` no problem+json (`infra/http/problema.ts`) e em `X-Request-Id`; `apps/web/src/lib/erros.ts` (`mensagemDoErro`) devolve só o texto genérico em 5xx, e `ErroApi` não guarda o `request_id` (a busca por `request_id` em `apps/web/src` fora de testes não acha nada).
 - **Problema**: quando o usuário avisa "deu erro", não há como achar a linha do log.
@@ -271,7 +271,7 @@ A cobertura atual é boa (lançamento, cadastro, fatura, convite, sessão e usu�
 
 ### Observabilidade
 
-#### O-01. O log de requisição não identifica o usuário — Confirmado
+#### O-01. O log de requisição não identifica o usuário — Confirmado — **Feito (2026-12-18)**: `usuario_id` no logger do contexto
 
 - **Onde**: `apps/api/src/infra/http/app.ts:33-43` registra `request_id`, método, rota, status e duração; o `usuarioId` só existe no contexto depois do middleware `autenticar` (`identity/http/autenticar.ts`).
 - **Problema**: com o `request_id` você acha uma requisição, mas não filtra "tudo que aconteceu com este usuário" quando ele relata um problema.

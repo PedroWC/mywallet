@@ -1,5 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { codigoDoErro } from '../lib/erros';
 import { textos } from '../lib/textos';
 import { Aviso } from './Aviso';
 import { BOTAO_SECUNDARIO } from './classes';
@@ -13,8 +14,18 @@ function estaVazio(dados: unknown): boolean {
   return false;
 }
 
+/**
+ * Texto da tela de falha: o genérico, mais o código do erro 5xx. Mensagens de negócio de 4xx não
+ * entram aqui; esta tela só aparece quando a consulta falhou e não há nada a mostrar.
+ */
+function textoDoErro(erro: unknown): string {
+  const codigo = codigoDoErro(erro);
+  return codigo ? `${textos.estado.erro} ${codigo}` : textos.estado.erro;
+}
+
 export interface EstadoConsultaProps {
-  consulta: Pick<UseQueryResult<unknown>, 'isPending' | 'isError' | 'data' | 'refetch'>;
+  /** `error` é opcional: quem monta o objeto à mão não precisa informá-lo (a tela mostra só o texto genérico). */
+  consulta: Pick<UseQueryResult<unknown>, 'isPending' | 'isError' | 'data' | 'refetch'> & { error?: unknown };
   vazio: { mensagem: string; acao?: ReactNode };
   /** Substitui os retângulos padrão enquanto carrega. */
   esqueleto?: ReactNode;
@@ -43,7 +54,7 @@ export function EstadoConsulta({ consulta, vazio, esqueleto, children }: EstadoC
   if (consulta.isError) {
     return (
       <div className="flex flex-col items-start gap-3">
-        <Aviso tom="erro">{textos.estado.erro}</Aviso>
+        <Aviso tom="erro">{textoDoErro(consulta.error)}</Aviso>
         <button type="button" className={BOTAO_SECUNDARIO} onClick={() => void consulta.refetch()}>
           {textos.estado.tentarDeNovo}
         </button>

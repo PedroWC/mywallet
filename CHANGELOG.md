@@ -11,9 +11,16 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 - **Token de API para um agente externo** (RF-AUT-09, RN-USR-13, ADR-15): em Ajustes > Acesso para agentes o usuário cria, lista e revoga tokens `ext_...` de poder mínimo (validade de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`). O token vale só em `POST /agente/lancamentos` e `GET /agente/cadastros`, com limite de 20 por minuto e 300 por dia, e nunca nas demais rotas.
 - Lançamentos ganham `origem` (`APP` ou `AGENTE`), exposta no DTO e filtrável em `GET /lancamentos?origem=`.
 - Migração 002 (`token_api` e `lancamento.origem`), só aditiva.
+- **Diagnóstico de erros** (E-01, E-02, E-03, O-01): erro de conexão do pool do PostgreSQL vai ao log em `warn` só com código e nome; `uncaughtException` e `unhandledRejection` registram `fatal` e encerram o processo com código 1 (saída forçada após 10 s); toda linha `requisicao` de usuário autenticado (sessão ou token de API) leva `usuario_id`; em falha 5xx a tela mostra "Código: <request_id>" para achar a linha do log.
+
+### Corrigido
+
+- **Importação de fatura** (M-02): linha de PDF com descrição só de símbolos (ex.: `05/12 *** 10,00`) não derruba mais a importação; o item entra na conferência com a descrição original e a coluna normalizada recebe `sem descricao`.
+- **Erros de constraint do PostgreSQL** (M-04): violação `23xxx` que o domínio deixou passar responde `422 DADO_INCONSISTENTE`, sem texto do banco, em vez de `500`.
 
 ### Alterado
 
+- **Expurgo diário ampliado** (M-01): além da idempotência (30 dias), remove refresh tokens e redefinições de senha expirados há mais de 7 dias, convites nunca aceitos vencidos há mais de 30 dias e a auditoria `AUTH_LOGIN_FALHA` com mais de 90 dias. A retenção está em `docs/operacao.md`.
 - **Cache do cliente** (M-08): consultas ficam frescas por 30 s (trocar de aba ou voltar o foco não refaz tudo em rede móvel) e não repetem em erro 4xx (o detalhe de algo inexistente mostra o erro na hora); falha de rede e 5xx repetem uma vez. A conferência de fatura e seus candidatos seguem sempre atualizadas (`staleTime` 0).
 - **O banco passou de Oracle Free para PostgreSQL 18** (ADR-13), com o driver `pg`. As migrações Oracle 001..007 viraram um único `db/migrations/001_schema.sql`; a tag `v-oracle-final` guarda o último estado com Oracle.
 - O backup usa `pg_dump` em formato custom (mesma retenção de 30 dias e mesmo `BACKUP_COPIA_CMD`) e a restauração usa `pg_restore`.

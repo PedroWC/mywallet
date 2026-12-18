@@ -34,6 +34,9 @@ export function autenticar(deps: DepsAutenticar): MiddlewareHandler<Ambiente> {
     const acesso = await deps.consultarAcesso(claims.usuarioId);
     if (acesso?.status !== 'ATIVO') return responderProblema(c, sessaoInvalida());
     const ip = ipDoCliente(c) ?? undefined;
+    // Só o id numérico (nunca e-mail ou nome): permite filtrar o log por usuário (O-01).
+    const logger = c.get('logger');
+    if (logger) c.set('logger', logger.child({ usuario_id: claims.usuarioId }));
     c.set('contexto', {
       usuarioId: claims.usuarioId,
       papel: acesso.papel,

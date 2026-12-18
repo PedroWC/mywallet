@@ -3,6 +3,7 @@ import { HTTPException } from 'hono/http-exception';
 import type { Logger } from 'pino';
 import type { ContextoAutenticado } from '../../application/contexto';
 import { ErroDeNegocio, naoEncontrado, type Relogio } from '../../shared-kernel';
+import { ehViolacaoDeIntegridade } from '../postgres/erros-postgres';
 import { aplicarCabecalhosSeguranca } from './cabecalhos';
 import { responderErroInterno, responderProblema, responderProblemaHttp } from './problema';
 import { requestId } from './request-id';
@@ -38,7 +39,8 @@ export function criarApp(deps: DepsApp): AppHono {
     c.set('logger', filho);
     c.set('relogio', deps.relogio);
     await next();
-    filho.info(
+    // Relê o logger: a autenticação o troca por um filho com `usuario_id` (O-01).
+    c.get('logger').info(
       {
         metodo: c.req.method,
         rota: c.req.routePath,
@@ -73,6 +75,23 @@ export function criarApp(deps: DepsApp): AppHono {
     if (erro instanceof HTTPException && erro.status >= 400 && erro.status < 500) {
       logger.warn({ status: erro.status }, 'requisicao rejeitada');
       return responderProblemaHttp(c, erro.status);
+    }
+    // Rede de segurança (M-04): regra do banco que o domínio esqueceu. Nada do erro do banco vai na
+    // resposta nem no log além do código e do nome da constraint (pode haver dado financeiro em `detail`).
+    if (ehViolacaoDeIntegridade(erro)) {
+      const { code, constraint } = erro as unknown as { code: string; constraint?: unknown };
+      logger.warn(
+        { sqlstate: code, constraint: typeof constraint === 'string' ? constraint : undefined },
+        'violacao de integridade nao tratada',
+      );
+      return responderProblema(
+        c,
+        new ErroDeNegocio(
+          'REGRA',
+          'DADO_INCONSISTENTE',
+          'Não foi possível salvar: algum dado não é aceito. Revise e tente de novo.',
+        ),
+      );
     }
     // Byte nulo (22021) ou número fora da faixa da coluna (22003): entrada inválida, não falha nossa.
     const sqlstate = (erro as { code?: unknown }).code;

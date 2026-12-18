@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test';
+import { Hono } from 'hono';
 import pino from 'pino';
 import { criarApp } from '../../../infra/http/app';
+import { criarLogger } from '../../../infra/logger';
 import { relogioFixo } from '../../../shared-kernel';
 import type { EmissorDeAccessToken } from '../domain/portas';
+import type { TokenApi } from '../domain/token-api';
 import type { Papel, StatusUsuario } from '../domain/usuario';
 import { autenticar, exigirPapel } from './autenticar';
+import { autenticarToken } from './autenticar-token';
 
 const jwt: EmissorDeAccessToken = {
   emitir: async () => ({ token: 'x', expiraEm: new Date(0) }),
@@ -128,6 +132,97 @@ describe('exigirPapel', () => {
 
   test('papel igual → segue', async () => {
     const res = await pedir(app({ status: 'ATIVO', papel: 'ADMIN' }, 'ADMIN').a, 'Bearer valido-7');
+    expect(res.status).toBe(200);
+  });
+});
+
+describe('usuario_id nos logs de requisição (O-01)', () => {
+  const TOKEN_API = 'ext_segredo-de-teste-123456789';
+  const tokenApi: TokenApi = {
+    id: 3,
+    usuarioId: 7,
+    nome: 'agente',
+    prefixo: 'ext_segre',
+    tokenHash: 'h',
+    escopos: ['lancamentos:criar'],
+    expiraEm: new Date('2027-01-01T00:00:00Z'),
+    revogadoEm: null,
+    ultimoUsoEm: null,
+    criadoEm: new Date('2026-12-01T00:00:00Z'),
+  };
+
+  function appComLog() {
+    const linhas: string[] = [];
+    const logger = criarLogger('info', { write: (s: string) => void linhas.push(s) });
+    const acesso = { status: 'ATIVO' as StatusUsuario, papel: 'USER' as Papel };
+    const a = criarApp({
+      logger,
+      prontidao: async () => true,
+      relogio: relogioFixo('2026-12-07T12:00:00Z'),
+      montarRotasV1: (v1) => {
+        v1.get('/p', autenticar({ jwt, consultarAcesso: async () => acesso }), (c) => c.json({}));
+        v1.get(
+          '/agente',
+          autenticarToken(
+            {
+              tokens: { hash: (t: string) => `h:${t}` },
+              relogio: relogioFixo('2026-12-07T12:00:00Z'),
+              buscarToken: async () => tokenApi,
+              consultarAcesso: async () => acesso,
+              registrarUso: async () => {},
+            },
+            'lancamentos:criar',
+          ),
+          (c) => c.json({}),
+        );
+      },
+    });
+    const acessos = () =>
+      linhas.map((l) => JSON.parse(l) as Record<string, unknown>).filter((r) => r.msg === 'requisicao');
+    return { a, linhas, acessos };
+  }
+
+  test('CA-23: requisição autenticada loga usuario_id numérico e o mesmo request_id da resposta', async () => {
+    const { a, acessos } = appComLog();
+    const res = await a.request('/api/v1/p', { headers: { Authorization: 'Bearer valido-7' } });
+    expect(res.status).toBe(200);
+    const [acesso] = acessos();
+    expect(acesso?.usuario_id).toBe(7);
+    expect(acesso?.request_id).toBe(res.headers.get('x-request-id'));
+  });
+
+  test('CA-24: anônima e com autenticação recusada não têm o campo usuario_id', async () => {
+    const { a, acessos } = appComLog();
+    await a.request('/health');
+    await a.request('/api/v1/p', { headers: { Authorization: 'Bearer invalido' } });
+    const registros = acessos();
+    expect(registros).toHaveLength(2);
+    for (const r of registros) expect('usuario_id' in r).toBe(false);
+  });
+
+  test('CA-25: requisição com token de API também loga usuario_id', async () => {
+    const { a, acessos } = appComLog();
+    const res = await a.request('/api/v1/agente', { headers: { Authorization: `Bearer ${TOKEN_API}` } });
+    expect(res.status).toBe(200);
+    expect(acessos()[0]?.usuario_id).toBe(7);
+  });
+
+  test('CA-26: nenhuma linha de log carrega e-mail nem nome do usuário', async () => {
+    const { a, linhas } = appComLog();
+    await a.request('/api/v1/p', { headers: { Authorization: 'Bearer valido-7' } });
+    const saida = linhas.join('');
+    expect(saida).not.toContain('@');
+    expect(saida).not.toContain('agente');
+  });
+
+  test('middleware montado sem o logger do criarApp não quebra a requisição autenticada', async () => {
+    const solto = new Hono();
+    solto.get(
+      '/p',
+      autenticar({ jwt, consultarAcesso: async () => ({ status: 'ATIVO', papel: 'USER' }) }),
+      (c) => c.json({ ok: true }),
+    );
+    const res = await solto.request('/p', { headers: { Authorization: 'Bearer valido-7' } });
     expect(res.status).toBe(200);
   });
 });

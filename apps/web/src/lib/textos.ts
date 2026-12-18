@@ -578,6 +578,7 @@ export const textos = {
     carregando: 'Carregando…',
     vazio: 'Nada por aqui ainda.',
     erro: 'Algo deu errado.',
+    codigo: (id: string) => `Código: ${id}`,
     tentarDeNovo: 'Tentar de novo',
     emConstrucao: 'Em construção',
   },
