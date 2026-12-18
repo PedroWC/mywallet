@@ -22,6 +22,7 @@ const PREFS = {
 };
 const ROTAS = {
   'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+  'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
   'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
   'POST /api/v1/auth/logout': () => respostaJson(204),
   'POST /api/v1/lancamentos': () => respostaProblema(503, 'INDISPONIVEL', 'x'),

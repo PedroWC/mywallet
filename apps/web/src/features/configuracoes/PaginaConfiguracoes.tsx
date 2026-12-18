@@ -14,6 +14,7 @@ import { textos } from '../../lib/textos';
 import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from '../auth/ProvedorSessao';
 import { useFilaOffline } from '../lancamentos/ProvedorFilaOffline';
+import { SecaoAcessoAgentes } from './SecaoAcessoAgentes';
 import { SecaoMeusDados } from './SecaoMeusDados';
 import { SecaoPreferencias } from './SecaoPreferencias';
 import { SecaoSessoes } from './SecaoSessoes';
@@ -120,6 +121,7 @@ export function PaginaConfiguracoes() {
         </form>
       </section>
       <SecaoSessoes />
+      <SecaoAcessoAgentes />
       <div className="flex flex-col items-start gap-3">
         {confirmandoSaida ? (
           <>

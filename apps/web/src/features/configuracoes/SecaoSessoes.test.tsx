@@ -36,7 +36,11 @@ const outra = {
 };
 
 async function abrir(rotas: Parameters<typeof criarFetchFalso>[0]) {
-  const f = criarFetchFalso({ 'GET /api/v1/preferencias': () => respostaJson(200, PREFS), ...rotas });
+  const f = criarFetchFalso({
+    'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+    'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
+    ...rotas,
+  });
   renderizarComApp(undefined, {
     rota: '/mais/configuracoes',
     fetch: f.fetch,
