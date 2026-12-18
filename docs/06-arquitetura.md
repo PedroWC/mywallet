@@ -223,7 +223,7 @@ Pontuação: `0,6·valor + 0,25·data + 0,15·descrição`, usada só para desem
 - Uma violação de unicidade ou de chave estrangeira aborta a transação no PostgreSQL: quem precisa continuar depois dela usa `SAVEPOINT` (`comPontoDeSalvamento`) ou `ON CONFLICT`.
 - Relatórios e exportação leem um retrato único (`REPEATABLE READ READ ONLY`).
 - Mapeamento manual entre linha e agregado (sem ORM), com `Money` convertido de `numeric(14,2)` (texto, sem ponto flutuante) para centavos.
-- Migrações: arquivos SQL numerados em `db/migrations`, aplicados por um executor próprio que registra em `schema_version`.
+- Migrações: arquivos SQL numerados em `db/migrations`, aplicados por um executor próprio que registra em `schema_version`. Não há `down`: a volta automática do deploy (`docker/deploy/extrato-deploy.sh`) restaura só o código, então cada migração precisa funcionar com a versão anterior da API (expandir, depois contrair; ver `docs/operacao.md`).
 - Consultas de leitura do módulo `budget` usam SQL agregado direto, sem passar pelos agregados.
 
 ## 11. Implantação
