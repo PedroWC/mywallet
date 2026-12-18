@@ -14,6 +14,7 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-AUT-06 | Troca de senha com sessão ativa. | M | 1 |
 | RF-AUT-07 | Segundo fator TOTP opcional. | C | 5 |
 | RF-AUT-08 | Listar e encerrar sessões ativas. | C | 5 |
+| RF-AUT-09 | Token de API de poder mínimo para um agente externo criar lançamentos (criar, listar e revogar em Ajustes). | C | 5 |
 
 ## Administração de usuários (USR)
 

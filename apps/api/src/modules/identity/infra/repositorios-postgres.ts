@@ -5,6 +5,7 @@ import { AuditoriaExpurgoPostgres } from './auditoria-expurgo-postgres';
 import { ConviteRepositorioPostgres } from './convite-repositorio-postgres';
 import { RefreshTokenRepositorioPostgres } from './refresh-token-repositorio-postgres';
 import { ResetSenhaRepositorioPostgres } from './reset-senha-repositorio-postgres';
+import { TokenApiRepositorioPostgres } from './token-api-repositorio-postgres';
 import { UsuarioRepositorioPostgres } from './usuario-repositorio-postgres';
 
 export function criarRepositoriosPostgres(cx: Conexao): RepositoriosIdentity {
@@ -17,6 +18,7 @@ export function criarRepositoriosPostgres(cx: Conexao): RepositoriosIdentity {
     convites: new ConviteRepositorioPostgres(cx),
     refreshTokens: new RefreshTokenRepositorioPostgres(cx),
     resetSenha: new ResetSenhaRepositorioPostgres(cx),
+    tokensApi: new TokenApiRepositorioPostgres(cx),
     auditoria: new AuditoriaConsultaPostgres(cx),
     expurgoAuditoria: new AuditoriaExpurgoPostgres(cx),
   };

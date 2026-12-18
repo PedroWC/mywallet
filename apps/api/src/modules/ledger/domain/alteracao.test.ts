@@ -35,6 +35,7 @@ const atual: Lancamento = {
   parcelaNumero: null,
   importacaoId: 3,
   chaveImportacao: 'abc',
+  origem: 'APP',
   criadoEm: new Date('2026-12-01T00:00:00Z'),
 };
 const entrada: EntradaLancamento = {

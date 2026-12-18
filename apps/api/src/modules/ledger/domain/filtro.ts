@@ -1,5 +1,5 @@
 import type { Competencia } from '../../../shared-kernel';
-import type { TipoLancamento } from './lancamento';
+import type { OrigemLancamento, TipoLancamento } from './lancamento';
 
 export interface FiltroLancamentos {
   competencia?: Competencia;
@@ -11,4 +11,5 @@ export interface FiltroLancamentos {
   /** Já normalizado. */
   texto?: string;
   conferido?: boolean;
+  origem?: OrigemLancamento;
 }

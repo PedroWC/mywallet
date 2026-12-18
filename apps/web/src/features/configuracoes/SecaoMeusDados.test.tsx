@@ -23,6 +23,7 @@ const PREFS = {
 };
 const base = {
   'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+  'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
   'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
 };
 const arquivo = (nome: string | null = 'extrato-meus-dados-2026-12-15.json') =>

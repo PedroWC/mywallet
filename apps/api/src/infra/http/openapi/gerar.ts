@@ -23,6 +23,8 @@ const TAGS: Record<string, string> = {
   ready: 'Operação',
   auth: 'Autenticação e conta',
   eu: 'Autenticação e conta',
+  'tokens-api': 'Tokens de API',
+  agente: 'Agente externo',
   convites: 'Convites',
   admin: 'Administração',
   'meios-pagamento': 'Cadastros',
@@ -228,6 +230,8 @@ export function gerarOpenApi(app: AppComRotas): Json {
       respostas['400'] = resposta('Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).');
     if (nivel) respostas['401'] = resposta('Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).');
     if (nivel === 'admin') respostas['403'] = resposta('Exige papel ADMIN (`ACESSO_NEGADO`).');
+    if (nivel === 'token')
+      respostas['403'] = resposta('O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).');
     if (op.caminho.includes('{'))
       respostas['404'] = resposta('Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).');
     respostas.default = resposta('Erro de negócio ou de infraestrutura, sempre em Problem Details.');

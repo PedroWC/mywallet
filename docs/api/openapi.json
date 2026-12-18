@@ -17,6 +17,12 @@
       "name": "Autenticação e conta"
     },
     {
+      "name": "Tokens de API"
+    },
+    {
+      "name": "Agente externo"
+    },
+    {
       "name": "Convites"
     },
     {
@@ -1157,6 +1163,222 @@
           },
           "404": {
             "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agente/cadastros": {
+      "get": {
+        "operationId": "get_agente_cadastros",
+        "tags": [
+          "Agente externo"
+        ],
+        "summary": "Lista meios, responsáveis e categorias ativos, e os padrões do formulário",
+        "description": "Autenticação: `Authorization: Bearer ext_...` com escopo `cadastros:ler`.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agente/lancamentos": {
+      "post": {
+        "operationId": "post_agente_lancamentos",
+        "tags": [
+          "Agente externo"
+        ],
+        "summary": "Cria um lançamento pelo token de API",
+        "description": "Mesmas regras e corpo de `POST /lancamentos` (competência, duplicidade, idempotência), com `origem = AGENTE`. Autenticação: `Authorization: Bearer ext_...` com escopo `lancamentos:criar`. Até 20 por minuto e 300 por dia, por token.",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Chave opcional de idempotência: repetir a mesma chave devolve o resultado anterior (cabeçalho `Idempotency-Replayed: true`) em vez de criar de novo."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tipo": {
+                    "default": "DESPESA",
+                    "type": "string",
+                    "enum": [
+                      "DESPESA",
+                      "RECEITA",
+                      "ESTORNO",
+                      "APORTE_RESERVA"
+                    ]
+                  },
+                  "valor": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99999999999999
+                  },
+                  "data": {
+                    "type": "string"
+                  },
+                  "estabelecimento": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "observacao": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "meioPagamentoId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "responsavelId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "categoriaId": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "pagoComReserva": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "competencia": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "confirmarDuplicidade": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "valor",
+                  "estabelecimento",
+                  "meioPagamentoId",
+                  "responsavelId"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3681,6 +3903,18 @@
               "enum": [
                 "true",
                 "false"
+              ]
+            }
+          },
+          {
+            "name": "origem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "APP",
+                "AGENTE"
               ]
             }
           },
@@ -6978,6 +7212,191 @@
         }
       }
     },
+    "/api/v1/tokens-api": {
+      "post": {
+        "operationId": "post_tokens_api",
+        "tags": [
+          "Tokens de API"
+        ],
+        "summary": "Cria um token de API para um agente externo",
+        "description": "O `token` (`ext_...`) aparece só nesta resposta; guarde-o. Validade obrigatória de 1 a 365 dias e escopos: `lancamentos:criar`, `cadastros:ler`. Vale apenas nas rotas de `/agente`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "validadeDias": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  },
+                  "escopos": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "lancamentos:criar",
+                        "cadastros:ler"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "nome",
+                  "validadeDias",
+                  "escopos"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "get_tokens_api",
+        "tags": [
+          "Tokens de API"
+        ],
+        "summary": "Lista os tokens de API do usuário (sem o token nem o hash)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tokens-api/{id}": {
+      "delete": {
+        "operationId": "delete_tokens_api_por_id",
+        "tags": [
+          "Tokens de API"
+        ],
+        "summary": "Revoga um token de API (vale na hora)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "operationId": "get_health",
@@ -7068,6 +7487,8 @@
               "SESSAO_INVALIDA",
               "NAO_AUTENTICADO",
               "ACESSO_NEGADO",
+              "ESCOPO_INSUFICIENTE",
+              "TOKEN_API_VALIDADE_INVALIDA",
               "SENHA_ATUAL_INCORRETA",
               "SENHA_FRACA",
               "LINK_INVALIDO",

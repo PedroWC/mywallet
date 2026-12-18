@@ -20,6 +20,7 @@ const PREFS = {
 };
 const prefsFalsas = {
   'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+  'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
   'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
 };
 
@@ -145,6 +146,7 @@ describe('PaginaConfiguracoes', () => {
     test('preenche, salva com o corpo completo e confirma', async () => {
       const f = criarFetchFalso({
         'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+        'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
         'PUT /api/v1/preferencias': () => respostaJson(200, { ...PREFS, toleranciaDias: 5, usarLlm: true }),
       });
       renderizarComApp(undefined, {
@@ -178,6 +180,7 @@ describe('PaginaConfiguracoes', () => {
     test('salvar invalida os lançamentos (padrões com o "hoje" no fuso novo)', async () => {
       const f = criarFetchFalso({
         'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+        'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
         'PUT /api/v1/preferencias': () => respostaJson(200, { ...PREFS, fuso: 'America/Sao_Paulo' }),
       });
       const { queryClient } = renderizarComApp(undefined, {
@@ -260,6 +263,7 @@ describe('PaginaConfiguracoes', () => {
       const abrir = () => {
         const f = criarFetchFalso({
           'GET /api/v1/preferencias': () => respostaJson(200, LIGADO),
+          'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
           'PUT /api/v1/preferencias': () => respostaJson(200, LIGADO),
         });
         renderizarComApp(undefined, {
@@ -307,6 +311,7 @@ describe('PaginaConfiguracoes', () => {
       test('RN-ORC-07: ligar, editar percentuais e desligar restaura os gravados', async () => {
         const f = criarFetchFalso({
           'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+          'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
           'PUT /api/v1/preferencias': () => respostaJson(200, PREFS),
         });
         renderizarComApp(undefined, {

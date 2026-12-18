@@ -122,3 +122,23 @@ export interface ExportacaoDadosDto {
   conta: { nome: string; email: string; papel: Papel; criadoEm: string };
   dados: Record<SecaoExportacao, unknown[]>;
 }
+
+export type StatusTokenApiDto = 'ATIVO' | 'REVOGADO' | 'EXPIRADO';
+
+export interface TokenApiDto {
+  id: number;
+  nome: string;
+  /** Início do token, só para reconhecê-lo na lista; não basta para usá-lo. */
+  prefixo: string;
+  escopos: string[];
+  status: StatusTokenApiDto;
+  expiraEm: string;
+  ultimoUsoEm: string | null;
+  revogadoEm: string | null;
+  criadoEm: string;
+}
+
+/** Resposta da criação: o `token` aparece só aqui, uma única vez. */
+export interface TokenApiCriadoDto extends TokenApiDto {
+  token: string;
+}

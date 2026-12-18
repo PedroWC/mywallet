@@ -5,6 +5,7 @@ import { responderProblema } from '../../../infra/http/problema';
 import { ErroDeNegocio } from '../../../shared-kernel';
 import { sessaoInvalida } from '../domain/erros';
 import type { EmissorDeAccessToken } from '../domain/portas';
+import { ehTokenApi } from '../domain/token-api';
 import type { Papel, StatusUsuario } from '../domain/usuario';
 
 type Ambiente = { Variables: VariaveisApp };
@@ -26,6 +27,8 @@ export function autenticar(deps: DepsAutenticar): MiddlewareHandler<Ambiente> {
     const cabecalho = c.req.header('Authorization');
     const token = cabecalho?.startsWith('Bearer ') ? cabecalho.slice(7).trim() : '';
     if (!token) return responderProblema(c, naoAutenticado());
+    // Token de API só vale em /agente (autenticarToken). Recusa aqui por regra, e não porque o JWT falharia ao ler.
+    if (ehTokenApi(token)) return responderProblema(c, sessaoInvalida());
     const claims = await deps.jwt.verificar(token);
     if (!claims) return responderProblema(c, sessaoInvalida());
     const acesso = await deps.consultarAcesso(claims.usuarioId);

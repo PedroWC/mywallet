@@ -9,7 +9,7 @@ import {
   type Result,
 } from '../../../shared-kernel';
 import type { FiltroLancamentos } from '../domain/filtro';
-import type { TipoLancamento } from '../domain/lancamento';
+import type { OrigemLancamento, TipoLancamento } from '../domain/lancamento';
 import { type DepsLedger, detalharVarios, type LancamentoDetalhado } from './deps';
 
 export type FiltroListagem = {
@@ -21,6 +21,7 @@ export type FiltroListagem = {
   tipo?: TipoLancamento;
   texto?: string;
   conferido?: boolean;
+  origem?: OrigemLancamento;
 };
 export type EntradaListarLancamentos = { filtro: FiltroListagem; pagina: number; tamanho: number };
 export type SaidaListarLancamentos = {

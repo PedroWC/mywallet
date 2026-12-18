@@ -4,5 +4,6 @@ export * from './politica-de-login';
 export * from './portas';
 export * from './repositorios';
 export * from './senha';
+export * from './token-api';
 export * from './ultimo-admin';
 export * from './usuario';

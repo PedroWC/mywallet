@@ -50,6 +50,7 @@ export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
     l.parcelamentoId !== null && l.parcelaNumero !== null && l.parcelaTotal !== null
       ? { parcelamentoId: l.parcelamentoId, numero: l.parcelaNumero, total: l.parcelaTotal }
       : null,
+  origem: l.origem,
   criadoEm: l.criadoEm.toISOString(),
 });
 

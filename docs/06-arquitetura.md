@@ -264,6 +264,7 @@ Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contex
 | [ADR-12](adr/ADR-12-contrato-openapi-gerado-do-codigo.md) | Contrato OpenAPI gerado do código | YAML à mão, `@hono/zod-openapi` | Não diverge do servidor |
 | [ADR-13](adr/ADR-13-postgresql-como-banco.md) | PostgreSQL como banco | Oracle (ADR-11), SQLite | RAM e disco do VPS |
 | [ADR-14](adr/ADR-14-fila-offline-de-lancamentos.md) | Fila offline de lançamentos no aparelho | Fila do TanStack Query, Background Sync | Dado no aparelho sem criptografia; chave de idempotência de 30 dias |
+| [ADR-15](adr/ADR-15-token-de-api-para-agente-externo.md) | Token de API de poder mínimo para um agente externo | Login com senha no agente, `INSERT` direto no banco, escopo por lista de rotas | Token vazado cria lançamentos até a revogação; limites em memória |
 
 ## 13. Estratégia de testes
 

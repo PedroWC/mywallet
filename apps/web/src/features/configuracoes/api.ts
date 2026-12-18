@@ -1,4 +1,10 @@
-import type { PreferenciasDto, PreferenciasEntrada, SessaoAtivaDto } from '@extrato/shared';
+import type {
+  PreferenciasDto,
+  PreferenciasEntrada,
+  SessaoAtivaDto,
+  TokenApiCriadoDto,
+  TokenApiDto,
+} from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidarCifrasDePreferencia } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
@@ -57,5 +63,37 @@ export function useEncerrarOutrasSessoes() {
     mutationFn: () =>
       api.requisitar<{ encerradas: number }>('/auth/sessoes/encerrar-outras', { metodo: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_SESSOES }),
+  });
+}
+
+export const CHAVE_TOKENS_API = ['tokens-api'] as const;
+
+export function useTokensApi() {
+  const api = useApi();
+  return useQuery({
+    queryKey: CHAVE_TOKENS_API,
+    queryFn: () => api.requisitar<{ itens: TokenApiDto[] }>('/tokens-api'),
+  });
+}
+
+export type EntradaTokenApi = { nome: string; validadeDias: number; escopos: string[] };
+
+export function useCriarTokenApi() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (corpo: EntradaTokenApi) =>
+      api.requisitar<TokenApiCriadoDto>('/tokens-api', { metodo: 'POST', corpo }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: CHAVE_TOKENS_API }),
+  });
+}
+
+export function useRevogarTokenApi() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.requisitar<void>(`/tokens-api/${id}`, { metodo: 'DELETE' }),
+    // Também no erro: um 404 (já revogado em outro aparelho) tem de atualizar a lista.
+    onSettled: () => qc.invalidateQueries({ queryKey: CHAVE_TOKENS_API }),
   });
 }

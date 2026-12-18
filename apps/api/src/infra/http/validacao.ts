@@ -6,7 +6,7 @@ import type { z } from 'zod';
 export type AlvoValidacao = 'json' | 'query' | 'param';
 
 export type Validacao = { alvo: AlvoValidacao; schema: z.ZodType };
-export type NivelAcesso = 'usuario' | 'admin';
+export type NivelAcesso = 'usuario' | 'admin' | 'token';
 
 const validacoes = new WeakMap<object, Validacao>();
 const acessos = new WeakMap<object, NivelAcesso>();
@@ -21,7 +21,7 @@ export const validar: typeof zValidator = ((...args: Parameters<typeof zValidato
   return middleware;
 }) as typeof zValidator;
 
-/** Marca o middleware que exige sessão (`usuario`) ou papel ADMIN (`admin`); lido pelo gerador OpenAPI. */
+/** Marca o middleware que exige sessão (`usuario`), papel ADMIN (`admin`) ou token de API (`token`); lido pelo gerador OpenAPI. */
 export function marcarAcesso<M extends MiddlewareHandler>(middleware: M, nivel: NivelAcesso): M {
   acessos.set(middleware, nivel);
   return middleware;

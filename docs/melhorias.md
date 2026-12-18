@@ -342,6 +342,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 | 3 | Teto por categoria com aviso | Avisa antes de estourar o mês numa categoria, não só no total | M |
 | 4 | Lembretes (vencimento da fatura e fixos a confirmar) | Evita juros e esquecimento de fixo de valor variável | M |
 | 5 | Parsers específicos por emissor e fallback com IA na fatura | Menos itens para conferir à mão e menos PDFs rejeitados | G |
+| 6 | Registro de lançamentos por Telegram (depois WhatsApp), com texto, foto e PDF | Lançar em segundos pelo app de mensagens que já está aberto, sem abrir o Extrato | M (texto) a G (foto e PDF) |
 
 1. **Lançamento offline — Feito (2026-12-17, ADR-14, RF-LAN-13, HU-28..30).** Fila em IndexedDB, reenvio com a mesma chave e selo de pendente. Texto original da sugestão:
 
@@ -350,6 +351,35 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 3. **Teto por categoria.** Custo M: hoje `meta_mensal` guarda só uma meta total por competência (`meta-repositorio-postgres.ts`). Precisa de tabela `meta_categoria`, consulta de consumo por categoria (o resumo já agrega) e destaque na tela do mês. Respeitar D-03: só aparece se o usuário ligar.
 4. **Lembretes.** Custo M: Web Push exige chaves VAPID, tabela de assinaturas e um agendador no mesmo processo da API. O SMTP já existe e serve como alternativa mais barata (custo P) se o envio por e-mail bastar.
 5. **Parsers por emissor e IA.** Custo G: o registro de parsers já escolhe por emissor (`parser/registry.ts`), mas só existe o `ParserGenerico`. Exige amostras reais de faturas de cada emissor, testes de caracterização para cada um e, para a IA, decisão sobre enviar o texto da fatura a um serviço externo, o que conflita com D-06 (PDF só em memória) e com a privacidade; precisaria de consentimento e de mascarar dados antes.
+6. **Registro de lançamentos por mensagem — Proposta, nada implementado.** O usuário manda ao bot "45 mercado no débito", a foto de um comprovante ou um PDF; o sistema interpreta, mostra o que entendeu e só grava depois da confirmação. Começar pelo **Telegram**: a API de bots é gratuita e sem aprovação. O **WhatsApp** exige conta Business da Meta, número dedicado e modelos de mensagem aprovados, então fica como segunda etapa, atrás da mesma porta.
+
+   **Desenho (a validar com ADR antes do código)**
+   - **Porta de entrada**: módulo novo `mensageria` (ou `canais` dentro de `importing`), com um adaptador por canal. A interpretação e a gravação são as mesmas para qualquer canal; só o adaptador muda.
+   - **Identidade**: o usuário gera um código de pareamento de uso único e curta duração em Ajustes e o envia ao bot. O servidor grava o vínculo `(canal, chat_id) → usuario_id`. Daí em diante o `usuario_id` vem **do vínculo no servidor**, nunca do texto da mensagem (RN-ISO-01..03). Chat sem vínculo recebe só a instrução de pareamento. Desparear apaga o vínculo.
+   - **Autenticidade do webhook**: validar o cabeçalho secreto do Telegram (`X-Telegram-Bot-Api-Secret-Token`) e descartar o que não casar; limite de taxa por chat.
+   - **Interpretação**: reaproveitar `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL`, já reservados em `docker-compose.yml:50-51` e em `docs/06-arquitetura.md:243`, via `infra/llm`. Saída forçada por schema zod de `packages/shared`; o modelo **propõe** e o caso de uso de `ledger` **decide e grava**, com as regras de competência e de meio de pagamento. Nada de SQL escrito pelo modelo.
+   - **Modelo por entrada**: texto e comprovante nítido com o modelo menor; foto de fatura, PDF escaneado e tabela longa com o maior. Escalar quando a validação falhar ou a confiança for baixa.
+   - **Confirmação**: resposta com botões "Confirmar / Corrigir / Descartar" e o resumo (valor, descrição, meio, data, competência). Nada é gravado antes do toque. Valor de fatura inteira exige conferência do total contra a soma das linhas (reaproveitar `importar-fatura`).
+   - **Idempotência**: a chave é `(canal, update_id)` do provedor, no mesmo molde da idempotência de lançamento. Reenvio do webhook ou a mesma foto enviada duas vezes não duplica.
+   - **Datas e dinheiro**: "hoje" e "ontem" resolvidos em `America/Campo_Grande`; valor em centavos inteiros (ADR-03).
+
+   **Privacidade (decisão obrigatória antes da fase 2)**
+   - O texto, a foto e o PDF passam pelo provedor do canal (Telegram e WhatsApp não são ponta a ponta em bots) e pela API do modelo. Isso **conflita com D-06 e RN-FAT-18** (PDF só em memória, sem rede externa) e com RNF-11. Exige consentimento explícito e por canal, registrado, e uma decisão nova (D-) ou ADR.
+   - Processar em memória e descartar: não guardar a mídia nem o texto bruto; guardar só o lançamento confirmado. Logs sem texto da mensagem, valor ou conteúdo de arquivo (RNF-09, RNF-11).
+   - **Fatura em PDF pelo canal fica por último**, e só se a decisão de privacidade permitir. O app continua sendo o caminho para faturas.
+   - Admin continua sem ver dado financeiro de outros usuários (D-04); o vínculo de canal não muda isso.
+
+   **Fases**
+   | Fase | Entrega | Custo |
+   |---|---|---|
+   | 6a | Pareamento, mensagem de texto, confirmação por botões, idempotência | M |
+   | 6b | Foto de comprovante | M |
+   | 6c | PDF e foto de fatura, ligados à conferência existente | G |
+   | 6d | Adaptador do WhatsApp (Meta Cloud API) | M |
+
+   **Protótipo pessoal antes**: um agente fora do repositório, usado só pelo autor pelo terminal do Claude Code e chamando a API com token, valida o schema de extração e o texto de confirmação com dados reais. Ele não faz parte do produto; o que der certo vira a fase 6a. **A credencial do protótipo já existe** (2026-12-17, ADR-15, RF-AUT-09): token de API com escopo mínimo e as rotas `POST /agente/lancamentos` e `GET /agente/cadastros`. O módulo de mensageria da fase 6a não precisa desse token: chamará o caso de uso `CriarLancamento` por dentro da API.
+
+   **Testes a prever**: isolamento (chat de um usuário nunca grava em outro), webhook com segredo errado rejeitado, pareamento expirado e reusado, idempotência por `update_id`, confirmação obrigatória antes de gravar, extração com dados ambíguos ("45" sem descrição) pedindo esclarecimento em vez de gravar, e falha do modelo sem lançamento parcial.
 
 ## Ordem sugerida de execução
 
@@ -358,3 +388,10 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 3. M-05 (M), antes do próximo deploy relevante.
 4. Decisão de produto sobre M-06; depois M-07, M-10 e M-14 na mesma migração 002. O expurgo de M-14 entra no mesmo PR de M-01. Quanto antes M-14 estiver no ar, mais cedo os próximos itens passam a ser guiados por erro real e não por suspeita.
 5. M-08 e, se o volume pedir, M-09, M-11 e M-12 depois de medir.
+6. Registro por mensagem (funcionalidade 6): decisão de privacidade e ADR primeiro; depois 6a. Não depende dos itens M-, mas se beneficia de M-14 (erros do bot e do cliente visíveis) e de O-02 (rastro dos casos de uso).
+
+## Pendências do token de API (ADR-15)
+
+- Incluir os tokens de API (sem o segredo) na exportação dos dados da conta (RF-CFG-02).
+- Testes a acrescentar: limite diário de 300 e limite por IP; paridade de competência por cartão entre app e agente; CA-13 com meio e responsável inativos; varredura de todas as rotas no CA-07.
+- Os limites de taxa seguem em memória (M-13).

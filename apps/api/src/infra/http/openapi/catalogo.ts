@@ -70,6 +70,29 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'POST /auth/sessoes/encerrar-outras': { resumo: 'Encerra todas as sessões, menos a atual' },
   'DELETE /auth/sessoes/:id': { resumo: 'Encerra uma sessão', status: 204 },
 
+  // Tokens de API (só com sessão de pessoa; o token de API nunca gere tokens)
+  'POST /tokens-api': {
+    resumo: 'Cria um token de API para um agente externo',
+    descricao:
+      'O `token` (`ext_...`) aparece só nesta resposta; guarde-o. Validade obrigatória de 1 a 365 dias e escopos: `lancamentos:criar`, `cadastros:ler`. Vale apenas nas rotas de `/agente`.',
+    status: 201,
+  },
+  'GET /tokens-api': { resumo: 'Lista os tokens de API do usuário (sem o token nem o hash)' },
+  'DELETE /tokens-api/:id': { resumo: 'Revoga um token de API (vale na hora)', status: 204 },
+
+  // Agente externo (autenticado por token de API, não por sessão)
+  'POST /agente/lancamentos': {
+    resumo: 'Cria um lançamento pelo token de API',
+    descricao:
+      'Mesmas regras e corpo de `POST /lancamentos` (competência, duplicidade, idempotência), com `origem = AGENTE`. Autenticação: `Authorization: Bearer ext_...` com escopo `lancamentos:criar`. Até 20 por minuto e 300 por dia, por token.',
+    status: 201,
+    idempotente: true,
+  },
+  'GET /agente/cadastros': {
+    resumo: 'Lista meios, responsáveis e categorias ativos, e os padrões do formulário',
+    descricao: 'Autenticação: `Authorization: Bearer ext_...` com escopo `cadastros:ler`.',
+  },
+
   // Convites
   'GET /convites/:token': { resumo: 'Consulta um convite pelo link' },
   'POST /convites/:token/aceitar': {

@@ -12,7 +12,13 @@ import {
 } from '../../../shared-kernel';
 import { fixoJaGeradoNaCompetencia } from '../domain/erros';
 import type { FiltroLancamentos } from '../domain/filtro';
-import type { DadosLancamento, Lancamento, LancamentoVisao, TipoLancamento } from '../domain/lancamento';
+import type {
+  DadosLancamento,
+  Lancamento,
+  LancamentoVisao,
+  OrigemLancamento,
+  TipoLancamento,
+} from '../domain/lancamento';
 import type { RepositorioLancamentos, SugestaoEstabelecimento } from '../domain/repositorios';
 import { compilar, deFiltro, escaparLike, porUsuario } from './especificacoes';
 
@@ -38,6 +44,7 @@ type Linha = {
   parcela_numero: number | null;
   importacao_id: number | null;
   chave_importacao: string | null;
+  origem: OrigemLancamento;
   criado_em: Date;
 };
 
@@ -54,7 +61,7 @@ const COLUNAS = `l.id, l.tipo, to_char(l.data_lancamento, 'YYYY-MM-DD') AS data_
   to_char(l.competencia, 'YYYY-MM-DD') AS competencia, l.competencia_manual, l.estabelecimento,
   l.estabelecimento_normalizado, l.observacao, l.valor, l.meio_pagamento_id, l.responsavel_id,
   l.categoria_id, l.pago_com_reserva, l.a_confirmar, l.conferido, l.conferido_em,
-  l.parcelamento_id, l.recorrencia_id, l.parcela_numero, l.importacao_id, l.chave_importacao, l.criado_em`;
+  l.parcelamento_id, l.recorrencia_id, l.parcela_numero, l.importacao_id, l.chave_importacao, l.origem, l.criado_em`;
 
 const COLUNAS_VISAO = `${COLUNAS}, m.nome AS meio_nome, r.nome AS responsavel_nome,
   r.titular AS responsavel_titular, c.nome AS categoria_nome, c.grupo_orcamento AS categoria_grupo,
@@ -88,6 +95,7 @@ const paraLancamento = (l: Linha): Lancamento => ({
   parcelaNumero: l.parcela_numero,
   importacaoId: l.importacao_id,
   chaveImportacao: l.chave_importacao,
+  origem: l.origem,
   criadoEm: l.criado_em,
 });
 
@@ -128,9 +136,9 @@ function dadosDe(d: DadosLancamento): Parametro[] {
 const INSERIR = `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, competencia_manual,
     estabelecimento, estabelecimento_normalizado, observacao, valor, meio_pagamento_id,
     responsavel_id, categoria_id, pago_com_reserva, a_confirmar, conferido, conferido_em,
-    parcelamento_id, parcela_numero, recorrencia_id, importacao_id, chave_importacao)
+    parcelamento_id, parcela_numero, recorrencia_id, importacao_id, chave_importacao, origem)
   VALUES ($1, $2, to_date($3, 'YYYY-MM-DD'), to_date($4, 'YYYY-MM-DD'), $5, $6, $7, $8, ${emReais('$9')},
-    $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)`;
+    $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`;
 
 export class LancamentoRepositorioPostgres implements RepositorioLancamentos {
   constructor(
@@ -138,7 +146,7 @@ export class LancamentoRepositorioPostgres implements RepositorioLancamentos {
     private readonly usuarioId: number,
   ) {}
 
-  private parametrosDeInsercao(d: DadosLancamento): Parametro[] {
+  private parametrosDeInsercao(d: DadosLancamento, origem: OrigemLancamento): Parametro[] {
     // O domínio garante o par parcelamento/número; ck_lanc_parcela recusa o resto.
     return [
       this.usuarioId,
@@ -148,14 +156,15 @@ export class LancamentoRepositorioPostgres implements RepositorioLancamentos {
       d.recorrenciaId,
       d.importacaoId,
       d.chaveImportacao,
+      origem,
     ];
   }
 
-  async inserir(d: DadosLancamento): Promise<number> {
+  async inserir(d: DadosLancamento, origem: OrigemLancamento = 'APP'): Promise<number> {
     const [l] = await consultar<{ id: number }>(
       this.cx,
       `${INSERIR} RETURNING id`,
-      this.parametrosDeInsercao(d),
+      this.parametrosDeInsercao(d, origem),
     );
     return (l as { id: number }).id;
   }
@@ -208,7 +217,7 @@ export class LancamentoRepositorioPostgres implements RepositorioLancamentos {
       this.cx,
       `${INSERIR} ON CONFLICT (recorrencia_id, competencia) WHERE recorrencia_id IS NOT NULL DO NOTHING
        RETURNING id`,
-      this.parametrosDeInsercao(d),
+      this.parametrosDeInsercao(d, 'APP'),
     );
     return l?.id ?? null;
   }

@@ -5,6 +5,7 @@ import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro
 import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { chaveIdempotenciaInvalida, idempotenciaConflito, possivelDuplicidade } from '../domain/erros';
 import { FORMATO_CHAVE_IDEMPOTENCIA, serializarCanonico } from '../domain/idempotencia';
+import type { OrigemLancamento } from '../domain/lancamento';
 import { LancamentoFactory } from '../domain/lancamento-factory';
 import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
 import { resolverReferencias } from './referencias';
@@ -12,6 +13,8 @@ import { resolverReferencias } from './referencias';
 export type EntradaCriarLancamento = {
   dados: z.output<typeof lancamentoEntradaSchema>;
   chaveIdempotencia: string | null;
+  /** Quem está criando; omitido = app. Só as rotas de `/agente` passam `AGENTE`. */
+  origem?: OrigemLancamento;
 };
 export type SaidaCriarLancamento = { lancamento: LancamentoDetalhado; repetido: boolean };
 
@@ -77,7 +80,7 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
       }
     }
 
-    const id = await repos.lancamentos.inserir(novo.valor);
+    const id = await repos.lancamentos.inserir(novo.valor, entrada.origem ?? 'APP');
     if (chave !== null) await repos.idempotencia.vincular(chave, id);
     const criado = await repos.lancamentos.buscar(id);
     if (!criado) return falha(naoEncontrado());

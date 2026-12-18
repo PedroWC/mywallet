@@ -9,6 +9,21 @@ export type PadroesLancamento = {
   hoje: DataCivil;
 };
 
+/** Último meio ativo usado, senão o primeiro ativo; titular; hoje no fuso. Compartilhado com `/agente/cadastros`. */
+export async function calcularPadroes<Cx>(
+  deps: DepsLedger<Cx>,
+  cx: Cx,
+  usuarioId: number,
+): Promise<PadroesLancamento> {
+  const cadastros = deps.cadastros(cx, usuarioId);
+  const meio =
+    (await deps.repos(cx, usuarioId).lancamentos.ultimoMeioAtivoUsado()) ??
+    (await cadastros.primeiroMeioAtivo());
+  const titular = await cadastros.titular();
+  const hoje = dataNoFuso(deps.relogio.agora(), await cadastros.fuso());
+  return { meioPagamentoId: meio, responsavelId: titular?.id ?? null, hoje };
+}
+
 /** Padrões do formulário: último meio ativo usado, senão o primeiro ativo; titular; hoje no fuso. */
 export class ConsultarPadroes<Cx> extends CasoDeUsoFinanceiro<Record<string, never>, PadroesLancamento, Cx> {
   constructor(
@@ -23,12 +38,6 @@ export class ConsultarPadroes<Cx> extends CasoDeUsoFinanceiro<Record<string, nev
     usuarioId: number,
     cx: Cx,
   ): Promise<Result<PadroesLancamento>> {
-    const cadastros = this.deps.cadastros(cx, usuarioId);
-    const meio =
-      (await this.deps.repos(cx, usuarioId).lancamentos.ultimoMeioAtivoUsado()) ??
-      (await cadastros.primeiroMeioAtivo());
-    const titular = await cadastros.titular();
-    const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
-    return ok({ meioPagamentoId: meio, responsavelId: titular?.id ?? null, hoje });
+    return ok(await calcularPadroes(this.deps, cx, usuarioId));
   }
 }

@@ -8,6 +8,7 @@ import type { Ambiente } from '../../config/ambiente';
 import type { RotasV1 } from '../../infra/http/app';
 import { ipDoCliente } from '../../infra/http/ip';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
+import type { AutenticadoPorToken } from '../../infra/http/token-api';
 import { marcarAcesso } from '../../infra/http/validacao';
 import { AuditorPostgres } from '../../infra/postgres/auditor-postgres';
 import type { Conexao } from '../../infra/postgres/conexao';
@@ -21,6 +22,7 @@ import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
 import { ConsultarRedefinicao } from './application/consultar-redefinicao';
 import { CriarConvite } from './application/criar-convite';
+import { CriarTokenApi } from './application/criar-token-api';
 import type { DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { EncerrarOutrasSessoes } from './application/encerrar-outras-sessoes';
@@ -33,23 +35,28 @@ import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
 import { ListarAuditoria } from './application/listar-auditoria';
 import { ListarConvites } from './application/listar-convites';
 import { ListarSessoes } from './application/listar-sessoes';
+import { ListarTokensApi } from './application/listar-tokens-api';
 import { ListarUsuarios } from './application/listar-usuarios';
 import { RedefinirSenha } from './application/redefinir-senha';
 import { ReemitirConvite } from './application/reemitir-convite';
 import { removerConta } from './application/remocao-de-conta';
 import { RenovarSessao } from './application/renovar-sessao';
 import { RevogarConvite } from './application/revogar-convite';
+import { RevogarTokenApi } from './application/revogar-token-api';
 import { Sair } from './application/sair';
 import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
 import { TrocarSenha } from './application/trocar-senha';
 import { autenticar, exigirPapel } from './http/autenticar';
+import { autenticarToken } from './http/autenticar-token';
 import { rotasAdmin } from './http/rotas-admin';
 import { rotasAuth } from './http/rotas-auth';
 import { rotasConvites } from './http/rotas-convites';
+import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
 import { HasherArgon2 } from './infra/hasher-argon2';
 import { EmissorJwt } from './infra/jwt-jose';
 import { criarRepositoriosPostgres } from './infra/repositorios-postgres';
+import { criarAcessoTokenApi } from './infra/token-api-acesso';
 import { TokensOpacos } from './infra/tokens-opacos';
 
 export type DepsModuloIdentity = {
@@ -65,6 +72,10 @@ export type DepsModuloIdentity = {
 
 const QUINZE_MIN_MS = 15 * 60_000;
 const UMA_HORA_MS = 60 * 60_000;
+const UM_DIA_MS = 24 * UMA_HORA_MS;
+/** Plano do token de API: 20 por minuto e 300 por dia, por token. */
+const LIMITE_TOKEN_POR_MINUTO = 20;
+const LIMITE_TOKEN_POR_DIA = 300;
 /** HU-27: exportações por usuário por hora. */
 const LIMITE_EXPORTACAO = 5;
 const LIMITE_LOGIN_PADRAO = 10;
@@ -94,6 +105,11 @@ export type ModuloIdentity = {
    * identity: os módulos financeiros usam este middleware e compartilham a cota (RNF-04).
    */
   autenticado: MiddlewareHandler;
+  /**
+   * Token de API + escopo + limites próprios do token (20/min e 300/dia, sem gastar a cota do JWT).
+   * Só as rotas de `/agente` o recebem (CA-07, CA-12).
+   */
+  autenticadoPorToken: AutenticadoPorToken;
 };
 
 export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
@@ -157,8 +173,45 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
   const autenticarReq = autenticar({ jwt, consultarAcesso: (id) => consultarAcesso(d.pool, id) });
   const autenticado = marcarAcesso(every(autenticarReq, limiteUsuario), 'usuario');
 
+  const acessoToken = criarAcessoTokenApi(d.pool);
+  const depsToken = {
+    tokens: deps.tokens,
+    relogio: d.relogio,
+    buscarToken: acessoToken.buscarPorHash,
+    consultarAcesso: (id: number) => consultarAcesso(d.pool, id),
+    registrarUso: acessoToken.registrarUso,
+  };
+  const chaveDoToken = (prefixo: string) => (c: Parameters<typeof ipDoCliente>[0]) => {
+    const id = c.get('tokenApiId');
+    return id === undefined ? null : `${prefixo}:${id}`;
+  };
+  // Um balde por token, em memória (zera a cada deploy; mesma limitação de M-13). Os dois baldes são
+  // instâncias próprias: a cota do token não consome a do usuário no app.
+  const limiteTokenMinuto = limitarTaxa({
+    janelaMs: 60_000,
+    maximo: LIMITE_TOKEN_POR_MINUTO,
+    chave: chaveDoToken('ta-min'),
+  });
+  const limiteTokenDia = limitarTaxa({
+    janelaMs: UM_DIA_MS,
+    maximo: LIMITE_TOKEN_POR_DIA,
+    chave: chaveDoToken('ta-dia'),
+  });
+  // Barra quem tenta credenciais ao acaso: conta por IP antes de tocar o banco.
+  const limiteTentativasToken = limitarTaxa({
+    janelaMs: QUINZE_MIN_MS,
+    maximo: 300,
+    chave: chaveDoIp('ta-ip'),
+  });
+  const autenticadoPorToken: AutenticadoPorToken = (escopo) =>
+    marcarAcesso(
+      every(limiteTentativasToken, autenticarToken(depsToken, escopo), limiteTokenMinuto, limiteTokenDia),
+      'token',
+    );
+
   return {
     autenticado,
+    autenticadoPorToken,
     montarRotas(v1) {
       rotasAuth(v1, {
         entrar: new Entrar(uow, auditor, deps),
@@ -180,6 +233,13 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         limiteRefresh,
         limitePublico,
         autenticado,
+      });
+      rotasTokensApi(v1, {
+        criar: new CriarTokenApi(uow, auditor, deps),
+        listar: new ListarTokensApi(uow, auditor, deps),
+        revogar: new RevogarTokenApi(uow, auditor, deps),
+        autenticado,
+        agora: () => d.relogio.agora(),
       });
       rotasConvites(v1, {
         consultarConvite: new ConsultarConvite(uow, auditor, deps),

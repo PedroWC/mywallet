@@ -94,6 +94,7 @@ export const filtroLancamentosSchema = z
       .transform((v) => (v === '' ? undefined : v))
       .optional(),
     conferido: booleanoTexto.optional(),
+    origem: z.enum(['APP', 'AGENTE']).optional(),
     pagina: z.coerce.number().int().min(1).max(ID_MAXIMO).default(1),
     tamanho: z.coerce.number().int().min(1).max(100).default(50),
   })
