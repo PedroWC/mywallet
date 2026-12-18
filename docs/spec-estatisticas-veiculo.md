@@ -1,6 +1,6 @@
 # Spec: estatísticas do veículo (abastecimento, consumo e km rodados)
 
-Status: **proposta, nada implementado** (2026-12-18). Origem: pedido do autor em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita; nada do código foi lido além do esquema (`db/migrations/001_schema.sql`) e das specs existentes.
+Status: **F1 implementada (2026-12-18, migração 005); F2 a F5 propostas** (2026-12-18). Origem: pedido do autor em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita; nada do código foi lido além do esquema (`db/migrations/001_schema.sql`) e das specs existentes.
 
 Registrada em [`melhorias.md`](melhorias.md), funcionalidade 8. Quando for implementada, as regras viram RN- em `03-regras-de-negocio.md`, as histórias entram em `05-historias-de-usuario.md`, as telas em `08-telas.md` e a migração segue a skill `nova-migracao`.
 
@@ -119,7 +119,7 @@ Cada indicador mostra o **tamanho da amostra** (nº de segmentos ou abasteciment
 
 Versionado em `/api/v1`, aditivo (cliente anterior continua funcionando).
 
-- `GET /veiculos`, `POST /veiculos`, `PATCH /veiculos/:id` (renomear, combustível padrão, inativar). Exclusão só quando não há abastecimento; senão responde 409 e a interface oferece inativar, no molde dos outros cadastros (RN-CAD).
+- `GET /veiculos`, `POST /veiculos`, `PUT /veiculos/:id`, `POST /veiculos/:id/inativar|reativar`, `DELETE /veiculos/:id` (**no molde dos outros cadastros**, não `PATCH`). Nome repetido responde 409 `NOME_DUPLICADO` e exclusão com abastecimento responde 409 `CADASTRO_EM_USO`; a interface oferece inativar.
 - `POST /lancamentos` e `PATCH /lancamentos/:id` aceitam `abastecimento` opcional: `{ veiculoId, odometroKm, precoLitro, litros?, combustivel?, tanqueCheio? }`. `litros` ausente é derivado (seção 4); `combustivel` ausente usa o do veículo; `tanqueCheio` ausente é `true`.
 - `LancamentoDto` ganha `abastecimento: {...} | null`.
 - `GET /veiculos/:id/estatisticas?de=AAAA-MM-DD&ate=AAAA-MM-DD&agrupar=mes|trimestre|ano` devolve `{ totais, serie[], segmentos[] }`, cada item com a amostra.
@@ -153,6 +153,8 @@ Versionado em `/api/v1`, aditivo (cliente anterior continua funcionando).
 - **RN-VEI-07** Estatística com amostra insuficiente mostra "dados insuficientes", nunca zero.
 
 ## 9. Perguntas em aberto
+
+**Respostas do autor (2026-12-18): seguir as recomendações.** Q-1: categoria marcada como combustível, sem o botão alternativo na v1. Q-2: remover o abastecimento com aviso. Q-4: bloquear com `422 ODOMETRO_INCOERENTE` (CA-07). Q-5: elétrico fora da v1. Q-6: sem km inicial. Q-7: ação manual na F5. Q-3 (flex) fica para a F3.
 
 - **Q-1** O bloco de abastecimento é disparado pela categoria marcada como combustível (P-3) ou por um botão "Registrar como abastecimento" em qualquer despesa? Recomendação: categoria marcada, mais um botão no formulário para quem não usa categoria *(decidir se vale o segundo caminho na v1)*.
 - **Q-2** Ao tirar a categoria de combustível de um lançamento que já tem abastecimento: remover com aviso (recomendado) ou manter o abastecimento?
