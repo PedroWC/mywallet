@@ -29,6 +29,7 @@
 - **RN-CAD-03** Nomes são únicos por usuário dentro do tipo de cadastro (sem diferença de maiúsculas).
 - **RN-CAD-04** Item com lançamentos vinculados só pode ser inativado. Item sem vínculo pode ser excluído.
 - **RN-CAD-05** Item inativo não aparece nos seletores de novos lançamentos, mas continua nos históricos e filtros.
+- **RN-VEI-01** Veículo é cadastro do usuário, com nome único sem diferenciar maiúsculas; guarda só apelido e combustível padrão. Pode ser inativado e só é excluído quando não tem abastecimento (`CADASTRO_EM_USO`). *(Implementada na F1; RN-VEI-02 a 07 seguem a spec e entram com a F2 e a F3.)*
 
 ## Lançamentos (RN-LAN)
 

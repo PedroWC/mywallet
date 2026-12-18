@@ -43,7 +43,11 @@ export async function garantirOnboarding(
   );
   for (const c of CATEGORIAS_SUGERIDAS) {
     if (existentes.has(chave(c.nome))) continue;
-    const r = await repos.categorias.criar({ nome: c.nome, grupoOrcamento: c.grupoOrcamento });
+    const r = await repos.categorias.criar({
+      nome: c.nome,
+      grupoOrcamento: c.grupoOrcamento,
+      combustivel: false,
+    });
     if (!r.ok) throw r.erro;
   }
   return { criado: true };

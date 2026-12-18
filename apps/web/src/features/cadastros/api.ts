@@ -5,6 +5,8 @@ import type {
   MeioPagamentoDto,
   MeioPagamentoEntrada,
   ResponsavelDto,
+  VeiculoDto,
+  VeiculoEntrada,
 } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useArmazemLocal } from '../../lib/fila-offline/armazem-local';
@@ -12,19 +14,21 @@ import { CHAVES_CADASTRO, comCopiaLocal } from '../../lib/fila-offline/cadastros
 import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
 
-export type Recurso = 'meios-pagamento' | 'responsaveis' | 'categorias';
+export type Recurso = 'meios-pagamento' | 'responsaveis' | 'categorias' | 'veiculos';
 
 const CHAVE_LOCAL: Record<Recurso, string> = {
   'meios-pagamento': CHAVES_CADASTRO.meios,
   responsaveis: CHAVES_CADASTRO.responsaveis,
   categorias: CHAVES_CADASTRO.categorias,
+  veiculos: '',
 };
 
 function useLista<T>(recurso: Recurso, incluirInativos: boolean) {
   const api = useApi();
   const local = useArmazemLocal();
   // Só a lista de ativos alimenta a folha de lançamento; ela é a que ganha cópia local (RF-LAN-13).
-  const copiar = local !== null && !incluirInativos;
+  // Veículo não alimenta a folha offline (a fila só leva lançamento sem abastecimento na v1).
+  const copiar = local !== null && !incluirInativos && CHAVE_LOCAL[recurso] !== '';
   return useQuery({
     queryKey: ['cadastros', recurso, incluirInativos],
     queryFn: () => {
@@ -40,6 +44,7 @@ export const useMeios = (incluirInativos: boolean) =>
   useLista<MeioPagamentoDto>('meios-pagamento', incluirInativos);
 export const useResponsaveis = (incluirInativos: boolean) =>
   useLista<ResponsavelDto>('responsaveis', incluirInativos);
+export const useVeiculos = (incluirInativos: boolean) => useLista<VeiculoDto>('veiculos', incluirInativos);
 export const useCategorias = (incluirInativos: boolean) =>
   useLista<CategoriaDto>('categorias', incluirInativos);
 
@@ -71,11 +76,12 @@ function useSalvar<E, R>(recurso: Recurso) {
 }
 
 export type MeioEntrada = MeioPagamentoEntrada;
-export type { CategoriaEntrada };
+export type { CategoriaEntrada, VeiculoEntrada };
 export type ResponsavelEntrada = { nome: string };
 
 export const useSalvarMeio = () => useSalvar<MeioEntrada, MeioPagamentoDto>('meios-pagamento');
 export const useSalvarResponsavel = () => useSalvar<ResponsavelEntrada, ResponsavelDto>('responsaveis');
+export const useSalvarVeiculo = () => useSalvar<VeiculoEntrada, VeiculoDto>('veiculos');
 export const useSalvarCategoria = () => useSalvar<CategoriaEntrada, CategoriaDto>('categorias');
 
 export function useAlterarAtivo(recurso: Recurso) {

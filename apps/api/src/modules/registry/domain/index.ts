@@ -6,3 +6,4 @@ export * from './onboarding-padrao';
 export * from './parametros';
 export * from './repositorios';
 export * from './responsavel';
+export * from './veiculo';

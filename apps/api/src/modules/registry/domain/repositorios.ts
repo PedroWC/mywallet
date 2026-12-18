@@ -3,6 +3,7 @@ import type { Categoria, DadosCategoria } from './categoria';
 import type { DadosMeio, MeioPagamento } from './meio-pagamento';
 import type { Preferencias } from './parametros';
 import type { DadosResponsavel, Responsavel } from './responsavel';
+import type { DadosVeiculo, Veiculo } from './veiculo';
 
 /** Repositórios são construídos com `(cx, usuarioId)` e filtram por `usuarioId` (RN-ISO-01). */
 export interface RepositorioMeios {
@@ -33,6 +34,16 @@ export interface RepositorioCategorias {
   excluir(id: number): Promise<Result<void>>;
 }
 
+export interface RepositorioVeiculos {
+  listar(o: { incluirInativos: boolean }): Promise<Veiculo[]>;
+  buscar(id: number): Promise<Veiculo | null>;
+  criar(d: DadosVeiculo): Promise<Result<number>>;
+  atualizar(id: number, d: DadosVeiculo): Promise<Result<void>>;
+  definirAtivo(id: number, ativo: boolean): Promise<void>;
+  /** `CADASTRO_EM_USO` quando há abastecimento: a interface oferece inativar (RN-VEI-01). */
+  excluir(id: number): Promise<Result<void>>;
+}
+
 export interface RepositorioParametros {
   obter(): Promise<Preferencias>;
   salvar(p: Preferencias): Promise<void>;
@@ -42,5 +53,6 @@ export interface RepositoriosRegistry {
   meios: RepositorioMeios;
   responsaveis: RepositorioResponsaveis;
   categorias: RepositorioCategorias;
+  veiculos: RepositorioVeiculos;
   parametros: RepositorioParametros;
 }

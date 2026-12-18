@@ -19,10 +19,21 @@ export interface ResponsavelDto {
   ativo: boolean;
 }
 
+export type Combustivel = 'GASOLINA' | 'ETANOL' | 'DIESEL' | 'GNV' | 'OUTRO';
+
 export interface CategoriaDto {
   id: number;
   nome: string;
   grupoOrcamento: GrupoOrcamento | null;
+  /** Marca a categoria de combustível: o formulário oferece o bloco de abastecimento (funcionalidade 8). */
+  combustivel: boolean;
+  ativo: boolean;
+}
+
+export interface VeiculoDto {
+  id: number;
+  nome: string;
+  combustivelPadrao: Combustivel;
   ativo: boolean;
 }
 

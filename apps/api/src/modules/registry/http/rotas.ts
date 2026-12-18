@@ -5,6 +5,7 @@ import {
   meioPagamentoEntradaSchema,
   preferenciasSchema,
   responsavelEntradaSchema,
+  veiculoEntradaSchema,
 } from '@extrato/shared';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
@@ -14,12 +15,19 @@ import { ganchoValidacao, responderProblema } from '../../../infra/http/problema
 import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
-import type { DadosCategoria, DadosMeio, DadosResponsavel } from '../domain';
+import type { DadosCategoria, DadosMeio, DadosResponsavel, DadosVeiculo } from '../domain';
 import type { Categoria } from '../domain/categoria';
 import type { MeioPagamento } from '../domain/meio-pagamento';
 import type { EntradaPreferencias, Preferencias } from '../domain/parametros';
 import type { Responsavel } from '../domain/responsavel';
-import { paraCategoriaDto, paraMeioDto, paraPreferenciasDto, paraResponsavelDto } from './mapeadores';
+import type { Veiculo } from '../domain/veiculo';
+import {
+  paraCategoriaDto,
+  paraMeioDto,
+  paraPreferenciasDto,
+  paraResponsavelDto,
+  paraVeiculoDto,
+} from './mapeadores';
 
 type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>> };
 
@@ -36,6 +44,7 @@ export type DepsRotasRegistry = {
   meios: CasosRecurso<DadosMeio, MeioPagamento>;
   responsaveis: CasosRecurso<Pick<DadosResponsavel, 'nome'>, Responsavel>;
   categorias: CasosRecurso<DadosCategoria, Categoria>;
+  veiculos: CasosRecurso<DadosVeiculo, Veiculo>;
   consultarPreferencias: Caso<Record<string, never>, Preferencias>;
   atualizarPreferencias: Caso<{ preferencias: EntradaPreferencias }, Preferencias>;
 };
@@ -101,6 +110,7 @@ export function rotasRegistry(v1: RotasV1, d: DepsRotasRegistry): void {
     d.responsaveis,
   );
   montarRecurso(v1, autenticado, '/categorias', categoriaEntradaSchema, paraCategoriaDto, d.categorias);
+  montarRecurso(v1, autenticado, '/veiculos', veiculoEntradaSchema, paraVeiculoDto, d.veiculos);
 
   v1.get('/preferencias', autenticado, async (c) => {
     const r = await d.consultarPreferencias.rodar({}, contextoDaRequisicao(c));

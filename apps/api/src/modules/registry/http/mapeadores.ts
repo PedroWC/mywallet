@@ -1,8 +1,15 @@
-import type { CategoriaDto, MeioPagamentoDto, PreferenciasDto, ResponsavelDto } from '@extrato/shared';
+import type {
+  CategoriaDto,
+  MeioPagamentoDto,
+  PreferenciasDto,
+  ResponsavelDto,
+  VeiculoDto,
+} from '@extrato/shared';
 import type { Categoria } from '../domain/categoria';
 import type { MeioPagamento } from '../domain/meio-pagamento';
 import type { Preferencias } from '../domain/parametros';
 import type { Responsavel } from '../domain/responsavel';
+import type { Veiculo } from '../domain/veiculo';
 
 // Atribuições tipadas: o compilador acusa divergência entre o domínio e o contrato.
 export const paraMeioDto = (m: MeioPagamento): MeioPagamentoDto => ({
@@ -22,10 +29,18 @@ export const paraResponsavelDto = (r: Responsavel): ResponsavelDto => ({
   ativo: r.ativo,
 });
 
+export const paraVeiculoDto = (v: Veiculo): VeiculoDto => ({
+  id: v.id,
+  nome: v.nome,
+  combustivelPadrao: v.combustivelPadrao,
+  ativo: v.ativo,
+});
+
 export const paraCategoriaDto = (c: Categoria): CategoriaDto => ({
   id: c.id,
   nome: c.nome,
   grupoOrcamento: c.grupoOrcamento,
+  combustivel: c.combustivel,
   ativo: c.ativo,
 });
 

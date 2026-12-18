@@ -181,7 +181,7 @@ describe('Onboarding financeiro (RF-CAD-05)', () => {
         diaVencimento: null,
         emissor: null,
       });
-      await repos.categorias.criar({ nome: 'mercado', grupoOrcamento: 'NECESSIDADES' });
+      await repos.categorias.criar({ nome: 'mercado', grupoOrcamento: 'NECESSIDADES', combustivel: false });
       const g = await garantirOnboarding(repos, 'Nova');
       return { ok: true as const, valor: { manual, g } };
     });

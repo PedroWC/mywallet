@@ -163,6 +163,16 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     descricao: 'Recusa com CADASTRO_EM_USO se houver lançamentos.',
     status: 204,
   },
+  'GET /veiculos': { resumo: 'Lista os veículos' },
+  'POST /veiculos': { resumo: 'Cria um veículo', status: 201 },
+  'PUT /veiculos/:id': { resumo: 'Atualiza um veículo' },
+  'POST /veiculos/:id/inativar': { resumo: 'Inativa um veículo' },
+  'POST /veiculos/:id/reativar': { resumo: 'Reativa um veículo' },
+  'DELETE /veiculos/:id': {
+    resumo: 'Exclui um veículo',
+    descricao: 'Recusa com CADASTRO_EM_USO se houver abastecimento; inative em vez de excluir.',
+    status: 204,
+  },
   'GET /preferencias': { resumo: 'Consulta as preferências (fuso, tolerância, modo 50/30/20)' },
   'PUT /preferencias': { resumo: 'Atualiza as preferências' },
 

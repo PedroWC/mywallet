@@ -16,6 +16,9 @@ erDiagram
     usuario ||--o{ responsavel : ""
     usuario ||--o{ meio_pagamento : ""
     usuario ||--o{ categoria : ""
+    usuario ||--o{ veiculo : ""
+    veiculo ||--o{ abastecimento : ""
+    lancamento ||--o| abastecimento : "1:1, cascata"
     usuario ||--o{ meta_mensal : "meta da reserva"
     usuario ||--o{ idempotencia : "chaves"
 
@@ -148,7 +151,9 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 |---|---|---|
 | `responsavel` | Quem gastou; **sem login** (ADR-10) | No máximo um titular por usuário (`ux_responsavel_titular`); o titular nunca fica inativo |
 | `meio_pagamento` | Cartão, débito, Pix, dinheiro | Crédito exige dia de fechamento e de vencimento (`ck_meio_credito`) |
-| `categoria` | Classificação do gasto | `grupo_orcamento` só tem efeito com o 50/30/20 ligado |
+| `categoria` | Classificação do gasto | `grupo_orcamento` só tem efeito com o 50/30/20 ligado; `combustivel` marca a categoria que pede o bloco de abastecimento |
+| `veiculo` | Carro do usuário, para estatísticas (funcionalidade 8) | Nome único sem caixa; só apelido e combustível padrão (RNF-11); excluir só sem abastecimento (FK sem cascata) |
+| `abastecimento` | Km, preço e litros de um lançamento de combustível, 1:1 com `lancamento` | Só existe com veículo (RN-VEI-02); `usuario_id` redundante de propósito; some com o lançamento |
 
 ### Lançamentos
 
@@ -193,5 +198,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 002 | `token_api` e `lancamento.origem` (ADR-15). Só aditiva |
 | 003 | Limites do token de API por usuário em `usuario` (RN-USR-13). Só aditiva |
 | 004 | Tabela `erro_cliente` (relatos de falha do navegador, M-14). Só aditiva |
+| 005 | `veiculo`, `abastecimento` e `categoria.combustivel` (funcionalidade 8). Só aditiva |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.

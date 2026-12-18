@@ -3,7 +3,7 @@ import type { AppHono } from '../../src/infra/http/app';
 import { formularioDaFatura, pdfDeFatura } from './fatura';
 import { formularioDaPlanilha, planilhaDaFixture } from './importacao';
 import { pedirComo, RECURSOS_FINANCEIROS, type RequisicaoDeTeste, type UsuarioComToken } from './isolamento';
-import { consultar, obterBancoDeTeste } from './postgres';
+import { consultar, executar, obterBancoDeTeste } from './postgres';
 import { errosDoApp, marcaDeErros } from './usuarios';
 
 type App = AppHono;
@@ -31,6 +31,7 @@ export type Povoado = {
   sufixo: string;
   responsavel: number;
   categoria: number;
+  veiculo: number;
   simples: number;
   comReserva: number;
   recorrencia: number;
@@ -55,6 +56,11 @@ export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
     caminho: '/categorias',
     corpo: { nome: `Cat ${sufixo}` },
   });
+  const veiculo = await criado(app, token, {
+    metodo: 'POST',
+    caminho: '/veiculos',
+    corpo: { nome: `Carro ${sufixo}` },
+  });
   const lancar = (extra: object) =>
     criado(app, token, {
       metodo: 'POST',
@@ -71,6 +77,13 @@ export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
       },
     });
   const simples = await lancar({});
+  // Abastecimento por SQL direto até a F2 abrir o registro pela API.
+  await executar(
+    pool,
+    `INSERT INTO abastecimento (lancamento_id, usuario_id, veiculo_id, odometro_km, preco_litro, litros, combustivel)
+     VALUES (:lanc, :u, :v, 45000, 5.899, 33.904, 'GASOLINA')`,
+    { lanc: simples, u: u.usuario.id, v: veiculo },
+  );
   const comReserva = await lancar({ estabelecimento: `Reserva ${sufixo}`, pagoComReserva: true });
   const recorrencia = await recurso('recorrência').criar(app, token);
   const geracao = await pedir(app, token, {
@@ -109,6 +122,7 @@ export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
     sufixo,
     responsavel,
     categoria,
+    veiculo,
     simples,
     comReserva,
     recorrencia,

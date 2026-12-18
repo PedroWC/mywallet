@@ -24,13 +24,19 @@ export function FormCategoria({ item, aoConcluir }: PropsForm<CategoriaDto>) {
     formState: { errors },
   } = useForm<CategoriaForm, unknown, CategoriaEntrada>({
     resolver: zodResolver(categoriaEntradaSchema),
-    defaultValues: { nome: item?.nome ?? '', grupoOrcamento: item?.grupoOrcamento ?? null },
+    defaultValues: {
+      nome: item?.nome ?? '',
+      grupoOrcamento: item?.grupoOrcamento ?? null,
+      combustivel: item?.combustivel ?? false,
+    },
   });
 
   async function enviar(dados: CategoriaEntrada) {
     setMensagem(null);
     // Sem o modo 50/30/20 o grupo nem existe na interface: preserva o valor atual.
-    const corpo = modoOrcamento ? dados : { nome: dados.nome, grupoOrcamento: item?.grupoOrcamento ?? null };
+    const corpo = modoOrcamento
+      ? dados
+      : { nome: dados.nome, grupoOrcamento: item?.grupoOrcamento ?? null, combustivel: dados.combustivel };
     try {
       await salvar.mutateAsync({ id: item?.id, corpo });
       aoConcluir();
@@ -62,6 +68,10 @@ export function FormCategoria({ item, aoConcluir }: PropsForm<CategoriaDto>) {
           </select>
         </div>
       )}
+      <label className="flex min-h-11 items-center gap-3 text-base">
+        <input type="checkbox" className="size-5 accent-marca" {...register('combustivel')} />
+        {textos.cadastros.categoriaCombustivel}
+      </label>
       <div className="flex gap-2">
         <button type="submit" className={BOTAO_PRIMARIO} disabled={salvar.isPending}>
           {textos.cadastros.salvar}

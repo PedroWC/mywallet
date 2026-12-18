@@ -53,12 +53,42 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
       id: number;
       nome: string;
       grupo_orcamento: string | null;
+      combustivel: boolean;
       ativa: boolean;
       criado_em: Date;
     }>(
       cx,
-      `SELECT id, nome, grupo_orcamento, ativa, criado_em FROM categoria
+      `SELECT id, nome, grupo_orcamento, combustivel, ativa, criado_em FROM categoria
        WHERE usuario_id = $1 ORDER BY id`,
+      b,
+    );
+    const veiculos = await consultar<{
+      id: number;
+      nome: string;
+      combustivel_padrao: string;
+      ativo: boolean;
+      criado_em: Date;
+    }>(
+      cx,
+      `SELECT id, nome, combustivel_padrao, ativo, criado_em FROM veiculo
+       WHERE usuario_id = $1 ORDER BY id`,
+      b,
+    );
+    // Km em inteiro; preço em milésimos de real e litros em mililitros (sem ponto flutuante, ADR-03).
+    const abastecimentos = await consultar<{
+      lancamento_id: number;
+      veiculo_id: number;
+      odometro_km: number;
+      preco_litro_milesimos: number;
+      litros_ml: number;
+      combustivel: string;
+      tanque_cheio: boolean;
+    }>(
+      cx,
+      `SELECT lancamento_id, veiculo_id, odometro_km,
+              (preco_litro * 1000)::int AS preco_litro_milesimos, (litros * 1000)::int AS litros_ml,
+              combustivel, tanque_cheio
+       FROM abastecimento WHERE usuario_id = $1 ORDER BY lancamento_id`,
       b,
     );
     return {
@@ -93,7 +123,24 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
         id: l.id,
         nome: l.nome,
         grupoOrcamento: l.grupo_orcamento,
+        combustivel: l.combustivel,
         ativa: l.ativa,
+        criadoEm: l.criado_em.toISOString(),
+      })),
+      abastecimentos: abastecimentos.map((l) => ({
+        lancamentoId: l.lancamento_id,
+        veiculoId: l.veiculo_id,
+        odometroKm: l.odometro_km,
+        precoLitroMilesimos: l.preco_litro_milesimos,
+        litrosMl: l.litros_ml,
+        combustivel: l.combustivel,
+        tanqueCheio: l.tanque_cheio,
+      })),
+      veiculos: veiculos.map((l) => ({
+        id: l.id,
+        nome: l.nome,
+        combustivelPadrao: l.combustivel_padrao,
+        ativo: l.ativo,
         criadoEm: l.criado_em.toISOString(),
       })),
     };
@@ -101,6 +148,9 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
 
   async remover(cx: Conexao, usuarioId: number): Promise<void> {
     for (const sql of [
+      // Abastecimento é filho de lançamento e de veículo; já saiu com o ledger, mas o veículo não pode ficar preso.
+      'DELETE FROM abastecimento WHERE usuario_id = $1',
+      'DELETE FROM veiculo WHERE usuario_id = $1',
       'DELETE FROM categoria WHERE usuario_id = $1',
       'DELETE FROM meio_pagamento WHERE usuario_id = $1',
       'DELETE FROM responsavel WHERE usuario_id = $1',

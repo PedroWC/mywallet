@@ -58,7 +58,12 @@ export const textos = {
   },
   cadastros: {
     titulo: 'Cadastros',
-    abas: { meios: 'Meios de pagamento', responsaveis: 'Responsáveis', categorias: 'Categorias' },
+    abas: {
+      meios: 'Meios de pagamento',
+      responsaveis: 'Responsáveis',
+      categorias: 'Categorias',
+      veiculos: 'Veículos',
+    },
     nome: 'Nome',
     tipo: 'Tipo',
     tipos: { CREDITO: 'Crédito', DEBITO: 'Débito', PIX: 'Pix', DINHEIRO: 'Dinheiro', OUTRO: 'Outro' },
@@ -73,6 +78,9 @@ export const textos = {
       DESEJOS: 'Desejos',
       POUPANCA_DIVIDAS: 'Poupança/Dívidas',
     },
+    combustivelPadrao: 'Combustível padrão',
+    combustiveis: { GASOLINA: 'Gasolina', ETANOL: 'Etanol', DIESEL: 'Diesel', GNV: 'GNV', OUTRO: 'Outro' },
+    categoriaCombustivel: 'Categoria de combustível (pede veículo, km e preço do litro)',
     titular: 'Titular',
     inativo: 'Inativo',
     inativos: 'Inativos',
@@ -90,6 +98,7 @@ export const textos = {
       meios: 'Nenhum meio de pagamento ainda.',
       responsaveis: 'Nenhum responsável ainda.',
       categorias: 'Nenhuma categoria ainda.',
+      veiculos: 'Nenhum veículo ainda.',
     },
   },
   fixos: {
