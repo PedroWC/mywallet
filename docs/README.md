@@ -16,14 +16,18 @@ Nome provisório: **Extrato**. App web mobile (PWA) que substitui a planilha `ex
 | [07-fluxos.md](07-fluxos.md) | Diagramas Mermaid dos fluxos principais |
 | [08-telas.md](08-telas.md) | Mapa de navegação, telas, estados e wireframes |
 | [09-modelo-de-dados.md](09-modelo-de-dados.md) | Diagrama ER e dicionário de dados (PostgreSQL) |
+| [10-design-system.md](10-design-system.md) | Design system Pulso: tokens, componentes visuais, temas |
 | [api/openapi.json](api/openapi.json) | Contrato OpenAPI 3.1, gerado do código (`bun run openapi`) |
-| [adr/](adr/README.md) | Uma decisão de arquitetura por arquivo (ADR-01 a ADR-12) |
+| [adr/](adr/README.md) | Uma decisão de arquitetura por arquivo (ADR-01 a ADR-15) |
 | [operacao.md](operacao.md) | Implantação com TLS, backup, restauração e recuperação de migração |
-| [db/migrations/001_schema.sql](../db/migrations/001_schema.sql) | DDL PostgreSQL completo |
+| [melhorias.md](melhorias.md) | Análise de melhorias, funcionalidades sugeridas e plano de implementação por ondas |
+| [seguranca-dependencias.md](seguranca-dependencias.md) | Auditoria de dependências e vulnerabilidades aceitas |
+| [spec-lancamentos-por-tipo.md](spec-lancamentos-por-tipo.md), [spec-estatisticas-veiculo.md](spec-estatisticas-veiculo.md), [spec-layout-desktop.md](spec-layout-desktop.md) | Specs de funcionalidades propostas, ainda não implementadas |
+| [db/migrations/](../db/migrations) | DDL PostgreSQL: `001_schema.sql` (base) e migrações aditivas 002 e 003 |
 
 ## Ordem de leitura
 
-00 → 03 → 05 → 04 → 06 → adr → 09 → api → 08 → 07 → roadmap.
+00 → 03 → 05 → 04 → 06 → adr → 09 → api → 08 → 10 → 07 → roadmap (`.claude/plano/roadmap.md`). Melhorias e specs por último.
 
 ## Convenções
 

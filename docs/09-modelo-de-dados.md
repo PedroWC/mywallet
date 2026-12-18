@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, só a base `001_schema.sql`). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
+Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as aditivas 002 e 003). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
 
 ## Diagrama
 
@@ -10,6 +10,7 @@ Só as colunas que sustentam as relações e as regras mais importantes. Todas a
 erDiagram
     usuario ||--o{ convite : "criado_por (SET NULL)"
     usuario ||--o{ refresh_token : "sessões"
+    usuario ||--o{ token_api : "tokens de API"
     usuario ||--o{ reset_senha_token : "redefinições"
     usuario ||--|| parametro_usuario : "preferências"
     usuario ||--o{ responsavel : ""
@@ -132,9 +133,10 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 
 | Tabela | Para quê | Pontos de atenção |
 |---|---|---|
-| `usuario` | Conta, papel, status e bloqueio de login | `email` único e minúsculo; `papel` ADMIN ou USER; `falhas_login` e `bloqueado_ate` sustentam o bloqueio progressivo |
-| `convite` | Convite para criar conta (não há cadastro público, D-05) | Token só como hash; `criado_por` vira `NULL` se o admin for excluído (migração 007) |
+| `usuario` | Conta, papel, status e bloqueio de login | `limite_token_minuto` e `limite_token_dia` (anuláveis, migração 003) ajustam o limite do token de API; `NULL` usa o padrão do papel (RN-USR-13); `email` único e minúsculo; `papel` ADMIN ou USER; `falhas_login` e `bloqueado_ate` sustentam o bloqueio progressivo |
+| `convite` | Convite para criar conta (não há cadastro público, D-05) | Token só como hash; `criado_por` vira `NULL` se o admin for excluído (baseline 001) |
 | `refresh_token` | Sessões abertas | `familia_id` agrupa a rotação; reuso de token revoga a família (ADR-09) |
+| `token_api` | Tokens `ext_...` de agente externo (migração 002, ADR-15) | Só o SHA-256 do token; `escopos` não vazio; `expira_em` obrigatório; revogar preenche `revogado_em`; apagar o usuário apaga os tokens |
 | `reset_senha_token` | Links de redefinição de senha | Token como hash; uso único |
 | `auditoria` | Ações de conta e segurança | Sem dados financeiros (RN-USR-08); `detalhe` é JSON |
 | `parametro_usuario` | Preferências: fuso, tolerância de casamento, modo 50/30/20 | Percentuais devem somar 100 (`ck_parametro_pct`) |
@@ -152,7 +154,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 
 | Tabela | Para quê | Pontos de atenção |
 |---|---|---|
-| `lancamento` | Despesa, receita, estorno ou aporte na reserva | `valor` > 0; `pago_com_reserva` só em despesa; parcela exige `parcelamento_id` e `parcela_numero` juntos; índices únicos impedem fixo repetido na mesma competência (`ux_lanc_recorrencia_comp`), parcela repetida (`ux_lanc_parcela`) e linha de planilha reimportada (`ux_lanc_chave_importacao`) |
+| `lancamento` | Despesa, receita, estorno ou aporte na reserva | `origem` `APP` ou `AGENTE` (migração 002, `ck_lanc_origem`); `valor` > 0; `pago_com_reserva` só em despesa; parcela exige `parcelamento_id` e `parcela_numero` juntos; índices únicos impedem fixo repetido na mesma competência (`ux_lanc_recorrencia_comp`), parcela repetida (`ux_lanc_parcela`) e linha de planilha reimportada (`ux_lanc_chave_importacao`) |
 | `recorrencia` | Lançamento fixo mensal | `fim_competencia` define o encerramento; pausar ou encerrar não altera o que já foi gerado (RN-REC-04) |
 | `parcelamento` | Compra parcelada | Guarda o valor da parcela; 2 a 120 parcelas; cancelar preenche `cancelado_em` (ADR-04) |
 | `importacao` | Registro de cada importação de planilha | `hash_arquivo` e `mapeamento`/`relatorio` em JSON; o arquivo em si não é guardado |
@@ -162,9 +164,9 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | Tabela | Para quê | Pontos de atenção |
 |---|---|---|
 | `fatura` | Uma fatura importada por meio e competência | Única por (`usuario_id`, `meio_pagamento_id`, `competencia`) e por hash do PDF; o PDF não é guardado (ADR-06) |
-| `fatura_item` | Itens extraídos do PDF e o resultado do casamento | `lancamento_id` único: um lançamento casa com no máximo um item; recebeu `usuario_id` na migração 006 |
+| `fatura_item` | Itens extraídos do PDF e o resultado do casamento | `lancamento_id` único: um lançamento casa com no máximo um item; recebeu `usuario_id` desde o baseline 001 |
 | `acerto` | Pagamento ou recebimento entre o usuário e um responsável | `sentido` RECEBIDO ou PAGO; o "a receber" é calculado, não gravado |
-| `meta_mensal` | Meta da reserva por competência | Em valor **ou** em percentual da receita, nunca os dois (`ck_meta_tipo`, migração 007) |
+| `meta_mensal` | Meta da reserva por competência | Em valor **ou** em percentual da receita, nunca os dois (`ck_meta_tipo`) |
 
 ## Colunas reservadas (sem uso no código hoje)
 
@@ -181,12 +183,8 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 
 | Versão | Conteúdo |
 |---|---|
-| 001 | Esquema inicial |
-| 002 | Idempotência do `POST` de lançamento |
-| 003 | Nomes únicos sem diferença de caixa |
-| 004 | Textos em caracteres, não bytes |
-| 005 | Fixos, parcelas e importação (limites em caracteres) |
-| 006 | Fatura, conferência e acertos (`usuario_id` em `fatura_item`, idempotência de acerto) |
-| 007 | Conta, metas e reserva (`convite.criado_por` anulável, meta em percentual) |
+| 001 | Esquema completo (baseline PostgreSQL; consolida as migrações Oracle 001..007, ADR-13) |
+| 002 | `token_api` e `lancamento.origem` (ADR-15). Só aditiva |
+| 003 | Limites do token de API por usuário em `usuario` (RN-USR-13). Só aditiva |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.

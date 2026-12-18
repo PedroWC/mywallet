@@ -411,9 +411,9 @@ Ordenado por impacto em relação ao esforço e, depois, por dependência. Vale 
 
 **Fora do plano por decisão do autor (2026-12-18):** tudo que usa API de IA ou envia mensagem por WhatsApp ou Telegram. São a funcionalidade 6 (registro por mensagem), a parte de IA da 5 (fallback na fatura) e a 2 (cobrança do "a receber", que abre o WhatsApp). Voltam a ser consideradas quando o autor decidir; a 2 poderia voltar só com "copiar texto", sem WhatsApp. Também ficam sem ação agora: M-13 (só registrar a premissa em `docs/06-arquitetura.md`) e os parsers por emissor da funcionalidade 5, que exigem amostras reais (G).
 
-Já feitos e fora da fila: M-03, funcionalidade 1 (lançamento offline) e token de API (ADR-15).
+Já feitos e fora da fila: M-03, funcionalidade 1 (lançamento offline), token de API (ADR-15) com limites por papel e por usuário (RN-USR-13), e a Onda 1 inteira.
 
-### Onda 1: robustez sem migração (cerca de 2 dias)
+### Onda 1: robustez sem migração (cerca de 2 dias) — **Feita (2026-12-18)**
 
 | Ordem | Itens | Esforço | Motivo |
 |---|---|---|---|
@@ -437,14 +437,14 @@ Já feitos e fora da fila: M-03, funcionalidade 1 (lançamento offline) e token 
 
 ### Onda 4: funcionalidades com migração (cerca de 2 semanas)
 
-Numeração das migrações: a 002 é a do token de API.
+Numeração das migrações: a 002 é a do token de API e a 003 é a dos limites do token por usuário (RN-USR-13). As próximas começam na 004.
 
 | Ordem | Itens | Migração | Esforço |
 |---|---|---|---|
-| 8 | M-14 (`erro_cliente`), M-07 (`tokens_validos_apos`) e M-10 (índices de auditoria), todos na mesma | 003 | P a M |
-| 9 | Funcionalidade 8, F1 e F2 (cadastro de veículo e registro de abastecimento). Antecipadas porque só coletam dado: quanto antes entrarem, mais histórico as estatísticas terão. Responder Q-1 a Q-4 da spec antes. | 004 | M |
+| 8 | M-14 (`erro_cliente`), M-07 (`tokens_validos_apos`) e M-10 (índices de auditoria), todos na mesma | 004 | P a M |
+| 9 | Funcionalidade 8, F1 e F2 (cadastro de veículo e registro de abastecimento). Antecipadas porque só coletam dado: quanto antes entrarem, mais histórico as estatísticas terão. Responder Q-1 a Q-4 da spec antes. | 005 | M |
 | 10 | Funcionalidade 8, F3 e F4 (cálculo, tela e gráfico) | não | M |
-| 11 | Funcionalidade 7, F2 a F5 (formulário por tipo; F4 traz o aporte sem meio). Responder Q-1 a Q-5 da spec antes. | 005 | M |
+| 11 | Funcionalidade 7, F2 a F5 (formulário por tipo; F4 traz o aporte sem meio). Responder Q-1 a Q-5 da spec antes. | 006 | M |
 
 ### Onda 5: depende de decisão ou de medida
 
@@ -460,7 +460,7 @@ Numeração das migrações: a 002 é a do token de API.
 
 ### Primeiro passo
 
-Onda 1, item 1: M-01, M-02 e M-04 em um PR. Sem migração e sem decisão pendente.
+A Onda 1 está feita (2026-12-18: M-01, M-02, M-04, E-01..E-03, O-01 e M-08). O próximo item é a Onda 2, ordem 4 (M-05: deploy com volta e backup externo).
 
 ## Pendências do token de API (ADR-15)
 
