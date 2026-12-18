@@ -9,6 +9,7 @@ import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useControleSessao, useSessao } from '../auth/ProvedorSessao';
+import { useFilaOffline } from '../lancamentos/ProvedorFilaOffline';
 import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUsuarios } from './api';
 import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { LinkCopiavel } from './LinkCopiavel';
@@ -193,13 +194,15 @@ export function PaginaUsuarios() {
   const titulo = useRef<HTMLHeadingElement>(null);
   const sessao = useControleSessao();
   const estado = useSessao();
+  const fila = useFilaOffline();
   // S-23: um diálogo de exclusão por vez; abrir o de outra linha fecha o anterior.
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
 
   function aoExcluir(u: UsuarioAdminDto) {
     setExcluindoId(null);
     if (estado.status === 'autenticado' && estado.usuario.id === u.id) {
-      // O admin excluiu a si mesmo: a sessão acabou.
+      // O admin excluiu a si mesmo: a sessão acabou e os dados locais dele saem do aparelho (HU-30).
+      void fila.apagarTudo().catch(() => {});
       sessao.limpar({ motivo: 'conta-excluida' });
       return;
     }

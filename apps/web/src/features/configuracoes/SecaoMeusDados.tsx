@@ -14,6 +14,7 @@ import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
 import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useApi, useControleSessao } from '../auth/ProvedorSessao';
+import { useFilaOffline } from '../lancamentos/ProvedorFilaOffline';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 type Saida = { senha: string };
@@ -90,6 +91,7 @@ export function SecaoMeusDados() {
 
 function DialogoExcluirConta({ onFechar }: { onFechar(): void }) {
   const api = useApi();
+  const fila = useFilaOffline();
   const sessao = useControleSessao();
   const idTitulo = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -146,6 +148,8 @@ function DialogoExcluirConta({ onFechar }: { onFechar(): void }) {
       }
       return;
     }
+    // Os dados locais do usuário saem junto com a conta (HU-30).
+    await fila.apagarTudo().catch(() => {});
     // A conta deixou de existir: nada de invalidar nem refazer consultas (receberiam 401).
     // `limpar` descarta o cache; `RotaProtegida` leva a /entrar, que avisa pelo motivo da sessão.
     sessao.limpar({ motivo: 'conta-excluida' });

@@ -38,6 +38,18 @@ export function formatarMmSs(segundos: number): string {
 }
 
 /** ISO UTC → `dd/MM/yyyy HH:mm` no fuso informado. */
+/** Data de hoje (AAAA-MM-DD) no fuso de negócio; usada quando o servidor não pode informar `hoje` (offline). */
+export function hojeNoFuso(agora: Date = new Date(), fuso = 'America/Campo_Grande'): string {
+  const p = new Intl.DateTimeFormat('en-CA', {
+    timeZone: fuso,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(agora);
+  const v = (t: string) => p.find((x) => x.type === t)?.value ?? '';
+  return `${v('year')}-${v('month')}-${v('day')}`;
+}
+
 export function formatarDataHora(iso: string, fuso = 'America/Campo_Grande'): string {
   const partes = new Intl.DateTimeFormat('pt-BR', {
     timeZone: fuso,

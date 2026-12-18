@@ -11,12 +11,13 @@ Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decis
 | [ADR-05](ADR-05-pdf-extraido-localmente-ia-opcional.md) | Extrair a fatura localmente; IA só como fallback opcional | Aceito (parcial: IA não implementada) |
 | [ADR-06](ADR-06-pdf-descartado-apos-extracao.md) | Descartar o PDF depois da extração | Aceito |
 | [ADR-07](ADR-07-admin-sem-acesso-a-dados-financeiros.md) | O administrador não vê dados financeiros | Aceito |
-| [ADR-08](ADR-08-pwa-sem-modo-offline.md) | PWA instalável, sem modo offline no MVP | Aceito |
+| [ADR-08](ADR-08-pwa-sem-modo-offline.md) | PWA instalável, sem modo offline no MVP | Substituído pelo ADR-14 |
 | [ADR-09](ADR-09-access-token-em-memoria-refresh-em-cookie.md) | Access token em memória e refresh token em cookie HttpOnly | Aceito |
 | [ADR-10](ADR-10-responsavel-e-cadastro-nao-usuario.md) | Responsável é um cadastro, não um usuário | Aceito |
 | [ADR-11](ADR-11-oracle-como-banco.md) | Oracle como banco de dados | Substituído pelo ADR-13 |
 | [ADR-12](ADR-12-contrato-openapi-gerado-do-codigo.md) | Gerar o contrato OpenAPI a partir do código | Aceito |
 | [ADR-13](ADR-13-postgresql-como-banco.md) | PostgreSQL como banco de dados | Aceito (implementação em curso) |
+| [ADR-14](ADR-14-fila-offline-de-lancamentos.md) | Fila offline de lançamentos no aparelho | Aceito |
 
 ## Como registrar uma nova decisão
 

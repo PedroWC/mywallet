@@ -217,6 +217,14 @@ Regras: o botão "Fechar fatura" só habilita sem pendências; os chips filtram 
 └──────────────────────────────────┘
 ```
 
+### Fila offline de lançamentos (RF-LAN-13, HU-28..30, ADR-14)
+
+- **Faixa de pendentes** nas telas autenticadas (`role="status"`): "N lançamentos aguardando envio" e, se houver, "N precisa(m) da sua atenção". Some com a fila vazia. Itens parados há mais de 25 dias ganham aviso.
+- **Selo na lista (S-06):** lançamentos da fila aparecem no topo com "Aguardando envio" ou "Precisa de atenção" (texto, não só cor).
+- **Item que precisa de atenção:** mostra o motivo do servidor. Duplicidade: "Salvar mesmo assim" e "Descartar". Outros erros: "Editar" e "Descartar" (botão de perigo, com confirmação).
+- **Salvar offline (S-05):** em vez do aviso de sucesso, "Guardado no aparelho. Será enviado quando a rede voltar." Sem armazenamento local ou sem cadastros carregados neste aparelho, a folha explica por que não dá para lançar offline.
+- **Sair com itens pendentes (S-20):** confirmação de perigo avisando que eles serão perdidos.
+
 ## 4. Padrões de interface
 
 - Barra inferior fixa com 5 posições; o "+" central é o gatilho do lançamento rápido.
@@ -238,4 +246,6 @@ Regras: o botão "Fechar fatura" só habilita sem pendências; os chips filtram 
 | Soma diferente | A soma dos itens difere do total da fatura em {valor}. |
 | Possível duplicidade | Já existe um lançamento igual em {data}. Salvar mesmo assim? |
 | Fatura fechada | Fatura fechada. Reabra para editar este lançamento. |
+| Guardado offline | Guardado no aparelho. Será enviado quando a rede voltar. |
+| Ação sem rede | Sem conexão. Esta ação precisa de internet. |
 | Último administrador | O sistema precisa de ao menos um administrador ativo. |

@@ -1,6 +1,7 @@
 import { type Ref, useCallback, useRef } from 'react';
 import { Outlet } from 'react-router-dom';
 import { ProvedorAvisos } from '../../components/Avisos';
+import { FaixaPendentes } from '../../features/lancamentos/FaixaPendentes';
 import { ProvedorFolhaLancamento, useFolhaLancamento } from '../provedores';
 import { BarraInferior } from './BarraInferior';
 
@@ -15,6 +16,7 @@ function Conteudo() {
   const inerte = aberta ? { inert: '' } : {};
   return (
     <main className="p-4" {...inerte}>
+      <FaixaPendentes />
       <Outlet />
     </main>
   );

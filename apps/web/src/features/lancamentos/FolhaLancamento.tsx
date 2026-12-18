@@ -7,7 +7,7 @@ import { Icone } from '../../components/Icone';
 import { textos } from '../../lib/textos';
 import { FormCriarDoItem } from '../faturas/FormCriarDoItem';
 import { usePadroes } from './api';
-import { paraDuplicar } from './duplicar';
+import { paraDuplicar, paraEdicaoDaFila } from './duplicar';
 import { FormLancamento } from './FormLancamento';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -27,6 +27,7 @@ export function FolhaLancamento({
   const padroes = usePadroes();
   const duplicando = origem && 'duplicarDe' in origem ? origem.duplicarDe : null;
   const doItem = origem && 'itemFatura' in origem ? origem : null;
+  const daFila = origem && 'itemDaFila' in origem ? origem.itemDaFila : null;
 
   function aoTeclar(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Escape') {
@@ -66,9 +67,11 @@ export function FolhaLancamento({
           <h2 id={idTitulo} className="text-lg font-bold">
             {doItem
               ? textos.conferencia.criar
-              : duplicando
-                ? textos.lancamento.duplicar
-                : textos.lancamento.novo}
+              : daFila
+                ? textos.fila.tituloEditar
+                : duplicando
+                  ? textos.lancamento.duplicar
+                  : textos.lancamento.novo}
           </h2>
           <button
             type="button"
@@ -100,10 +103,29 @@ export function FolhaLancamento({
         ) : (
           <FormLancamento
             modo="novo"
-            inicial={duplicando && padroes.data ? paraDuplicar(duplicando, padroes.data.hoje) : undefined}
+            inicial={
+              daFila
+                ? paraEdicaoDaFila(daFila)
+                : duplicando && padroes.data
+                  ? paraDuplicar(duplicando, padroes.data.hoje)
+                  : undefined
+            }
+            {...(daFila
+              ? {
+                  itemDaFila: daFila,
+                  onItemAtualizado: () => {
+                    anunciar(textos.fila.atualizado);
+                    onFechar();
+                  },
+                }
+              : {})}
             onParcelado={() => {
               anunciar(textos.parcelas.salvo);
               onFechar();
+            }}
+            onGuardadoOffline={({ novo }) => {
+              anunciar(textos.lancamento.offline.guardado);
+              if (!novo) onFechar();
             }}
             onSalvo={(_l, { novo }) => {
               anunciar(textos.lancamento.salvo);

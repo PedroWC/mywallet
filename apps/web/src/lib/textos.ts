@@ -175,6 +175,28 @@ export const textos = {
       'America/Noronha',
     ] as readonly string[],
   },
+  fila: {
+    aguardando: (n: number) => `${n} ${n === 1 ? 'lançamento aguardando' : 'lançamentos aguardando'} envio`,
+    atencao: (n: number) => (n === 1 ? '1 precisa da sua atenção' : `${n} precisam da sua atenção`),
+    antigos: (n: number) =>
+      n === 1
+        ? '1 lançamento está há mais de 25 dias no aparelho. Conecte-se para enviá-lo antes que o envio deixe de ser seguro.'
+        : `${n} lançamentos estão há mais de 25 dias no aparelho. Conecte-se para enviá-los antes que o envio deixe de ser seguro.`,
+    secao: 'Aguardando envio',
+    seloAguardando: 'Aguardando envio',
+    seloAtencao: 'Precisa de atenção',
+    salvarMesmoAssim: 'Salvar mesmo assim',
+    editar: 'Editar',
+    descartar: 'Descartar',
+    confirmarDescarte: 'Descartar este lançamento? Ele ainda não foi enviado e não poderá ser recuperado.',
+    confirmarDescartar: 'Sim, descartar',
+    cancelar: 'Cancelar',
+    atualizado: 'Lançamento atualizado. Será enviado em instantes.',
+    tituloEditar: 'Editar lançamento pendente',
+    sairComPendentes: (n: number) =>
+      `Você tem ${n} ${n === 1 ? 'lançamento guardado' : 'lançamentos guardados'} neste aparelho que ainda ${n === 1 ? 'não foi enviado' : 'não foram enviados'}. Se sair agora, eles serão perdidos.`,
+    sairEPerder: 'Sair e perder os lançamentos',
+  },
   lancamento: {
     novo: 'Novo lançamento',
     duplicar: 'Duplicar lançamento',
@@ -200,6 +222,17 @@ export const textos = {
     salvar: 'Salvar',
     salvarENovo: 'Salvar e novo',
     salvo: 'Lançamento salvo.',
+    offline: {
+      guardado: 'Guardado no aparelho. Será enviado quando a rede voltar.',
+      aviso: 'Sem conexão. Este lançamento será guardado no aparelho e enviado quando a rede voltar.',
+      cheia:
+        'A fila do aparelho está cheia (50 lançamentos). Aguarde o envio ou descarte algum para lançar sem rede.',
+      indisponivel:
+        'Este aparelho não consegue guardar lançamentos sem rede (armazenamento indisponível ou cheio). Conecte-se para lançar.',
+      semCadastros:
+        'Para lançar sem rede, abra o app uma vez com internet neste aparelho e depois tente de novo.',
+      semConexaoAcao: 'Sem conexão. Esta ação precisa de internet.',
+    },
     valorObrigatorio: 'Informe um valor maior que zero.',
     valorColadoInvalido: 'Valor colado inválido. Use o formato 1.234,56.',
     estabelecimentoObrigatorio: 'Informe o estabelecimento.',

@@ -8,6 +8,9 @@ import type {
 } from '@extrato/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useArmazemLocal } from '../../lib/fila-offline/armazem-local';
+import { CHAVES_CADASTRO, comCopiaLocal } from '../../lib/fila-offline/cadastros-locais';
+import { hojeNoFuso } from '../../lib/formatadores';
 import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
 
@@ -32,9 +35,18 @@ export interface CorpoLancamento {
 
 export function usePadroes() {
   const api = useApi();
+  const local = useArmazemLocal();
   return useQuery({
     queryKey: [...CHAVE_LANCAMENTOS, 'padroes'],
-    queryFn: () => api.requisitar<PadroesLancamentoDto>('/lancamentos/padroes'),
+    queryFn: async () => {
+      const buscar = () => api.requisitar<PadroesLancamentoDto>('/lancamentos/padroes');
+      if (!local) return buscar();
+      const padroes = await comCopiaLocal({ ...local, chave: CHAVES_CADASTRO.padroes, buscar });
+      // A cópia guarda o `hoje` da última carga; sem rede ele pode estar dias atrasado.
+      return navigator.onLine === false ? { ...padroes, hoje: hojeNoFuso() } : padroes;
+    },
+    // Sem rede a consulta ainda roda e cai na cópia local (RF-LAN-13), em vez de ficar pausada.
+    networkMode: 'always',
   });
 }
 

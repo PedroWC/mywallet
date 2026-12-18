@@ -12,7 +12,9 @@ import { usePreferencias } from '../configuracoes/api';
 import { type FiltroLancamentos, useLancamentos, usePadroes } from './api';
 import { BarraEdicaoEmLote } from './BarraEdicaoEmLote';
 import { FiltrosLancamentos } from './FiltrosLancamentos';
+import { ItemDaFila } from './ItemDaFila';
 import { ItemLancamento } from './ItemLancamento';
+import { useFilaOffline } from './ProvedorFilaOffline';
 
 const T = textos.lista;
 
@@ -141,6 +143,7 @@ export function PaginaLancamentos() {
   }
 
   const itens = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
+  const fila = useFilaOffline();
   const liquido = consulta.data?.pages[0]?.totais.liquido;
   const novo = (
     <button type="button" className={BOTAO_PRIMARIO} onClick={() => abrir()}>
@@ -233,6 +236,13 @@ export function PaginaLancamentos() {
         </p>
       )}
 
+      {fila.itens.length > 0 && (
+        <ul aria-label={textos.fila.secao} className={`${SUPERFICIE} divide-y divide-linha px-4`}>
+          {fila.itens.map((i) => (
+            <ItemDaFila key={i.id} item={i} />
+          ))}
+        </ul>
+      )}
       {padroes.isError ? (
         <div className="flex flex-col items-start gap-3">
           <Aviso tom="erro">{textos.estado.erro}</Aviso>

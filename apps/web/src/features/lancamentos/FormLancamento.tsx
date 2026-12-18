@@ -24,7 +24,9 @@ import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../component
 import { Icone } from '../../components/Icone';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
+import type { ItemFila } from '../../lib/fila-offline/tipos';
 import { textos } from '../../lib/textos';
+import { useOnline } from '../../lib/useOnline';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
 import { useCriarParcelamento, usePreviaParcelamento } from '../parcelas/api';
 import { PreviaParcelamento } from '../parcelas/PreviaParcelamento';
@@ -36,6 +38,7 @@ import {
   useSugestoes,
 } from './api';
 import { ChipsSugestao } from './ChipsSugestao';
+import { useFilaOffline } from './ProvedorFilaOffline';
 import { TecladoValor } from './TecladoValor';
 import { useChaveIdempotencia } from './useChaveIdempotencia';
 
@@ -67,6 +70,11 @@ export interface FormLancamentoProps {
   onSalvo(l: LancamentoDto, opcoes: { novo: boolean }): void;
   /** Compra parcelada gravada (só no modo `novo`). */
   onParcelado?(): void;
+  /** Lançamento novo guardado na fila do aparelho (RF-LAN-13); sem esta função, não se lança offline. */
+  onGuardadoOffline?(opcoes: { novo: boolean }): void;
+  /** RF-LAN-13: edita este item da fila (mantém a chave); ao salvar, só atualiza o item. */
+  itemDaFila?: ItemFila;
+  onItemAtualizado?(): void;
 }
 
 function camposIniciais(l: LancamentoDto | undefined): Campos {
@@ -109,6 +117,9 @@ export function FormLancamento({
   modo,
   onSalvo,
   onParcelado,
+  onGuardadoOffline,
+  itemDaFila,
+  onItemAtualizado,
   travado = false,
 }: FormLancamentoProps) {
   const meiosAtivos = useMeios(false).data;
@@ -124,6 +135,20 @@ export function FormLancamento({
   const criarParcelamento = useCriarParcelamento();
   const chave = useChaveIdempotencia();
   const chaveParcelamento = useChaveIdempotencia();
+  const fila = useFilaOffline();
+  const online = useOnline();
+  const { temCadastros } = fila;
+  const [cadastrosLocais, setCadastrosLocais] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (online || modo !== 'novo') return;
+    let ativo = true;
+    void temCadastros().then((ok) => {
+      if (ativo) setCadastrosLocais(ok);
+    });
+    return () => {
+      ativo = false;
+    };
+  }, [online, modo, temCadastros]);
 
   const [buffer, setBuffer] = useState(() => (inicial ? bufferDeCentavos(inicial.valor) : ''));
   // Campo de mês visível: competência já manual ou o usuário tocou em "editar".
@@ -335,6 +360,28 @@ export function FormLancamento({
     refValor.current?.focus();
   }
 
+  /** Guarda o lançamento na fila do aparelho com a chave da tentativa; devolve se foi guardado. */
+  async function guardarOffline(corpo: CorpoLancamento, chaveItem: string, novo: boolean): Promise<boolean> {
+    const T_OFF = textos.lancamento.offline;
+    if (!onGuardadoOffline || !fila.disponivel) {
+      setMensagem(T_OFF.indisponivel);
+      return false;
+    }
+    if (!(await fila.temCadastros())) {
+      setMensagem(T_OFF.semCadastros);
+      return false;
+    }
+    const r = await fila.enfileirar(corpo, chaveItem);
+    if (!r.ok) {
+      setMensagem(r.motivo === 'CHEIA' ? T_OFF.cheia : T_OFF.indisponivel);
+      return false;
+    }
+    chave.renovar();
+    if (novo) limparParaNovo();
+    onGuardadoOffline({ novo });
+    return true;
+  }
+
   async function enviar(corpo: CorpoLancamento, novo: boolean) {
     // Evita POST duplo (toques repetidos antes de `isPending` refletir na tela).
     if (enviandoRef.current) return;
@@ -346,10 +393,28 @@ export function FormLancamento({
       let salvo: LancamentoDto;
       if (modo === 'edicao' && inicial) {
         salvo = await atualizar.mutateAsync({ id: inicial.id, corpo });
+      } else if (itemDaFila) {
+        // Item da fila editado: continua na fila com a mesma chave e é reenviado (RF-LAN-13).
+        await fila.reenviar(itemDaFila.id, { corpo });
+        onItemAtualizado?.();
+        return;
       } else {
         // A confirmação de duplicidade não muda a chave (o servidor também a ignora no hash).
         const { confirmarDuplicidade: _, ...semConfirmacao } = corpo;
-        salvo = await criar.mutateAsync({ corpo, chave: chave.chavePara(semConfirmacao) });
+        const chaveItem = chave.chavePara(semConfirmacao);
+        if (!online) {
+          await guardarOffline(corpo, chaveItem, novo);
+          return;
+        }
+        try {
+          salvo = await criar.mutateAsync({ corpo, chave: chaveItem });
+        } catch (e) {
+          // O POST pode ter chegado ao servidor sem a resposta voltar: a fila reenvia com a MESMA chave.
+          if (e instanceof ErroApi && e.status === 0 && fila.disponivel && onGuardadoOffline) {
+            if (await guardarOffline(corpo, chaveItem, novo)) return;
+          }
+          throw e;
+        }
         chave.renovar();
       }
       if (novo) limparParaNovo();
@@ -511,6 +576,15 @@ export function FormLancamento({
       )}
 
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
+      {modo === 'novo' && !online && !parcelando && !itemDaFila && (
+        <Aviso tom="info">
+          {!fila.disponivel
+            ? textos.lancamento.offline.indisponivel
+            : cadastrosLocais === false
+              ? textos.lancamento.offline.semCadastros
+              : textos.lancamento.offline.aviso}
+        </Aviso>
+      )}
       {conferido && (
         <Aviso tom="info">
           <p>{conferido.detail}</p>
@@ -703,7 +777,7 @@ export function FormLancamento({
                 {T.pagoComReserva}
               </label>
             )}
-            {modo === 'novo' && campos.tipo === 'DESPESA' && (
+            {modo === 'novo' && !itemDaFila && campos.tipo === 'DESPESA' && (
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" className="size-5" {...register('parcelar')} />
                 {TP.parcelar}
@@ -723,7 +797,7 @@ export function FormLancamento({
         >
           {T.salvar}
         </button>
-        {modo === 'novo' && !parcelando && (
+        {modo === 'novo' && !parcelando && !itemDaFila && (
           <button
             type="button"
             className={`${BOTAO_SECUNDARIO} flex-1 ${podeSalvar ? '' : 'opacity-60'}`}

@@ -257,12 +257,13 @@ Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contex
 | [ADR-05](adr/ADR-05-pdf-extraido-localmente-ia-opcional.md) | Extração de PDF local; IA como fallback opcional (**planejado**) | IA como caminho principal | Custo, privacidade e determinismo |
 | [ADR-06](adr/ADR-06-pdf-descartado-apos-extracao.md) | PDF descartado após a extração | Guardar o arquivo | Minimizar dados sensíveis |
 | [ADR-07](adr/ADR-07-admin-sem-acesso-a-dados-financeiros.md) | Administrador sem acesso aos dados financeiros | Administrador com visão total | Privacidade entre usuários |
-| [ADR-08](adr/ADR-08-pwa-sem-modo-offline.md) | PWA sem modo offline no MVP | Offline com fila | Complexidade de conflitos; avaliar depois (RF-LAN-13) |
+| [ADR-08](adr/ADR-08-pwa-sem-modo-offline.md) | PWA sem modo offline no MVP | Offline com fila | Substituído pelo ADR-14 |
 | [ADR-09](adr/ADR-09-access-token-em-memoria-refresh-em-cookie.md) | Access token em memória e refresh em cookie | Token em `localStorage` | Reduz exposição a XSS |
 | [ADR-10](adr/ADR-10-responsavel-e-cadastro-nao-usuario.md) | Responsável como cadastro, não como usuário | Responsável com login | Decisão D-01, escopo menor |
 | [ADR-11](adr/ADR-11-oracle-como-banco.md) | Oracle como banco | PostgreSQL, SQLite | Substituído pelo ADR-13 |
 | [ADR-12](adr/ADR-12-contrato-openapi-gerado-do-codigo.md) | Contrato OpenAPI gerado do código | YAML à mão, `@hono/zod-openapi` | Não diverge do servidor |
 | [ADR-13](adr/ADR-13-postgresql-como-banco.md) | PostgreSQL como banco | Oracle (ADR-11), SQLite | RAM e disco do VPS |
+| [ADR-14](adr/ADR-14-fila-offline-de-lancamentos.md) | Fila offline de lançamentos no aparelho | Fila do TanStack Query, Background Sync | Dado no aparelho sem criptografia; chave de idempotência de 30 dias |
 
 ## 13. Estratégia de testes
 

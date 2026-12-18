@@ -1,6 +1,6 @@
 # ADR-08: PWA instalável, sem modo offline no MVP
 
-- **Status:** Aceito
+- **Status:** Substituído por ADR-14 (a fila offline de lançamentos)
 - **Data:** 2026-12-07 (registro retroativo, escrito em 2026-12-15)
 - **Relacionados:** RF-LAN-13, `docs/06-arquitetura.md` §2
 

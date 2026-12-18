@@ -305,3 +305,58 @@ Fase 5 · 5 pontos · RF-CFG-02, 03
 
 1. **Dado** Configurações, **quando** toco "Exportar meus dados", **então** baixo um JSON com todos os cadastros, lançamentos, faturas e acertos.
 2. **Dado** "Excluir minha conta", **quando** confirmo com a senha, **então** meus dados são removidos de forma definitiva e a sessão termina.
+
+### HU-28 — Lançar sem internet e enviar depois
+**Como** usuário, **quero** registrar um gasto mesmo sem rede **para** não perder nem esquecer o registro.
+Fase 6 · 8 pontos · RF-LAN-13 · ADR-14
+
+1. **CA-01** · **Dado** o app aberto e sem rede, **quando** salvo um lançamento novo, **então** ele é guardado no aparelho e a tela diz "Guardado no aparelho. Será enviado quando a rede voltar."
+2. **CA-02** · **Dado** itens na fila, **quando** a rede volta, **então** são enviados em ordem de criação, um por vez, e cada um aparece uma única vez na lista.
+3. **CA-03** · **Dado** um `POST` que chegou ao servidor mas cuja resposta se perdeu, **quando** a fila reenvia com a mesma chave, **então** não há lançamento duplicado.
+4. **CA-04** · **Dado** que o refresh foi rotacionado e a resposta se perdeu, **quando** o app tenta renovar de novo em até 20 s com o token antigo, **então** a sessão continua e a família não é revogada.
+5. **CA-05** · **Dado** o mesmo token antigo apresentado depois de 20 s, **quando** renovar, **então** a família é revogada e `AUTH_REFRESH_REUSO` é auditado.
+6. **CA-06** · **Dado** que a sessão expirou com itens na fila, **quando** o usuário entra de novo, **então** a fila continua intacta e é retomada.
+7. **CA-09** · **Dado** erro de rede, 429 ou 5xx no envio, **então** o item permanece pendente e é tentado de novo com espera crescente.
+8. **CA-12** · **Dado** 50 itens na fila, **quando** o usuário tenta lançar offline, **então** recebe a mensagem de fila cheia e nada é gravado.
+9. **CA-13** · **Dado** IndexedDB indisponível ou cota cheia, **então** a folha não oferece lançar offline e explica o motivo; nada é perdido em silêncio.
+10. **CA-14** · **Dado** duas abas abertas, **quando** ambas tentam enviar a fila, **então** cada item é enviado uma vez só.
+11. **CA-15** · **Dado** que o usuário nunca teve cadastros carregados neste aparelho, **então** a folha não oferece lançar offline e explica o motivo.
+12. **CA-16** · **Dado** qualquer outra ação que exija rede (editar, excluir, conferir fatura), **quando** sem rede, **então** aparece "Sem conexão. Esta ação precisa de internet."
+
+### HU-29 — Resolver itens que precisam de atenção
+**Como** usuário, **quero** decidir o que fazer com um lançamento da fila que o servidor recusou **para** não perder dado nem duplicar.
+Fase 6 · 3 pontos · RF-LAN-13 · ADR-14
+
+1. **CA-07** · **Dado** um aviso de possível duplicidade (409) no envio, **então** o item vira "precisa de atenção" e o usuário escolhe "Salvar mesmo assim" ou "Descartar".
+2. **CA-08** · **Dado** erro 4xx de cadastro inativo ou dado inválido no envio, **então** o item vira "precisa de atenção" com a mensagem do servidor e pode ser editado ou descartado.
+
+### HU-30 — Limpar a fila ao sair
+**Como** usuário, **quero** que sair da conta apague o que ficou no aparelho **para** que ninguém mais veja meus gastos.
+Fase 6 · 2 pontos · RF-LAN-13 · ADR-14
+
+1. **CA-10** · **Dado** dois usuários no mesmo aparelho, **então** um nunca vê nem envia itens do outro.
+2. **CA-11** · **Dado** logout manual com itens pendentes, **então** o app pede confirmação de perigo antes de apagar a fila e os cadastros locais daquele usuário.
+3. **Dado** exclusão de conta, **então** fila e cadastros locais são apagados.
+4. **Dado** sessão expirada, **então** nada é apagado.
+
+### Rastreabilidade da fila offline (HU-28..30)
+
+Cada critério tem pelo menos um teste automatizado com o ID no nome. Unidade e componente em `apps/web/src`, integração em `apps/api/test/integracao/identity`, e2e em `apps/web/e2e/fila-offline.spec.ts`.
+
+| CA | Testes |
+|---|---|
+| CA-01 | `FolhaLancamentoOffline.test.tsx` (CA-01: offline, salvar guarda no aparelho…); e2e CA-01/CA-02 |
+| CA-02 | `fila.test.ts` (envia em ordem; item em espera bloqueia os seguintes); `ProvedorFilaOffline.test.tsx` (evento online); e2e CA-01/CA-02 |
+| CA-03 | `fila.test.ts` (mesma chave; resposta perdida); `FolhaLancamentoOffline.test.tsx` (POST com erro de rede enfileira com a mesma chave); e2e CA-03 |
+| CA-04, CA-05 | `sessao.int.test.ts` e `http.int.test.ts` (janela de 20 s; corrida; reuso fora da janela) |
+| CA-06 | `fila.test.ts` (PAUSAR_SESSAO); `ProvedorFilaOffline.test.tsx`; `SaidaFilaOffline.test.tsx` (sessão expirada não apaga); e2e CA-06 |
+| CA-07 | `classificar.test.ts`; `fila.test.ts`; `ItemDaFila.test.tsx` |
+| CA-08 | `classificar.test.ts`; `fila.test.ts`; `ItemDaFila.test.tsx` |
+| CA-09 | `fila.test.ts` (espera crescente; item em espera); `ProvedorFilaOffline.test.tsx` (503) |
+| CA-10 | `armazem-memoria.test.ts`; `fila.test.ts`; `cadastros-locais.test.ts`; `ProvedorFilaOffline.test.tsx`; `SaidaFilaOffline.test.tsx` |
+| CA-11 | `SaidaFilaOffline.test.tsx`; e2e CA-11 |
+| CA-12 | `fila.test.ts`; `FolhaLancamentoOffline.test.tsx` |
+| CA-13 | `fila.test.ts` (indisponível; cota); `FolhaLancamentoOffline.test.tsx` |
+| CA-14 | `ProvedorFilaOffline.test.tsx` (trava entre abas) |
+| CA-15 | `cadastros-locais.test.ts`; `FolhaLancamentoOffline.test.tsx` |
+| CA-16 | `FolhaLancamentoOffline.test.tsx` (editar sem rede) |

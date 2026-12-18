@@ -55,7 +55,7 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-LAN-10 | Duplicar lançamento. | C | 5 |
 | RF-LAN-11 | Edição em lote de categoria e responsável. | C | 5 |
 | RF-LAN-12 | Campo de observação. | M | 2 |
-| RF-LAN-13 | Fila offline de lançamentos com sincronização. | W | — |
+| RF-LAN-13 | Fila offline de lançamentos (avulso novo, com o app aberto) com envio automático. | S | 6 |
 | RF-LAN-14 | Lista "Pendentes de classificação" (sem categoria). | S | 3 |
 
 ## Recorrências (REC)
