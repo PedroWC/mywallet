@@ -19,6 +19,7 @@ Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decis
 | [ADR-13](ADR-13-postgresql-como-banco.md) | PostgreSQL como banco de dados | Aceito (implementado) |
 | [ADR-14](ADR-14-fila-offline-de-lancamentos.md) | Fila offline de lançamentos no aparelho | Aceito |
 | [ADR-15](ADR-15-token-de-api-para-agente-externo.md) | Token de API de poder mínimo para um agente externo | Aceito |
+| [ADR-16](ADR-16-telemetria-operacional.md) | Telemetria operacional e imagens publicadas | Aceito |
 
 ## Como registrar uma nova decisão
 

@@ -42,6 +42,7 @@ describe('contrato OpenAPI (RNF de documentação da API)', () => {
         'POST /auth/login',
         'POST /auth/refresh',
         'POST /auth/logout',
+        'POST /erros-cliente',
         'POST /auth/senha/esqueci',
         'GET /auth/senha/redefinir/{token}',
         'POST /auth/senha/redefinir',

@@ -12,6 +12,8 @@ export const RETENCAO_DIAS = {
   resetSenha: 7,
   conviteNaoAceito: 30,
   auditoriaLoginFalha: 90,
+  /** Relatos de falha do navegador (M-14): servem para triagem, não para histórico. */
+  erroCliente: 30,
 } as const;
 /** Mantido por compatibilidade com quem já importava a constante. */
 export const DIAS_RETENCAO_IDEMPOTENCIA = RETENCAO_DIAS.idempotencia;
@@ -19,7 +21,13 @@ const LOTE = 1000;
 const DIA_MS = 86_400_000;
 const UMA_HORA_MS = 3_600_000;
 
-type TabelaExpurgavel = 'idempotencia' | 'refresh_token' | 'reset_senha_token' | 'convite' | 'auditoria';
+type TabelaExpurgavel =
+  | 'idempotencia'
+  | 'refresh_token'
+  | 'reset_senha_token'
+  | 'convite'
+  | 'auditoria'
+  | 'erro_cliente';
 
 const antesDe = (agora: Date, dias: number): Date => new Date(agora.getTime() - dias * DIA_MS);
 
@@ -106,6 +114,11 @@ export function expurgarAuditoriaLoginFalha(cx: Conexao, agora: Date, lote = LOT
   );
 }
 
+/** Relato de falha do navegador com mais de 30 dias (não tem `usuario_id`; é só diagnóstico). */
+export function expurgarErrosCliente(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(cx, 'erro_cliente', 'criado_em < $1', antesDe(agora, RETENCAO_DIAS.erroCliente), lote);
+}
+
 const TAREFAS: ReadonlyArray<{
   tabela: TabelaExpurgavel;
   rodar: (cx: Conexao, agora: Date) => Promise<number>;
@@ -115,6 +128,7 @@ const TAREFAS: ReadonlyArray<{
   { tabela: 'reset_senha_token', rodar: expurgarResetsSenha },
   { tabela: 'convite', rodar: expurgarConvitesNaoAceitos },
   { tabela: 'auditoria', rodar: expurgarAuditoriaLoginFalha },
+  { tabela: 'erro_cliente', rodar: expurgarErrosCliente },
 ];
 
 type LogExpurgo = {
@@ -123,7 +137,7 @@ type LogExpurgo = {
 };
 
 /**
- * Roda as cinco limpezas em sequência. Falha em uma tabela vira aviso (só o nome da tabela e do erro) e
+ * Roda as seis limpezas em sequência. Falha em uma tabela vira aviso (só o nome da tabela e do erro) e
  * não impede as outras.
  */
 export async function expurgarTudo(

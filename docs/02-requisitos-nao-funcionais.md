@@ -32,3 +32,4 @@
 | RNF-28 | Internacionalização | Interface em pt-BR, moeda BRL, datas `dd/MM/yyyy`. Textos centralizados para futura tradução. | Revisão |
 | RNF-29 | Auditoria | Ações administrativas e eventos de segurança em `auditoria`, retidos por 12 meses. | Teste de integração |
 | RNF-30 | Evolução | Parsers de emissor plugáveis sem alterar o núcleo da conferência. | Teste de contrato dos parsers |
+| RNF-31 | Observabilidade | Falha do navegador (exceção, promessa rejeitada, erro de renderização, 5xx da API) é relatada ao servidor sem dado financeiro, usuário ou IP; relato grava antes de enviar, nunca lança, tem teto por página e retenção de 30 dias. A tela de falha mostra só texto em pt-BR e o código da ocorrência. | Teste unitário do relator e de integração da rota |

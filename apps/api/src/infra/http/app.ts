@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { Logger } from 'pino';
 import type { ContextoAutenticado } from '../../application/contexto';
+import { executarComObservacao } from '../../application/contexto-observacao';
 import { ErroDeNegocio, naoEncontrado, type Relogio } from '../../shared-kernel';
 import { ehViolacaoDeIntegridade } from '../postgres/erros-postgres';
 import { aplicarCabecalhosSeguranca } from './cabecalhos';
@@ -40,7 +41,7 @@ export function criarApp(deps: DepsApp): AppHono {
     const filho = deps.logger.child({ request_id: c.get('requestId') });
     c.set('logger', filho);
     c.set('relogio', deps.relogio);
-    await next();
+    await executarComObservacao({ logger: () => c.get('logger') }, next);
     // Relê o logger: a autenticação o troca por um filho com `usuario_id` (O-01).
     c.get('logger').info(
       {

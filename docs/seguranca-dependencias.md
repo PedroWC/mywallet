@@ -24,6 +24,10 @@ O `exceljs` só usa o `unzipper` em `lib/stream/xlsx/workbook-reader.js`, o leit
 
 Reavaliar quando o `exceljs` ou o `archiver` lançarem versões que atualizem essas dependências.
 
+## Ações de CI que publicam imagens (M-05)
+
+O job `imagens` do `ci.yml` tem `packages: write` (só ele) e usa `docker/setup-buildx-action@v3`, `docker/login-action@v3` e `docker/build-push-action@v6`, fixadas por versão maior como as demais ações do repositório (`actions/checkout@v4`). O login no GHCR e a publicação só acontecem em push na `main` e com `verificar` e `scripts` verdes; em PR e em fork a imagem é só construída. O token é o `GITHUB_TOKEN` do próprio fluxo, sem segredo novo. As imagens (`extrato-api` e `extrato-web`, etiqueta = SHA) são públicas porque o repositório é; nelas não há segredo (variáveis só chegam em execução). Reavaliar a fixação por SHA de commit quando o repositório adotar o Dependabot para ações.
+
 ## Como revisar
 
 ```bash

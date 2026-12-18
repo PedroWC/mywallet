@@ -63,7 +63,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Solução**: tratar a classe `23xxx` em `onError` como 422 genérico (`code` estável, sem repetir texto do banco, que pode conter dado financeiro), mantendo o log em `warn` com o nome da constraint (`erro.constraint`). É rede de segurança: a correção de cada caso continua no domínio.
 - **Esforço**: P. **Prioridade**: média.
 
-### M-05. Deploy sem volta automática; backup externo opcional — Confirmado
+### M-05. Deploy sem volta automática; backup externo opcional — Feito (2026-12-18)
 
 - **Onde**: `docker/deploy/extrato-deploy.sh:15-27`, `docker/backup/backup.sh:37-43`, `docker-compose.yml:54-60`.
 - **Problema**:
@@ -134,7 +134,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Solução**: nada agora. Registrar a premissa em `docs/06-arquitetura.md` e só migrar o contador para o banco se houver mais de uma instância.
 - **Esforço**: M. **Prioridade**: baixa.
 
-### M-14. Registro de erros do cliente em tabela (`erro_cliente`) — Proposta, nada implementado
+### M-14. Registro de erros do cliente em tabela (`erro_cliente`) — Feito (2026-12-18)
 
 - **Onde hoje**: `apps/web/src/app/main.tsx` renderiza sem `ErrorBoundary`, `window.onerror` nem `unhandledrejection` (busca por esses termos em `apps/web/src` não acha nada). No servidor, `app.ts:68-82` só escreve no log (`logger.error`). Um erro que acontece no celular do usuário não chega a ninguém, a menos que ele avise.
 - **Objetivo**: todo erro inesperado no navegador (exceção, promessa rejeitada, falha de renderização, resposta 5xx da API) é enviado à API, que o grava em uma tabela. Periodicamente alguém consulta a tabela, decide quais erros merecem correção e limpa o resto.
@@ -278,14 +278,14 @@ A cobertura atual é boa (lançamento, cadastro, fatura, convite, sessão e usu�
 - **Solução**: depois do `next()`, acrescentar `usuario_id` (só o id numérico, nunca e-mail ou nome) à linha `requisicao` quando `c.get('contexto')` existir. Acrescenta-se também `request_id` e `usuario_id` ao filho do logger usado nos casos de uso. Teste: requisição autenticada loga o id; anônima não loga o campo.
 - **Esforço**: P. **Prioridade**: média.
 
-#### O-02. Casos de uso financeiros não deixam rastro no log — Confirmado
+#### O-02. Casos de uso financeiros não deixam rastro no log — Feito (2026-12-18)
 
 - **Onde**: `apps/api/src/application/base-use-case.ts` e `caso-de-uso-financeiro.ts` (o auditor financeiro é sem efeito de propósito, RN-USR-08, e a auditoria cobre só conta e segurança).
 - **Problema**: o log mostra "POST /lancamentos 201", mas não qual caso de uso rodou, com que resultado de negócio (`Result` ok ou erro com `code`) nem quanto tempo levou dentro da transação.
 - **Solução**: uma linha `info` por execução no `BaseUseCase`: `{ caso_de_uso, usuario_id, resultado: 'ok' | code, duracao_ms }`. **Nunca** valores, descrições, nomes de estabelecimento ou conteúdo de PDF (RNF-09, RNF-11). Isso não é auditoria: não persiste e não é visível ao admin, então não contraria D-04.
 - **Esforço**: M. **Prioridade**: baixa.
 
-#### O-03. Consulta lenta não aparece em lugar nenhum — Confirmado
+#### O-03. Consulta lenta não aparece em lugar nenhum — Feito (2026-12-18)
 
 - **Onde**: `apps/api/src/infra/postgres/` (só `statement_timeout` de 30 s em `pool.ts:19`; a busca por `slow` e `lento` não acha nada).
 - **Problema**: os itens M-09, M-11 e M-12 estão como "a verificar" justamente porque não há medida. Sem registro de duração, a verificação vira trabalho manual de `EXPLAIN`.

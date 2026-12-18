@@ -17,6 +17,7 @@
     "openapi:verificar": "bun apps/api/src/infra/http/openapi/cli-gerar.ts --verificar",
     "db:migrate": "bun apps/api/src/infra/postgres/cli-migrar.ts",
     "db:expurgar": "bun apps/api/src/infra/postgres/cli-expurgar.ts",
+    "erros:resumo": "bun apps/api/src/modules/telemetria/cli/resumo-erros.ts",
     "onboarding:garantir": "bun apps/api/src/modules/registry/cli/garantir-onboarding.ts",
     "admin:criar": "bun apps/api/src/modules/identity/cli/criar-admin.ts",
     "dev": "bun run --filter '*' dev"

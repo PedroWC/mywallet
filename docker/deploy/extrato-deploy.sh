@@ -43,13 +43,55 @@ rsync -a --delete --exclude=/.env --exclude=/.versao-atual --exclude=/.versao-an
 cd "$DESTINO"
 export EXTRATO_TAG="$tag"
 
-# Backup antes de subir, porque as migrações rodam na partida da API.
+# Backup antes de subir, porque as migrações rodam na partida da API. Código 3 = o dump local existe,
+# mas a cópia externa não está em dia: só avisa (não impede corrigir um incidente por deploy).
 if docker compose ps --status running --services | grep -qx postgres; then
-  docker compose run --rm -T backup /backup.sh agora
+  rc=0
+  docker compose run --rm -T backup /backup.sh agora || rc=$?
+  if [ "$rc" -eq 3 ]; then
+    echo "AVISO: backup local feito, mas a cópia fora do servidor não está em dia" >&2
+  elif [ "$rc" -ne 0 ]; then
+    echo "ERRO: o backup antes do deploy falhou (código $rc); deploy cancelado" >&2
+    exit "$rc"
+  fi
 fi
 
-# Constrói com os containers antigos ainda no ar; a indisponibilidade é só a troca.
-docker compose build
+# Imagens: a CI constrói e publica api e web no GHCR com a etiqueta do SHA (M-05, D-5); o pacote traz o
+# prefixo em `.imagens` (ex.: ghcr.io/dono/). O servidor só faz `pull`; se não houver prefixo, se o pull
+# falhar ou com EXTRATO_MODO=build, constrói localmente (caminho de contingência). Os containers antigos
+# seguem no ar; a indisponibilidade é só a troca.
+registro=""
+if [ -f .imagens ]; then
+  registro=$(head -n 1 .imagens)
+  [[ "$registro" =~ ^[a-z0-9][a-z0-9._:/-]*/$ ]] || registro=""
+fi
+if [ -n "$registro" ] && [ "${EXTRATO_MODO-}" != build ]; then
+  if EXTRATO_REGISTRO="$registro" docker compose pull api web; then
+    export EXTRATO_REGISTRO="$registro"
+  else
+    echo "AVISO: pull de $registro falhou; construindo as imagens no servidor" >&2
+    docker compose build
+  fi
+else
+  docker compose build
+fi
+
+# Mantém as 3 últimas etiquetas de cada imagem, sempre com a atual e a anterior (D-6). Nunca falha o deploy.
+podar() {
+  local atual="$1" voltar="$2" nome ref tag n
+  for nome in extrato-api extrato-web; do
+    for ref in "${registro}${nome}" "$nome"; do
+      n=0
+      while read -r tag; do
+        [ -n "$tag" ] || continue
+        n=$((n + 1))
+        if [ "$tag" = "$atual" ] || [ "$tag" = "$voltar" ] || [ "$n" -le 3 ]; then continue; fi
+        docker image rm "$ref:$tag" > /dev/null 2>&1 || true
+      done < <(docker image ls --format '{{.Tag}}' "$ref" 2> /dev/null || true)
+      [ -n "$registro" ] || break
+    done
+  done
+}
 
 # `backup` fica de fora: ele não decide se a versão está boa.
 subir() {
@@ -62,7 +104,12 @@ if subir; then
   if [ -n "$anterior" ] && [ "$anterior" != "$tag" ]; then gravar .versao-anterior "$anterior"; fi
   gravar .versao-atual "$tag"
   docker compose up -d backup
+  podar "$tag" "$(cat .versao-anterior 2> /dev/null || true)" || true
   docker compose ps --format '{{.Service}} {{.Status}}'
+  # Backup fora do servidor ou restauração sem teste recente: só avisa (D-7).
+  if ! motivo=$(docker compose exec -T backup sh /saude.sh 2>&1); then
+    echo "AVISO: backup com pendência (${motivo//$'\n'/; })" >&2
+  fi
   echo "Versão no ar: $tag"
   exit 0
 fi
@@ -73,6 +120,10 @@ if [ -z "$anterior" ] || [ "$anterior" = "$tag" ]; then
   exit 1
 fi
 echo "VOLTA AUTOMÁTICA para $anterior" >&2
+# A anterior pode ter sido construída no servidor (sem prefixo) ou baixada (com prefixo): usa a que existir.
+if [ -n "${EXTRATO_REGISTRO-}" ] && ! docker image inspect "${EXTRATO_REGISTRO}extrato-api:$anterior" > /dev/null 2>&1; then
+  export EXTRATO_REGISTRO=""
+fi
 if EXTRATO_TAG="$anterior" docker compose up -d --wait api web \
   && EXTRATO_TAG="$anterior" curl -fsS "$URL_SAUDE" > /dev/null; then
   echo "Voltou para $anterior; o deploy de $tag FALHOU." >&2

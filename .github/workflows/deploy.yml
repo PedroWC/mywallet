@@ -46,5 +46,9 @@ jobs:
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          git archive --format=tar HEAD | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes "deploy@${DEPLOY_HOST}" "${SHA}"
+          # Prefixo das imagens publicadas pela CI; o servidor só faz `pull` (cai para build se falhar).
+          git archive --format=tar -o "$RUNNER_TEMP/pacote.tar" HEAD
+          printf 'ghcr.io/%s/\n' "${GITHUB_REPOSITORY_OWNER,,}" > "$RUNNER_TEMP/.imagens"
+          tar -rf "$RUNNER_TEMP/pacote.tar" -C "$RUNNER_TEMP" .imagens
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes "deploy@${DEPLOY_HOST}" "${SHA}" < "$RUNNER_TEMP/pacote.tar"

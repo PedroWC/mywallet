@@ -10,7 +10,7 @@ import { relogioDoSistema } from './shared-kernel';
 
 const ambiente = carregarAmbiente(process.env);
 const logger = criarLogger(ambiente.LOG_LEVEL);
-const pool = criarPool(ambiente.DATABASE_URL, { logger });
+const pool = criarPool(ambiente.DATABASE_URL, { logger, consultaLentaMs: ambiente.CONSULTA_LENTA_MS });
 
 async function prontidao(): Promise<boolean> {
   await pool.query('SELECT 1');

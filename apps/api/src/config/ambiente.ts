@@ -11,6 +11,11 @@ const esquema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     TZ: z.string().min(1).default('America/Campo_Grande'),
     JWT_SECRET: z.string().min(32),
+    /** Consulta SQL acima disto (ms) vira aviso `consulta lenta` no log (O-03); 0 desliga. */
+    CONSULTA_LENTA_MS: z.preprocess(
+      (v) => (v === '' ? undefined : v),
+      z.coerce.number().int().min(0).default(500),
+    ),
     SMTP_HOST: textoOpcional,
     SMTP_PORT: z.preprocess(
       (v) => (v === '' ? undefined : v),

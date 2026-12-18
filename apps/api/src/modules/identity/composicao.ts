@@ -6,7 +6,7 @@ import type { MailSender } from '../../application/mail';
 import type { OnboardingFinanceiro } from '../../application/onboarding';
 import type { Ambiente } from '../../config/ambiente';
 import type { RotasV1 } from '../../infra/http/app';
-import { ipDoCliente } from '../../infra/http/ip';
+import { criarChaveDoIp, type ipDoCliente } from '../../infra/http/ip';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
 import type { AutenticadoPorToken } from '../../infra/http/token-api';
 import { marcarAcesso } from '../../infra/http/validacao';
@@ -128,16 +128,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     log: { aviso: (mensagem, extra) => d.logger.warn(extra ?? {}, mensagem) },
   };
 
-  /** Sem X-Real-IP (proxy mal configurado), todos dividem um balde: falha fechada; avisa uma vez. */
-  let avisouSemIp = false;
-  const chaveDoIp = (prefixo: string) => (c: Parameters<typeof ipDoCliente>[0]) => {
-    const ip = ipDoCliente(c);
-    if (ip === null && !avisouSemIp) {
-      avisouSemIp = true;
-      d.logger.warn('requisicao sem X-Real-IP; limites por IP usam o balde compartilhado sem-ip');
-    }
-    return `${prefixo}:${ip ?? 'sem-ip'}`;
-  };
+  const chaveDoIp = criarChaveDoIp(d.logger);
 
   if (d.ambiente.LIMITE_LOGIN_TESTE !== undefined && d.ambiente.NODE_ENV !== 'test') {
     d.logger.warn('LIMITE_LOGIN_TESTE ignorada fora de NODE_ENV=test');

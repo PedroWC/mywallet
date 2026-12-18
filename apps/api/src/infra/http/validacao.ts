@@ -27,6 +27,16 @@ export function marcarAcesso<M extends MiddlewareHandler>(middleware: M, nivel: 
   return middleware;
 }
 
+/**
+ * Registra o schema do corpo de uma rota que lê o JSON à mão (ex.: quando a falha de validação não pode virar
+ * 400), só para o contrato OpenAPI sair do mesmo schema. Devolve um middleware que não faz nada.
+ */
+export function descreverCorpo(schema: z.ZodType): MiddlewareHandler {
+  const middleware: MiddlewareHandler = (_c, next) => next();
+  validacoes.set(middleware, { alvo: 'json', schema });
+  return middleware;
+}
+
 export function validacaoDe(handler: unknown): Validacao | undefined {
   return typeof handler === 'function' ? validacoes.get(handler) : undefined;
 }

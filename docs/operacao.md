@@ -31,6 +31,10 @@ Quando a CI da `main` fica verde, o workflow `.github/workflows/deploy.yml` envi
 - **Volta automática (M-05).** O workflow passa o SHA do commit como comando SSH (`$SSH_ORIGINAL_COMMAND`); o script só aceita 40 caracteres hexadecimais minúsculos (sem SHA, usa `manual-AAAAMMDDHHMMSS` e avisa). As imagens levam esse SHA como etiqueta (`extrato-api:<sha>`, `extrato-web:<sha>`). Em `/opt/extrato` ficam `.versao-atual` (a etiqueta no ar) e `.versao-anterior`. Se `up --wait` ou o `/health` falharem, o script sobe de novo a etiqueta anterior, confere a saúde e **sai com código diferente de 0** (o workflow fica vermelho). Sem `.versao-atual` não há para onde voltar e o script diz isso.
 - **Primeiro deploy com este script (uma vez só):** o que está no ar foi construído sem etiqueta. Antes do merge, confira com `docker images | grep extrato` (deve haver `extrato-api` e `extrato-web` com a etiqueta `latest`) e grave `echo latest > /opt/extrato/.versao-atual`. Sem isso, uma falha nesse primeiro deploy não tem volta automática.
 - **A volta é só de código.** Migrações rodam na partida da API e **não têm `down`**. Por isso toda migração precisa ser compatível com a versão anterior do código: adicionar coluna nullable, tabela ou índice é seguro; remover ou renomear coluna e criar `NOT NULL` sem padrão exigem dois deploys (primeiro o código que para de usar, depois a migração que remove). O migrador ignora versões já aplicadas que a imagem não conhece (CA-05).
+- O resumo final do deploy mostra `AVISO: backup com pendência (...)` quando a cópia externa ou a restauração testada está atrasada (ver "Backup e restauração"); o deploy não falha por isso.
+- **Reinstale o script no servidor** sempre que `docker/deploy/extrato-deploy.sh` mudar (ele é uma cópia instalada pelo root, de propósito: a chave de deploy não executa o que chega no pacote).
+- **Imagens prontas (M-05, D-5).** O job `imagens` da CI constrói `extrato-api` e `extrato-web` e, só em push na `main` com a CI verde, publica no GHCR com a etiqueta do SHA (`VERSAO_APP` vira a `versao_app` dos relatos de falha). O deploy inclui no pacote o arquivo `.imagens` (ex.: `ghcr.io/dono/`) e o servidor faz `docker compose pull api web`, sem build. Se não houver `.imagens`, se o pull falhar ou com `EXTRATO_MODO=build` no ambiente, constrói localmente e avisa. Depois de cada deploy bem-sucedido o servidor mantém só as 3 últimas etiquetas de cada imagem, sempre incluindo a atual e a anterior.
+- **Passo único depois da primeira publicação:** em GitHub > Packages, torne `extrato-api` e `extrato-web` públicos (o servidor faz `pull` sem credencial). Enquanto estiverem privados, o `pull` falha e o deploy cai no build local.
 - Testes do script: `bash docker/deploy/teste-deploy.sh` (roda na CI, job `scripts`).
 - Segredos do repositório: `DEPLOY_HOST`, `DEPLOY_SSH_KEY` e `DEPLOY_KNOWN_HOSTS`.
 
@@ -49,6 +53,18 @@ Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token
 ## Backup e restauração (RNF-23)
 
 O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor. O dump é escrito como `.parcial` e renomeado só quando termina.
+
+**Cópia fora do servidor é exigida** (`BACKUP_EXIGE_COPIA`, padrão `true`; use `false` só em desenvolvimento local). Sem `BACKUP_COPIA_CMD`, ou se o comando falhar, o `backup.sh agora` sai com **código 3** (o dump local existe; código 1 é falha do `pg_dump`) e o serviço fica `unhealthy` em `docker compose ps`. O deploy **não é bloqueado**: o backup antes do deploy tolera o código 3 e o resumo final imprime `AVISO: backup com pendência (...)`.
+
+**Marcadores em `/backups`** (segundos desde a época), lidos pelo `healthcheck` (`docker/backup/saude.sh`, a cada 5 min):
+
+| Marcador | Escrito por | Saudável quando |
+|---|---|---|
+| `ultimo_ok_externo` | `backup.sh`, só depois da cópia externa bem-sucedida | tem até 36 h (se a cópia é exigida) |
+| `ultimo_restore_ok` | `restaurar-teste.sh`, só se a sanidade passou | tem até 8 dias |
+| `primeiro_dump` | `backup.sh`, uma vez | carência de 8 dias até a primeira restauração testada |
+
+**Restauração testada toda semana.** Aos domingos, depois do backup, o laço roda `restaurar-teste.sh`: sobe um PostgreSQL temporário **só por socket**, em diretório e porta próprios (nunca toca no banco real), restaura o dump mais recente, confere `schema_version` (sem lacunas e sem versão que o código não conhece), as tabelas `usuario`, `lancamento`, `fatura` e `refresh_token` e a leitura de contagens, e apaga tudo. O log traz só contagens, nunca dado. À mão: `docker compose run --rm backup /restaurar-teste.sh`. Os testes (`docker/backup/teste-backup.sh` e `teste-restauracao.sh`, este com Docker) rodam na CI, job `scripts`.
 
 Backup manual agora:
 
@@ -91,8 +107,33 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `reset_senha_token` | `expira_em` há mais de 7 dias | |
 | `convite` | nunca aceito (`usado_em` nulo) e `expira_em` há mais de 30 dias | convite aceito (histórico de quem entrou) |
 | `auditoria` | só `AUTH_LOGIN_FALHA`, com mais de 90 dias | as demais ações (conta e segurança) |
+| `erro_cliente` | `criado_em` há mais de 30 dias | |
 
 Cada limpeza apaga em lotes de 1.000 e roda em sequência; se uma tabela falhar, a API registra um aviso com o nome da tabela e segue com as outras (o comando sai com código 1). **Pendência:** as demais ações de auditoria ainda não expiram; definir o prazo (LGPD, mínimo necessário).
+
+### Falhas do navegador (M-14)
+
+O navegador relata exceções não tratadas, promessas rejeitadas, falhas de renderização e respostas 5xx da API para `POST /api/v1/erros-cliente` (rota pública, até 8 KB e 30 relatos por IP a cada 15 min). A tabela `erro_cliente` não guarda usuário nem IP. Para triar:
+
+```bash
+bun run erros:resumo                       # os 20 grupos mais frequentes (mensagem + rota + origem)
+bun run erros:resumo --limite 50
+bun run erros:resumo --ate 2026-12-31 --limpar   # apaga o que já foi triado, até o fim desse dia
+```
+
+Relato malformado é descartado com 204 e um aviso no log (sem o conteúdo). O erro de `origem = api` traz o `request_id`, que liga ao log do servidor.
+
+### Consultas lentas (O-03)
+
+Toda consulta SQL acima de `CONSULTA_LENTA_MS` (padrão 500; `0` desliga) gera um `warn` `consulta lenta` com `caso_de_uso`, `duracao_ms`, `consulta` (só os 80 primeiros caracteres do SQL) e `request_id`/`usuario_id` quando houver requisição. Nunca vão os parâmetros nem as linhas. Fora de caso de uso (ex.: o middleware de acesso) o nome é `fora-de-caso-de-uso`. Medido: ~0,14 ms por consulta com e sem o medidor (5.000 `SELECT` seguidos), sem diferença fora do ruído.
+
+```bash
+docker compose logs api | grep '"consulta lenta"'
+```
+
+### Registro de caso de uso (O-02)
+
+Cada caso de uso executado grava uma linha `info` `caso_de_uso` com `caso_de_uso` (nome da classe), `usuario_id`, `resultado` (`ok`, o `code` do erro de negócio ou `excecao`) e `duracao_ms`, junto do mesmo `request_id` da linha `requisicao`. Nunca entra valor, descrição, nome ou conteúdo de PDF. Fora de requisição (CLI, teste) nada é registrado.
 
 ## Importar a planilha antiga
 

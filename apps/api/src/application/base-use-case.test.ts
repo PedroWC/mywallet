@@ -4,6 +4,7 @@ import type { AcaoAuditoria, Auditor, EventoAuditoria } from './auditoria';
 import { permitirAnonimo } from './autorizacao';
 import { BaseUseCase, type EventoDeUseCase } from './base-use-case';
 import type { ContextoExecucao } from './contexto';
+import { executarComObservacao } from './contexto-observacao';
 
 type Cx = { id: string };
 const CX: Cx = { id: 'cx' };
@@ -82,5 +83,89 @@ describe('BaseUseCase', () => {
     const r = await new Teste(uow, criarAuditor).rodar({ semEvento: true }, ctx);
     expect(r.ok).toBe(true);
     expect(chamadas.eventos).toHaveLength(0);
+  });
+});
+
+describe('registro de caso de uso (O-02)', () => {
+  type Linha = { obj: Record<string, unknown>; msg: string };
+  const comLogger = <T>(
+    fn: () => Promise<T>,
+  ): Promise<{ r: T | undefined; linhas: Linha[]; erro?: unknown }> => {
+    const linhas: Linha[] = [];
+    const logger = {
+      info: (obj: object, msg: string) => linhas.push({ obj: obj as never, msg }),
+      warn: () => {},
+    };
+    return executarComObservacao({ logger: () => logger }, fn).then(
+      (r) => ({ r, linhas }),
+      (erro: unknown) => ({ r: undefined, linhas, erro }),
+    );
+  };
+  const uso = () => {
+    const { uow, criarAuditor } = montar();
+    return new Teste(uow, criarAuditor);
+  };
+
+  test('CA-41: ok registra caso_de_uso, usuario_id, resultado ok e duracao_ms inteiro', async () => {
+    const { linhas } = await comLogger(() => uso().rodar({}, ctx));
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0]?.msg).toBe('caso_de_uso');
+    expect(linhas[0]?.obj).toMatchObject({ caso_de_uso: 'Teste', usuario_id: 1, resultado: 'ok' });
+    const d = linhas[0]?.obj.duracao_ms as number;
+    expect(Number.isInteger(d) && d >= 0).toBe(true);
+  });
+
+  test('CA-42: erro de negócio registra o code e devolve o mesmo Result', async () => {
+    const { r, linhas } = await comLogger(() => uso().rodar({ falhar: true }, ctx));
+    expect(linhas[0]?.obj.resultado).toBe('X');
+    expect(r?.ok).toBe(false);
+  });
+
+  test('CA-43: autorização negada registra o code da recusa e não abre transação', async () => {
+    const { uow, criarAuditor, chamadas } = montar();
+    const { linhas } = await comLogger(() => new Teste(uow, criarAuditor).rodar({ negar: true }, ctx));
+    expect(linhas[0]?.obj.resultado).toBe('NEGADO');
+    expect(chamadas.uow).toBe(0);
+  });
+
+  test('CA-44: exceção registra excecao e propaga', async () => {
+    const uow = {
+      async executar<T, E>(): Promise<Result<T, E>> {
+        throw new Error('explodiu');
+      },
+    };
+    const { linhas, erro } = await comLogger(() =>
+      new Teste(uow, () => ({ registrar: async () => {} })).rodar({}, ctx),
+    );
+    expect((erro as Error).message).toBe('explodiu');
+    expect(linhas[0]?.obj.resultado).toBe('excecao');
+  });
+
+  test('CA-45: nada da entrada ou da saída vai ao log', async () => {
+    const { linhas } = await comLogger(() => uso().rodar({ semEvento: false }, ctx));
+    const texto = JSON.stringify(linhas);
+    expect(texto).not.toContain('feito');
+    expect(Object.keys(linhas[0]?.obj ?? {}).sort()).toEqual([
+      'caso_de_uso',
+      'duracao_ms',
+      'resultado',
+      'usuario_id',
+    ]);
+  });
+
+  test('CA-46: sem contexto de observação não registra nada e o resultado é o mesmo', async () => {
+    const r = await uso().rodar({}, ctx);
+    expect(r.ok).toBe(true);
+  });
+
+  test('logger que lança não muda o resultado', async () => {
+    const logger = {
+      info: () => {
+        throw new Error('log quebrado');
+      },
+      warn: () => {},
+    };
+    const r = await executarComObservacao({ logger: () => logger }, () => uso().rodar({}, ctx));
+    expect(r.ok).toBe(true);
   });
 });

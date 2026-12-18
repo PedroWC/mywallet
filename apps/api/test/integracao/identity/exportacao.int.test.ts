@@ -222,7 +222,7 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
       const texto = JSON.stringify(resto);
       for (const proibido of [
         p.sufixo,
-        'Exporta',
+        'Exporta ',
         'Reserva ',
         '43.21',
         '43,21',

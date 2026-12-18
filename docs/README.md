@@ -18,7 +18,7 @@ Nome provisório: **Extrato**. App web mobile (PWA) que substitui a planilha `ex
 | [09-modelo-de-dados.md](09-modelo-de-dados.md) | Diagrama ER e dicionário de dados (PostgreSQL) |
 | [10-design-system.md](10-design-system.md) | Design system Pulso: tokens, componentes visuais, temas |
 | [api/openapi.json](api/openapi.json) | Contrato OpenAPI 3.1, gerado do código (`bun run openapi`) |
-| [adr/](adr/README.md) | Uma decisão de arquitetura por arquivo (ADR-01 a ADR-15) |
+| [adr/](adr/README.md) | Uma decisão de arquitetura por arquivo (ADR-01 a ADR-16) |
 | [operacao.md](operacao.md) | Implantação com TLS, backup, restauração e recuperação de migração |
 | [melhorias.md](melhorias.md) | Análise de melhorias, funcionalidades sugeridas e plano de implementação por ondas |
 | [seguranca-dependencias.md](seguranca-dependencias.md) | Auditoria de dependências e vulnerabilidades aceitas |
