@@ -6,6 +6,7 @@ import type {
   DadosAbastecimento,
   PontoDoOdometro,
 } from '../domain/abastecimento';
+import type { PontoDeAbastecimento } from '../domain/estatisticas-veiculo';
 import type { RepositorioAbastecimentos, VeiculoParaAbastecimento } from '../domain/repositorios';
 
 type LinhaVisao = {
@@ -88,6 +89,46 @@ export class AbastecimentoRepositorioPostgres implements RepositorioAbasteciment
         d.tanqueCheio,
       ],
     );
+  }
+
+  async veiculo(id: number): Promise<{ id: number; nome: string } | null> {
+    const [l] = await consultar<{ id: number; nome: string }>(
+      this.cx,
+      'SELECT id, nome FROM veiculo WHERE id = $1 AND usuario_id = $2',
+      [id, this.usuarioId],
+    );
+    return l ?? null;
+  }
+
+  async doVeiculo(veiculoId: number): Promise<PontoDeAbastecimento[]> {
+    // `valor` em centavos via numeric exato (bigint volta como texto do driver).
+    const linhas = await consultar<{
+      lancamento_id: number;
+      data: string;
+      odometro_km: number;
+      litros_ml: number;
+      valor: string;
+      combustivel: Combustivel;
+      tanque_cheio: boolean;
+    }>(
+      this.cx,
+      `SELECT a.lancamento_id, to_char(l.data_lancamento, 'YYYY-MM-DD') AS data, a.odometro_km,
+              (a.litros * 1000)::int AS litros_ml, (l.valor * 100)::bigint AS valor,
+              a.combustivel, a.tanque_cheio
+       FROM abastecimento a JOIN lancamento l ON l.id = a.lancamento_id AND l.usuario_id = a.usuario_id
+       WHERE a.usuario_id = $1 AND a.veiculo_id = $2
+       ORDER BY l.data_lancamento, a.odometro_km, a.lancamento_id`,
+      [this.usuarioId, veiculoId],
+    );
+    return linhas.map((l) => ({
+      lancamentoId: l.lancamento_id,
+      data: l.data,
+      odometroKm: l.odometro_km,
+      litrosMl: l.litros_ml,
+      valor: Number(l.valor),
+      combustivel: l.combustivel,
+      tanqueCheio: l.tanque_cheio,
+    }));
   }
 
   async remover(lancamentoId: number): Promise<void> {

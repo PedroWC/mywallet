@@ -173,6 +173,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     descricao: 'Recusa com CADASTRO_EM_USO se houver abastecimento; inative em vez de excluir.',
     status: 204,
   },
+  'GET /veiculos/:id/estatisticas': {
+    resumo: 'Estatísticas de um veículo por período',
+    descricao:
+      'Consumo (km/l ponderado entre tanques cheios), km rodados, gasto, preço médio do litro e custo por km, por mês, trimestre ou ano. Usa a data do abastecimento, não a competência. Valores em inteiros (centavos, milésimos, mililitros, km/l × 100); consumo nulo = dados insuficientes.',
+  },
   'GET /preferencias': { resumo: 'Consulta as preferências (fuso, tolerância, modo 50/30/20)' },
   'PUT /preferencias': { resumo: 'Atualiza as preferências' },
 

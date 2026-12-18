@@ -1,5 +1,6 @@
 import type {
   AbastecimentoDto,
+  EstatisticasVeiculoDto,
   GrupoOrcamento,
   LancamentoDto,
   PadroesLancamentoDto,
@@ -12,6 +13,7 @@ import type {
   SugestaoEstabelecimentoDto,
 } from '@extrato/shared';
 import { ErroDeNegocio } from '../../../shared-kernel';
+import type { SaidaEstatisticasVeiculo } from '../application/consultar-estatisticas-veiculo';
 import type { PadroesLancamento } from '../application/consultar-padroes';
 import type { DetalheParcelamento } from '../application/consultar-parcelamento';
 import type { LancamentoDetalhado } from '../application/deps';
@@ -64,6 +66,26 @@ export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
   abastecimento: l.abastecimento === null ? null : paraAbastecimentoDto(l.abastecimento),
   origem: l.origem,
   criadoEm: l.criadoEm.toISOString(),
+});
+
+/** O domínio já usa as unidades do contrato (inteiros); só o formato do envelope muda. */
+export const paraEstatisticasDto = (e: SaidaEstatisticasVeiculo): EstatisticasVeiculoDto => ({
+  veiculo: e.veiculo,
+  periodo: e.periodo,
+  totais: e.totais,
+  serie: e.serie,
+  segmentos: e.segmentos,
+  abastecimentos: e.abastecimentos.map((i) => ({
+    lancamentoId: i.lancamentoId,
+    data: i.data,
+    odometroKm: i.odometroKm,
+    litrosMl: i.litrosMl,
+    valor: i.valor,
+    combustivel: i.combustivel,
+    tanqueCheio: i.tanqueCheio,
+    kmDesdeAnterior: i.kmDesdeAnterior,
+    kmPorLitroCentesimos: i.kmPorLitroCentesimos,
+  })),
 });
 
 export const paraSugestaoDto = (s: SugestaoEstabelecimento): SugestaoEstabelecimentoDto => ({

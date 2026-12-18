@@ -32,7 +32,10 @@
 - **RN-VEI-01** Veículo é cadastro do usuário, com nome único sem diferenciar maiúsculas; guarda só apelido e combustível padrão. Pode ser inativado e só é excluído quando não tem abastecimento (`CADASTRO_EM_USO`). 
 - **RN-VEI-02** O abastecimento é opcional: despesa sem veículo não tem linha de abastecimento e não entra em estatística. Litros ausentes são derivados do valor (`round(valor × 10000 ÷ preço em milésimos)`); o informado prevalece. Preço em milésimos de real e litros em mililitros, sempre inteiros.
 - **RN-VEI-03** Só `DESPESA` à vista pode ter abastecimento: receita, estorno, aporte, parcela e fixo respondem `422 ABASTECIMENTO_NAO_APLICAVEL`. Veículo inativo não recebe abastecimento novo (`VEICULO_INATIVO`); os existentes continuam visíveis e editáveis. Em fatura fechada o abastecimento é imutável (RN-LAN-09).
-- **RN-VEI-04** O odômetro de um veículo cresce com a data (empate de data, por odômetro): cada abastecimento fica estritamente entre o anterior e o seguinte, senão `422 ODOMETRO_INCOERENTE` com os km vizinhos na mensagem. Vale na criação, na edição e ao mudar a data. *(RN-VEI-05 a 07, de estatística, entram com a F3.)*
+- **RN-VEI-04** O odômetro de um veículo cresce com a data (empate de data, por odômetro): cada abastecimento fica estritamente entre o anterior e o seguinte, senão `422 ODOMETRO_INCOERENTE` com os km vizinhos na mensagem. Vale na criação, na edição e ao mudar a data.
+- **RN-VEI-05** O consumo é calculado entre dois tanques cheios consecutivos: km rodados ÷ litros abastecidos depois do primeiro, inclusive os de abastecimentos parciais no meio. Parcial não gera segmento. O consumo de um período é ponderado (soma dos km ÷ soma dos litros), não a média dos segmentos.
+- **RN-VEI-06** Se os dois tanques cheios do segmento são de combustíveis diferentes (carro flex), o segmento não gera consumo, para não misturar etanol e gasolina. Os litros e o gasto continuam nos totais. *(Q-3, decidida em 2026-12-18.)*
+- **RN-VEI-07** Sem segmento completo no período, consumo e custo por km ficam nulos ("dados insuficientes"), nunca zero. Estatísticas usam a **data do abastecimento**, não a competência (CA-16), e os padrões do período são os últimos 12 meses até hoje, no fuso do usuário, quando `de`/`ate` não vêm.
 
 ## Lançamentos (RN-LAN)
 

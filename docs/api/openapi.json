@@ -8049,6 +8049,97 @@
         }
       }
     },
+    "/api/v1/veiculos/{id}/estatisticas": {
+      "get": {
+        "operationId": "get_veiculos_por_id_estatisticas",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Estatísticas de um veículo por período",
+        "description": "Consumo (km/l ponderado entre tanques cheios), km rodados, gasto, preço médio do litro e custo por km, por mês, trimestre ou ano. Usa a data do abastecimento, não a competência. Valores em inteiros (centavos, milésimos, mililitros, km/l × 100); consumo nulo = dados insuficientes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agrupar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "mes",
+              "type": "string",
+              "enum": [
+                "mes",
+                "trimestre",
+                "ano"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/veiculos/{id}/inativar": {
       "post": {
         "operationId": "post_veiculos_por_id_inativar",

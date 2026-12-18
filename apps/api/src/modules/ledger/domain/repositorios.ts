@@ -1,5 +1,6 @@
 import type { Centavos, Competencia, DataCivil, Result } from '../../../shared-kernel';
 import type { AbastecimentoVisao, Combustivel, DadosAbastecimento, PontoDoOdometro } from './abastecimento';
+import type { PontoDeAbastecimento } from './estatisticas-veiculo';
 import type { FiltroLancamentos } from './filtro';
 import type {
   DadosLancamento,
@@ -83,6 +84,10 @@ export interface RepositorioAbastecimentos {
   gravar(lancamentoId: number, d: DadosAbastecimento): Promise<void>;
   remover(lancamentoId: number): Promise<void>;
   dosLancamentos(ids: number[]): Promise<Map<number, AbastecimentoVisao>>;
+  /** Veículo do usuário, sem travar; `null` para inexistente ou de outro usuário. */
+  veiculo(id: number): Promise<{ id: number; nome: string } | null>;
+  /** Todos os abastecimentos do veículo (o "anterior" de um depende do histórico inteiro). */
+  doVeiculo(veiculoId: number): Promise<PontoDeAbastecimento[]>;
 }
 
 export interface RepositorioRecorrencias {

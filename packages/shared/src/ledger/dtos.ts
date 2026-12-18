@@ -14,6 +14,45 @@ export interface AbastecimentoDto {
   tanqueCheio: boolean;
 }
 
+/** Unidades inteiras, sem ponto flutuante: centavos, milésimos de real, mililitros, km e km/l × 100. */
+export interface TotaisVeiculoDto {
+  abastecimentos: number;
+  gasto: Centavos;
+  litrosMl: number;
+  kmRodados: number;
+  /** `null` = dados insuficientes (RN-VEI-07), nunca zero. */
+  consumo: { km: number; litrosMl: number; kmPorLitroCentesimos: number; segmentos: number } | null;
+  precoMedioLitroMilesimos: number | null;
+  custoPorKmMilesimos: number | null;
+}
+
+export interface EstatisticasVeiculoDto {
+  veiculo: { id: number; nome: string };
+  periodo: { de: string; ate: string; agrupar: 'mes' | 'trimestre' | 'ano' };
+  totais: TotaisVeiculoDto;
+  serie: (TotaisVeiculoDto & { periodo: string })[];
+  segmentos: {
+    lancamentoId: number;
+    dataFim: string;
+    km: number;
+    litrosMl: number;
+    combustivel: Combustivel;
+    /** `null` quando os dois tanques cheios são de combustíveis diferentes. */
+    kmPorLitroCentesimos: number | null;
+  }[];
+  abastecimentos: {
+    lancamentoId: number;
+    data: string;
+    odometroKm: number;
+    litrosMl: number;
+    valor: Centavos;
+    combustivel: Combustivel;
+    tanqueCheio: boolean;
+    kmDesdeAnterior: number | null;
+    kmPorLitroCentesimos: number | null;
+  }[];
+}
+
 export interface LancamentoDto {
   id: number;
   tipo: TipoLancamento;

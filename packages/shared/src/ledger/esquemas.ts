@@ -149,6 +149,19 @@ export const excluirLancamentoQuerySchema = z.object({
     .transform((v) => v === 'true'),
 });
 
+/** `GET /veiculos/:id/estatisticas`: sem `de`/`ate`, os últimos 12 meses até hoje (fuso do usuário). */
+export const estatisticasVeiculoQuerySchema = z
+  .object({
+    de: dataCivilSchema.optional(),
+    ate: dataCivilSchema.optional(),
+    agrupar: z.enum(['mes', 'trimestre', 'ano']).default('mes'),
+  })
+  .superRefine((v, ctx) => {
+    if (v.de !== undefined && v.ate !== undefined && v.de > v.ate) {
+      ctx.addIssue({ code: 'custom', path: ['de'], message: 'A data inicial não pode ser depois da final.' });
+    }
+  });
+
 export type AbastecimentoEntrada = z.output<typeof abastecimentoEntradaSchema>;
 
 export const competenciaAlvoSchema = z.object({ competencia: competenciaSchema });
