@@ -574,6 +574,12 @@ export const textos = {
     vazio: 'Nenhum lançamento sem categoria.',
     escolha: 'Escolha uma categoria',
   },
+  /** Tela de falha inesperada do app (ErrorBoundary, M-14): sem detalhe técnico. */
+  falha: {
+    titulo: 'Algo deu errado',
+    descricao: 'O Extrato encontrou um problema inesperado. Recarregue a página para continuar.',
+    recarregar: 'Recarregar',
+  },
   estado: {
     carregando: 'Carregando…',
     vazio: 'Nada por aqui ainda.',
