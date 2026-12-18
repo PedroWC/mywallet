@@ -1,5 +1,5 @@
 import type { LancamentoDto } from '@extrato/shared';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import {
   createContext,
   lazy,
@@ -19,9 +19,10 @@ import { ProvedorFilaOffline } from '../features/lancamentos/ProvedorFilaOffline
 import { criarClienteApi } from '../lib/api';
 import type { Fetcher } from '../lib/fetcher';
 import type { ItemFila } from '../lib/fila-offline/tipos';
+import { criarQueryClient } from './cliente-query';
 
 export function Provedores({ children }: { children: ReactNode }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }));
+  const [client] = useState(criarQueryClient);
   const [{ sessao, cliente }] = useState(() => {
     const f: Fetcher = (...a) => fetch(...a);
     const s = criarSessao(f, '/api/v1', () => client.clear());

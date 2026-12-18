@@ -91,7 +91,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Solução**: coluna `tokens_validos_apos timestamptz` em `usuario`, atualizada nessas operações; `consultarAcesso` já faz um `SELECT` por requisição (`consultar-acesso.ts:9`), então basta trazer o campo e comparar com o `iat`. Exige migração (003, na mesma de M-10 e M-14; a 002 já é a do token de API).
 - **Esforço**: P a M. **Prioridade**: baixa.
 
-### M-08. Cliente sem `staleTime` e com `retry` em erro 4xx — Confirmado
+### M-08. Cliente sem `staleTime` e com `retry` em erro 4xx — Confirmado — **Feito (2026-12-18)**: `app/cliente-query.ts`; `retry` só não repete 4xx (status 0 e 5xx repetem)
 
 - **Onde**: `apps/web/src/app/provedores.tsx:22` (`retry: 1`, sem `staleTime`); `staleTime` só existe em `lancamentos/api.ts:62`.
 - **Problema**: com `staleTime` 0, toda montagem de tela e todo retorno de foco refaz a consulta, em rede móvel. `retry: 1` vale também para 404 e 403, então o detalhe de algo inexistente espera cerca de 1 s a mais antes de mostrar o erro (já anotado em `decisoes.md:117`).
