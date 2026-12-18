@@ -30,15 +30,44 @@ export abstract class BaseUseCase<Entrada, Saida, Cx> {
   }
 
   async rodar(entrada: Entrada, ctx: ContextoExecucao): Promise<Result<Saida>> {
+    const inicio = performance.now();
+    const atual = observacaoAtual();
+    const nome = this.constructor.name;
+    const registrar = (resultado: string): void => {
+      // Só nome, usuário, resultado e duração: nunca a entrada nem a saída (RNF-09, RNF-11, D-27).
+      try {
+        atual?.logger()?.info(
+          {
+            caso_de_uso: nome,
+            usuario_id: ctx.usuarioId,
+            resultado,
+            duracao_ms: Math.round(performance.now() - inicio),
+          },
+          'caso_de_uso',
+        );
+      } catch {
+        // registrar nunca muda o resultado do caso de uso
+      }
+    };
+
     const autorizado = this.autorizar(entrada, ctx);
-    if (!autorizado.ok) return autorizado;
+    if (!autorizado.ok) {
+      registrar(autorizado.erro.code);
+      return autorizado;
+    }
 
     // Dá nome ao caso de uso para o medidor de consulta lenta (O-03); sem requisição em curso, não muda nada.
-    const atual = observacaoAtual();
     const executarTudo = () => this.rodarEmTransacao(entrada, ctx);
-    return atual
-      ? executarComObservacao({ ...atual, casoDeUso: this.constructor.name }, executarTudo)
-      : executarTudo();
+    try {
+      const resultado = await (atual
+        ? executarComObservacao({ ...atual, casoDeUso: nome }, executarTudo)
+        : executarTudo());
+      registrar(resultado.ok ? 'ok' : resultado.erro.code);
+      return resultado;
+    } catch (erro) {
+      registrar('excecao');
+      throw erro;
+    }
   }
 
   private rodarEmTransacao(entrada: Entrada, ctx: ContextoExecucao): Promise<Result<Saida>> {

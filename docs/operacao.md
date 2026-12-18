@@ -129,6 +129,10 @@ Toda consulta SQL acima de `CONSULTA_LENTA_MS` (padrão 500; `0` desliga) gera u
 docker compose logs api | grep '"consulta lenta"'
 ```
 
+### Registro de caso de uso (O-02)
+
+Cada caso de uso executado grava uma linha `info` `caso_de_uso` com `caso_de_uso` (nome da classe), `usuario_id`, `resultado` (`ok`, o `code` do erro de negócio ou `excecao`) e `duracao_ms`, junto do mesmo `request_id` da linha `requisicao`. Nunca entra valor, descrição, nome ou conteúdo de PDF. Fora de requisição (CLI, teste) nada é registrado.
+
 ## Importar a planilha antiga
 
 Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
