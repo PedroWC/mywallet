@@ -25,6 +25,17 @@ export function normalizarDescricaoItem(descricao: string): string {
   return normalizarEstabelecimento(s ? t.slice(0, s.indice) : t);
 }
 
+/** Rótulo gravado quando a descrição só tem símbolos: a coluna `descricao_normalizada` não aceita vazio (M-02). */
+export const DESCRICAO_NORMALIZADA_PADRAO = 'sem descricao';
+
+/**
+ * Normalizada para a coluna do banco. Fica separada de `normalizarDescricaoItem` de propósito:
+ * `similaridade` usa aquela, e duas descrições vazias não podem parecer iguais.
+ */
+export function normalizarDescricaoParaGravar(descricao: string): string {
+  return normalizarDescricaoItem(descricao) || DESCRICAO_NORMALIZADA_PADRAO;
+}
+
 function bigramas(s: string): Map<string, number> {
   const mapa = new Map<string, number>();
   for (let i = 0; i < s.length - 1; i++) {

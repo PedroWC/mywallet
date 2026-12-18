@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { extrairParcela, normalizarDescricaoItem, similaridade } from './descricao';
+import {
+  DESCRICAO_NORMALIZADA_PADRAO,
+  extrairParcela,
+  normalizarDescricaoItem,
+  normalizarDescricaoParaGravar,
+  similaridade,
+} from './descricao';
 
 describe('extrairParcela (RN-FAT-06)', () => {
   test('sufixo n/N', () => expect(extrairParcela('GTA6 03/04')).toEqual({ numero: 3, total: 4 }));
@@ -21,6 +27,19 @@ describe('normalizarDescricaoItem', () => {
   test('remove sufixo de parcela e PARC', () => {
     expect(normalizarDescricaoItem('Capacete PARC 02/04')).toBe('capacete');
     expect(normalizarDescricaoItem('GTA6 03/04')).toBe('gta6');
+  });
+});
+
+describe('normalizarDescricaoParaGravar (M-02)', () => {
+  test('CA-04: descrição só de símbolos recebe o rótulo padrão (a coluna normalizada não aceita vazio)', () => {
+    for (const d of ['***', '- 1/3', '?', '   ']) {
+      expect(normalizarDescricaoItem(d)).toBe('');
+      expect(normalizarDescricaoParaGravar(d)).toBe(DESCRICAO_NORMALIZADA_PADRAO);
+    }
+    expect(DESCRICAO_NORMALIZADA_PADRAO).toBe('sem descricao');
+  });
+  test('CA-04: descrição normal não muda', () => {
+    expect(normalizarDescricaoParaGravar('Capacete PARC 02/04')).toBe('capacete');
   });
 });
 
