@@ -46,6 +46,17 @@ jobs:
           JSON
           bunx @lhci/cli@0.14.0 autorun --config=lighthouserc.json
 
+  scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Scripts de shell do deploy e do backup, com `docker` e `curl` substituídos por dublês.
+      - run: |
+          for t in docker/*/teste-*.sh; do
+            echo "== $t"
+            bash "$t"
+          done
+
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 30
