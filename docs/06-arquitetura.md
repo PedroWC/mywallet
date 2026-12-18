@@ -93,6 +93,7 @@ Regra de dependência: `http → application → domain`; `infra → domain`. O 
 | statement | Importação de PDF, extração, casamento, fechamento | Fatura (com FaturaItem) |
 | settlement | Saldo a receber e acertos | Acerto |
 | importing | Importação da planilha | Importacao |
+| telemetria | Relatos de falha do navegador (`erro_cliente`, M-14); rota pública, sem usuário nem IP | (sem agregado; só grava) |
 
 Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` só lê, por consultas SQL otimizadas.
 

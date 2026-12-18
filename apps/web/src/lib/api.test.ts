@@ -2,6 +2,7 @@ import { describe, expect, spyOn, test } from 'bun:test';
 import { criarFetchFalso, respostaJson, respostaProblema, sessaoDto } from '../../test/utilitarios';
 import { criarSessao } from '../features/auth/sessao';
 import { criarClienteApi, ErroApi } from './api';
+import { definirRelatorPadrao } from './relatar-erro';
 
 function montar(rotas: Parameters<typeof criarFetchFalso>[0]) {
   const falso = criarFetchFalso(rotas);
@@ -302,5 +303,26 @@ describe('request_id do erro (E-03)', () => {
   test('sem corpo nem cabeçalho, requestId é null', async () => {
     const { api } = montar({ 'GET /api/v1/x': () => new Response('x', { status: 502 }) });
     expect((await capturar(api.requisitar('/x'))).requestId).toBeNull();
+  });
+});
+
+describe('relato de 5xx ao servidor (M-14)', () => {
+  test('CA-33: 5xx relata origem api com status e request_id, sem o corpo da resposta', async () => {
+    const relatos: unknown[] = [];
+    definirRelatorPadrao({ relatar: (e) => void relatos.push(e), reenviarPendentes: async () => {} });
+    try {
+      const { api } = montar({
+        'GET /api/v1/x': () =>
+          respostaProblema(500, 'ERRO_INTERNO', 'detalhe sigiloso', { request_id: 'abc-1' }),
+        'GET /api/v1/y': () => respostaProblema(404, 'NAO_ENCONTRADO', 'x'),
+      });
+      await api.requisitar('/x').catch(() => {});
+      await api.requisitar('/y').catch(() => {});
+      expect(relatos).toEqual([
+        { origem: 'api', mensagem: 'API 500 ERRO_INTERNO', requestId: 'abc-1', statusHttp: 500 },
+      ]);
+    } finally {
+      definirRelatorPadrao(null);
+    }
   });
 });

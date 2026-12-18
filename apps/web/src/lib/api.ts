@@ -1,5 +1,6 @@
 import { CODIGOS, type ProblemaDto } from '@extrato/shared';
 import { descartarCorpo, type Fetcher } from './fetcher';
+import { relatarErro } from './relatar-erro';
 import { textos } from './textos';
 
 export class ErroApi extends Error {
@@ -123,6 +124,15 @@ export function criarClienteApi(
       problema = null;
     }
     const requestId = problema?.request_id ?? r.headers.get('X-Request-Id');
+    // 5xx é falha nossa: relata só status, código e request_id (nunca o corpo; RNF-09).
+    if (r.status >= 500) {
+      relatarErro({
+        origem: 'api',
+        mensagem: `API ${r.status} ${problema?.code ?? 'ERRO_DESCONHECIDO'}`,
+        requestId,
+        statusHttp: r.status,
+      });
+    }
     if (!problema || typeof problema.code !== 'string') {
       throw new ErroApi(r.status, 'ERRO_DESCONHECIDO', textos.estado.erro, [], null, requestId);
     }

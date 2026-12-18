@@ -7,6 +7,8 @@ const corTema = '#5B4BDB';
 const corFundo = '#FBF8F3';
 
 export default defineConfig({
+  // Versão do build (SHA do commit no deploy) para ligar o relato de falha ao código que rodava.
+  define: { __VERSAO_APP__: JSON.stringify(process.env.VITE_APP_VERSAO ?? 'dev') },
   plugins: [
     react(),
     tailwindcss(),
