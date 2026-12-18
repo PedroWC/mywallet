@@ -1,6 +1,6 @@
 # Spec: estatísticas do veículo (abastecimento, consumo e km rodados)
 
-Status: **F1, F2 (API) e F3 (API) implementadas (2026-12-18, migração 005); interface da F2/F3 e F4 e F5 propostas** (2026-12-18). Origem: pedido do autor em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita; nada do código foi lido além do esquema (`db/migrations/001_schema.sql`) e das specs existentes.
+Status: **F1, F2 e F3 implementadas, API e interface (2026-12-18, migração 005); F4 (série além do consumo) e F5 (agente) propostas** (2026-12-18). Origem: pedido do autor em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita; nada do código foi lido além do esquema (`db/migrations/001_schema.sql`) e das specs existentes.
 
 Registrada em [`melhorias.md`](melhorias.md), funcionalidade 8. Quando for implementada, as regras viram RN- em `03-regras-de-negocio.md`, as histórias entram em `05-historias-de-usuario.md`, as telas em `08-telas.md` e a migração segue a skill `nova-migracao`.
 
@@ -231,3 +231,8 @@ Caminhos de erro e de borda cobertos: veículo ausente (CA-04, CA-18, CA-20), od
 4. Como a fila offline trata rejeição do servidor no reenvio (CA-21 e o aviso de `ODOMETRO_INCOERENTE`).
 5. Como `criar-lancamento.ts` e `atualizar-lancamento.ts` compõem a transação, para gravar o abastecimento na mesma Unit of Work.
 6. Qual migração é a próxima livre quando a implementação começar.
+
+
+## Design escolhido (2026-12-18)
+
+Opção **A** de `docs/design/veiculo/` (painel de indicadores): cadastro na aba Veículos, bloco "Abastecimento" no formulário com o preço sugerido pelo último abastecimento e a tela Veículo em Mais › Planejamento. Os protótipos B e C ficam como referência. Da A só o consumo tem gráfico (F4 amplia a série para km, gasto e preço).
