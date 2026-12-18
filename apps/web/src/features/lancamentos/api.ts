@@ -1,4 +1,5 @@
 import type {
+  AbastecimentoEntrada,
   LancamentoDto,
   ListaDto,
   PadroesLancamentoDto,
@@ -31,6 +32,8 @@ export interface CorpoLancamento {
   competencia?: string | null;
   confirmarDuplicidade: boolean;
   confirmarConferido?: boolean;
+  /** Abastecimento (F2): omitido = nada (POST) ou mantém (PUT); `null` = remove (PUT). */
+  abastecimento?: AbastecimentoEntrada | null;
 }
 
 export function usePadroes() {

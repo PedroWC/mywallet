@@ -1,6 +1,9 @@
 import {
+  type AbastecimentoEntrada,
+  abastecimentoEntradaSchema,
   aplicarTeclaValor,
   bufferDeCentavos,
+  type Combustivel,
   competenciaDaData,
   exibirBuffer,
   formatarBRL,
@@ -27,9 +30,10 @@ import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import type { ItemFila } from '../../lib/fila-offline/tipos';
 import { textos } from '../../lib/textos';
 import { useOnline } from '../../lib/useOnline';
-import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
+import { useCategorias, useMeios, useResponsaveis, useVeiculos } from '../cadastros/api';
 import { useCriarParcelamento, usePreviaParcelamento } from '../parcelas/api';
 import { PreviaParcelamento } from '../parcelas/PreviaParcelamento';
+import { lerTresCasas } from '../veiculo/formatar';
 import {
   type CorpoLancamento,
   useAtualizarLancamento,
@@ -37,6 +41,13 @@ import {
   usePadroes,
   useSugestoes,
 } from './api';
+import {
+  ABASTECIMENTO_VAZIO,
+  BlocoAbastecimento,
+  type ErrosAbastecimento,
+  type EstadoAbastecimento,
+  estadoDoAbastecimento,
+} from './BlocoAbastecimento';
 import { ChipsSugestao } from './ChipsSugestao';
 import { useFilaOffline } from './ProvedorFilaOffline';
 import { TecladoValor } from './TecladoValor';
@@ -44,6 +55,7 @@ import { useChaveIdempotencia } from './useChaveIdempotencia';
 
 const T = textos.lancamento;
 const TP = textos.parcelas;
+const TA = T.abastecimento;
 const TIPOS: TipoLancamento[] = ['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA'];
 
 interface Campos {
@@ -128,6 +140,7 @@ export function FormLancamento({
   const meios = meiosAtivos?.itens ?? [];
   const responsaveis = responsaveisAtivos?.itens ?? [];
   const categorias = categoriasAtivas?.itens ?? [];
+  const veiculos = useVeiculos(false).data?.itens ?? [];
   const padroes = usePadroes();
   const criar = useCriarLancamento();
   const atualizar = useAtualizarLancamento();
@@ -172,6 +185,10 @@ export function FormLancamento({
     null,
   );
   const [erros, setErros] = useState<Partial<Record<CampoComErro, string>>>({});
+  const [abast, setAbast] = useState<EstadoAbastecimento>(() =>
+    estadoDoAbastecimento(inicial?.abastecimento),
+  );
+  const [errosAbast, setErrosAbast] = useState<ErrosAbastecimento>({});
   const refValor = useRef<HTMLInputElement>(null);
 
   const {
@@ -242,6 +259,16 @@ export function FormLancamento({
   const enviando = criar.isPending || atualizar.isPending || previaParcelas.isPending;
   // Parcelar só vale para despesa nova (HU-15).
   const parcelando = modo === 'novo' && campos.tipo === 'DESPESA' && campos.parcelar;
+
+  // Abastecimento (F2): despesa à vista numa categoria de combustível, com algum veículo cadastrado.
+  const ehCombustivel = categorias.some((c) => String(c.id) === campos.categoriaId && c.combustivel);
+  const mostrarAbastecimento =
+    campos.tipo === 'DESPESA' &&
+    ehCombustivel &&
+    !parcelando &&
+    (veiculos.length > 0 || Boolean(inicial?.abastecimento));
+  const vaiRemoverAbastecimento =
+    modo === 'edicao' && Boolean(inicial?.abastecimento) && (!mostrarAbastecimento || abast.veiculoId === '');
 
   const meioSelecionado = meios.find((m) => String(m.id) === campos.meioPagamentoId);
   const competenciaCalculada =
@@ -323,7 +350,43 @@ export function FormLancamento({
       confirmarDuplicidade: false,
     };
     if (modo === 'novo' || competenciaTocada) corpo.competencia = competencia;
+    const a = montarAbastecimento();
+    if (a) corpo.abastecimento = a;
+    else if (vaiRemoverAbastecimento) corpo.abastecimento = null;
     return corpo;
+  }
+
+  /** Texto do bloco → entrada do contrato (milésimos, ml, km); campos inválidos viram `undefined` e o schema acusa. */
+  function montarAbastecimento(): AbastecimentoEntrada | null {
+    if (!mostrarAbastecimento || abast.veiculoId === '') return null;
+    const litros = abast.litros.trim() === '' ? undefined : (lerTresCasas(abast.litros) ?? Number.NaN);
+    return {
+      veiculoId: Number(abast.veiculoId),
+      odometroKm: abast.km === '' ? Number.NaN : Number(abast.km),
+      precoLitro: lerTresCasas(abast.preco) ?? Number.NaN,
+      tanqueCheio: abast.cheio,
+      ...(litros !== undefined && { litros }),
+      ...(abast.combustivel !== '' && { combustivel: abast.combustivel as Combustivel }),
+    };
+  }
+
+  function validarAbastecimento(corpo: CorpoLancamento): boolean {
+    const a = corpo.abastecimento;
+    if (!a) {
+      setErrosAbast({});
+      return true;
+    }
+    const r = abastecimentoEntradaSchema.safeParse(a);
+    const novos: ErrosAbastecimento = {};
+    if (!r.success) {
+      for (const i of r.error.issues) {
+        if (i.path[0] === 'odometroKm') novos.km = TA.kmObrigatorio;
+        else if (i.path[0] === 'precoLitro') novos.preco = TA.precoObrigatorio;
+        else if (i.path[0] === 'litros') novos.litros = TA.litrosInvalido;
+      }
+    }
+    setErrosAbast(novos);
+    return Object.keys(novos).length === 0;
   }
 
   function validar(corpo: CorpoLancamento): boolean {
@@ -338,8 +401,9 @@ export function FormLancamento({
       }
     }
     setErros(novos);
+    const abastecimentoOk = validarAbastecimento(corpo);
     if (novos.valor) refValor.current?.focus();
-    return Object.keys(novos).length === 0;
+    return Object.keys(novos).length === 0 && abastecimentoOk;
   }
 
   function limparParaNovo() {
@@ -357,6 +421,8 @@ export function FormLancamento({
     setDigitouEstabelecimento(false);
     setEscolhida(null);
     setErros({});
+    setAbast(ABASTECIMENTO_VAZIO);
+    setErrosAbast({});
     refValor.current?.focus();
   }
 
@@ -426,6 +492,10 @@ export function FormLancamento({
       }
       if (e instanceof ErroApi && e.code === 'CONFIRMACAO_CONFERIDO_NECESSARIA') {
         setConferido({ detail: e.detail, corpo });
+        return;
+      }
+      if (e instanceof ErroApi && e.code === 'ODOMETRO_INCOERENTE') {
+        setErrosAbast({ km: e.detail });
         return;
       }
       if (!aplicarErrosDosCampos(e, setError, ['estabelecimento'])) setMensagem(mensagemDoErro(e));
@@ -722,6 +792,14 @@ export function FormLancamento({
           </CampoSelect>
         )}
       />
+
+      {mostrarAbastecimento && (
+        <BlocoAbastecimento veiculos={veiculos} valor={abast} onChange={setAbast} erros={errosAbast} />
+      )}
+      {campos.tipo === 'DESPESA' && ehCombustivel && campos.parcelar && (
+        <p className="text-sm text-texto-2">{TA.parceladoSemBloco}</p>
+      )}
+      {vaiRemoverAbastecimento && <Aviso tom="info">{TA.removera}</Aviso>}
 
       {competenciaEditada ? (
         <div className="flex flex-col gap-1">
