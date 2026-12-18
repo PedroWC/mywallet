@@ -63,7 +63,8 @@ export function autenticarToken(
       c.get('logger')?.warn({ err: erro }, 'token de API: falha ao registrar o último uso');
     });
     const ip = ipDoCliente(c) ?? undefined;
-    c.set('logger', c.get('logger').child({ usuario_id: token.usuarioId }));
+    const logger = c.get('logger');
+    if (logger) c.set('logger', logger.child({ usuario_id: token.usuarioId }));
     c.set('contexto', {
       usuarioId: token.usuarioId,
       papel: acesso.papel,

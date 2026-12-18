@@ -27,7 +27,12 @@ describe('instalarTratadoresDeProcesso (E-02)', () => {
     const m = montar();
     const erro = new Error('boom');
     m.tratadores.get('uncaughtException')?.(erro);
-    expect(m.fatais).toEqual([[{ err: erro }, 'excecao nao capturada']]);
+    expect(m.fatais).toHaveLength(1);
+    const [[o, msg]] = m.fatais as [[{ err: { type: string; stack: string } }, string]];
+    expect(msg).toBe('excecao nao capturada');
+    expect(o.err.type).toBe('Error');
+    expect(o.err.stack).toContain('processo.test.ts');
+    expect(o.err.stack.split('\n').every((l) => /^\s+at /.test(l))).toBe(true);
     expect(m.encerrar).toHaveBeenCalledWith('uncaughtException', 1);
   });
 
@@ -37,7 +42,7 @@ describe('instalarTratadoresDeProcesso (E-02)', () => {
     const erro = new Error('rejeitada');
     handler?.(erro);
     handler?.('texto solto');
-    expect(m.fatais.map(([o]) => o)).toEqual([{ err: erro }, { err: 'texto solto' }]);
+    expect(m.fatais.map(([o]) => (o as { err: { type: string } }).err.type)).toEqual(['Error', 'string']);
     expect(m.fatais.every(([, msg]) => msg === 'promessa rejeitada sem tratamento')).toBe(true);
     expect(m.encerrar).toHaveBeenCalledTimes(2);
     expect(m.encerrar).toHaveBeenCalledWith('unhandledRejection', 1);
@@ -49,5 +54,26 @@ describe('instalarTratadoresDeProcesso (E-02)', () => {
     expect(m.processo.exit).not.toHaveBeenCalled();
     await new Promise((r) => setTimeout(r, 30));
     expect(m.processo.exit).toHaveBeenCalledWith(1);
+  });
+
+  test('CA-33: o log fatal não leva mensagem, causa nem propriedades do erro, nem o valor rejeitado', () => {
+    const m = montar();
+    const erro = Object.assign(new Error('falha na fatura R$ 1.234,56 de ana@exemplo.com'), {
+      cause: { token: 'segredo-abc' },
+      config: { email: 'ana@exemplo.com' },
+    });
+    m.tratadores.get('uncaughtException')?.(erro);
+    m.tratadores.get('unhandledRejection')?.('reject de R$ 99,00');
+    m.tratadores.get('unhandledRejection')?.({ lancamento: 'Farmácia 45,00' });
+    const saida = JSON.stringify(m.fatais);
+    for (const proibido of ['1.234,56', 'ana@exemplo.com', 'segredo-abc', 'R$ 99,00', 'Farmácia']) {
+      expect(saida).not.toContain(proibido);
+    }
+  });
+
+  test('o código SQLSTATE de um erro do banco vai ao log (ajuda a diagnosticar)', () => {
+    const m = montar();
+    m.tratadores.get('uncaughtException')?.(Object.assign(new Error('x'), { code: '57P01' }));
+    expect((m.fatais[0]?.[0] as { err: { code?: string } }).err.code).toBe('57P01');
   });
 });

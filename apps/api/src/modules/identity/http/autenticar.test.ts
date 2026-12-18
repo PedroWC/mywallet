@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { Hono } from 'hono';
 import pino from 'pino';
 import { criarApp } from '../../../infra/http/app';
 import { criarLogger } from '../../../infra/logger';
@@ -212,5 +213,16 @@ describe('usuario_id nos logs de requisição (O-01)', () => {
     const saida = linhas.join('');
     expect(saida).not.toContain('@');
     expect(saida).not.toContain('agente');
+  });
+
+  test('middleware montado sem o logger do criarApp não quebra a requisição autenticada', async () => {
+    const solto = new Hono();
+    solto.get(
+      '/p',
+      autenticar({ jwt, consultarAcesso: async () => ({ status: 'ATIVO', papel: 'USER' }) }),
+      (c) => c.json({ ok: true }),
+    );
+    const res = await solto.request('/p', { headers: { Authorization: 'Bearer valido-7' } });
+    expect(res.status).toBe(200);
   });
 });
