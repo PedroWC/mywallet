@@ -1,5 +1,6 @@
 import { Pool as PgPool } from 'pg';
 import { validarDatabaseUrl } from './conexao';
+import { medirConsultas } from './medidor-de-consulta';
 import { tiposDoDriver } from './tipos';
 
 export type Pool = PgPool;
@@ -12,6 +13,10 @@ export type OpcoesDoPool = {
   max?: number;
   /** Teto de uma instrução, em ms; 0 desliga. */
   statementTimeoutMs?: number;
+  /** Consulta acima disto vira `warn` (O-03); 0 ou ausente desliga. */
+  consultaLentaMs?: number;
+  /** Só para testes do medidor. */
+  relogioDoMedidor?: () => number;
 };
 
 /**
@@ -43,5 +48,10 @@ export function criarPool(url: string, opcoes: OpcoesDoPool = {}): Pool {
   // `pool.on('error')` não cobre conexão emprestada: se o banco cair entre duas consultas, o erro
   // volta na próxima em vez de virar exceção não capturada.
   pool.on('connect', (cx) => cx.on('error', registrar));
+  medirConsultas(pool, {
+    limiteMs: opcoes.consultaLentaMs ?? 0,
+    logger: opcoes.logger,
+    ...(opcoes.relogioDoMedidor ? { agora: opcoes.relogioDoMedidor } : {}),
+  });
   return pool;
 }

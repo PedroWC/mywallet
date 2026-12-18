@@ -1,6 +1,7 @@
 import type { ErroDeNegocio, Result } from '../shared-kernel';
 import type { Auditor, EventoAuditoria } from './auditoria';
 import type { ContextoExecucao } from './contexto';
+import { executarComObservacao, observacaoAtual } from './contexto-observacao';
 
 export interface UnidadeDeTrabalho<Cx> {
   executar<T, E>(fn: (cx: Cx) => Promise<Result<T, E>>): Promise<Result<T, E>>;
@@ -32,6 +33,15 @@ export abstract class BaseUseCase<Entrada, Saida, Cx> {
     const autorizado = this.autorizar(entrada, ctx);
     if (!autorizado.ok) return autorizado;
 
+    // Dá nome ao caso de uso para o medidor de consulta lenta (O-03); sem requisição em curso, não muda nada.
+    const atual = observacaoAtual();
+    const executarTudo = () => this.rodarEmTransacao(entrada, ctx);
+    return atual
+      ? executarComObservacao({ ...atual, casoDeUso: this.constructor.name }, executarTudo)
+      : executarTudo();
+  }
+
+  private rodarEmTransacao(entrada: Entrada, ctx: ContextoExecucao): Promise<Result<Saida>> {
     return this.uow.executar<Saida, ErroDeNegocio>(async (cx) => {
       const resultado = await this.executar(entrada, ctx, cx);
       if (!resultado.ok) return resultado;

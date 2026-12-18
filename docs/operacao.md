@@ -121,6 +121,14 @@ bun run erros:resumo --ate 2026-12-31 --limpar   # apaga o que já foi triado, a
 
 Relato malformado é descartado com 204 e um aviso no log (sem o conteúdo). O erro de `origem = api` traz o `request_id`, que liga ao log do servidor.
 
+### Consultas lentas (O-03)
+
+Toda consulta SQL acima de `CONSULTA_LENTA_MS` (padrão 500; `0` desliga) gera um `warn` `consulta lenta` com `caso_de_uso`, `duracao_ms`, `consulta` (só os 80 primeiros caracteres do SQL) e `request_id`/`usuario_id` quando houver requisição. Nunca vão os parâmetros nem as linhas. Fora de caso de uso (ex.: o middleware de acesso) o nome é `fora-de-caso-de-uso`. Medido: ~0,14 ms por consulta com e sem o medidor (5.000 `SELECT` seguidos), sem diferença fora do ruído.
+
+```bash
+docker compose logs api | grep '"consulta lenta"'
+```
+
 ## Importar a planilha antiga
 
 Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
