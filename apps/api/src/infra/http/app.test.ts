@@ -234,3 +234,50 @@ describe('log de acesso', () => {
     expect(saida).not.toContain('ana@exemplo.com');
   });
 });
+
+describe('violação de integridade do PostgreSQL sem tratamento (M-04)', () => {
+  function appComRota(code?: string) {
+    const linhas: string[] = [];
+    const l = criarLogger('info', { write: (s: string) => void linhas.push(s) });
+    const a = criarApp({
+      logger: l,
+      prontidao: async () => true,
+      relogio: relogioFixo('2026-12-07T12:00:00Z'),
+    });
+    a.get('/falha', () => {
+      throw Object.assign(new Error('Failing row contains (segredo 123)'), {
+        ...(code ? { code } : {}),
+        constraint: 'ck_x',
+      });
+    });
+    return { a, linhas };
+  }
+
+  test('CA-01: 23514 vira 422 DADO_INCONSISTENTE sem texto do banco, log em warn', async () => {
+    const { a, linhas } = appComRota('23514');
+    const res = await a.request('/falha');
+    expect(res.status).toBe(422);
+    expect(res.headers.get('content-type')).toStartWith('application/problem+json');
+    const texto = await res.text();
+    expect(JSON.parse(texto).code).toBe('DADO_INCONSISTENTE');
+    expect(texto).not.toContain('segredo');
+    const registros = linhas.map((x) => JSON.parse(x) as { level: number; constraint?: string; sqlstate?: string });
+    expect(registros.some((r) => r.level === 40 && r.constraint === 'ck_x' && r.sqlstate === '23514')).toBe(true);
+    expect(registros.some((r) => r.level >= 50)).toBe(false);
+    expect(linhas.join('')).not.toContain('segredo');
+  });
+
+  for (const code of ['23502', '23503', '23505']) {
+    test(`CA-02: ${code} também vira 422 DADO_INCONSISTENTE`, async () => {
+      const res = await appComRota(code).a.request('/falha');
+      expect(res.status).toBe(422);
+      expect((await res.json()).code).toBe('DADO_INCONSISTENTE');
+    });
+  }
+
+  test('CA-03: 22021 segue 400; 40001 e erro sem code seguem 500', async () => {
+    expect((await appComRota('22021').a.request('/falha')).status).toBe(400);
+    expect((await appComRota('40001').a.request('/falha')).status).toBe(500);
+    expect((await appComRota().a.request('/falha')).status).toBe(500);
+  });
+});
