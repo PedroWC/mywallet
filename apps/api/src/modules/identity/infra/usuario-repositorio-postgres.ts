@@ -3,7 +3,7 @@ import { ehViolacaoDoIndice } from '../../../infra/postgres/erros-postgres';
 import { comPontoDeSalvamento, consultar, executar, type Parametro } from '../../../infra/postgres/linhas';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import { emailJaCadastrado } from '../domain/erros';
-import type { RepositorioUsuarios } from '../domain/repositorios';
+import type { AjusteDeLimitesToken, RepositorioUsuarios } from '../domain/repositorios';
 import type { Papel, StatusUsuario, Usuario } from '../domain/usuario';
 
 const COLUNAS = `id, email, nome, senha_hash, papel, status, falhas_login,
@@ -141,6 +141,34 @@ export class UsuarioRepositorioPostgres implements RepositorioUsuarios {
       agora,
       id,
     ]);
+  }
+
+  async lerLimitesToken(id: number): Promise<AjusteDeLimitesToken> {
+    const r = await consultar<{ limite_token_minuto: number | null; limite_token_dia: number | null }>(
+      this.cx,
+      'SELECT limite_token_minuto, limite_token_dia FROM usuario WHERE id = $1',
+      [id],
+    );
+    return { porMinuto: r[0]?.limite_token_minuto ?? null, porDia: r[0]?.limite_token_dia ?? null };
+  }
+
+  async listarAjustesDeLimitesToken(): Promise<Map<number, AjusteDeLimitesToken>> {
+    const r = await consultar<{
+      id: number;
+      limite_token_minuto: number | null;
+      limite_token_dia: number | null;
+    }>(this.cx, 'SELECT id, limite_token_minuto, limite_token_dia FROM usuario');
+    return new Map(
+      r.map((l) => [l.id, { porMinuto: l.limite_token_minuto, porDia: l.limite_token_dia }] as const),
+    );
+  }
+
+  async atualizarLimitesToken(id: number, ajuste: AjusteDeLimitesToken, agora: Date): Promise<void> {
+    await executar(
+      this.cx,
+      'UPDATE usuario SET limite_token_minuto = $1, limite_token_dia = $2, atualizado_em = $3 WHERE id = $4',
+      [ajuste.porMinuto, ajuste.porDia, agora, id],
+    );
   }
 
   async listar(): Promise<Usuario[]> {

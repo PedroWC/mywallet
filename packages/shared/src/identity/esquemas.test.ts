@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   aceitarConviteFormSchema,
   aceitarConviteSchema,
+  ajustarLimitesTokenSchema,
   alterarPapelSchema,
   criarConviteSchema,
   emailSchema,
@@ -169,5 +170,24 @@ describe('conta e sessões (Fase 5)', () => {
   it('familiaSessaoSchema recusa não-uuid', () => {
     expect(familiaSessaoSchema.safeParse('1').success).toBe(false);
     expect(familiaSessaoSchema.safeParse(crypto.randomUUID()).success).toBe(true);
+  });
+});
+
+describe('ajustarLimitesTokenSchema (RN-USR-13)', () => {
+  it('aceita valores inteiros positivos e null (volta ao padrão do papel)', () => {
+    expect(ajustarLimitesTokenSchema.parse({ porMinuto: 50, porDia: null })).toEqual({
+      porMinuto: 50,
+      porDia: null,
+    });
+  });
+  it.each([
+    ['zero', { porMinuto: 0, porDia: 10 }],
+    ['negativo', { porMinuto: 5, porDia: -1 }],
+    ['decimal', { porMinuto: 1.5, porDia: 10 }],
+    ['acima do teto por minuto', { porMinuto: 10_001, porDia: 10 }],
+    ['acima do teto por dia', { porMinuto: 5, porDia: 1_000_001 }],
+    ['campo ausente', { porMinuto: 5 }],
+  ])('rejeita %s', (_nome, entrada) => {
+    expect(ajustarLimitesTokenSchema.safeParse(entrada).success).toBe(false);
   });
 });

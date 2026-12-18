@@ -2,6 +2,7 @@ import type {
   ConviteCriadoDto,
   ConviteDto,
   EventoAuditoriaDto,
+  LimitesTokenDto,
   LinkRedefinicaoDto,
   ListaDto,
   PaginaDto,
@@ -60,6 +61,18 @@ export function useAlterarPapel() {
       metodo: 'PUT',
       corpo: { papel: v.papel },
     }),
+  );
+}
+
+export function useAjustarLimitesToken() {
+  const api = useApi();
+  return useAcaoUsuario(
+    CHAVES.usuarios,
+    (v: { id: string; porMinuto: number | null; porDia: number | null }) =>
+      api.requisitar<LimitesTokenDto>(`/admin/usuarios/${v.id}/limites-token`, {
+        metodo: 'PUT',
+        corpo: { porMinuto: v.porMinuto, porDia: v.porDia },
+      }),
   );
 }
 

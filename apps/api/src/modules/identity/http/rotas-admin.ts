@@ -1,4 +1,5 @@
 import {
+  ajustarLimitesTokenSchema,
   alterarPapelSchema,
   type ConviteDto,
   criarConviteSchema,
@@ -17,6 +18,7 @@ import { z } from 'zod';
 import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao } from '../../../infra/http/problema';
 import { validar } from '../../../infra/http/validacao';
+import type { AjustarLimitesToken } from '../application/ajustar-limites-token';
 import type { AlterarPapel } from '../application/alterar-papel';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
 import type { CriarConvite } from '../application/criar-convite';
@@ -44,6 +46,7 @@ export type DepsRotasAdmin = {
   bloquear: Caso<BloquearUsuario<unknown>>;
   desbloquear: Caso<DesbloquearUsuario<unknown>>;
   alterarPapel: Caso<AlterarPapel<unknown>>;
+  ajustarLimitesToken: Caso<AjustarLimitesToken<unknown>>;
   excluirUsuario: Caso<ExcluirUsuario<unknown>>;
   gerarLinkRedefinicao: Caso<GerarLinkRedefinicao<unknown>>;
   listarConvites: Caso<ListarConvites<unknown>>;
@@ -88,6 +91,19 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
         contextoDaRequisicao(c),
       );
       return responderResultado(c, r, (s) => c.json(paraUsuarioAdminDto(s.usuario)));
+    },
+  );
+
+  v1.put(
+    '/admin/usuarios/:id/limites-token',
+    idParam,
+    validar('json', ajustarLimitesTokenSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.ajustarLimitesToken.rodar(
+        { usuarioId: c.req.valid('param').id, ...c.req.valid('json') },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, (s) => c.json(s));
     },
   );
 

@@ -12,6 +12,7 @@ import { useControleSessao, useSessao } from '../auth/ProvedorSessao';
 import { useFilaOffline } from '../lancamentos/ProvedorFilaOffline';
 import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUsuarios } from './api';
 import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
+import { DialogoLimitesToken } from './DialogoLimitesToken';
 import { LinkCopiavel } from './LinkCopiavel';
 
 function mensagemDaAcao(e: unknown): string {
@@ -40,6 +41,7 @@ function LinhaUsuario({
   const linkRedefinicao = useLinkRedefinicao();
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
+  const [limitesAberto, setLimitesAberto] = useState(false);
   const botaoMenu = useRef<HTMLButtonElement>(null);
   const [link, setLink] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -145,6 +147,19 @@ function LinhaUsuario({
               disabled={ocupado}
               onClick={() => {
                 setMenuAberto(false);
+                setLimitesAberto(true);
+              }}
+            >
+              {textos.admin.limitesToken}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              disabled={ocupado}
+              onClick={() => {
+                setMenuAberto(false);
                 onAlternarExclusao(true);
               }}
             >
@@ -152,6 +167,15 @@ function LinhaUsuario({
             </button>
           </li>
         </ul>
+      )}
+      {limitesAberto && (
+        <DialogoLimitesToken
+          usuario={usuario}
+          onFechar={() => {
+            setLimitesAberto(false);
+            botaoMenu.current?.focus();
+          }}
+        />
       )}
       {excluindo && (
         <DialogoExcluirUsuario

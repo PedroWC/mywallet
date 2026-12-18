@@ -464,7 +464,15 @@ describe('HTTP de administração', () => {
     const { itens } = await lista.json();
     expect(itens.length).toBeGreaterThan(0);
     for (const item of itens) {
-      expect(Object.keys(item).sort()).toEqual(['email', 'id', 'nome', 'papel', 'status', 'ultimoAcessoEm']);
+      expect(Object.keys(item).sort()).toEqual([
+        'email',
+        'id',
+        'limitesToken',
+        'nome',
+        'papel',
+        'status',
+        'ultimoAcessoEm',
+      ]);
     }
 
     const bloqueio = await pedir('POST', `/admin/usuarios/${alvo.id}/bloquear`, {

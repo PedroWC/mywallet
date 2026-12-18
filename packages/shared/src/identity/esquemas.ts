@@ -67,6 +67,20 @@ export const reemitirConviteSchema = z.object({ validadeDias: validadeDiasSchema
 
 export const alterarPapelSchema = z.object({ papel: papelSchema });
 
+const limiteTokenSchema = (max: number) =>
+  z
+    .number({ error: 'Limite inválido.' })
+    .int('Limite inválido.')
+    .min(1, 'O limite mínimo é 1.')
+    .max(max, `O limite máximo é ${max}.`)
+    .nullable();
+
+/** Ajuste individual dos limites do token de API; `null` volta ao padrão do papel (RN-USR-13). */
+export const ajustarLimitesTokenSchema = z.object({
+  porMinuto: limiteTokenSchema(10_000),
+  porDia: limiteTokenSchema(1_000_000),
+});
+
 export const paginacaoSchema = z.object({
   pagina: z.coerce
     .number({ error: 'Página inválida.' })

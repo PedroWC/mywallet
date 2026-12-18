@@ -17,8 +17,23 @@ const USUARIOS = {
       papel: 'USER',
       status: 'BLOQUEADO',
       ultimoAcessoEm: '2026-12-07T12:12:00Z',
+      limitesToken: {
+        efetivo: { porMinuto: 20, porDia: 300 },
+        ajuste: { porMinuto: null, porDia: null },
+      },
     },
-    { id: '3', nome: 'Léo', email: 'leo@x.com', papel: 'ADMIN', status: 'ATIVO', ultimoAcessoEm: null },
+    {
+      id: '3',
+      nome: 'Léo',
+      email: 'leo@x.com',
+      papel: 'ADMIN',
+      status: 'ATIVO',
+      ultimoAcessoEm: null,
+      limitesToken: {
+        efetivo: { porMinuto: 100, porDia: 1000 },
+        ajuste: { porMinuto: null, porDia: null },
+      },
+    },
   ],
 };
 const ROTA = '/mais/admin/usuarios';
@@ -400,5 +415,64 @@ describe('PaginaUsuarios (S-23)', () => {
       fireEvent.keyDown(campo, { key: 'Tab', shiftKey: true });
       expect(document.activeElement).toBe(cancelar);
     });
+  });
+
+  // RN-USR-13: limite do token de API por usuário.
+  test('CA-L11: abre o diálogo com o limite de hoje e grava o ajuste (vazio = padrão do papel)', async () => {
+    const f = abrir({
+      'PUT /api/v1/admin/usuarios/2/limites-token': () =>
+        respostaJson(200, {
+          efetivo: { porMinuto: 40, porDia: 300 },
+          ajuste: { porMinuto: 40, porDia: null },
+        }),
+    });
+    await screen.findByText('Ana · Usuário · Bloqueado');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limites do token de API' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Limites do token de API de Ana' });
+    expect(dialogo.textContent).toContain('Hoje: 20 por minuto e 300 por dia.');
+    fireEvent.change(screen.getByLabelText('Por minuto'), { target: { value: '40' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar limites' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(true));
+    const put = f.chamadas.find((c) => c.method === 'PUT');
+    expect(put?.url.endsWith('/admin/usuarios/2/limites-token')).toBe(true);
+    expect(JSON.parse((await put?.text()) ?? '{}')).toEqual({ porMinuto: 40, porDia: null });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  test('CA-L12: valor inválido mostra o erro no campo e não chama a API', async () => {
+    const f = abrir({});
+    await screen.findByText('Léo · Administrador · Ativo');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Léo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limites do token de API' }));
+    fireEvent.change(await screen.findByLabelText('Por dia'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar limites' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('O limite mínimo é 1.');
+    expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  test('CA-L13: Esc fecha o diálogo sem salvar e o foco volta ao botão de ações', async () => {
+    const f = abrir({});
+    await screen.findByText('Ana · Usuário · Bloqueado');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limites do token de API' }));
+    const dialogo = await screen.findByRole('dialog');
+    fireEvent.keyDown(dialogo, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ações de Ana' }));
+    expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+  });
+
+  test('CA-L14: erro da API aparece em alerta e o diálogo continua aberto', async () => {
+    abrir({
+      'PUT /api/v1/admin/usuarios/2/limites-token': () => respostaProblema(500, 'ERRO_INTERNO', 'x'),
+    });
+    await screen.findByText('Ana · Usuário · Bloqueado');
+    fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limites do token de API' }));
+    fireEvent.change(await screen.findByLabelText('Por minuto'), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar limites' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Algo deu errado');
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });

@@ -17,6 +17,8 @@ export type VariaveisApp = {
   contexto: ContextoAutenticado | undefined;
   /** Preenchido por `autenticarToken`: id do token de API da requisição (chave dos limites). */
   tokenApiId: number | undefined;
+  /** Preenchido por `autenticarToken`: limites do dono do token (padrão do papel ou ajuste do admin). */
+  limitesToken: { porMinuto: number; porDia: number } | undefined;
 };
 export type AppHono = Hono<{ Variables: VariaveisApp }>;
 export type RotasV1 = AppHono;

@@ -19,7 +19,7 @@ Um **token de API** separado do JWT, com poder mínimo e revogável:
 - **Segurança por estrutura, não por lista de exceções:** o middleware `autenticar` (JWT) recusa `ext_`, então o token não abre nenhuma rota existente. Só as rotas novas de `/api/v1/agente/*` usam o middleware `autenticarToken(escopo)`. Uma rota futura que esqueça de declarar o escopo fica inacessível ao token.
 - `POST /agente/lancamentos` reaproveita o caso de uso `CriarLancamento` (regras, competência, idempotência, duplicidade, isolamento por `usuario_id` do token). `GET /agente/cadastros` devolve só os cadastros ativos do dono e os padrões do formulário.
 - Gerir tokens (`/tokens-api`) exige sessão de pessoa (JWT): um token de API nunca cria, lista nem revoga tokens.
-- Limites próprios por token (20 por minuto, 300 por dia) e por IP antes de consultar o banco (300 por 15 minutos), sem gastar a cota do JWT do usuário.
+- Limites próprios por token (padrão por papel: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia; ajuste individual pelo admin, migração 003) e por IP antes de consultar o banco (300 por 15 minutos), sem gastar a cota do JWT do usuário.
 - O lançamento entra valendo (sem etapa de aprovação) e leva `lancamento.origem = 'AGENTE'`, para o dono filtrar (`GET /lancamentos?origem=AGENTE`) e revisar.
 - **Revogação automática:** bloquear o usuário e redefinir a senha pelo link de recuperação revogam todos os seus tokens de API (conta possivelmente comprometida); desbloquear não os reativa. Trocar a senha estando logado e "encerrar outras sessões" **não** revogam: o dono criou o token de propósito e pode revogá-lo na tela.
 - O `autenticar` (JWT) recusa `ext_` de forma explícita, sem depender do verificador de JWT falhar.
@@ -36,7 +36,7 @@ Um **token de API** separado do JWT, com poder mínimo e revogável:
 
 **Boas**
 
-- O pior caso de um token vazado é um lançamento errado por vez (até 20 por minuto), corrigível pelo app e rastreável por `origem`.
+- O pior caso de um token vazado é um lançamento errado por vez (até 20 por minuto para usuário comum), corrigível pelo app e rastreável por `origem`.
 - Revogar vale na hora; nada de senha em arquivo.
 - O mesmo caso de uso atende o app e o agente: nenhuma regra duplicada.
 

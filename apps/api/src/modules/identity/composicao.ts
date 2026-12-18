@@ -16,6 +16,7 @@ import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { ok, type Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
+import { AjustarLimitesToken } from './application/ajustar-limites-token';
 import { AlterarPapel } from './application/alterar-papel';
 import { BloquearUsuario } from './application/bloquear-usuario';
 import { ConsultarConvite } from './application/consultar-convite';
@@ -46,6 +47,7 @@ import { RevogarTokenApi } from './application/revogar-token-api';
 import { Sair } from './application/sair';
 import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
 import { TrocarSenha } from './application/trocar-senha';
+import { LIMITES_PADRAO_TOKEN } from './domain/limites-token';
 import { autenticar, exigirPapel } from './http/autenticar';
 import { autenticarToken } from './http/autenticar-token';
 import { rotasAdmin } from './http/rotas-admin';
@@ -73,9 +75,6 @@ export type DepsModuloIdentity = {
 const QUINZE_MIN_MS = 15 * 60_000;
 const UMA_HORA_MS = 60 * 60_000;
 const UM_DIA_MS = 24 * UMA_HORA_MS;
-/** Plano do token de API: 20 por minuto e 300 por dia, por token. */
-const LIMITE_TOKEN_POR_MINUTO = 20;
-const LIMITE_TOKEN_POR_DIA = 300;
 /** HU-27: exportações por usuário por hora. */
 const LIMITE_EXPORTACAO = 5;
 const LIMITE_LOGIN_PADRAO = 10;
@@ -185,16 +184,16 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     const id = c.get('tokenApiId');
     return id === undefined ? null : `${prefixo}:${id}`;
   };
-  // Um balde por token, em memória (zera a cada deploy; mesma limitação de M-13). Os dois baldes são
+  // Limite por token vindo do dono (`limitesToken`: padrão do papel ou ajuste do admin). Um balde por token, em memória (zera a cada deploy; mesma limitação de M-13). Os dois baldes são
   // instâncias próprias: a cota do token não consome a do usuário no app.
   const limiteTokenMinuto = limitarTaxa({
     janelaMs: 60_000,
-    maximo: LIMITE_TOKEN_POR_MINUTO,
+    maximo: (c) => c.get('limitesToken')?.porMinuto ?? LIMITES_PADRAO_TOKEN.USER.porMinuto,
     chave: chaveDoToken('ta-min'),
   });
   const limiteTokenDia = limitarTaxa({
     janelaMs: UM_DIA_MS,
-    maximo: LIMITE_TOKEN_POR_DIA,
+    maximo: (c) => c.get('limitesToken')?.porDia ?? LIMITES_PADRAO_TOKEN.USER.porDia,
     chave: chaveDoToken('ta-dia'),
   });
   // Barra quem tenta credenciais ao acaso: conta por IP antes de tocar o banco.
@@ -251,6 +250,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         bloquear: new BloquearUsuario(uow, auditor, deps),
         desbloquear: new DesbloquearUsuario(uow, auditor, deps),
         alterarPapel: new AlterarPapel(uow, auditor, deps),
+        ajustarLimitesToken: new AjustarLimitesToken(uow, auditor, deps),
         excluirUsuario: new ExcluirUsuario(uow, auditor, deps),
         gerarLinkRedefinicao: new GerarLinkRedefinicao(uow, auditor, deps),
         listarConvites: new ListarConvites(uow, auditor, deps),

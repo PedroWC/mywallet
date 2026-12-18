@@ -106,6 +106,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'POST /admin/usuarios/:id/bloquear': { resumo: 'Bloqueia um usuário' },
   'POST /admin/usuarios/:id/desbloquear': { resumo: 'Desbloqueia um usuário' },
   'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN ou USER)' },
+  'PUT /admin/usuarios/:id/limites-token': {
+    resumo: 'Ajusta os limites do token de API do usuário',
+    descricao:
+      'Padrão por papel: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. `null` num campo volta ao padrão do papel.',
+  },
   'POST /admin/usuarios/:id/excluir': {
     resumo: 'Exclui um usuário e os dados dele',
     descricao: 'Exige a confirmação do e-mail do usuário. Recusa excluir o último administrador.',

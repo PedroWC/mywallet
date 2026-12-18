@@ -4,6 +4,7 @@ import { ipDoCliente } from '../../../infra/http/ip';
 import { responderProblema } from '../../../infra/http/problema';
 import type { Relogio } from '../../../shared-kernel';
 import { sessaoInvalida } from '../domain/erros';
+import { type AcessoParaLimites, limitesDoToken } from '../domain/limites-token';
 import type { GeradorDeTokens } from '../domain/portas';
 import {
   type EscopoTokenApi,
@@ -21,7 +22,9 @@ export type DepsAutenticarToken = {
   tokens: Pick<GeradorDeTokens, 'hash'>;
   relogio: Relogio;
   buscarToken: (hash: string) => Promise<TokenApi | null>;
-  consultarAcesso: (usuarioId: number) => Promise<{ status: StatusUsuario; papel: Papel } | null>;
+  consultarAcesso: (
+    usuarioId: number,
+  ) => Promise<({ status: StatusUsuario; papel: Papel } & Partial<Omit<AcessoParaLimites, 'papel'>>) | null>;
   registrarUso: (tokenId: number, agora: Date) => Promise<void>;
 };
 
@@ -72,6 +75,14 @@ export function autenticarToken(
       ...(ip === undefined ? {} : { ip }),
     });
     c.set('tokenApiId', token.id);
+    c.set(
+      'limitesToken',
+      limitesDoToken({
+        papel: acesso.papel,
+        limiteTokenMinuto: acesso.limiteTokenMinuto ?? null,
+        limiteTokenDia: acesso.limiteTokenDia ?? null,
+      }),
+    );
     await next();
   };
 }

@@ -244,10 +244,15 @@ describe('ResetSenhaRepositorioPostgres', () => {
 });
 
 describe('consultarAcesso', () => {
-  test('devolve status e papel; id inexistente devolve null', async () => {
+  test('devolve status, papel e limites (nulos sem ajuste); id inexistente devolve null', async () => {
     const { pool } = await obterBancoDeTeste();
     const u = await criarUsuarioDeTeste(pool);
-    expect(await consultarAcesso(pool, u.id)).toEqual({ status: 'ATIVO', papel: 'USER' });
+    expect(await consultarAcesso(pool, u.id)).toEqual({
+      status: 'ATIVO',
+      papel: 'USER',
+      limiteTokenMinuto: null,
+      limiteTokenDia: null,
+    });
     expect(await consultarAcesso(pool, -1)).toBeNull();
   });
 });

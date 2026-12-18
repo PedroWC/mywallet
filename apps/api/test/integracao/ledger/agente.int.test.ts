@@ -259,6 +259,38 @@ describe('credencial e escopo', () => {
     expect((await a.pedir('GET', '/lancamentos?competencia=2026-12')).status).toBe(200);
   });
 
+  test('CA-L4: administrador tem 100 por minuto: o 101º pedido recebe 429', async () => {
+    const m = await montarLedger();
+    const adm = await m.novoUsuario('Admin');
+    await m.pool.query(`UPDATE usuario SET papel = 'ADMIN' WHERE id = $1`, [adm.u.id]);
+    const t = await criarToken(adm);
+    for (let i = 0; i < 100; i++) {
+      expect((await comToken(m, t.token, 'GET', '/agente/cadastros')).status, `pedido ${i + 1}`).toBe(200);
+    }
+    expect((await comToken(m, t.token, 'GET', '/agente/cadastros')).status).toBe(429);
+  });
+
+  test('CA-L5: ajuste individual por minuto prevalece sobre o padrão do papel', async () => {
+    const m = await montarLedger();
+    const a = await m.novoUsuario('Ana');
+    await m.pool.query('UPDATE usuario SET limite_token_minuto = 3 WHERE id = $1', [a.u.id]);
+    const t = await criarToken(a);
+    for (let i = 0; i < 3; i++) {
+      expect((await comToken(m, t.token, 'GET', '/agente/cadastros')).status).toBe(200);
+    }
+    expect((await comToken(m, t.token, 'GET', '/agente/cadastros')).status).toBe(429);
+  });
+
+  test('CA-L6: ajuste individual por dia vale mesmo com a cota por minuto sobrando', async () => {
+    const m = await montarLedger();
+    const a = await m.novoUsuario('Ana');
+    await m.pool.query('UPDATE usuario SET limite_token_dia = 2 WHERE id = $1', [a.u.id]);
+    const t = await criarToken(a);
+    expect((await comToken(m, t.token, 'GET', '/agente/cadastros')).status).toBe(200);
+    expect((await comToken(m, t.token, 'GET', '/agente/cadastros')).status).toBe(200);
+    expect((await comToken(m, t.token, 'GET', '/agente/cadastros')).status).toBe(429);
+  });
+
   test('CA-15: token e cabeçalho Authorization nunca aparecem no log', async () => {
     const linhas: string[] = [];
     const logger = criarLogger('debug', { write: (s: string) => void linhas.push(s) });

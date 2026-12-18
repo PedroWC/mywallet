@@ -18,6 +18,25 @@ describe('limitarTaxa', () => {
     expect((await a.request('/')).status).toBe(200);
   });
 
+  test('maximo pode ser uma função da requisição (limite por usuário)', async () => {
+    const a = new Hono();
+    a.use(
+      limitarTaxa({
+        janelaMs: 1000,
+        maximo: (c) => Number(c.req.header('max')),
+        chave: (c) => c.req.header('k') ?? null,
+        agora: () => 0,
+      }),
+    );
+    a.get('/', (c) => c.text('ok'));
+    const pedir = (k: string, max: number) => a.request('/', { headers: { k, max: String(max) } });
+    expect((await pedir('a', 1)).status).toBe(200);
+    expect((await pedir('a', 1)).status).toBe(429);
+    expect((await pedir('b', 2)).status).toBe(200);
+    expect((await pedir('b', 2)).status).toBe(200);
+    expect((await pedir('b', 2)).status).toBe(429);
+  });
+
   test('chave nula não limita', async () => {
     const a = new Hono();
     a.use(limitarTaxa({ janelaMs: 1000, maximo: 1, chave: () => null }));

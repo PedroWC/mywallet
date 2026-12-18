@@ -3,6 +3,8 @@ import type { Convite } from './convite';
 import type { EscopoTokenApi, TokenApi } from './token-api';
 import type { Papel, StatusUsuario, Usuario } from './usuario';
 
+export type AjusteDeLimitesToken = { porMinuto: number | null; porDia: number | null };
+
 export interface RepositorioUsuarios {
   buscarPorEmail(email: string): Promise<Usuario | null>;
   buscarPorId(id: number): Promise<Usuario | null>;
@@ -22,6 +24,10 @@ export interface RepositorioUsuarios {
   atualizarSenha(id: number, senhaHash: string, agora: Date): Promise<void>;
   atualizarStatus(id: number, status: StatusUsuario, agora: Date): Promise<void>;
   atualizarPapel(id: number, papel: Papel, agora: Date): Promise<void>;
+  /** Ajuste individual dos limites do token de API; `null` = padrão do papel. */
+  lerLimitesToken(id: number): Promise<AjusteDeLimitesToken>;
+  listarAjustesDeLimitesToken(): Promise<Map<number, AjusteDeLimitesToken>>;
+  atualizarLimitesToken(id: number, ajuste: AjusteDeLimitesToken, agora: Date): Promise<void>;
   /** Ordenado por nome. */
   listar(): Promise<Usuario[]>;
   /** RF-CFG-03: remove a linha; as FKs restantes caem em cascata ou viram NULL. */
