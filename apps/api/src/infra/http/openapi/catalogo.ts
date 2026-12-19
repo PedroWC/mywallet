@@ -130,6 +130,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'POST /admin/convites': { resumo: 'Cria um convite', status: 201 },
   'POST /admin/convites/:id/revogar': { resumo: 'Revoga um convite pendente' },
   'POST /admin/convites/:id/reemitir': { resumo: 'Reemite um convite', status: 201 },
+  'GET /admin/painel': {
+    resumo: 'Painel operacional do administrador',
+    descricao:
+      'Só agregados: usuários e convites por situação, importações e erros do navegador por dia (30 dias), erros agrupados e pontos de atenção. Nenhum dado financeiro nem de pessoa (D-04). Com `dia`, os grupos de erro são só daquele dia.',
+  },
   'GET /admin/auditoria': { resumo: 'Lista a auditoria de ações de conta e segurança' },
 
   // Cadastros

@@ -716,6 +716,33 @@ export const textos = {
     convites: 'Convites',
     auditoria: 'Auditoria',
     avisoPrivacidade: 'Dados financeiros não ficam visíveis ao administrador.',
+    painel: {
+      atencaoTitulo: (n: number) => (n === 1 ? '1 ponto pede atenção' : `${n} pontos pedem atenção`),
+      tudoCerto: 'Tudo certo: nada pede atenção agora.',
+      atencao: {
+        ERROS_24H: (n: number) => `${n} erro${n === 1 ? '' : 's'} do navegador nas últimas 24 horas`,
+        IMPORTACOES_FALHAS_7D: (n: number) => `${n} importaç${n === 1 ? 'ão' : 'ões'} com falha em 7 dias`,
+        USUARIOS_BLOQUEADOS: (n: number) =>
+          `${n} usuário${n === 1 ? '' : 's'} bloqueado${n === 1 ? '' : 's'}`,
+        CONVITES_EXPIRADOS: (n: number) =>
+          `${n} convite${n === 1 ? '' : 's'} expirado${n === 1 ? '' : 's'} sem uso`,
+      },
+      usuariosAtivos: 'Usuários ativos',
+      administradores: 'Administradores',
+      bloqueados: 'Bloqueados',
+      convitesPendentes: 'Convites pendentes',
+      importacoes30: 'Importações (30 dias)',
+      importacoesDetalhe: (c: number, f: number) => `${c} concluídas, ${f} com falha`,
+      linhaDoTempo: 'Erros do navegador nos últimos 30 dias',
+      dia: (dia: string, n: number) => `${dia}: ${n} erro${n === 1 ? '' : 's'}`,
+      filtrandoDia: (dia: string) => `Mostrando só ${dia}.`,
+      limparDia: 'Ver os 30 dias',
+      grupos: 'Erros agrupados',
+      semErros: 'Nenhum erro do navegador neste período.',
+      vezes: (n: number) => `${n}×`,
+      backupNota:
+        'O estado do backup e a latência por rota ainda não aparecem aqui: precisam de registro próprio.',
+    },
     ultimoAcesso: 'Último acesso',
     nunca: 'Nunca acessou',
     bloquear: 'Bloquear',

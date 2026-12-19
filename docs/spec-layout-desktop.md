@@ -84,3 +84,10 @@ Cada critério terá teste automatizado nomeado com o ID quando a funcionalidade
 | F3 | Tabela com edição direta de valor e descrição (9b) | não |
 | F4 | Demais campos da tabela e teclado completo (9b) | não |
 | F5 | Painel operacional (9c), depois de M-14, O-02 e O-03 | possível (métricas), a avaliar |
+
+
+## Painel operacional do administrador: implementado (2026-12-18)
+
+Combinação escolhida pelo autor a partir dos três protótipos de `docs/design/desktop-f2/`: pontos de atenção no topo (B), indicadores (A) e linha do tempo de 30 dias em que escolher um dia filtra os erros agrupados (C). Rota `GET /admin/painel?dia=AAAA-MM-DD` (só `ADMIN`, 403 para os demais), somente leitura e só com contagens: usuários por situação, convites pendentes e expirados, importações por dia (concluídas e falhas, sem nome de arquivo nem dono) e erros do navegador (M-14) agrupados por mensagem, origem e rota.
+
+**Adiado:** 5xx, latência por rota e consultas lentas (O-02 e O-03 só escrevem no log; falta agregação persistida, provável migração) e o estado do backup (a API não enxerga os marcadores do serviço de backup). A tela avisa disso. A mensagem de erro do cliente já vem truncada pelo M-14; revisar a sanitização antes de ampliar o painel.
