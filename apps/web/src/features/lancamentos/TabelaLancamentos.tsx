@@ -44,8 +44,12 @@ export function corpoDeEdicao(l: LancamentoDto, campo: Campo, texto: string): Co
   } else if (campo === 'data') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return textos.lancamento.dataObrigatoria;
     corpo.data = texto;
-  } else if (campo === 'categoria') corpo.categoriaId = texto === '' ? null : Number(texto);
-  else if (campo === 'meio') corpo.meioPagamentoId = Number(texto);
+  } else if (campo === 'categoria') {
+    // RN-VEI-02: trocar a categoria sem decidir o que fazer com o abastecimento o deixaria órfão.
+    if (l.abastecimento && Number(texto) !== l.categoria?.id)
+      return textos.lancamento.categoriaComAbastecimento;
+    corpo.categoriaId = texto === '' ? null : Number(texto);
+  } else if (campo === 'meio') corpo.meioPagamentoId = Number(texto);
   else corpo.responsavelId = Number(texto);
   return corpo;
 }

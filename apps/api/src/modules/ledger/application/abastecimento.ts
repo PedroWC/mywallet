@@ -6,9 +6,11 @@ import {
   montarAbastecimento,
   verificarOdometro,
 } from '../domain/abastecimento';
-import { abastecimentoNaoAplicavel, veiculoInativo } from '../domain/erros';
+import { abastecimentoNaoAplicavel, entradaInvalida, veiculoInativo } from '../domain/erros';
 import type { DadosLancamento } from '../domain/lancamento';
 import type { RepositorioAbastecimentos } from '../domain/repositorios';
+
+const LITROS_MAXIMOS_ML = 999_999_999;
 
 /** O que o abastecimento precisa saber do lançamento ao qual pertence. */
 export type AlvoAbastecimento = Pick<
@@ -43,6 +45,14 @@ export async function prepararAbastecimento(
     valor: lancamento.valor,
     combustivelPadrao: veiculo.combustivelPadrao,
   });
+  // Litros derivados também respeitam o teto da coluna numeric(9,3) (o informado já é limitado no schema).
+  if (dados.litrosMl > LITROS_MAXIMOS_ML)
+    return falha(
+      entradaInvalida(
+        'abastecimento.litros',
+        'Informe os litros: o valor e o preço dão um volume grande demais.',
+      ),
+    );
   const ponto = { data: lancamento.data, odometroKm: dados.odometroKm };
   const vizinhos = await repo.vizinhos(veiculo.id, ponto, lancamentoId);
   const coerente = verificarOdometro(ponto, vizinhos);

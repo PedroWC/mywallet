@@ -50,3 +50,20 @@ describe('prepararAbastecimento: lançamentos que não aceitam abastecimento (RN
     expect(!r.ok && r.erro.code).toBe('ABASTECIMENTO_NAO_APLICAVEL');
   });
 });
+
+describe('prepararAbastecimento: teto dos litros derivados (RN-VEI-02)', () => {
+  test('valor e preço que dariam mais litros que a coluna comporta viram 422 ENTRADA_INVALIDA, não 500', async () => {
+    const repo = {
+      travarVeiculo: async () => ({ id: 1, ativo: true, combustivelPadrao: 'GASOLINA' }),
+      vizinhos: async () => ({ anterior: null, proximo: null }),
+    } as unknown as RepositorioAbastecimentos;
+    const r = await prepararAbastecimento(
+      repo,
+      { ...lanc, valor: 10_000_000 },
+      null,
+      { ...entrada, precoLitro: 100 },
+      null,
+    );
+    expect(!r.ok && r.erro.code).toBe('ENTRADA_INVALIDA');
+  });
+});

@@ -264,6 +264,8 @@ export const textos = {
     valorColadoInvalido: 'Valor colado inválido. Use o formato 1.234,56.',
     estabelecimentoObrigatorio: 'Informe o estabelecimento.',
     dataObrigatoria: 'Informe a data.',
+    categoriaComAbastecimento:
+      'Este lançamento tem abastecimento. Troque a categoria no formulário completo, onde dá para manter ou remover o abastecimento.',
     salvarMesmoAssim: 'Salvar mesmo assim',
     voltar: 'Voltar',
     sugestoes: 'Sugestões',
