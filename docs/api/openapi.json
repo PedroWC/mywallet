@@ -6284,6 +6284,13 @@
                   "usarLlm": {
                     "type": "boolean"
                   },
+                  "convencaoCompetencia": {
+                    "type": "string",
+                    "enum": [
+                      "FIM_CICLO",
+                      "INICIO_CICLO"
+                    ]
+                  },
                   "pctNecessidades": {
                     "type": "integer",
                     "minimum": 0,

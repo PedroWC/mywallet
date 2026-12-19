@@ -49,6 +49,7 @@ describe('ConsultarResumoMes', () => {
             modoOrcamento: false,
             incluirTerceirosNoSaldo: true,
             usarLlm: false,
+            convencaoCompetencia: 'INICIO_CICLO' as const,
             pctNecessidades: 50,
             pctDesejos: 30,
             pctPoupanca: 20,

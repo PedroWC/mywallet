@@ -232,12 +232,17 @@ describe('repositórios do registry', () => {
     const cx = await pool.connect();
     try {
       const rep = criarRepositoriosRegistry(cx, a.id).parametros;
+      // O helper de teste fixa FIM_CICLO; aqui volta ao padrão do banco (RN-LAN-03: INICIO_CICLO).
+      await cx.query('UPDATE parametro_usuario SET convencao_competencia = DEFAULT WHERE usuario_id = $1', [
+        a.id,
+      ]);
       expect(await rep.obter()).toEqual({
         toleranciaDias: 2,
         fuso: 'America/Campo_Grande',
         modoOrcamento: false,
         incluirTerceirosNoSaldo: false,
         usarLlm: false,
+        convencaoCompetencia: 'INICIO_CICLO',
         pctNecessidades: 50,
         pctDesejos: 30,
         pctPoupanca: 20,
@@ -248,6 +253,7 @@ describe('repositórios do registry', () => {
         modoOrcamento: true,
         incluirTerceirosNoSaldo: true,
         usarLlm: true,
+        convencaoCompetencia: 'FIM_CICLO' as const,
         pctNecessidades: 60,
         pctDesejos: 30,
         pctPoupanca: 10,

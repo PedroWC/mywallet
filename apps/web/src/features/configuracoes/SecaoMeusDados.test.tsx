@@ -17,6 +17,7 @@ const PREFS = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: true,
   usarLlm: false,
+  convencaoCompetencia: 'FIM_CICLO',
   pctNecessidades: 50,
   pctDesejos: 30,
   pctPoupanca: 20,

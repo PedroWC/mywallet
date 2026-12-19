@@ -1,3 +1,5 @@
+import type { ConvencaoCompetencia } from '../competencia';
+
 export type TipoMeio = 'CREDITO' | 'DEBITO' | 'PIX' | 'DINHEIRO' | 'OUTRO';
 export type Emissor = 'C6' | 'PICPAY' | 'MERCADO_PAGO' | 'GENERICO';
 export type GrupoOrcamento = 'NECESSIDADES' | 'DESEJOS' | 'POUPANCA_DIVIDAS';
@@ -43,6 +45,7 @@ export interface PreferenciasDto {
   modoOrcamento: boolean;
   incluirTerceirosNoSaldo: boolean;
   usarLlm: boolean;
+  convencaoCompetencia: ConvencaoCompetencia;
   pctNecessidades: number;
   pctDesejos: number;
   pctPoupanca: number;

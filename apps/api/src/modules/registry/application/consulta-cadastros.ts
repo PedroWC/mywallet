@@ -1,3 +1,4 @@
+import type { ConvencaoCompetencia } from '../../../shared-kernel';
 import type { Emissor, GrupoOrcamento, TipoMeio } from '../domain';
 import type { Preferencias } from '../domain/parametros';
 import type { RepositoriosRegistry } from '../domain/repositorios';
@@ -38,6 +39,12 @@ export interface ConsultaCadastros {
   titular(): Promise<{ id: number; nome: string } | null>;
   primeiroMeioAtivo(): Promise<number | null>;
   fuso(): Promise<string>;
+  /** Dados do meio que o `ledger` precisa para calcular a competência (RN-LAN-03). */
+  meioParaCompetencia(id: number): Promise<{
+    tipo: TipoMeio;
+    diaFechamento: number | null;
+    convencao: ConvencaoCompetencia;
+  } | null>;
 }
 
 export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCadastros {
@@ -103,6 +110,12 @@ export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCad
     },
     async fuso() {
       return (await repos.parametros.obter()).fuso;
+    },
+    async meioParaCompetencia(id) {
+      const m = await repos.meios.buscar(id);
+      if (!m) return null;
+      const { convencaoCompetencia } = await repos.parametros.obter();
+      return { tipo: m.tipo, diaFechamento: m.diaFechamento, convencao: convencaoCompetencia };
     },
   };
 }

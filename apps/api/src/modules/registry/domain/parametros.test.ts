@@ -7,6 +7,7 @@ const base: Preferencias = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: false,
   usarLlm: false,
+  convencaoCompetencia: 'INICIO_CICLO',
   pctNecessidades: 50,
   pctDesejos: 30,
   pctPoupanca: 20,

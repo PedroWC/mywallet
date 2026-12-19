@@ -5,7 +5,7 @@ import type { MeioParaCompetencia } from './lancamento';
 export class CompetenciaCalculator {
   /** RN-LAN-03. */
   static calcular(data: DataCivil, meio: MeioParaCompetencia): Competencia {
-    const r = Competencia.parse(competenciaDaData(data, meio));
+    const r = Competencia.parse(competenciaDaData(data, meio, meio.convencao));
     if (!r.ok) throw new RangeError(`Competência calculada inválida para ${data}`);
     return r.valor;
   }

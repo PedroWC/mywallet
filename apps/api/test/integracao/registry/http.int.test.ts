@@ -174,6 +174,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
       modoOrcamento: false,
       incluirTerceirosNoSaldo: false,
       usarLlm: false,
+      convencaoCompetencia: 'FIM_CICLO',
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
@@ -189,20 +190,39 @@ describe('HTTP de cadastros (Fase 2)', () => {
     // Percentuais ausentes mantêm o gravado (50/30/20).
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
+      convencaoCompetencia: 'FIM_CICLO',
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
     });
     const pcts = { pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 };
     expect((await pedir('PUT', '/preferencias', { ...novo, ...pcts })).status).toBe(200);
-    expect(await (await pedir('GET', '/preferencias')).json()).toEqual({ ...novo, ...pcts });
+    expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
+      ...novo,
+      convencaoCompetencia: 'FIM_CICLO',
+      ...pcts,
+    });
     // Ausentes depois de gravar 60/30/10: mantém 60/30/10.
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: 4 })).status).toBe(200);
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
+      convencaoCompetencia: 'FIM_CICLO',
       ...pcts,
       toleranciaDias: 4,
     });
+    // RN-LAN-03: a convenção é editável; ausente mantém a gravada; valor desconhecido é recusado.
+    const conv = async () => (await (await pedir('GET', '/preferencias')).json()).convencaoCompetencia;
+    expect(
+      (await pedir('PUT', '/preferencias', { ...novo, convencaoCompetencia: 'INICIO_CICLO' })).status,
+    ).toBe(200);
+    expect(await conv()).toBe('INICIO_CICLO');
+    expect((await pedir('PUT', '/preferencias', novo)).status).toBe(200);
+    expect(await conv()).toBe('INICIO_CICLO');
+    expect((await pedir('PUT', '/preferencias', { ...novo, convencaoCompetencia: 'QUALQUER' })).status).toBe(
+      400,
+    );
+    expect(await conv()).toBe('INICIO_CICLO');
+    await pedir('PUT', '/preferencias', { ...novo, convencaoCompetencia: 'FIM_CICLO' });
     const soma = await pedir('PUT', '/preferencias', {
       ...novo,
       pctNecessidades: 50,

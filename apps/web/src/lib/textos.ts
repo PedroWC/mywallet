@@ -169,6 +169,13 @@ export const textos = {
     fuso: 'Fuso horário',
     terceirosNoSaldo: 'Incluir gastos de terceiros no saldo do mês',
     usarLlm: 'Usar IA para ler faturas difíceis',
+    convencaoCompetencia: 'Competência da fatura do cartão',
+    convencaoAjuda:
+      'Exemplo com fechamento no dia 2. Vale para os próximos lançamentos; os já gravados não mudam.',
+    convencoes: {
+      INICIO_CICLO: 'Mês em que o ciclo começa (de 03/12 a 02/01 é dezembro)',
+      FIM_CICLO: 'Mês em que a fatura fecha (de 03/12 a 02/01 é janeiro)',
+    },
     salvar: 'Salvar preferências',
     salvas: 'Preferências salvas.',
     fusos: [

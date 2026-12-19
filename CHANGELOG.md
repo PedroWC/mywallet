@@ -16,6 +16,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Corrigido
 
+- **Competência da fatura do cartão** (RN-LAN-03, D-09): a atribuição automática jogava para janeiro a compra de 03/12 a 02/01 de um cartão que fecha dia 2. O padrão passa a ser o mês em que o ciclo começa (dezembro), e a escolha entre isso e o mês em que a fatura fecha fica em Configurações > Competência da fatura do cartão. Migração 006 (coluna `parametro_usuario.convencao_competencia`, só aditiva, padrão `INICIO_CICLO`); lançamentos já gravados não são recalculados.
 - **Importação de fatura** (M-02): linha de PDF com descrição só de símbolos (ex.: `05/12 *** 10,00`) não derruba mais a importação; o item entra na conferência com a descrição original e a coluna normalizada recebe `sem descricao`.
 - **Erros de constraint do PostgreSQL** (M-04): violação `23xxx` que o domínio deixou passar responde `422 DADO_INCONSISTENTE`, sem texto do banco, em vez de `500`.
 

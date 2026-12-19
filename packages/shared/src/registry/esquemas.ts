@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CONVENCOES_COMPETENCIA } from '../competencia';
 
 export const tipoMeioSchema = z.enum(['CREDITO', 'DEBITO', 'PIX', 'DINHEIRO', 'OUTRO']);
 export const emissorSchema = z.enum(['C6', 'PICPAY', 'MERCADO_PAGO', 'GENERICO']);
@@ -72,6 +73,8 @@ export const preferenciasSchema = z
     modoOrcamento: z.boolean(),
     incluirTerceirosNoSaldo: z.boolean(),
     usarLlm: z.boolean(),
+    // Opcional: ausente mantém o gravado (clientes anteriores à convenção não a enviam).
+    convencaoCompetencia: z.enum(CONVENCOES_COMPETENCIA).optional(),
     // Opcionais: ausentes mantêm o gravado; presentes, os três juntos somando 100 (RF-ORC).
     pctNecessidades: pctSchema.optional(),
     pctDesejos: pctSchema.optional(),

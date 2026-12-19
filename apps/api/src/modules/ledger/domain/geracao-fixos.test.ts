@@ -33,8 +33,8 @@ const variavel: Recorrencia = {
   valorVariavel: true,
   diaMes: 31,
 };
-const pix: MeioParaCompetencia = { tipo: 'PIX', diaFechamento: null };
-const credito: MeioParaCompetencia = { tipo: 'CREDITO', diaFechamento: 10 };
+const pix: MeioParaCompetencia = { tipo: 'PIX', diaFechamento: null, convencao: 'FIM_CICLO' };
+const credito: MeioParaCompetencia = { tipo: 'CREDITO', diaFechamento: 10, convencao: 'FIM_CICLO' };
 
 describe('diaNaCompetencia (RN-REC-02, HU-14 #5)', () => {
   test('limita ao último dia', () => {

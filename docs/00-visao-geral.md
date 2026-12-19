@@ -115,6 +115,7 @@ Metas mensuráveis:
 - **D-06** O PDF da fatura é descartado após a extração. O app guarda só os itens.
 - **D-07** Documentação em `.md` na pasta `` do repositório.
 - **D-08** A interface segue o design system Pulso (`docs/10-design-system.md`): fontes Bricolage Grotesque e JetBrains Mono hospedadas no app, tema claro creme/violeta e escuro grafite/lima.
+- **D-09** A competência da fatura de cartão segue a convenção do usuário: `INICIO_CICLO` (padrão; a fatura é do mês em que o ciclo começa) ou `FIM_CICLO` (do mês em que fecha). Antes só existia `FIM_CICLO`, que o uso real contradizia (fecha dia 2: 03/12 a 02/01 é "dezembro"). Migração 006.
 
 ## 9. Questões em aberto
 

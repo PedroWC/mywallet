@@ -50,6 +50,36 @@ describe('Lançamentos: criação, edição, exclusão e listagem (Fase 2)', () 
     expect(r4.competenciaManual).toBe(true);
   });
 
+  test('RN-LAN-03: com a convenção INICIO_CICLO o ciclo 11/12 a 10/01 é a competência de dezembro', async () => {
+    const { pedir, credito, titular } = await montarLedger();
+    const prefs = await corpo<Record<string, unknown>>(await pedir('GET', '/preferencias'));
+    const salvar = await pedir('PUT', '/preferencias', { ...prefs, convencaoCompetencia: 'INICIO_CICLO' });
+    expect(salvar.status).toBe(200);
+    const base = { valor: 1000, estabelecimento: 'Loja', meioPagamentoId: credito, responsavelId: titular };
+    const criar = async (data: string) =>
+      corpo<LancamentoDto>(await pedir('POST', '/lancamentos', { ...base, estabelecimento: data, data }));
+    // Fecha dia 10: a fatura que fecha em 10/01 abrange 11/12 a 10/01 e é "de dezembro".
+    expect((await criar('2026-12-10')).competencia).toBe('2026-11');
+    expect((await criar('2026-12-11')).competencia).toBe('2026-12');
+    const virada = await criar('2026-12-07'); // ainda no ciclo de novembro
+    expect(virada.competencia).toBe('2026-11');
+    expect(virada.competenciaManual).toBe(false);
+    // RN-LAN-05: mudar a data recalcula pela mesma convenção.
+    const editado = await corpo<LancamentoDto>(
+      await pedir('PUT', `/lancamentos/${virada.id}`, {
+        ...base,
+        estabelecimento: 'Loja',
+        data: '2026-12-20',
+      }),
+    );
+    expect(editado.competencia).toBe('2026-12');
+    // Voltar à convenção anterior vale para os próximos lançamentos; os gravados não mudam.
+    await pedir('PUT', '/preferencias', { ...prefs, convencaoCompetencia: 'FIM_CICLO' });
+    expect((await criar('2026-12-20')).competencia).toBe('2027-01');
+    const lista = await corpo<PaginaLancamentosDto>(await pedir('GET', '/lancamentos?competencia=2026-12'));
+    expect(lista.itens.some((i) => i.id === editado.id)).toBe(true);
+  });
+
   test('HU-09 #5 / RN-LAN-01: receita, estorno e aporte gravados positivos; totais por efeito', async () => {
     const { pedir, contaPropria, titular } = await montarLedger();
     for (const tipo of ['RECEITA', 'ESTORNO', 'APORTE_RESERVA']) {

@@ -105,9 +105,9 @@ export class GravadorDeImportadosPostgres implements GravadorDeImportados {
   private async meios(linhas: LancamentoImportado[]): Promise<Map<number, MeioParaCompetencia>> {
     const mapa = new Map<number, MeioParaCompetencia>();
     for (const id of new Set(linhas.map((l) => l.meioPagamentoId))) {
-      const m = await this.cadastros.meio(id);
+      const m = await this.cadastros.meioParaCompetencia(id);
       if (!m) throw new Error('Meio de pagamento não encontrado na gravação da importação');
-      mapa.set(id, { tipo: m.tipo, diaFechamento: m.diaFechamento });
+      mapa.set(id, m);
     }
     return mapa;
   }
