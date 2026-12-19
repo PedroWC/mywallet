@@ -136,6 +136,23 @@ export interface ConsultaAuditoria {
   listar(p: { pagina: number; tamanho: number }): Promise<{ itens: RegistroAuditoria[]; total: number }>;
 }
 
+/** Painel operacional (9c): só contagens e textos técnicos; nada financeiro nem de pessoa (D-04, RN-USR-08). */
+export interface PainelOperacional {
+  usuarios: { ativos: number; bloqueados: number; administradores: number };
+  convites: { pendentes: number; expirados: number };
+  /** Últimos 30 dias, do mais antigo ao de hoje, com zeros nos dias sem registro. */
+  importacoes: { dia: string; concluidas: number; falhas: number }[];
+  erros: { dia: string; total: number }[];
+  /** Agrupados por mensagem, origem e rota; do dia pedido ou dos últimos 30 dias. */
+  grupos: { mensagem: string; origem: string; rota: string | null; total: number; ultimoEm: Date }[];
+  errosUltimas24h: number;
+  importacoesFalhas7d: number;
+}
+
+export interface ConsultaPainel {
+  consultar(p: { agora: Date; dia: string | null }): Promise<PainelOperacional>;
+}
+
 export interface RepositorioTokensApi {
   criar(d: {
     usuarioId: number;
@@ -171,5 +188,6 @@ export interface RepositoriosIdentity {
   resetSenha: RepositorioResetSenha;
   tokensApi: RepositorioTokensApi;
   auditoria: ConsultaAuditoria;
+  painel: ConsultaPainel;
   expurgoAuditoria: ExpurgoAuditoria;
 }

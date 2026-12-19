@@ -722,6 +722,67 @@
         }
       }
     },
+    "/api/v1/admin/painel": {
+      "get": {
+        "operationId": "get_admin_painel",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Painel operacional do administrador",
+        "description": "Só agregados: usuários e convites por situação, importações e erros do navegador por dia (30 dias), erros agrupados e pontos de atenção. Nenhum dado financeiro nem de pessoa (D-04). Com `dia`, os grupos de erro são só daquele dia.",
+        "parameters": [
+          {
+            "name": "dia",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/usuarios": {
       "get": {
         "operationId": "get_admin_usuarios",
@@ -1457,6 +1518,50 @@
                   "confirmarDuplicidade": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "abastecimento": {
+                    "type": "object",
+                    "properties": {
+                      "veiculoId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "odometroKm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9999999
+                      },
+                      "precoLitro": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99999
+                      },
+                      "litros": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999
+                      },
+                      "combustivel": {
+                        "type": "string",
+                        "enum": [
+                          "GASOLINA",
+                          "ETANOL",
+                          "DIESEL",
+                          "GNV",
+                          "OUTRO"
+                        ]
+                      },
+                      "tanqueCheio": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "veiculoId",
+                      "odometroKm",
+                      "precoLitro"
+                    ]
                   }
                 },
                 "required": [
@@ -2165,6 +2270,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "combustivel": {
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2261,6 +2370,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "combustivel": {
+                    "default": false,
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -3976,6 +4089,50 @@
                   "confirmarDuplicidade": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "abastecimento": {
+                    "type": "object",
+                    "properties": {
+                      "veiculoId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      "odometroKm": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9999999
+                      },
+                      "precoLitro": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99999
+                      },
+                      "litros": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999
+                      },
+                      "combustivel": {
+                        "type": "string",
+                        "enum": [
+                          "GASOLINA",
+                          "ETANOL",
+                          "DIESEL",
+                          "GNV",
+                          "OUTRO"
+                        ]
+                      },
+                      "tanqueCheio": {
+                        "default": true,
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "veiculoId",
+                      "odometroKm",
+                      "precoLitro"
+                    ]
                   }
                 },
                 "required": [
@@ -4043,6 +4200,14 @@
             "schema": {
               "type": "string",
               "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -4344,6 +4509,57 @@
                   "confirmarDuplicidade": {
                     "default": false,
                     "type": "boolean"
+                  },
+                  "abastecimento": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "veiculoId": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2147483647
+                          },
+                          "odometroKm": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9999999
+                          },
+                          "precoLitro": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 99999
+                          },
+                          "litros": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 999999999
+                          },
+                          "combustivel": {
+                            "type": "string",
+                            "enum": [
+                              "GASOLINA",
+                              "ETANOL",
+                              "DIESEL",
+                              "GNV",
+                              "OUTRO"
+                            ]
+                          },
+                          "tanqueCheio": {
+                            "default": true,
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "veiculoId",
+                          "odometroKm",
+                          "precoLitro"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "confirmarConferido": {
                     "default": false,
@@ -7610,6 +7826,509 @@
         }
       }
     },
+    "/api/v1/veiculos": {
+      "get": {
+        "operationId": "get_veiculos",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Lista os veículos",
+        "parameters": [
+          {
+            "name": "incluirInativos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "false",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_veiculos",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Cria um veículo",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "combustivelPadrao": {
+                    "default": "GASOLINA",
+                    "type": "string",
+                    "enum": [
+                      "GASOLINA",
+                      "ETANOL",
+                      "DIESEL",
+                      "GNV",
+                      "OUTRO"
+                    ]
+                  }
+                },
+                "required": [
+                  "nome"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/veiculos/{id}": {
+      "put": {
+        "operationId": "put_veiculos_por_id",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Atualiza um veículo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "combustivelPadrao": {
+                    "default": "GASOLINA",
+                    "type": "string",
+                    "enum": [
+                      "GASOLINA",
+                      "ETANOL",
+                      "DIESEL",
+                      "GNV",
+                      "OUTRO"
+                    ]
+                  }
+                },
+                "required": [
+                  "nome"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_veiculos_por_id",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Exclui um veículo",
+        "description": "Recusa com CADASTRO_EM_USO se houver abastecimento; inative em vez de excluir.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/veiculos/{id}/estatisticas": {
+      "get": {
+        "operationId": "get_veiculos_por_id_estatisticas",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Estatísticas de um veículo por período",
+        "description": "Consumo (km/l ponderado entre tanques cheios), km rodados, gasto, preço médio do litro e custo por km, por mês, trimestre ou ano. Usa a data do abastecimento, não a competência. Valores em inteiros (centavos, milésimos, mililitros, km/l × 100); consumo nulo = dados insuficientes.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "de",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agrupar",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "mes",
+              "type": "string",
+              "enum": [
+                "mes",
+                "trimestre",
+                "ano"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/veiculos/{id}/inativar": {
+      "post": {
+        "operationId": "post_veiculos_por_id_inativar",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Inativa um veículo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/veiculos/{id}/reativar": {
+      "post": {
+        "operationId": "post_veiculos_por_id_reativar",
+        "tags": [
+          "Cadastros"
+        ],
+        "summary": "Reativa um veículo",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "operationId": "get_health",
@@ -7734,6 +8453,10 @@
               "DATA_INVALIDA",
               "DATA_MUITO_FUTURA",
               "RESERVA_SO_DESPESA",
+              "ABASTECIMENTO_NAO_APLICAVEL",
+              "VEICULO_INATIVO",
+              "ODOMETRO_INCOERENTE",
+              "DIA_INVALIDO",
               "POSSIVEL_DUPLICIDADE",
               "CONFIRMACAO_CONFERIDO_NECESSARIA",
               "FATURA_FECHADA",

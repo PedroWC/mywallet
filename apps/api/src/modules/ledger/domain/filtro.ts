@@ -3,6 +3,8 @@ import type { OrigemLancamento, TipoLancamento } from './lancamento';
 
 export interface FiltroLancamentos {
   competencia?: Competencia;
+  /** Dia exato da compra (AAAA-MM-DD). */
+  data?: string;
   meioId?: number;
   responsavelId?: number;
   categoriaId?: number;

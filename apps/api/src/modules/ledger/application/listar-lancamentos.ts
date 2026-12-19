@@ -14,6 +14,7 @@ import { type DepsLedger, detalharVarios, type LancamentoDetalhado } from './dep
 
 export type FiltroListagem = {
   competencia?: string;
+  data?: string;
   meioId?: number;
   responsavelId?: number;
   categoriaId?: number;

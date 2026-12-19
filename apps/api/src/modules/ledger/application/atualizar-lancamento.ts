@@ -4,7 +4,8 @@ import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { aplicarAlteracao } from '../domain/alteracao';
-import { faturaFechada, possivelDuplicidade } from '../domain/erros';
+import { abastecimentoNaoAplicavel, faturaFechada, possivelDuplicidade } from '../domain/erros';
+import { comoEntrada, iguais, prepararAbastecimento } from './abastecimento';
 import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
 import { resolverReferencias } from './referencias';
 
@@ -44,7 +45,7 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     // `FOR UPDATE OF l`) já comitou ou espera por nós; vale este resultado.
     const fechada = (await faturas.travarEVerificar([id])).has(id);
 
-    const { confirmarDuplicidade, confirmarConferido, ...entrada } = dados;
+    const { confirmarDuplicidade, confirmarConferido, abastecimento: pedido, ...entrada } = dados;
     // Antes das referências quando o que muda já se vê na entrada; a competência recalculada
     // (omitida ou null) só se conhece depois de resolver o meio.
     const informouOutraCompetencia =
@@ -94,10 +95,46 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
 
     const gravado = await repos.lancamentos.atualizar(id, novos);
     if (!gravado.ok) return gravado;
+    const abastecimento = await this.atualizarAbastecimento(repos, id, novos, atual.data, pedido, fechada);
+    if (!abastecimento.ok) return abastecimento;
     // RN-LAN-08: o item da fatura em conferência volta a SO_NA_FATURA, na mesma transação.
     if (mudouCampoVinculado) await this.deps.vinculoFatura(cx, usuarioId).desvincular([id]);
     const salvo = await repos.lancamentos.buscar(id);
     if (!salvo) return falha(naoEncontrado());
     return ok(await detalhar(this.deps, cx, usuarioId, salvo));
+  }
+
+  /**
+   * RN-VEI-02..04. `undefined` mantém o abastecimento (e revalida o odômetro se a data mudou); `null`
+   * remove (Q-2); objeto grava. Em fatura fechada ele é imutável (RN-LAN-09, CA-10): só passa o que não muda.
+   */
+  private async atualizarAbastecimento(
+    repos: ReturnType<DepsLedger<Cx>['repos']>,
+    id: number,
+    novos: Parameters<typeof prepararAbastecimento>[1],
+    dataAnterior: string,
+    pedido: Parameters<typeof prepararAbastecimento>[3] | null | undefined,
+    fechada: boolean,
+  ): Promise<Result<void>> {
+    const existente = (await repos.abastecimentos.dosLancamentos([id])).get(id) ?? null;
+    if (pedido === undefined && existente === null) return ok(undefined);
+    if (pedido === null) {
+      if (existente === null) return ok(undefined);
+      if (fechada) return falha(faturaFechada());
+      await repos.abastecimentos.remover(id);
+      return ok(undefined);
+    }
+    if (pedido === undefined && existente !== null && novos.tipo !== 'DESPESA') {
+      return falha(abastecimentoNaoAplicavel('Remova o abastecimento antes de trocar o tipo do lançamento.'));
+    }
+    if (pedido === undefined && existente !== null && novos.data === dataAnterior) return ok(undefined);
+    const entrada = pedido ?? (existente === null ? null : comoEntrada(existente));
+    if (entrada === null) return ok(undefined);
+    const preparado = await prepararAbastecimento(repos.abastecimentos, novos, id, entrada, existente);
+    if (!preparado.ok) return preparado;
+    if (existente !== null && iguais(existente, preparado.valor)) return ok(undefined);
+    if (fechada) return falha(faturaFechada());
+    await repos.abastecimentos.gravar(id, preparado.valor);
+    return ok(undefined);
   }
 }

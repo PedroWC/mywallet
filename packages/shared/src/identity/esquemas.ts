@@ -81,6 +81,13 @@ export const ajustarLimitesTokenSchema = z.object({
   porDia: limiteTokenSchema(1_000_000),
 });
 
+export const painelAdminQuerySchema = z.object({
+  dia: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o dia no formato AAAA-MM-DD.')
+    .optional(),
+});
+
 export const paginacaoSchema = z.object({
   pagina: z.coerce
     .number({ error: 'Página inválida.' })

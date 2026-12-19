@@ -58,6 +58,7 @@ export function lancamento(extra: Partial<LancamentoDto> = {}): LancamentoDto {
     aConfirmar: false,
     conferido: false,
     emFaturaFechada: false,
+    abastecimento: null,
     recorrenciaId: null,
     parcela: null,
     origem: 'APP',

@@ -30,6 +30,7 @@ const TAGS: Record<string, string> = {
   'meios-pagamento': 'Cadastros',
   responsaveis: 'Cadastros',
   categorias: 'Cadastros',
+  veiculos: 'Cadastros',
   preferencias: 'Cadastros',
   lancamentos: 'Lançamentos',
   recorrencias: 'Fixos',

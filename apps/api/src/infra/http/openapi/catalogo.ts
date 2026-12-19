@@ -130,6 +130,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'POST /admin/convites': { resumo: 'Cria um convite', status: 201 },
   'POST /admin/convites/:id/revogar': { resumo: 'Revoga um convite pendente' },
   'POST /admin/convites/:id/reemitir': { resumo: 'Reemite um convite', status: 201 },
+  'GET /admin/painel': {
+    resumo: 'Painel operacional do administrador',
+    descricao:
+      'Só agregados: usuários e convites por situação, importações e erros do navegador por dia (30 dias), erros agrupados e pontos de atenção. Nenhum dado financeiro nem de pessoa (D-04). Com `dia`, os grupos de erro são só daquele dia.',
+  },
   'GET /admin/auditoria': { resumo: 'Lista a auditoria de ações de conta e segurança' },
 
   // Cadastros
@@ -162,6 +167,21 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     resumo: 'Exclui uma categoria',
     descricao: 'Recusa com CADASTRO_EM_USO se houver lançamentos.',
     status: 204,
+  },
+  'GET /veiculos': { resumo: 'Lista os veículos' },
+  'POST /veiculos': { resumo: 'Cria um veículo', status: 201 },
+  'PUT /veiculos/:id': { resumo: 'Atualiza um veículo' },
+  'POST /veiculos/:id/inativar': { resumo: 'Inativa um veículo' },
+  'POST /veiculos/:id/reativar': { resumo: 'Reativa um veículo' },
+  'DELETE /veiculos/:id': {
+    resumo: 'Exclui um veículo',
+    descricao: 'Recusa com CADASTRO_EM_USO se houver abastecimento; inative em vez de excluir.',
+    status: 204,
+  },
+  'GET /veiculos/:id/estatisticas': {
+    resumo: 'Estatísticas de um veículo por período',
+    descricao:
+      'Consumo (km/l ponderado entre tanques cheios), km rodados, gasto, preço médio do litro e custo por km, por mês, trimestre ou ano. Usa a data do abastecimento, não a competência. Valores em inteiros (centavos, milésimos, mililitros, km/l × 100); consumo nulo = dados insuficientes.',
   },
   'GET /preferencias': { resumo: 'Consulta as preferências (fuso, tolerância, modo 50/30/20)' },
   'PUT /preferencias': { resumo: 'Atualiza as preferências' },

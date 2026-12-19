@@ -21,6 +21,7 @@ import { AlterarPapel } from './application/alterar-papel';
 import { BloquearUsuario } from './application/bloquear-usuario';
 import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
+import { ConsultarPainelAdmin } from './application/consultar-painel-admin';
 import { ConsultarRedefinicao } from './application/consultar-redefinicao';
 import { CriarConvite } from './application/criar-convite';
 import { CriarTokenApi } from './application/criar-token-api';
@@ -249,6 +250,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         revogarConvite: new RevogarConvite(uow, auditor, deps),
         reemitirConvite: new ReemitirConvite(uow, auditor, deps),
         listarAuditoria: new ListarAuditoria(uow, auditor, deps),
+        consultarPainel: new ConsultarPainelAdmin(uow, auditor, deps),
         admin: marcarAcesso(every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')), 'admin'),
       });
     },

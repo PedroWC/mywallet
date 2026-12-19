@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
-import { CHAVE_FILA_ERROS, criarRelator, TAMANHO_MAXIMO_FILA, TETO_POR_PAGINA } from './relatar-erro';
+import type { ErroClienteEntrada } from '@extrato/shared';
+import {
+  CHAVE_FILA_ERROS,
+  criarRelator,
+  definirRelatorPadrao,
+  instalarRelatoDeErros,
+  TAMANHO_MAXIMO_FILA,
+  TETO_POR_PAGINA,
+} from './relatar-erro';
 
 function montar(respostas: Array<number | null> = []) {
   const mem = new Map<string, string>();
@@ -143,5 +151,35 @@ describe('relator de erros do navegador (M-14)', () => {
       versaoApp: 'dev',
     });
     expect(() => quebrado.relatar({ origem: 'excecao', mensagem: 'a' })).not.toThrow();
+  });
+});
+
+describe('instalarRelatoDeErros: rejeição de ErroApi (D-04, RNF-09)', () => {
+  test('não vaza o detail do servidor e informa o status para o filtro de 4xx', async () => {
+    const enviados: ErroClienteEntrada[] = [];
+    definirRelatorPadrao(
+      criarRelator({
+        armazenamento: window.localStorage,
+        enviar: async (c) => {
+          enviados.push(c);
+          return 202;
+        },
+        agora: () => new Date('2026-12-18T12:00:00Z'),
+        novoId: () => crypto.randomUUID(),
+        rota: () => '/lancamentos',
+        versaoApp: 'teste',
+      }),
+    );
+    instalarRelatoDeErros();
+    const { ErroApi } = await import('./api');
+    const ev = new Event('unhandledrejection') as Event & { reason: unknown };
+    ev.reason = new ErroApi(500, 'ERRO_X', 'o abastecimento anterior tem 45.000 km');
+    window.dispatchEvent(ev);
+    for (let i = 0; i < 100 && !enviados.some((e) => e.mensagem === 'API 500 ERRO_X'); i++)
+      await new Promise((r) => setTimeout(r, 10));
+    definirRelatorPadrao(null);
+    expect(JSON.stringify(enviados)).not.toContain('45.000');
+    const meu = enviados.find((e) => e.mensagem === 'API 500 ERRO_X');
+    expect(meu?.statusHttp).toBe(500);
   });
 });

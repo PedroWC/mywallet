@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ehDataCivil } from '../competencia';
 import { VALOR_MAXIMO_CENTAVOS } from '../dinheiro';
+import { combustivelSchema } from '../registry/esquemas';
 import { normalizarEstabelecimento } from '../texto';
 
 export const tipoLancamentoSchema = z.enum(['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA']);
@@ -42,6 +43,32 @@ const observacaoSchema = z
   .transform((v) => (v === '' ? null : v))
   .default(null);
 
+/**
+ * Abastecimento opcional de uma despesa (funcionalidade 8). Sem ponto flutuante: `precoLitro` em milésimos
+ * de real (5,899 → 5899) e `litros` em mililitros (33,904 L → 33904); `litros` ausente é derivado do valor.
+ */
+export const abastecimentoEntradaSchema = z.object({
+  veiculoId: idSchema,
+  odometroKm: z
+    .number('Informe a quilometragem.')
+    .int('Informe a quilometragem.')
+    .min(0, 'Informe a quilometragem.')
+    .max(9_999_999, 'Quilometragem muito alta.'),
+  precoLitro: z
+    .number('Informe o preço do litro.')
+    .int('Informe o preço do litro.')
+    .min(1, 'Informe o preço do litro.')
+    .max(99_999, 'Preço do litro muito alto.'),
+  litros: z
+    .number()
+    .int('Informe os litros.')
+    .min(1, 'Informe os litros.')
+    .max(999_999_999, 'Litros demais.')
+    .optional(),
+  combustivel: combustivelSchema.optional(),
+  tanqueCheio: z.boolean().default(true),
+});
+
 const baseLancamento = z.object({
   tipo: tipoLancamentoSchema.default('DESPESA'),
   valor: valorCentavosSchema,
@@ -54,6 +81,7 @@ const baseLancamento = z.object({
   pagoComReserva: z.boolean().default(false),
   competencia: competenciaSchema.nullable().default(null),
   confirmarDuplicidade: z.boolean().default(false),
+  abastecimento: abastecimentoEntradaSchema.optional(),
 });
 
 function reservaSoDespesa(v: { pagoComReserva: boolean; tipo: string }, ctx: z.RefinementCtx): void {
@@ -74,6 +102,8 @@ export const lancamentoAtualizacaoSchema = baseLancamento
     // Omitida = mantém (manual, ou gravada se data e meio não mudaram); null = volta à automática (RN-LAN-04/05).
     competencia: competenciaSchema.nullable().optional(),
     confirmarConferido: z.boolean().default(false),
+    // Omitido = mantém o gravado; null = remove (ex.: a categoria deixou de ser de combustível, Q-2).
+    abastecimento: abastecimentoEntradaSchema.nullable().optional(),
   })
   .superRefine(reservaSoDespesa);
 
@@ -82,6 +112,8 @@ const booleanoTexto = z.enum(['true', 'false']).transform((v) => v === 'true');
 export const filtroLancamentosSchema = z
   .object({
     competencia: competenciaSchema.optional(),
+    /** Dia exato (AAAA-MM-DD): o dia clicado no calendário do Mês. */
+    data: dataCivilSchema.optional(),
     meioId: idDeTextoSchema.optional(),
     responsavelId: idDeTextoSchema.optional(),
     categoriaId: idDeTextoSchema.optional(),
@@ -118,6 +150,21 @@ export const excluirLancamentoQuerySchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 });
+
+/** `GET /veiculos/:id/estatisticas`: sem `de`/`ate`, os últimos 12 meses até hoje (fuso do usuário). */
+export const estatisticasVeiculoQuerySchema = z
+  .object({
+    de: dataCivilSchema.optional(),
+    ate: dataCivilSchema.optional(),
+    agrupar: z.enum(['mes', 'trimestre', 'ano']).default('mes'),
+  })
+  .superRefine((v, ctx) => {
+    if (v.de !== undefined && v.ate !== undefined && v.de > v.ate) {
+      ctx.addIssue({ code: 'custom', path: ['de'], message: 'A data inicial não pode ser depois da final.' });
+    }
+  });
+
+export type AbastecimentoEntrada = z.output<typeof abastecimentoEntradaSchema>;
 
 export const competenciaAlvoSchema = z.object({ competencia: competenciaSchema });
 

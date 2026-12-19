@@ -23,12 +23,14 @@ export function CalendarioDoMes({
   dias,
   limite,
   diaDeHoje,
+  linkDoDia,
 }: {
   competencia: string;
   dias: DiaDoMes[];
   limite: number | null;
   /** Dia de hoje dentro do mês exibido; `null` fora do mês atual. */
   diaDeHoje: number | null;
+  linkDoDia?: (dia: number) => string | null;
 }) {
   const [ano, mes] = competencia.split('-').map(Number) as [number, number];
   const nome = nomeDoMes(competencia);
@@ -43,7 +45,14 @@ export function CalendarioDoMes({
       titulo={T.calendario}
       {...(limite !== null ? { etiqueta: T.limitePorDia(formatarBRL(limite)) } : {})}
     >
-      <CalendarioMes ano={ano} mes={mes} dias={adaptados} hoje={diaDeHoje} rotulo={T.calendario} />
+      <CalendarioMes
+        ano={ano}
+        mes={mes}
+        dias={adaptados}
+        hoje={diaDeHoje}
+        rotulo={T.calendario}
+        {...(linkDoDia ? { linkDoDia } : {})}
+      />
       {limite !== null && (
         <p aria-hidden="true" className="mt-3 flex gap-4 text-xs text-texto-2">
           <span className="flex items-center gap-1">

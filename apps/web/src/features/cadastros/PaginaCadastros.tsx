@@ -1,13 +1,14 @@
 import { type KeyboardEvent, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { textos } from '../../lib/textos';
-import { useCategorias, useMeios, useResponsaveis } from './api';
+import { useCategorias, useMeios, useResponsaveis, useVeiculos } from './api';
 import { FormCategoria } from './FormCategoria';
 import { FormMeio } from './FormMeio';
 import { FormResponsavel } from './FormResponsavel';
+import { FormVeiculo } from './FormVeiculo';
 import { ListaCadastro } from './ListaCadastro';
 
-const ABAS = ['meios', 'responsaveis', 'categorias'] as const;
+const ABAS = ['meios', 'responsaveis', 'categorias', 'veiculos'] as const;
 type Aba = (typeof ABAS)[number];
 
 function Meios() {
@@ -56,6 +57,19 @@ function Categorias() {
   );
 }
 
+function Veiculos() {
+  const consulta = useVeiculos(true);
+  return (
+    <ListaCadastro
+      recurso="veiculos"
+      consulta={consulta}
+      vazio={textos.cadastros.vazio.veiculos}
+      resumo={(v) => textos.cadastros.combustiveis[v.combustivelPadrao]}
+      Formulario={FormVeiculo}
+    />
+  );
+}
+
 export function PaginaCadastros() {
   const [params] = useSearchParams();
   const inicial = ABAS.find((a) => a === params.get('aba')) ?? 'meios';
@@ -100,6 +114,7 @@ export function PaginaCadastros() {
         {aba === 'meios' && <Meios />}
         {aba === 'responsaveis' && <Responsaveis />}
         {aba === 'categorias' && <Categorias />}
+        {aba === 'veiculos' && <Veiculos />}
       </div>
     </section>
   );

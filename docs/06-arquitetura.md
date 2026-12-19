@@ -267,6 +267,7 @@ Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contex
 | [ADR-14](adr/ADR-14-fila-offline-de-lancamentos.md) | Fila offline de lançamentos no aparelho | Fila do TanStack Query, Background Sync | Dado no aparelho sem criptografia; chave de idempotência de 30 dias |
 | [ADR-15](adr/ADR-15-token-de-api-para-agente-externo.md) | Token de API de poder mínimo para um agente externo | Login com senha no agente, `INSERT` direto no banco, escopo por lista de rotas | Token vazado cria lançamentos até a revogação; limites em memória |
 | [ADR-16](adr/ADR-16-telemetria-operacional.md) | Telemetria operacional e imagens publicadas | Serviço externo de erros, nome do caso de uso por parâmetro, build no servidor | Endpoint público de relato; contexto implícito por `AsyncLocalStorage`; pacotes públicos no GHCR |
+| [ADR-17](adr/ADR-17-layout-de-computador.md) | Layout de computador com trilho lateral a partir de 1024 px | Barra lateral expandida e colunas (A), coluna de leitura (C), esconder a navegação por CSS | Painel de edição concorre com a edição em célula do 9b; navegação escolhida por `matchMedia` |
 
 ## 13. Estratégia de testes
 

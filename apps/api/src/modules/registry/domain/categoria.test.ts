@@ -4,11 +4,15 @@ import { CATEGORIAS_SUGERIDAS, NOME_CONTA_PROPRIA, nomeDoTitular } from './onboa
 
 describe('validarCategoria', () => {
   test('apara o nome e mantém o grupo', () => {
-    const r = validarCategoria({ nome: ' Mercado ', grupoOrcamento: 'NECESSIDADES' });
-    expect(r.ok && r.valor).toEqual({ nome: 'Mercado', grupoOrcamento: 'NECESSIDADES' });
+    const r = validarCategoria({ nome: ' Mercado ', grupoOrcamento: 'NECESSIDADES', combustivel: false });
+    expect(r.ok && r.valor).toEqual({ nome: 'Mercado', grupoOrcamento: 'NECESSIDADES', combustivel: false });
+  });
+  test('mantém a marca de combustível (funcionalidade 8)', () => {
+    const r = validarCategoria({ nome: 'Gasolina', grupoOrcamento: null, combustivel: true });
+    expect(r.ok && r.valor.combustivel).toBe(true);
   });
   test('nome vazio falha', () => {
-    const r = validarCategoria({ nome: '', grupoOrcamento: null });
+    const r = validarCategoria({ nome: '', grupoOrcamento: null, combustivel: false });
     expect(!r.ok && r.erro.code).toBe('NOME_INVALIDO');
   });
 });

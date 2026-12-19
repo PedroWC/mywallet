@@ -199,6 +199,14 @@ export function relatarErro(entrada: EntradaRelato): void {
   }
 }
 
+/** Reconhece um `ErroApi` sem importar `api.ts` (evita ciclo de módulos). */
+function comoErroApi(v: unknown): { status: number; code: string; requestId: string | null } | null {
+  if (!(v instanceof Error)) return null;
+  const x = v as Error & { status?: unknown; code?: unknown; requestId?: unknown };
+  if (typeof x.status !== 'number' || typeof x.code !== 'string') return null;
+  return { status: x.status, code: x.code, requestId: typeof x.requestId === 'string' ? x.requestId : null };
+}
+
 /** Liga `error`, `unhandledrejection` e o reenvio pendente (no carregamento e ao voltar a rede). */
 export function instalarRelatoDeErros(): void {
   window.addEventListener('error', (ev) => {
@@ -211,6 +219,17 @@ export function instalarRelatoDeErros(): void {
   });
   window.addEventListener('unhandledrejection', (ev) => {
     const motivo: unknown = ev.reason;
+    const api = comoErroApi(motivo);
+    if (api) {
+      // Erro de API sem tratamento: só status e código (o `detail` pode ter dado do usuário; D-04, RNF-09).
+      relatarErro({
+        origem: 'api',
+        mensagem: `API ${api.status} ${api.code}`,
+        statusHttp: api.status,
+        ...(api.requestId ? { requestId: api.requestId } : {}),
+      });
+      return;
+    }
     relatarErro({
       origem: 'promessa',
       mensagem: motivo instanceof Error ? motivo.message : String(motivo),

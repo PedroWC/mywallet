@@ -15,6 +15,7 @@ import { AtualizarRecorrencia } from './application/atualizar-recorrencia';
 import { CancelarParcelamento } from './application/cancelar-parcelamento';
 import { ClassificarLancamento } from './application/classificar-lancamento';
 import type { ConsultaPorResponsavel } from './application/consulta-por-responsavel';
+import { ConsultarEstatisticasVeiculo } from './application/consultar-estatisticas-veiculo';
 import { ConsultarLancamento } from './application/consultar-lancamento';
 import { ConsultarPadroes } from './application/consultar-padroes';
 import { ConsultarParcelamento } from './application/consultar-parcelamento';
@@ -116,6 +117,7 @@ export function criarModuloLedger(d: {
         editarEmLote: new EditarEmLote(uow, deps),
         moverCompetencia: new MoverCompetencia(uow, deps),
         exportar: new ExportarMes(uow, deps),
+        estatisticasVeiculo: new ConsultarEstatisticasVeiculo(uow, deps),
       });
       rotasRecorrencias(v1, {
         autenticado,

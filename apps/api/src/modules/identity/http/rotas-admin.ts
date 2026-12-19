@@ -9,7 +9,9 @@ import {
   type LinkRedefinicaoDto,
   type ListaDto,
   type PaginaDto,
+  type PainelAdminDto,
   paginacaoSchema,
+  painelAdminQuerySchema,
   reemitirConviteSchema,
   type UsuarioAdminDto,
 } from '@extrato/shared';
@@ -21,6 +23,7 @@ import { validar } from '../../../infra/http/validacao';
 import type { AjustarLimitesToken } from '../application/ajustar-limites-token';
 import type { AlterarPapel } from '../application/alterar-papel';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
+import type { ConsultarPainelAdmin } from '../application/consultar-painel-admin';
 import type { CriarConvite } from '../application/criar-convite';
 import type { DesbloquearUsuario } from '../application/desbloquear-usuario';
 import type { ExcluirUsuario } from '../application/excluir-usuario';
@@ -54,6 +57,7 @@ export type DepsRotasAdmin = {
   revogarConvite: Caso<RevogarConvite<unknown>>;
   reemitirConvite: Caso<ReemitirConvite<unknown>>;
   listarAuditoria: Caso<ListarAuditoria<unknown>>;
+  consultarPainel: Caso<ConsultarPainelAdmin<unknown>>;
   /** `autenticar` + limite por usuário + `exigirPapel('ADMIN')`. */
   admin: MiddlewareHandler;
 };
@@ -168,6 +172,26 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
       return responderResultado(c, r, (e) => c.json(paraConviteCriadoDto(e), 201));
     },
   );
+
+  // 9c: estado operacional só com agregados (D-04).
+  v1.get('/admin/painel', validar('query', painelAdminQuerySchema, ganchoValidacao), async (c) => {
+    const r = await d.consultarPainel.rodar(
+      { dia: c.req.valid('query').dia ?? null },
+      contextoDaRequisicao(c),
+    );
+    return responderResultado(c, r, (p) => {
+      const dto: PainelAdminDto = {
+        geradoEm: p.geradoEm.toISOString(),
+        usuarios: p.usuarios,
+        convites: p.convites,
+        importacoes: p.importacoes,
+        erros: p.erros,
+        grupos: p.grupos.map((g) => ({ ...g, ultimoEm: g.ultimoEm.toISOString() })),
+        atencao: p.atencao,
+      };
+      return c.json(dto);
+    });
+  });
 
   v1.get('/admin/auditoria', validar('query', paginacaoSchema, ganchoValidacao), async (c) => {
     const r = await d.listarAuditoria.rodar(c.req.valid('query'), contextoDaRequisicao(c));

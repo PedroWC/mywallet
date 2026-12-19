@@ -197,86 +197,96 @@ export function PaginaMes() {
               </div>
             </>
           ) : (
-            <>
-              {tabelaDeHoje && (
-                <HeroiMes
-                  mes={mes}
-                  d={tabelaDeHoje.d}
-                  gastoPorDia={r.gastoPorDia}
-                  projecao={r.projecao}
-                  receitas={r.receitas}
-                  fixosPendentes={r.fixosPendentes}
-                />
-              )}
-              {pendencias}
-              {tabelaDeHoje && competencia && (
-                <CalendarioDoMes
-                  competencia={competencia}
-                  dias={tabelaDeHoje.dias}
-                  limite={limiteDiario(r)}
-                  diaDeHoje={r.periodo === 'ATUAL' && hoje ? Number(hoje.split('-')[2]) : null}
-                />
-              )}
-              {(temReserva || anterior.data) && (
-                <div className={temReserva && anterior.data ? 'grid grid-cols-[1.15fr_1fr] gap-2' : ''}>
-                  <CartaoReserva aportes={r.aportes} meta={r.metaReserva} />
-                  <ComparacaoMesAnterior atual={r} anterior={anterior.data} />
-                </div>
-              )}
-              <Secao
-                id="titulo-categorias"
-                titulo={T.paraOndeFoi}
-                acao={
-                  <Link to={`/lancamentos${q ? `?${q}` : ''}`} className={LINK}>
-                    {T.verLancamentos}
-                  </Link>
-                }
-              >
-                <ListaTotais
-                  comBarra
-                  linhas={r.porCategoria.map((c) => ({
-                    chave: String(c.id),
-                    rotulo: c.nome ?? T.semCategoria,
-                    total: c.total,
-                    icone: c.id === null ? 'sem-categoria' : 'etiqueta',
-                    para:
-                      c.id === null
-                        ? `/lancamentos?${q}&semCategoria=true`
-                        : `/lancamentos?${q}&categoriaId=${c.id}`,
-                  }))}
-                />
-              </Secao>
-              <section aria-label={T.totaisPorCartaoOuResponsavel} className="flex flex-col gap-2">
-                <Segmentado
-                  rotulo={T.totaisPorCartaoOuResponsavel}
-                  opcoes={[
-                    { id: 'cartao', rotulo: T.porCartao },
-                    { id: 'responsavel', rotulo: T.porResponsavel },
-                  ]}
-                  valor={aba}
-                  onChange={setAba}
-                  idPainel="painel-totais"
-                />
-                <div role="tabpanel" id="painel-totais" className="rounded-2xl bg-superficie px-4">
-                  <ListaTotais linhas={aba === 'cartao' ? porMeio : porResponsavel} />
-                </div>
-              </section>
-              {r.orcamento && <BarrasOrcamento orcamento={r.orcamento} />}
-              {competencia && (
-                <div className="flex justify-center">
-                  <button
-                    type="button"
-                    className={BOTAO_FANTASMA}
-                    disabled={exportar.isPending}
-                    onClick={() => exportar.mutate(competencia)}
-                  >
-                    {exportar.isPending ? T.exportandoCsv : T.exportarCsv}
-                  </button>
-                </div>
-              )}
-              {exportar.isError && <Aviso tom="erro">{mensagemDoErro(exportar.error)}</Aviso>}
-              {exportar.isSuccess && <Aviso tom="sucesso">{T.csvExportado}</Aviso>}
-            </>
+            // 9a F2: a partir de 1024 px o mês vira duas colunas (visão e calendário | totais).
+            <div className="flex flex-col gap-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+              <div className="flex flex-col gap-6">
+                {tabelaDeHoje && (
+                  <HeroiMes
+                    mes={mes}
+                    d={tabelaDeHoje.d}
+                    gastoPorDia={r.gastoPorDia}
+                    projecao={r.projecao}
+                    receitas={r.receitas}
+                    fixosPendentes={r.fixosPendentes}
+                  />
+                )}
+                {pendencias}
+                {tabelaDeHoje && competencia && (
+                  <CalendarioDoMes
+                    competencia={competencia}
+                    dias={tabelaDeHoje.dias}
+                    limite={limiteDiario(r)}
+                    diaDeHoje={r.periodo === 'ATUAL' && hoje ? Number(hoje.split('-')[2]) : null}
+                    linkDoDia={(dia) =>
+                      tabelaDeHoje.dias.find((d) => d.dia === dia)?.situacao === 'futuro'
+                        ? null
+                        : `/lancamentos?competencia=${competencia}&data=${competencia}-${String(dia).padStart(2, '0')}`
+                    }
+                  />
+                )}
+                {(temReserva || anterior.data) && (
+                  <div className={temReserva && anterior.data ? 'grid grid-cols-[1.15fr_1fr] gap-2' : ''}>
+                    <CartaoReserva aportes={r.aportes} meta={r.metaReserva} />
+                    <ComparacaoMesAnterior atual={r} anterior={anterior.data} />
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-col gap-6">
+                <Secao
+                  id="titulo-categorias"
+                  titulo={T.paraOndeFoi}
+                  acao={
+                    <Link to={`/lancamentos${q ? `?${q}` : ''}`} className={LINK}>
+                      {T.verLancamentos}
+                    </Link>
+                  }
+                >
+                  <ListaTotais
+                    comBarra
+                    linhas={r.porCategoria.map((c) => ({
+                      chave: String(c.id),
+                      rotulo: c.nome ?? T.semCategoria,
+                      total: c.total,
+                      icone: c.id === null ? 'sem-categoria' : 'etiqueta',
+                      para:
+                        c.id === null
+                          ? `/lancamentos?${q}&semCategoria=true`
+                          : `/lancamentos?${q}&categoriaId=${c.id}`,
+                    }))}
+                  />
+                </Secao>
+                <section aria-label={T.totaisPorCartaoOuResponsavel} className="flex flex-col gap-2">
+                  <Segmentado
+                    rotulo={T.totaisPorCartaoOuResponsavel}
+                    opcoes={[
+                      { id: 'cartao', rotulo: T.porCartao },
+                      { id: 'responsavel', rotulo: T.porResponsavel },
+                    ]}
+                    valor={aba}
+                    onChange={setAba}
+                    idPainel="painel-totais"
+                  />
+                  <div role="tabpanel" id="painel-totais" className="rounded-2xl bg-superficie px-4">
+                    <ListaTotais linhas={aba === 'cartao' ? porMeio : porResponsavel} />
+                  </div>
+                </section>
+                {r.orcamento && <BarrasOrcamento orcamento={r.orcamento} />}
+                {competencia && (
+                  <div className="flex justify-center">
+                    <button
+                      type="button"
+                      className={BOTAO_FANTASMA}
+                      disabled={exportar.isPending}
+                      onClick={() => exportar.mutate(competencia)}
+                    >
+                      {exportar.isPending ? T.exportandoCsv : T.exportarCsv}
+                    </button>
+                  </div>
+                )}
+                {exportar.isError && <Aviso tom="erro">{mensagemDoErro(exportar.error)}</Aviso>}
+                {exportar.isSuccess && <Aviso tom="sucesso">{T.csvExportado}</Aviso>}
+              </div>
+            </div>
           ))}
       </EstadoConsulta>
     </section>
