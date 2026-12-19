@@ -91,3 +91,14 @@ Cada critério terá teste automatizado nomeado com o ID quando a funcionalidade
 Combinação escolhida pelo autor a partir dos três protótipos de `docs/design/desktop-f2/`: pontos de atenção no topo (B), indicadores (A) e linha do tempo de 30 dias em que escolher um dia filtra os erros agrupados (C). Rota `GET /admin/painel?dia=AAAA-MM-DD` (só `ADMIN`, 403 para os demais), somente leitura e só com contagens: usuários por situação, convites pendentes e expirados, importações por dia (concluídas e falhas, sem nome de arquivo nem dono) e erros do navegador (M-14) agrupados por mensagem, origem e rota.
 
 **Adiado:** 5xx, latência por rota e consultas lentas (O-02 e O-03 só escrevem no log; falta agregação persistida, provável migração) e o estado do backup (a API não enxerga os marcadores do serviço de backup). A tela avisa disso. A mensagem de erro do cliente já vem truncada pelo M-14; revisar a sanitização antes de ampliar o painel.
+
+
+## 9a F2 e 9b: implementados (2026-12-18)
+
+- **Mês** (`/mes`) em duas colunas a partir de 1024 px (visão e calendário | totais). O dia do calendário é um link para `/lancamentos?competencia=…&data=AAAA-MM-DD`: o filtro `data` (dia exato) é a única mudança de API desta fatia. Dias futuros não são links.
+- **Lançamentos** (`/lancamentos`), a partir de 1024 px, é uma **tabela** (opção A): Data, Descrição, Categoria, Meio, Responsável, Valor, Situação e Ações. Cada célula edita no lugar (`Enter` ou clique abre, `Enter` salva, `Esc` cancela sem enviar, sair do campo salva) pelo `PUT /lancamentos/:id` já existente, sem API nova. Valor inválido mantém o campo aberto com a mensagem ligada por `aria-describedby`. Erro do servidor (por exemplo fatura fechada) fica na célula e não afeta as outras. Parcela e fixo só editam descrição, categoria e responsável na célula (Q-4). Teclado: `Tab` percorre as células; `↑`/`↓` levam à mesma coluna na linha vizinha.
+- **Detalhe ao lado:** botão que abre um painel com a linha ativa, "Formulário completo", "Duplicar", "Excluir" (via `ConfirmarAcao`, C-03) e o histórico "Alterações nesta sessão". Com o painel aberto, saem as colunas Meio, Responsável e Situação (estão no painel).
+- **Fora do que foi desenhado:** a seleção em lote continua só na lista do celular (a tabela não tem caixa de seleção; "Selecionar" volta à lista). Uma edição de lançamento conferido pela célula mostra a mensagem do servidor; a confirmação do conferido segue no formulário completo.
+- A coluna só aparece na largura de computador; abaixo de 1024 px nada muda (CA-14 e os estados vazio, carregando e erro são os da lista).
+- Acessibilidade: o nome acessível do botão da célula é o texto visível mais o contexto ("…, Editar valor de Mercado", WCAG 2.5.3); axe sem violação grave em 1280 px.
+- Testes: `TabelaLancamentos.test.tsx` (CA-04..CA-07, CA-09, CA-14, Q-4, detalhe ao lado) e E2E em `layout-desktop.spec.ts`.

@@ -262,7 +262,7 @@ A cobertura atual é boa (lançamento, cadastro, fatura, convite, sessão e usu�
 - **Solução**: mostrar a consequência concreta antes do botão perigoso ("12 parcelas futuras, R$ 960,00, serão removidas"; "o saldo de Fulano volta a R$ X"). Se a API não devolver a contagem, calcular no cliente a partir da prévia já carregada.
 - **Esforço**: P a M. **Prioridade**: baixa.
 
-#### C-03. Cada confirmação é implementada de um jeito — Confirmado
+#### C-03. Cada confirmação é implementada de um jeito — Confirmado — **Em andamento (2026-12-18)**: `components/ConfirmarAcao.tsx` criado e `ConfirmarExclusao` migrado; faltam `DialogoExcluirUsuario`, `ExcluirFatura`, `FecharFatura` (reabrir) e `ListaCadastro`, uma tela por vez
 
 - **Onde**: `lancamentos/ConfirmarExclusao.tsx`, `admin/DialogoExcluirUsuario.tsx`, `faturas/ExcluirFatura.tsx`, estado `confirmandoReabrir` em `faturas/FecharFatura.tsx`, `cadastros/ListaCadastro.tsx`.
 - **Problema**: foco, `Escape`, estado de carregando, erro e rótulo variam de uma para outra. Cada correção de acessibilidade precisa ser repetida.
@@ -392,7 +392,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 
    Spec completa, com matriz de campos, fatias F1 a F5, perguntas em aberto (Q-1 a Q-5) e critérios de aceitação CA-01 a CA-20: [`spec-lancamentos-por-tipo.md`](spec-lancamentos-por-tipo.md). A fatia F1 (rótulo da fatura) não depende das outras e não exige migração.
 
-8. **Estatísticas do veículo — Proposta, nada implementada.** O usuário cadastra seus carros e, ao registrar um gasto com combustível, escolhe **opcionalmente** o veículo e informa a quilometragem e o preço do litro. Sem veículo (por exemplo, abastecer o carro de outra pessoa) o lançamento segue como despesa comum e não entra em estatística. Pontos principais:
+8. **Estatísticas do veículo — Feita (2026-12-18): F1 a F3 e F5, API e interface (opção A); a F4, com série além do consumo, fica como melhoria.** Detalhes em `spec-estatisticas-veiculo.md`. O usuário cadastra seus carros e, ao registrar um gasto com combustível, escolhe **opcionalmente** o veículo e informa a quilometragem e o preço do litro. Sem veículo (por exemplo, abastecer o carro de outra pessoa) o lançamento segue como despesa comum e não entra em estatística. Pontos principais:
    - Veículo é cadastro do usuário (nome, combustível padrão, inativar). Os dados do abastecimento ficam em tabela própria, 1:1 com o lançamento; `lancamento` não muda.
    - O bloco "Abastecimento" aparece quando a categoria é marcada como combustível.
    - Consumo (km/l) só é calculado entre dois **tanques cheios**, ponderado por litros, e a amostra é sempre exibida; com dado insuficiente aparece "dados insuficientes", não zero.
@@ -401,7 +401,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 
    Spec completa, com modelo de dados, fórmulas, contrato da API, fatias F1 a F5, perguntas em aberto (Q-1 a Q-7) e critérios de aceitação CA-01 a CA-23: [`spec-estatisticas-veiculo.md`](spec-estatisticas-veiculo.md). F1 (cadastro) e F2 (registro) já começam a coletar histórico; quanto antes entrarem, mais dado as estatísticas terão.
 
-9. **Layout para computador, edição direta e painel do administrador — F1 feita (2026-12-18, opção B, ADR-17); F2 a F5 propostas.** Três partes: (9a) barra lateral e colunas a partir de 1024 px, o que ajusta o RNF-16 e pede ADR; (9b) lista de lançamentos como tabela editável no lugar, sem abrir cada item; (9c) painel só com **métricas operacionais** (usuários, importações, erros do cliente, 5xx e latência), porque a D-04 impede o administrador de ver dado financeiro de outros usuários.
+9. **Layout para computador, edição direta e painel do administrador — feita (2026-12-18): trilho lateral (opção B, ADR-17), Mês em colunas com dia clicável, tabela de lançamentos com edição direta (opção A) e painel operacional do administrador (combinação A+B+C); 5xx, latência e estado do backup ficam para quando houver registro persistido.** Três partes: (9a) barra lateral e colunas a partir de 1024 px, o que ajusta o RNF-16 e pede ADR; (9b) lista de lançamentos como tabela editável no lugar, sem abrir cada item; (9c) painel só com **métricas operacionais** (usuários, importações, erros do cliente, 5xx e latência), porque a D-04 impede o administrador de ver dado financeiro de outros usuários.
 
    Spec completa, com fatias F1 a F5, perguntas em aberto (Q-1 a Q-5) e critérios de aceitação CA-01 a CA-14: [`spec-layout-desktop.md`](spec-layout-desktop.md).
 
