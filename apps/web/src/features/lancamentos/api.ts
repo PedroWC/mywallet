@@ -151,6 +151,8 @@ export const TAMANHO_PAGINA = 50;
 export interface FiltroLancamentos {
   /** Ausente = todas as competências (tela de pendentes). */
   competencia?: string | undefined;
+  /** Dia exato (AAAA-MM-DD), vindo do calendário do Mês. */
+  data?: string | undefined;
   meioId?: number | undefined;
   responsavelId?: number | undefined;
   categoriaId?: number | undefined;
@@ -163,6 +165,7 @@ export interface FiltroLancamentos {
 function consulta(f: FiltroLancamentos, pagina: number): string {
   const p = new URLSearchParams();
   if (f.competencia) p.set('competencia', f.competencia);
+  if (f.data) p.set('data', f.data);
   if (f.meioId !== undefined) p.set('meioId', String(f.meioId));
   if (f.responsavelId !== undefined) p.set('responsavelId', String(f.responsavelId));
   if (f.categoriaId !== undefined) p.set('categoriaId', String(f.categoriaId));

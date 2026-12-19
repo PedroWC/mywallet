@@ -112,6 +112,8 @@ const booleanoTexto = z.enum(['true', 'false']).transform((v) => v === 'true');
 export const filtroLancamentosSchema = z
   .object({
     competencia: competenciaSchema.optional(),
+    /** Dia exato (AAAA-MM-DD): o dia clicado no calendário do Mês. */
+    data: dataCivilSchema.optional(),
     meioId: idDeTextoSchema.optional(),
     responsavelId: idDeTextoSchema.optional(),
     categoriaId: idDeTextoSchema.optional(),

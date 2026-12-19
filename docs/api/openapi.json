@@ -4203,6 +4203,14 @@
             }
           },
           {
+            "name": "data",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "meioId",
             "in": "query",
             "required": false,

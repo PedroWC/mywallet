@@ -1,5 +1,5 @@
 import { type Ref, useCallback, useRef } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { ProvedorAvisos } from '../../components/Avisos';
 import { FaixaPendentes } from '../../features/lancamentos/FaixaPendentes';
 import { useTelaLarga } from '../../lib/useTelaLarga';
@@ -21,10 +21,12 @@ function Navegacao({ refNovo }: { refNovo: Ref<HTMLButtonElement> }) {
 /** Com a folha aberta o conteúdo atrás dela fica inerte (sem foco nem leitura por tecnologia assistiva). */
 function Conteudo() {
   const { aberta } = useFolhaLancamento();
+  // 9a/9b: Mês e Lançamentos usam a largura toda da tela larga (tabela); as demais telas ficam em coluna.
+  const larga = ['/lancamentos', '/mes'].includes(useLocation().pathname);
   const inerte = aberta ? { inert: '' } : {};
   return (
     <main className="min-w-0 flex-1 p-4 lg:px-8 lg:py-7 min-[1280px]:px-10" {...inerte}>
-      <div className="mx-auto max-w-3xl">
+      <div className={`mx-auto ${larga ? 'max-w-3xl lg:max-w-[1180px]' : 'max-w-3xl'}`}>
         <FaixaPendentes />
         <Outlet />
       </div>

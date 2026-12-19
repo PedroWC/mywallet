@@ -62,9 +62,8 @@ export function ConfirmarAcao({
   }
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: só captura o Escape dos botões internos.
-    <div role="group" aria-label={texto} onKeyDown={aoTeclar} className="flex flex-col gap-2 py-2">
-      <p>{texto}</p>
+    <fieldset onKeyDown={aoTeclar} className="flex flex-col gap-2 py-2">
+      <legend className="float-left w-full p-0">{texto}</legend>
       {impacto && <p className="text-sm text-texto-2">{impacto}</p>}
       {segundo && <Aviso tom="info">{segundo.texto}</Aviso>}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
@@ -82,6 +81,6 @@ export function ConfirmarAcao({
           {rotuloCancelar}
         </button>
       </div>
-    </div>
+    </fieldset>
   );
 }

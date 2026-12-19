@@ -268,6 +268,10 @@ describe('Lançamentos: criação, edição, exclusão e listagem (Fase 2)', () 
       ids: [idCredito, idMae].sort((x, y) => x - y),
       totais: { saidas: 300, entradas: 0, liquido: 300 },
     });
+    // Mês F2: o dia do calendário filtra por data exata (e a data inválida é recusada).
+    expect((await ids('data=2026-12-02')).ids.length).toBe(6);
+    expect((await ids('data=2026-12-30')).ids).toEqual([]);
+    expect((await pedir('GET', '/lancamentos?data=07/12/2026')).status).toBe(400);
     expect(idConferido).toBeGreaterThan(0);
     expect((await pedir('GET', `/lancamentos?categoriaId=${mercado}&semCategoria=true`)).status).toBe(400);
   });
