@@ -1,8 +1,9 @@
-import { competenciaDaData, ehDataCivil, ultimoDiaDoMes } from '@extrato/shared';
+import { type ConvencaoCompetencia, competenciaDaData, ehDataCivil, ultimoDiaDoMes } from '@extrato/shared';
 
 /** Data de calendário `YYYY-MM-DD`, sem fuso. A aritmética usa sempre UTC. */
 export type DataCivil = string;
 
+export type { ConvencaoCompetencia };
 export { competenciaDaData, ehDataCivil, ultimoDiaDoMes };
 
 const FORMATO = /^(\d{4})-(\d{2})-(\d{2})$/;

@@ -3,7 +3,7 @@ import { type EntradaLancamento, efeito } from './lancamento';
 import { LancamentoFactory } from './lancamento-factory';
 
 const hoje = '2026-12-07';
-const credito = { tipo: 'CREDITO', diaFechamento: 10 };
+const credito = { tipo: 'CREDITO', diaFechamento: 10, convencao: 'FIM_CICLO' as const };
 const base: EntradaLancamento = {
   tipo: 'DESPESA',
   valor: 1000,
@@ -83,7 +83,7 @@ describe('LancamentoFactory zera vínculos', () => {
         pagoComReserva: false,
         competencia: null,
       },
-      { hoje: '2026-12-07', meio: { tipo: 'PIX', diaFechamento: null } },
+      { hoje: '2026-12-07', meio: { tipo: 'PIX', diaFechamento: null, convencao: 'FIM_CICLO' } },
     );
     expect(r.ok).toBe(true);
     if (r.ok) {

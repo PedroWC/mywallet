@@ -6,6 +6,7 @@ import { carregarAmbiente } from '../../src/config/ambiente';
 import { type AppHono, criarApp } from '../../src/infra/http/app';
 import { criarLogger } from '../../src/infra/logger';
 import type { Conexao } from '../../src/infra/postgres/conexao';
+import { executar } from '../../src/infra/postgres/linhas';
 import type { Pool } from '../../src/infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../src/infra/postgres/unit-of-work';
 import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usuario';
@@ -32,7 +33,15 @@ function hashDe(senha: string): Promise<string> {
 
 export async function criarUsuarioDeTeste(
   pool: Pool,
-  opcoes: { papel?: Papel; status?: StatusUsuario; senha?: string; email?: string; nome?: string } = {},
+  opcoes: {
+    papel?: Papel;
+    status?: StatusUsuario;
+    senha?: string;
+    email?: string;
+    nome?: string;
+    /** Padrão de teste `FIM_CICLO`: as suítes antigas assumem a regra clássica; o padrão real é `INICIO_CICLO`. */
+    convencaoCompetencia?: 'FIM_CICLO' | 'INICIO_CICLO';
+  } = {},
 ): Promise<UsuarioDeTeste> {
   const papel = opcoes.papel ?? 'USER';
   const senha = opcoes.senha ?? SENHA_PADRAO_TESTE;
@@ -43,6 +52,10 @@ export async function criarUsuarioDeTeste(
     const repo = new UsuarioRepositorioPostgres(cx);
     const criado = await repo.criar({ email, nome, senhaHash, papel });
     if (!criado.ok) return criado;
+    await executar(cx, 'UPDATE parametro_usuario SET convencao_competencia = $1 WHERE usuario_id = $2', [
+      opcoes.convencaoCompetencia ?? 'FIM_CICLO',
+      criado.valor,
+    ]);
     if (opcoes.status && opcoes.status !== 'ATIVO') {
       await repo.atualizarStatus(criado.valor, opcoes.status, new Date());
     }

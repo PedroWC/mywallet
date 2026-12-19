@@ -15,6 +15,7 @@ const PREFS = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: true,
   usarLlm: false,
+  convencaoCompetencia: 'FIM_CICLO',
 };
 
 const C6 = {

@@ -37,8 +37,8 @@ export async function carregarContextoGeracao(
   ]);
   const meios = new Map<number, MeioParaCompetencia>();
   for (const id of new Set(aplicaveis.map((r) => r.meioPagamentoId))) {
-    const m = await cadastros.meio(id);
-    if (m) meios.set(id, { tipo: m.tipo, diaFechamento: m.diaFechamento });
+    const m = await cadastros.meioParaCompetencia(id);
+    if (m) meios.set(id, m);
   }
   return ok({ competencia: c.valor, aplicaveis, geradas, valoresAnteriores, meios });
 }

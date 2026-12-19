@@ -19,6 +19,7 @@ const PREFS = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: true,
   usarLlm: false,
+  convencaoCompetencia: 'FIM_CICLO',
 };
 const ROTAS = {
   'GET /api/v1/preferencias': () => respostaJson(200, PREFS),

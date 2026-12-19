@@ -28,6 +28,7 @@ import type { ItemFila } from '../../lib/fila-offline/tipos';
 import { textos } from '../../lib/textos';
 import { useOnline } from '../../lib/useOnline';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
+import { usePreferencias } from '../configuracoes/api';
 import { useCriarParcelamento, usePreviaParcelamento } from '../parcelas/api';
 import { PreviaParcelamento } from '../parcelas/PreviaParcelamento';
 import {
@@ -123,6 +124,7 @@ export function FormLancamento({
   travado = false,
 }: FormLancamentoProps) {
   const meiosAtivos = useMeios(false).data;
+  const convencao = usePreferencias().data?.convencaoCompetencia;
   const responsaveisAtivos = useResponsaveis(false).data;
   const categoriasAtivas = useCategorias(false).data;
   const meios = meiosAtivos?.itens ?? [];
@@ -245,7 +247,9 @@ export function FormLancamento({
 
   const meioSelecionado = meios.find((m) => String(m.id) === campos.meioPagamentoId);
   const competenciaCalculada =
-    meioSelecionado && campos.data ? competenciaDaData(campos.data, meioSelecionado) : null;
+    meioSelecionado && campos.data && convencao
+      ? competenciaDaData(campos.data, meioSelecionado, convencao)
+      : null;
 
   function limparErro(c: CampoComErro) {
     if (c === 'estabelecimento') clearErrors('estabelecimento');

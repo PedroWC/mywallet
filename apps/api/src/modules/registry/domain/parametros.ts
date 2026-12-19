@@ -1,4 +1,4 @@
-import { ErroDeNegocio, falha, ok, type Result } from '../../../shared-kernel';
+import { type ConvencaoCompetencia, ErroDeNegocio, falha, ok, type Result } from '../../../shared-kernel';
 import { fusoInvalido, percentuaisInvalidos } from './erros';
 
 export interface Preferencias {
@@ -7,6 +7,8 @@ export interface Preferencias {
   modoOrcamento: boolean;
   incluirTerceirosNoSaldo: boolean;
   usarLlm: boolean;
+  /** Mês em que a fatura do cartão mora: o do fechamento ou o do início do ciclo (RN-LAN-03). */
+  convencaoCompetencia: ConvencaoCompetencia;
   /** Percentuais 50/30/20 (RN-ORC-03): inteiros que somam 100. */
   pctNecessidades: number;
   pctDesejos: number;
@@ -14,8 +16,11 @@ export interface Preferencias {
 }
 
 /** Entrada de atualização: percentuais ausentes mantêm o gravado. */
-export type EntradaPreferencias = Omit<Preferencias, 'pctNecessidades' | 'pctDesejos' | 'pctPoupanca'> &
-  Partial<Pick<Preferencias, 'pctNecessidades' | 'pctDesejos' | 'pctPoupanca'>>;
+export type EntradaPreferencias = Omit<
+  Preferencias,
+  'pctNecessidades' | 'pctDesejos' | 'pctPoupanca' | 'convencaoCompetencia'
+> &
+  Partial<Pick<Preferencias, 'pctNecessidades' | 'pctDesejos' | 'pctPoupanca' | 'convencaoCompetencia'>>;
 
 export function ehFusoValido(f: string): boolean {
   if (f.length < 1 || f.length > 40) return false;

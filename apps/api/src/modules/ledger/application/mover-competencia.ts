@@ -44,13 +44,9 @@ export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
     if (!alvo.ok) return falha(alvo.erro);
     if (fechada) return falha(faturaFechada());
 
-    const meio = await this.deps.cadastros(cx, usuarioId).meio(atual.meioPagamentoId);
+    const meio = await this.deps.cadastros(cx, usuarioId).meioParaCompetencia(atual.meioPagamentoId);
     if (!meio) return falha(naoEncontrado());
-    const comp = CompetenciaCalculator.forcada(
-      atual.data,
-      { tipo: meio.tipo, diaFechamento: meio.diaFechamento },
-      alvo.valor,
-    );
+    const comp = CompetenciaCalculator.forcada(atual.data, meio, alvo.valor);
     if (comp.competencia.equals(atual.competencia) && comp.competenciaManual === atual.competenciaManual) {
       const igual = await repos.lancamentos.buscar(id);
       return igual ? ok(await detalhar(this.deps, cx, usuarioId, igual)) : falha(naoEncontrado());

@@ -18,6 +18,7 @@ const PREFS = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: true,
   usarLlm: false,
+  convencaoCompetencia: 'FIM_CICLO',
 };
 
 const CONTA = {
@@ -226,6 +227,19 @@ describe('FolhaLancamento (S-05)', () => {
     expect(screen.getByText('Fatura de 01/2027')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Meio'), { target: { value: '2' } });
     expect(screen.getByText('Competência 12/2026')).toBeTruthy();
+  });
+
+  test('RN-LAN-03: com a convenção "início do ciclo" a prévia mostra o mês em que o ciclo começa', async () => {
+    abrirApp({
+      'GET /api/v1/preferencias': () => respostaJson(200, { ...PREFS, convencaoCompetencia: 'INICIO_CICLO' }),
+    });
+    await abrirFolha();
+    fireEvent.change(screen.getByLabelText('Meio'), { target: { value: '3' } });
+    // Fecha dia 10: 11/11 a 10/12 é o ciclo de novembro; a partir de 11/12, o de dezembro.
+    fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-10' } });
+    await waitFor(() => expect(screen.getByText('Fatura de 11/2026')).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2026-12-11' } });
+    expect(screen.getByText('Fatura de 12/2026')).toBeTruthy();
   });
 
   test('HU-09 #4: competência editada vai no POST e aparece como manual', async () => {

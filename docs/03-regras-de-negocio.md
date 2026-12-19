@@ -34,7 +34,7 @@
 
 - **RN-LAN-01** O valor é sempre positivo. O tipo define o efeito: `DESPESA` e `APORTE_RESERVA` saem; `RECEITA` e `ESTORNO` entram.
 - **RN-LAN-02** `ESTORNO` abate despesas: cashback, reembolso, devolução. Ele reduz o total de despesas do mês e do responsável.
-- **RN-LAN-03** **Competência.** Para meio de pagamento de crédito, se o dia da data do lançamento for menor ou igual ao dia de fechamento, a competência é o mês da data; caso contrário, é o mês seguinte. Para os demais meios, é o mês da data.
+- **RN-LAN-03** **Competência.** Para meio de pagamento de crédito com dia de fechamento, a competência depende da convenção escolhida pelo usuário em Configurações (`convencaoCompetencia`, D-09). `INICIO_CICLO` (padrão): a fatura é do mês em que o ciclo começa; com fechamento no dia 2, de 03/12 a 02/01 a competência é dezembro (dia ≤ fechamento cai no mês anterior, salvo fechamento no último dia do mês anterior, quando o ciclo começa no dia 1). `FIM_CICLO`: a fatura é do mês em que fecha; dia ≤ fechamento é o mês da data, e depois, o mês seguinte. Fechamento maior que o último dia do mês vale o último dia. Para os demais meios, é o mês da data. Mudar a convenção vale para os próximos cálculos; lançamentos gravados não são recalculados.
 - **RN-LAN-04** O usuário pode forçar outra competência. O lançamento fica marcado `competencia_manual` e a regra automática não o recalcula.
 - **RN-LAN-05** Alterar a data ou o meio de pagamento recalcula a competência, exceto se for manual.
 - **RN-LAN-06** Lançamento sem categoria é válido e aparece em "Pendentes de classificação".

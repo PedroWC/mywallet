@@ -35,6 +35,7 @@ export const paraPreferenciasDto = (p: Preferencias): PreferenciasDto => ({
   modoOrcamento: p.modoOrcamento,
   incluirTerceirosNoSaldo: p.incluirTerceirosNoSaldo,
   usarLlm: p.usarLlm,
+  convencaoCompetencia: p.convencaoCompetencia,
   pctNecessidades: p.pctNecessidades,
   pctDesejos: p.pctDesejos,
   pctPoupanca: p.pctPoupanca,

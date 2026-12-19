@@ -22,5 +22,7 @@ export async function resolverReferencias(
     (o.exigirAtivos.responsavel && !responsavel.ativo) ||
     (o.exigirAtivos.categoria && categoria !== null && !categoria.ativo);
   if (inativo) return falha(cadastroInativo());
-  return ok({ meio: { tipo: meio.tipo, diaFechamento: meio.diaFechamento } });
+  const paraCompetencia = await c.meioParaCompetencia(e.meioPagamentoId);
+  if (!paraCompetencia) return falha(naoEncontrado());
+  return ok({ meio: paraCompetencia });
 }

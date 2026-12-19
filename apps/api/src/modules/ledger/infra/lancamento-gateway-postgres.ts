@@ -139,16 +139,12 @@ export class LancamentoGatewayPostgres implements LancamentoGateway {
     }
     const atual = await this.buscar(id);
     if (!atual) return ok(undefined);
-    const meio = await this.cadastros.meio(atual.meioPagamentoId);
+    const meio = await this.cadastros.meioParaCompetencia(atual.meioPagamentoId);
     if (!meio) throw new Error('Meio de pagamento do lançamento não encontrado no ajuste da conferência');
     const data = a.data ?? atual.data;
     const alvo = Competencia.parse(atual.competencia);
     if (!alvo.ok) throw new RangeError('Competência do lançamento inválida');
-    const { competenciaManual } = CompetenciaCalculator.forcada(
-      data,
-      { tipo: meio.tipo, diaFechamento: meio.diaFechamento },
-      alvo.valor,
-    );
+    const { competenciaManual } = CompetenciaCalculator.forcada(data, meio, alvo.valor);
     await executar(
       this.cx,
       `UPDATE lancamento SET valor = ($1::numeric / 100), data_lancamento = to_date($2, 'YYYY-MM-DD'),

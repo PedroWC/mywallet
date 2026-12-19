@@ -26,6 +26,7 @@ export class AtualizarPreferencias<Cx> extends CasoDeUsoFinanceiro<
     // Percentuais ausentes mantêm o gravado.
     const v = validarPreferencias({
       ...entrada.preferencias,
+      convencaoCompetencia: entrada.preferencias.convencaoCompetencia ?? atual.convencaoCompetencia,
       pctNecessidades: entrada.preferencias.pctNecessidades ?? atual.pctNecessidades,
       pctDesejos: entrada.preferencias.pctDesejos ?? atual.pctDesejos,
       pctPoupanca: entrada.preferencias.pctPoupanca ?? atual.pctPoupanca,

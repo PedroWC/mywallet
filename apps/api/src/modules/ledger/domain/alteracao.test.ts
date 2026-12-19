@@ -10,8 +10,8 @@ import type {
 } from './lancamento';
 
 const hoje = '2026-12-07';
-const credito: MeioParaCompetencia = { tipo: 'CREDITO', diaFechamento: 10 };
-const pix: MeioParaCompetencia = { tipo: 'PIX', diaFechamento: null };
+const credito: MeioParaCompetencia = { tipo: 'CREDITO', diaFechamento: 10, convencao: 'FIM_CICLO' };
+const pix: MeioParaCompetencia = { tipo: 'PIX', diaFechamento: null, convencao: 'FIM_CICLO' };
 
 const atual: Lancamento = {
   id: 1,

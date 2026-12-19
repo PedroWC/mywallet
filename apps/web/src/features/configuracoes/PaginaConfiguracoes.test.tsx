@@ -14,6 +14,7 @@ const PREFS = {
   modoOrcamento: false,
   incluirTerceirosNoSaldo: true,
   usarLlm: false,
+  convencaoCompetencia: 'FIM_CICLO',
   pctNecessidades: 50,
   pctDesejos: 30,
   pctPoupanca: 20,
@@ -175,6 +176,29 @@ describe('PaginaConfiguracoes', () => {
       expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
       const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
       expect(JSON.parse(await put.text())).toEqual({ ...PREFS, toleranciaDias: 5, usarLlm: true });
+    });
+
+    test('RN-LAN-03: a convenção de competência do cartão é escolhida e enviada no PUT', async () => {
+      const f = criarFetchFalso({
+        'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
+        'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
+        'PUT /api/v1/preferencias': () =>
+          respostaJson(200, { ...PREFS, convencaoCompetencia: 'INICIO_CICLO' }),
+      });
+      renderizarComApp(undefined, {
+        rota: '/mais/configuracoes',
+        fetch: f.fetch,
+        sessaoInicial: sessaoDto('USER'),
+      });
+      const campo = (await screen.findByLabelText('Competência da fatura do cartão')) as HTMLSelectElement;
+      await waitFor(() => expect(campo.value).toBe('FIM_CICLO'));
+      fireEvent.change(campo, { target: { value: 'INICIO_CICLO' } });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      });
+      expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
+      const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
+      expect(JSON.parse(await put.text())).toEqual({ ...PREFS, convencaoCompetencia: 'INICIO_CICLO' });
     });
 
     test('salvar invalida os lançamentos (padrões com o "hoje" no fuso novo)', async () => {

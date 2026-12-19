@@ -1,4 +1,9 @@
-import { type PreferenciasDto, type PreferenciasEntrada, preferenciasSchema } from '@extrato/shared';
+import {
+  CONVENCOES_COMPETENCIA,
+  type PreferenciasDto,
+  type PreferenciasEntrada,
+  preferenciasSchema,
+} from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -132,6 +137,26 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
               </option>
             ))}
           </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="pref-convencao" className="text-sm font-medium">
+            {textos.preferencias.convencaoCompetencia}
+          </label>
+          <select
+            id="pref-convencao"
+            aria-describedby="pref-convencao-ajuda"
+            className="min-h-11 rounded-xl border border-campo bg-superficie px-3 text-base text-texto"
+            {...register('convencaoCompetencia')}
+          >
+            {CONVENCOES_COMPETENCIA.map((c) => (
+              <option key={c} value={c}>
+                {textos.preferencias.convencoes[c]}
+              </option>
+            ))}
+          </select>
+          <p id="pref-convencao-ajuda" className="text-sm">
+            {textos.preferencias.convencaoAjuda}
+          </p>
         </div>
         <label className={CAIXA}>
           <input type="checkbox" className="size-5" {...register('incluirTerceirosNoSaldo')} />

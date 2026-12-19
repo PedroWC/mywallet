@@ -1,4 +1,4 @@
-import type { Centavos, Competencia, DataCivil } from '../../../shared-kernel';
+import type { Centavos, Competencia, ConvencaoCompetencia, DataCivil } from '../../../shared-kernel';
 
 export type TipoLancamento = 'DESPESA' | 'RECEITA' | 'ESTORNO' | 'APORTE_RESERVA';
 
@@ -73,4 +73,6 @@ export type EntradaAlteracao = Omit<EntradaLancamento, 'competencia'> & {
 export interface MeioParaCompetencia {
   tipo: string;
   diaFechamento: number | null;
+  /** Preferência do usuário: mês do fechamento ou do início do ciclo (RN-LAN-03). */
+  convencao: ConvencaoCompetencia;
 }

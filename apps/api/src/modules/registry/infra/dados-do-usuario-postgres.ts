@@ -12,13 +12,14 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
       modo_orcamento: boolean;
       incluir_terceiros_no_saldo: boolean;
       usar_llm: boolean;
+      convencao_competencia: string;
       pct_necessidades: string;
       pct_desejos: string;
       pct_poupanca: string;
     }>(
       cx,
       `SELECT tolerancia_dias, fuso, modo_orcamento, incluir_terceiros_no_saldo, usar_llm,
-              pct_necessidades, pct_desejos, pct_poupanca
+              convencao_competencia, pct_necessidades, pct_desejos, pct_poupanca
        FROM parametro_usuario WHERE usuario_id = $1`,
       b,
     );
@@ -68,6 +69,7 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
         modoOrcamento: l.modo_orcamento,
         incluirTerceirosNoSaldo: l.incluir_terceiros_no_saldo,
         usarLlm: l.usar_llm,
+        convencaoCompetencia: l.convencao_competencia,
         pctNecessidades: Number(l.pct_necessidades),
         pctDesejos: Number(l.pct_desejos),
         pctPoupanca: Number(l.pct_poupanca),
