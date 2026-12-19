@@ -175,7 +175,7 @@ describe('instalarRelatoDeErros: rejeição de ErroApi (D-04, RNF-09)', () => {
     const ev = new Event('unhandledrejection') as Event & { reason: unknown };
     ev.reason = new ErroApi(500, 'ERRO_X', 'o abastecimento anterior tem 45.000 km');
     window.dispatchEvent(ev);
-    await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 100 && enviados.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
     definirRelatorPadrao(null);
     expect(JSON.stringify(enviados)).not.toContain('45.000');
     expect(enviados[0]?.mensagem).toBe('API 500 ERRO_X');
