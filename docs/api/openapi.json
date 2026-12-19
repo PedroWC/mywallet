@@ -8448,6 +8448,7 @@
               "ABASTECIMENTO_NAO_APLICAVEL",
               "VEICULO_INATIVO",
               "ODOMETRO_INCOERENTE",
+              "DIA_INVALIDO",
               "POSSIVEL_DUPLICIDADE",
               "CONFIRMACAO_CONFERIDO_NECESSARIA",
               "FATURA_FECHADA",
