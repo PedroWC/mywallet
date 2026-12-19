@@ -339,3 +339,70 @@ describe('GET /agente/cadastros', () => {
     expect(corpo.padroes.responsavelId).toBe(a.titular);
   });
 });
+
+describe('agente e abastecimento (funcionalidade 8, F5)', () => {
+  test('CA-23: o token grava lançamento com veiculoId, km e preço, com as mesmas validações do app', async () => {
+    const m = await montarLedger();
+    const a = await m.novoUsuario('Ana');
+    const t = await criarToken(a);
+    const veiculo = (await (await a.pedir('POST', '/veiculos', { nome: 'Civic' })).json()) as { id: number };
+    const gasolina = (await (
+      await a.pedir('POST', '/categorias', { nome: 'Gasolina', combustivel: true })
+    ).json()) as { id: number };
+
+    const cadastros = (await (await comToken(m, t.token, 'GET', '/agente/cadastros')).json()) as {
+      veiculos: { id: number; nome: string; combustivelPadrao: string }[];
+      categorias: { id: number; combustivel: boolean }[];
+    };
+    expect(cadastros.veiculos).toEqual([{ id: veiculo.id, nome: 'Civic', combustivelPadrao: 'GASOLINA' }]);
+    expect(cadastros.categorias.find((c) => c.id === gasolina.id)?.combustivel).toBe(true);
+
+    const corpo = lancamento(a, {
+      valor: 20000,
+      categoriaId: gasolina.id,
+      abastecimento: { veiculoId: veiculo.id, odometroKm: 45000, precoLitro: 5899 },
+    });
+    const res = await comToken(m, t.token, 'POST', '/agente/lancamentos', corpo);
+    expect(res.status).toBe(201);
+    const criado = (await res.json()) as { abastecimento: { litros: number; tanqueCheio: boolean } | null };
+    expect(criado.abastecimento).toMatchObject({ litros: 33904, tanqueCheio: true });
+
+    // Odômetro retrocedido: mesma regra do app (RN-VEI-04).
+    const incoerente = await comToken(
+      m,
+      t.token,
+      'POST',
+      '/agente/lancamentos',
+      lancamento(a, {
+        valor: 20000,
+        data: '2026-12-08',
+        categoriaId: gasolina.id,
+        abastecimento: { veiculoId: veiculo.id, odometroKm: 100, precoLitro: 5899 },
+      }),
+    );
+    expect(incoerente.status).toBe(422);
+    expect((await corpoDoProblema(incoerente)).code).toBe('ODOMETRO_INCOERENTE');
+  });
+
+  test('veículo de outro usuário no token responde 404 (RN-ISO-01)', async () => {
+    const m = await montarLedger();
+    const a = await m.novoUsuario('Ana');
+    const b = await m.novoUsuario('Bia');
+    const t = await criarToken(a);
+    const alheio = (await (await b.pedir('POST', '/veiculos', { nome: 'Alheio' })).json()) as { id: number };
+    const gasolina = (await (
+      await a.pedir('POST', '/categorias', { nome: 'Gasolina', combustivel: true })
+    ).json()) as { id: number };
+    const res = await comToken(
+      m,
+      t.token,
+      'POST',
+      '/agente/lancamentos',
+      lancamento(a, {
+        categoriaId: gasolina.id,
+        abastecimento: { veiculoId: alheio.id, odometroKm: 1000, precoLitro: 5000 },
+      }),
+    );
+    expect(res.status).toBe(404);
+  });
+});

@@ -82,7 +82,8 @@ export interface LancamentoDto {
 export interface CadastrosAgenteDto {
   meios: { id: number; nome: string; tipo: string }[];
   responsaveis: { id: number; nome: string; titular: boolean }[];
-  categorias: { id: number; nome: string }[];
+  categorias: { id: number; nome: string; combustivel: boolean }[];
+  veiculos: { id: number; nome: string; combustivelPadrao: Combustivel }[];
   padroes: { meioPagamentoId: number | null; responsavelId: number | null; hoje: string };
 }
 
