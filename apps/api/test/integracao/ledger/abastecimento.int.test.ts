@@ -153,6 +153,24 @@ describe('abastecimento no lançamento (F2)', () => {
     expect(await semId(res)).toEqual(await semId(inexistente));
   });
 
+  test('CA-09: PUT com veículo de outro usuário responde 404 e não altera o lançamento (RN-ISO-01..03)', async () => {
+    const m = await montar();
+    const v = await m.veiculo();
+    const b = await m.novoUsuario('Bruno Ledger PUT');
+    const alheio = (await json<{ id: number }>(await b.pedir('POST', '/veiculos', { nome: 'Alheio' }))).id;
+    const l = await json<LancamentoDto>(await m.criar(m.base({ abastecimento: m.abast(v) })));
+    const res = await m.pedir('PUT', `/lancamentos/${l.id}`, {
+      valor: 20000,
+      estabelecimento: l.estabelecimento,
+      data: '2026-12-05',
+      meioPagamentoId: m.contaPropria,
+      responsavelId: m.titular,
+      categoriaId: m.gasolina,
+      abastecimento: m.abast(alheio),
+    });
+    expect(res.status).toBe(404);
+  });
+
   test('PUT: ausente mantém, objeto altera, null remove (Q-2)', async () => {
     const m = await montar();
     const v = await m.veiculo();
