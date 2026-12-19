@@ -6,14 +6,21 @@ import type { Categoria, DadosCategoria, GrupoOrcamento } from '../domain/catego
 import { cadastroEmUso, nomeDuplicado } from '../domain/erros';
 import type { RepositorioCategorias } from '../domain/repositorios';
 
-const COLUNAS = 'id, nome, grupo_orcamento, ativa';
+const COLUNAS = 'id, nome, grupo_orcamento, combustivel, ativa';
 
-type Linha = { id: number; nome: string; grupo_orcamento: GrupoOrcamento | null; ativa: boolean };
+type Linha = {
+  id: number;
+  nome: string;
+  grupo_orcamento: GrupoOrcamento | null;
+  combustivel: boolean;
+  ativa: boolean;
+};
 
 const paraCategoria = (l: Linha): Categoria => ({
   id: l.id,
   nome: l.nome,
   grupoOrcamento: l.grupo_orcamento,
+  combustivel: l.combustivel,
   ativo: l.ativa,
 });
 
@@ -48,10 +55,10 @@ export class CategoriaRepositorioPostgres implements RepositorioCategorias {
       const [l] = await comPontoDeSalvamento(this.cx, () =>
         consultar<{ id: number }>(
           this.cx,
-          `INSERT INTO categoria (usuario_id, nome, grupo_orcamento)
-           VALUES ($1, $2, $3)
+          `INSERT INTO categoria (usuario_id, nome, grupo_orcamento, combustivel)
+           VALUES ($1, $2, $3, $4)
            RETURNING id`,
-          [this.usuarioId, d.nome, d.grupoOrcamento],
+          [this.usuarioId, d.nome, d.grupoOrcamento, d.combustivel],
         ),
       );
       return ok((l as { id: number }).id);
@@ -66,8 +73,9 @@ export class CategoriaRepositorioPostgres implements RepositorioCategorias {
       await comPontoDeSalvamento(this.cx, () =>
         executar(
           this.cx,
-          'UPDATE categoria SET nome = $1, grupo_orcamento = $2 WHERE id = $3 AND usuario_id = $4',
-          [d.nome, d.grupoOrcamento, id, this.usuarioId],
+          `UPDATE categoria SET nome = $1, grupo_orcamento = $2, combustivel = $3
+           WHERE id = $4 AND usuario_id = $5`,
+          [d.nome, d.grupoOrcamento, d.combustivel, id, this.usuarioId],
         ),
       );
       return ok(undefined);

@@ -19,6 +19,11 @@ export const porCompetencia =
   (p) =>
     `l.competencia = to_date(${p(c.primeiroDia())}, 'YYYY-MM-DD')`;
 
+export const porData =
+  (data: string): Especificacao =>
+  (p) =>
+    `l.data_lancamento = to_date(${p(data)}, 'YYYY-MM-DD')`;
+
 export const porMeio =
   (id: number): Especificacao =>
   (p) =>
@@ -75,6 +80,7 @@ export function compilar(spec: Especificacao): { sql: string; params: Parametro[
 export function deFiltro(usuarioId: number, f: FiltroLancamentos): Especificacao {
   const s: Especificacao[] = [porUsuario(usuarioId)];
   if (f.competencia) s.push(porCompetencia(f.competencia));
+  if (f.data) s.push(porData(f.data));
   if (f.meioId !== undefined) s.push(porMeio(f.meioId));
   if (f.responsavelId !== undefined) s.push(porResponsavel(f.responsavelId));
   if (f.categoriaId !== undefined) s.push(porCategoria(f.categoriaId));

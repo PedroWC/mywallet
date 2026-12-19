@@ -1,6 +1,7 @@
 import {
   classificarLancamentoSchema,
   edicaoEmLoteSchema,
+  estatisticasVeiculoQuerySchema,
   excluirLancamentoQuerySchema,
   exportarMesQuerySchema,
   filtroLancamentosSchema,
@@ -19,6 +20,10 @@ import { validar } from '../../../infra/http/validacao';
 import { naoEncontrado, type Result } from '../../../shared-kernel';
 import { type ContextoHttp, contextoDaRequisicao } from '../../identity/http/contexto-http';
 import type { EntradaAtualizarLancamento } from '../application/atualizar-lancamento';
+import type {
+  EntradaEstatisticasVeiculo,
+  SaidaEstatisticasVeiculo,
+} from '../application/consultar-estatisticas-veiculo';
 import type { PadroesLancamento } from '../application/consultar-padroes';
 import type { EntradaCriarLancamento, SaidaCriarLancamento } from '../application/criar-lancamento';
 import type { LancamentoDetalhado } from '../application/deps';
@@ -28,7 +33,13 @@ import type { EntradaListarLancamentos, SaidaListarLancamentos } from '../applic
 import type { EntradaMoverCompetencia } from '../application/mover-competencia';
 import type { SugestaoEstabelecimento } from '../domain/repositorios';
 import { montarCsvMes } from './csv-mes';
-import { erroParaHttp, paraLancamentoDto, paraPadroesDto, paraSugestaoDto } from './mapeadores';
+import {
+  erroParaHttp,
+  paraEstatisticasDto,
+  paraLancamentoDto,
+  paraPadroesDto,
+  paraSugestaoDto,
+} from './mapeadores';
 
 type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>> };
 
@@ -45,6 +56,7 @@ export type DepsRotasLedger = {
   moverCompetencia: Caso<EntradaMoverCompetencia, LancamentoDetalhado>;
   exportar: Caso<{ competencia: string }, LancamentoDetalhado[]>;
   editarEmLote: Caso<EntradaEditarEmLote, { atualizados: number }>;
+  estatisticasVeiculo: Caso<EntradaEstatisticasVeiculo, SaidaEstatisticasVeiculo>;
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
@@ -58,6 +70,21 @@ function responder<T>(c: ContextoHttp, r: Result<T>, sucesso: (v: T) => Response
 
 export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
   const { autenticado } = d;
+
+  // Funcionalidade 8, F3: estatísticas por período de um veículo do usuário (RN-VEI-05..07).
+  v1.get(
+    '/veiculos/:id/estatisticas',
+    autenticado,
+    idValido,
+    validar('query', estatisticasVeiculoQuerySchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.estatisticasVeiculo.rodar(
+        { veiculoId: c.req.valid('param').id, ...c.req.valid('query') },
+        contextoDaRequisicao(c),
+      );
+      return responder(c, r, (v) => c.json(paraEstatisticasDto(v)));
+    },
+  );
 
   v1.post(
     '/lancamentos',

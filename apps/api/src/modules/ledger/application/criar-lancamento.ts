@@ -7,6 +7,7 @@ import { chaveIdempotenciaInvalida, idempotenciaConflito, possivelDuplicidade } 
 import { FORMATO_CHAVE_IDEMPOTENCIA, serializarCanonico } from '../domain/idempotencia';
 import type { OrigemLancamento } from '../domain/lancamento';
 import { LancamentoFactory } from '../domain/lancamento-factory';
+import { prepararAbastecimento } from './abastecimento';
 import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
 import { resolverReferencias } from './referencias';
 
@@ -80,7 +81,15 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
       }
     }
 
+    // RN-VEI-02..04: valida antes de gravar; qualquer falha daqui em diante desfaz a transação.
+    const abastecimento =
+      dados.abastecimento === undefined
+        ? null
+        : await prepararAbastecimento(repos.abastecimentos, novo.valor, null, dados.abastecimento, null);
+    if (abastecimento && !abastecimento.ok) return abastecimento;
+
     const id = await repos.lancamentos.inserir(novo.valor, entrada.origem ?? 'APP');
+    if (abastecimento) await repos.abastecimentos.gravar(id, abastecimento.valor);
     if (chave !== null) await repos.idempotencia.vincular(chave, id);
     const criado = await repos.lancamentos.buscar(id);
     if (!criado) return falha(naoEncontrado());

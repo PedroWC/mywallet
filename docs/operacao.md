@@ -44,6 +44,7 @@ Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token
 
 - **Criar:** em Ajustes > Acesso para agentes, informe um nome e a validade e escolha as permissões. O token (`ext_...`) aparece **uma única vez**: copie e guarde num arquivo seu, com permissão `600`, fora do repositório.
 - **Usar:** `Authorization: Bearer ext_...` em `GET /api/v1/agente/cadastros` (meios, responsáveis e categorias ativos, e os padrões) e `POST /api/v1/agente/lancamentos` (mesmo corpo de `POST /lancamentos`; envie sempre `Idempotency-Key`). Em produção: `https://mywallet.carvalhaes.dev/api/v1/agente/...`.
+- **Abastecimento:** `GET /agente/cadastros` também lista `veiculos` ativos e marca as categorias de combustível (`combustivel: true`). Para registrar um abastecimento, envie em `POST /agente/lancamentos` o bloco `abastecimento` (`veiculoId`, `odometroKm`, `precoLitro` em milésimos de real, ex.: 5,899 → 5899; `litros` em mililitros é opcional). Valem as mesmas regras do app (RN-VEI-02..04), inclusive `422 ODOMETRO_INCOERENTE`. Lançamento antigo sem abastecimento se completa no app, editando o lançamento (Q-7).
 - **Revogar:** na mesma tela, "Revogar". Vale na hora.
 - **Revisar o que o agente criou:** `GET /lancamentos?origem=AGENTE`.
 - **Emergência (suspeita de vazamento, sem acesso ao app):** `docker compose exec postgres psql -U postgres -d extrato -c "UPDATE token_api SET revogado_em = now() WHERE revogado_em IS NULL"`. Revoga todos os tokens de todos os usuários.
@@ -55,6 +56,8 @@ Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token
 O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor. O dump é escrito como `.parcial` e renomeado só quando termina.
 
 **Cópia fora do servidor é exigida** (`BACKUP_EXIGE_COPIA`, padrão `true`; use `false` só em desenvolvimento local). Sem `BACKUP_COPIA_CMD`, ou se o comando falhar, o `backup.sh agora` sai com **código 3** (o dump local existe; código 1 é falha do `pg_dump`) e o serviço fica `unhealthy` em `docker compose ps`. O deploy **não é bloqueado**: o backup antes do deploy tolera o código 3 e o resumo final imprime `AVISO: backup com pendência (...)`.
+
+**Decisão em produção (2026-12-18): cópia externa desligada.** Em produção, `BACKUP_EXIGE_COPIA=false` e `BACKUP_COPIA_CMD` não está definida, por escolha do dono. O dump diário e a restauração semanal testada seguem valendo, mas o dump fica no mesmo servidor e no mesmo disco do banco: perder o disco ou a máquina perde o banco e os backups juntos. É um risco aceito, não uma pendência esquecida. Antes de mudança grande, baixe um dump para outra máquina (`docker compose run --rm -T backup /backup.sh agora`, depois `docker compose cp` do arquivo mais recente de `/backups` e `scp`). Para voltar a exigir a cópia, defina `BACKUP_COPIA_CMD` e remova `BACKUP_EXIGE_COPIA=false`.
 
 **Marcadores em `/backups`** (segundos desde a época), lidos pelo `healthcheck` (`docker/backup/saude.sh`, a cada 5 min):
 

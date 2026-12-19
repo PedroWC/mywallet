@@ -1,8 +1,5 @@
-import { useState } from 'react';
-import { Aviso } from '../../components/Aviso';
-import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { ConfirmarAcao } from '../../components/ConfirmarAcao';
 import { ErroApi } from '../../lib/api';
-import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useExcluirLancamento } from './api';
 
@@ -19,39 +16,24 @@ export function ConfirmarExclusao({
   onCancelar(): void;
 }) {
   const excluir = useExcluirLancamento();
-  const [aviso, setAviso] = useState<{ texto: string; conferido: boolean } | null>(null);
-
-  async function enviar(confirmarConferido: boolean) {
-    setAviso(null);
-    try {
-      await excluir.mutateAsync({ id, confirmarConferido });
-      onExcluido();
-    } catch (e) {
-      if (e instanceof ErroApi && e.code === 'CONFIRMACAO_CONFERIDO_NECESSARIA') {
-        setAviso({ texto: e.detail, conferido: true });
-      } else {
-        setAviso({ texto: mensagemDoErro(e), conferido: false });
-      }
-    }
-  }
-
   return (
-    <div className="flex flex-col gap-2 py-2">
-      <p>{T.confirmarExclusao}</p>
-      {aviso && <Aviso tom={aviso.conferido ? 'info' : 'erro'}>{aviso.texto}</Aviso>}
-      <div className="flex gap-2">
-        <button
-          type="button"
-          className={BOTAO_PERIGO}
-          disabled={excluir.isPending}
-          onClick={() => void enviar(aviso?.conferido ?? false)}
-        >
-          {aviso?.conferido ? T.confirmarConferido : T.confirmar}
-        </button>
-        <button type="button" className={BOTAO_SECUNDARIO} onClick={onCancelar}>
-          {T.cancelar}
-        </button>
-      </div>
-    </div>
+    <ConfirmarAcao
+      texto={T.confirmarExclusao}
+      rotuloConfirmar={T.confirmar}
+      rotuloCancelar={T.cancelar}
+      onCancelar={onCancelar}
+      onConfirmar={async (segundoPasso) => {
+        try {
+          await excluir.mutateAsync({ id, confirmarConferido: segundoPasso });
+          onExcluido();
+          return undefined;
+        } catch (e) {
+          if (e instanceof ErroApi && e.code === 'CONFIRMACAO_CONFERIDO_NECESSARIA') {
+            return { segundoPasso: { texto: e.detail, rotuloConfirmar: T.confirmarConferido } };
+          }
+          throw e;
+        }
+      }}
+    />
   );
 }

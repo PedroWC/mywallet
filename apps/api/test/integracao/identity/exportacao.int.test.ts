@@ -19,6 +19,8 @@ const SECOES: SecaoExportacao[] = [
   'meiosPagamento',
   'responsaveis',
   'categorias',
+  'veiculos',
+  'abastecimentos',
   'lancamentos',
   'recorrencias',
   'parcelamentos',
@@ -54,7 +56,7 @@ function valoresDe(x: unknown, saida: unknown[] = []): unknown[] {
 }
 
 describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
-  test('HU-27 #1: o JSON traz a conta e as 11 seções do próprio usuário, em centavos e sem segredos', async () => {
+  test('HU-27 #1: o JSON traz a conta e as 13 seções do próprio usuário, em centavos e sem segredos', async () => {
     const { app, a } = await montar();
     const p = await povoar(app, a);
     await importarPlanilha(app, a);
@@ -82,6 +84,18 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     expect(idsDe(dto, 'meiosPagamento')).toContain(a.meio);
     expect(idsDe(dto, 'responsaveis')).toEqual(expect.arrayContaining([a.titular, p.responsavel]));
     expect(idsDe(dto, 'categorias')).toEqual(expect.arrayContaining([a.categoria, p.categoria]));
+    expect(idsDe(dto, 'veiculos')).toEqual([p.veiculo]);
+    expect(dto.dados.abastecimentos).toEqual([
+      {
+        lancamentoId: p.simples,
+        veiculoId: p.veiculo,
+        odometroKm: 45000,
+        precoLitroMilesimos: 5899,
+        litrosMl: 33904,
+        combustivel: 'GASOLINA',
+        tanqueCheio: true,
+      },
+    ]);
     expect(idsDe(dto, 'recorrencias')).toEqual([p.recorrencia]);
     expect(idsDe(dto, 'parcelamentos')).toEqual([p.parcelamento]);
     expect(idsDe(dto, 'faturas')).toEqual([p.fatura]);

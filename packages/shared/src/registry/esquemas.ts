@@ -39,6 +39,14 @@ export const responsavelEntradaSchema = z.object({ nome: nomeCadastroSchema });
 export const categoriaEntradaSchema = z.object({
   nome: nomeCadastroSchema,
   grupoOrcamento: grupoOrcamentoSchema.nullable().default(null),
+  combustivel: z.boolean().default(false),
+});
+
+export const combustivelSchema = z.enum(['GASOLINA', 'ETANOL', 'DIESEL', 'GNV', 'OUTRO']);
+
+export const veiculoEntradaSchema = z.object({
+  nome: nomeCadastroSchema,
+  combustivelPadrao: combustivelSchema.default('GASOLINA'),
 });
 
 export const listarCadastrosQuerySchema = z.object({
@@ -91,3 +99,5 @@ export type MeioPagamentoForm = z.input<typeof meioPagamentoEntradaSchema>;
 export type MeioPagamentoEntrada = z.output<typeof meioPagamentoEntradaSchema>;
 export type CategoriaForm = z.input<typeof categoriaEntradaSchema>;
 export type CategoriaEntrada = z.output<typeof categoriaEntradaSchema>;
+export type VeiculoForm = z.input<typeof veiculoEntradaSchema>;
+export type VeiculoEntrada = z.output<typeof veiculoEntradaSchema>;

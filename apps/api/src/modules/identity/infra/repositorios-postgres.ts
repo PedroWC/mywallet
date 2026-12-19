@@ -3,6 +3,7 @@ import type { RepositoriosIdentity } from '../domain/repositorios';
 import { AuditoriaConsultaPostgres } from './auditoria-consulta-postgres';
 import { AuditoriaExpurgoPostgres } from './auditoria-expurgo-postgres';
 import { ConviteRepositorioPostgres } from './convite-repositorio-postgres';
+import { PainelConsultaPostgres } from './painel-consulta-postgres';
 import { RefreshTokenRepositorioPostgres } from './refresh-token-repositorio-postgres';
 import { ResetSenhaRepositorioPostgres } from './reset-senha-repositorio-postgres';
 import { TokenApiRepositorioPostgres } from './token-api-repositorio-postgres';
@@ -20,6 +21,7 @@ export function criarRepositoriosPostgres(cx: Conexao): RepositoriosIdentity {
     resetSenha: new ResetSenhaRepositorioPostgres(cx),
     tokensApi: new TokenApiRepositorioPostgres(cx),
     auditoria: new AuditoriaConsultaPostgres(cx),
+    painel: new PainelConsultaPostgres(cx),
     expurgoAuditoria: new AuditoriaExpurgoPostgres(cx),
   };
 }

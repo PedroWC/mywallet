@@ -8,22 +8,27 @@ import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { AlterarAtivoCategoria } from './application/alterar-ativo-categoria';
 import { AlterarAtivoMeio } from './application/alterar-ativo-meio';
 import { AlterarAtivoResponsavel } from './application/alterar-ativo-responsavel';
+import { AlterarAtivoVeiculo } from './application/alterar-ativo-veiculo';
 import { AtualizarCategoria } from './application/atualizar-categoria';
 import { AtualizarMeio } from './application/atualizar-meio';
 import { AtualizarPreferencias } from './application/atualizar-preferencias';
 import { AtualizarResponsavel } from './application/atualizar-responsavel';
+import { AtualizarVeiculo } from './application/atualizar-veiculo';
 import { type ConsultaCadastros, criarConsultaCadastros } from './application/consulta-cadastros';
 import { ConsultarPreferencias } from './application/consultar-preferencias';
 import { CriarCategoria } from './application/criar-categoria';
 import { CriarMeio } from './application/criar-meio';
 import { CriarResponsavel } from './application/criar-responsavel';
+import { CriarVeiculo } from './application/criar-veiculo';
 import type { DepsRegistry } from './application/deps';
 import { ExcluirCategoria } from './application/excluir-categoria';
 import { ExcluirMeio } from './application/excluir-meio';
 import { ExcluirResponsavel } from './application/excluir-responsavel';
+import { ExcluirVeiculo } from './application/excluir-veiculo';
 import { ListarCategorias } from './application/listar-categorias';
 import { ListarMeios } from './application/listar-meios';
 import { ListarResponsaveis } from './application/listar-responsaveis';
+import { ListarVeiculos } from './application/listar-veiculos';
 import { rotasRegistry } from './http/rotas';
 import { DadosRegistryPostgres } from './infra/dados-do-usuario-postgres';
 import { OnboardingPostgres } from './infra/onboarding-postgres';
@@ -64,6 +69,13 @@ export function criarModuloRegistry(d: { pool: Pool }): ModuloRegistry {
           atualizar: new AtualizarCategoria(uow, deps),
           alterarAtivo: new AlterarAtivoCategoria(uow, deps),
           excluir: new ExcluirCategoria(uow, deps),
+        },
+        veiculos: {
+          listar: new ListarVeiculos(uow, deps),
+          criar: new CriarVeiculo(uow, deps),
+          atualizar: new AtualizarVeiculo(uow, deps),
+          alterarAtivo: new AlterarAtivoVeiculo(uow, deps),
+          excluir: new ExcluirVeiculo(uow, deps),
         },
         consultarPreferencias: new ConsultarPreferencias(uow, deps),
         atualizarPreferencias: new AtualizarPreferencias(uow, deps),

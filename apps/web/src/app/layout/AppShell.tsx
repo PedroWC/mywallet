@@ -1,23 +1,35 @@
 import { type Ref, useCallback, useRef } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import { ProvedorAvisos } from '../../components/Avisos';
 import { FaixaPendentes } from '../../features/lancamentos/FaixaPendentes';
+import { useTelaLarga } from '../../lib/useTelaLarga';
 import { ProvedorFolhaLancamento, useFolhaLancamento } from '../provedores';
 import { BarraInferior } from './BarraInferior';
+import { TrilhoLateral } from './TrilhoLateral';
 
-function Barra({ refNovo }: { refNovo: Ref<HTMLButtonElement> }) {
+/** Navegação única no DOM: trilho lateral a partir de 1024 px, barra inferior abaixo (ADR-17). */
+function Navegacao({ refNovo }: { refNovo: Ref<HTMLButtonElement> }) {
   const { abrir } = useFolhaLancamento();
-  return <BarraInferior onNovo={() => abrir()} refNovo={refNovo} />;
+  const larga = useTelaLarga();
+  return larga ? (
+    <TrilhoLateral onNovo={() => abrir()} refNovo={refNovo} />
+  ) : (
+    <BarraInferior onNovo={() => abrir()} refNovo={refNovo} />
+  );
 }
 
 /** Com a folha aberta o conteúdo atrás dela fica inerte (sem foco nem leitura por tecnologia assistiva). */
 function Conteudo() {
   const { aberta } = useFolhaLancamento();
+  // 9a/9b: Mês e Lançamentos usam a largura toda da tela larga (tabela); as demais telas ficam em coluna.
+  const larga = ['/lancamentos', '/mes'].includes(useLocation().pathname);
   const inerte = aberta ? { inert: '' } : {};
   return (
-    <main className="p-4" {...inerte}>
-      <FaixaPendentes />
-      <Outlet />
+    <main className="min-w-0 flex-1 p-4 lg:px-8 lg:py-7 min-[1280px]:px-10" {...inerte}>
+      <div className={`mx-auto ${larga ? 'max-w-3xl lg:max-w-[1180px]' : 'max-w-3xl'}`}>
+        <FaixaPendentes />
+        <Outlet />
+      </div>
     </main>
   );
 }
@@ -28,9 +40,9 @@ export function AppShell() {
   return (
     <ProvedorAvisos>
       <ProvedorFolhaLancamento focoAoFechar={focarNovo}>
-        <div className="mx-auto min-h-dvh max-w-3xl pb-36">
+        <div className="min-h-dvh pb-36 lg:flex lg:pb-0">
+          <Navegacao refNovo={refNovo} />
           <Conteudo />
-          <Barra refNovo={refNovo} />
         </div>
       </ProvedorFolhaLancamento>
     </ProvedorAvisos>

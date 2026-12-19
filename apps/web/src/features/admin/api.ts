@@ -6,6 +6,7 @@ import type {
   LinkRedefinicaoDto,
   ListaDto,
   PaginaDto,
+  PainelAdminDto,
   Papel,
   UsuarioAdminDto,
 } from '@extrato/shared';
@@ -146,5 +147,14 @@ export function useAuditoria(pagina: number) {
       api.requisitar<PaginaDto<EventoAuditoriaDto>>(
         `/admin/auditoria?pagina=${pagina}&tamanho=${TAMANHO_PAGINA_AUDITORIA}`,
       ),
+  });
+}
+
+/** 9c: painel operacional (só agregados). Com `dia`, os grupos de erro são só daquele dia. */
+export function usePainelAdmin(dia: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['admin', 'painel', dia],
+    queryFn: () => api.requisitar<PainelAdminDto>(`/admin/painel${dia ? `?dia=${dia}` : ''}`),
   });
 }

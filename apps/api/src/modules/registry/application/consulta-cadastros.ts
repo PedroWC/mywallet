@@ -23,10 +23,18 @@ export interface ConsultaCadastros {
     id: number,
   ): Promise<{ id: number; nome: string; grupoOrcamento: GrupoOrcamento | null; ativo: boolean } | null>;
   categorias(): Promise<
-    { id: number; nome: string; grupoOrcamento: GrupoOrcamento | null; ativo: boolean }[]
+    {
+      id: number;
+      nome: string;
+      grupoOrcamento: GrupoOrcamento | null;
+      ativo: boolean;
+      combustivel: boolean;
+    }[]
   >;
   /** Só os meios ativos, por nome: base da lista que o agente externo usa para traduzir "débito" em id. */
   meiosAtivos(): Promise<{ id: number; nome: string; tipo: TipoMeio }[]>;
+  /** Só os veículos ativos, por nome: o agente informa `veiculoId` ao registrar um abastecimento. */
+  veiculosAtivos(): Promise<{ id: number; nome: string; combustivelPadrao: string }[]>;
   preferencias(): Promise<Preferencias>;
   titular(): Promise<{ id: number; nome: string } | null>;
   primeiroMeioAtivo(): Promise<number | null>;
@@ -75,7 +83,13 @@ export function criarConsultaCadastros(repos: RepositoriosRegistry): ConsultaCad
         nome: c.nome,
         grupoOrcamento: c.grupoOrcamento,
         ativo: c.ativo,
+        combustivel: c.combustivel,
       }));
+    },
+    async veiculosAtivos() {
+      return (await repos.veiculos.listar({ incluirInativos: false }))
+        .map((v) => ({ id: v.id, nome: v.nome, combustivelPadrao: v.combustivelPadrao }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
     },
     async meiosAtivos() {
       return (await repos.meios.listar({ incluirInativos: false }))

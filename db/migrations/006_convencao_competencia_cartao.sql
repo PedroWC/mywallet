@@ -1,4 +1,4 @@
--- 005: convenção de competência da fatura de cartão, por usuário (RN-LAN-03).
+-- 006: convenção de competência da fatura de cartão, por usuário (RN-LAN-03).
 -- FIM_CICLO = a fatura é do mês em que fecha (regra anterior); INICIO_CICLO = do mês em que o ciclo começa
 -- (fecha dia 2: de 03/12 a 02/01 é "dezembro"). Só aditiva: a versão anterior da API ignora a coluna.
 -- Não recalcula lançamentos já gravados; a regra vale ao criar, ao mudar data ou meio e ao gerar fixos/parcelas.
@@ -10,4 +10,4 @@ ALTER TABLE parametro_usuario
 
 -- ------------------------------------------------------------------- registro
 
-INSERT INTO schema_version (versao, descricao) VALUES (5, 'Convenção de competência do cartão (parametro_usuario)');
+INSERT INTO schema_version (versao, descricao) VALUES (6, 'Convenção de competência do cartão (parametro_usuario)');

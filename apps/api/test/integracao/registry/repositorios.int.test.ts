@@ -55,7 +55,8 @@ describe('repositórios do registry', () => {
 
   test('RN-CAD-03: criações concorrentes do mesmo nome -> um ok, um NOME_DUPLICADO', async () => {
     const a = await novoUsuario();
-    const criar = () => uow(a.id, async (r) => r.categorias.criar({ nome: 'Moto', grupoOrcamento: null }));
+    const criar = () =>
+      uow(a.id, async (r) => r.categorias.criar({ nome: 'Moto', grupoOrcamento: null, combustivel: false }));
     const rs = await Promise.all([criar(), criar()]);
     expect(rs.filter((r) => r.ok)).toHaveLength(1);
     expect(rs.map(codigo).filter(Boolean)).toEqual(['NOME_DUPLICADO']);
@@ -63,12 +64,18 @@ describe('repositórios do registry', () => {
 
   test('RN-CAD-03: atualizar categoria para nome existente (caixa diferente) -> NOME_DUPLICADO', async () => {
     const a = await novoUsuario();
-    valor(await uow(a.id, async (r) => r.categorias.criar({ nome: 'Moto', grupoOrcamento: null })));
+    valor(
+      await uow(a.id, async (r) =>
+        r.categorias.criar({ nome: 'Moto', grupoOrcamento: null, combustivel: false }),
+      ),
+    );
     const outra = valor(
-      await uow(a.id, async (r) => r.categorias.criar({ nome: 'Carro', grupoOrcamento: 'DESEJOS' })),
+      await uow(a.id, async (r) =>
+        r.categorias.criar({ nome: 'Carro', grupoOrcamento: 'DESEJOS', combustivel: false }),
+      ),
     );
     const r = await uow(a.id, async (rep) =>
-      rep.categorias.atualizar(outra, { nome: 'MOTO', grupoOrcamento: null }),
+      rep.categorias.atualizar(outra, { nome: 'MOTO', grupoOrcamento: null, combustivel: false }),
     );
     expect(codigo(r)).toBe('NOME_DUPLICADO');
   });
@@ -108,10 +115,14 @@ describe('repositórios do registry', () => {
     const a = await novoUsuario();
     const { catId, livreId, meioId, respId } = await (async () => {
       const catId = valor(
-        await uow(a.id, async (r) => r.categorias.criar({ nome: 'Mercado', grupoOrcamento: null })),
+        await uow(a.id, async (r) =>
+          r.categorias.criar({ nome: 'Mercado', grupoOrcamento: null, combustivel: false }),
+        ),
       );
       const livreId = valor(
-        await uow(a.id, async (r) => r.categorias.criar({ nome: 'Livre', grupoOrcamento: null })),
+        await uow(a.id, async (r) =>
+          r.categorias.criar({ nome: 'Livre', grupoOrcamento: null, combustivel: false }),
+        ),
       );
       const meioId = valor(
         await uow(a.id, async (r) =>
@@ -164,7 +175,9 @@ describe('repositórios do registry', () => {
   test('RN-CAD-05: inativar some da listagem padrão e volta com incluirInativos', async () => {
     const a = await novoUsuario();
     const id = valor(
-      await uow(a.id, async (r) => r.categorias.criar({ nome: 'Lazer', grupoOrcamento: 'DESEJOS' })),
+      await uow(a.id, async (r) =>
+        r.categorias.criar({ nome: 'Lazer', grupoOrcamento: 'DESEJOS', combustivel: false }),
+      ),
     );
     await uow(a.id, async (r) => {
       await r.categorias.definirAtivo(id, false);
@@ -180,6 +193,7 @@ describe('repositórios do registry', () => {
         id,
         nome: 'Lazer',
         grupoOrcamento: 'DESEJOS',
+        combustivel: false,
         ativo: false,
       });
     } finally {
@@ -191,19 +205,22 @@ describe('repositórios do registry', () => {
     const a = await novoUsuario();
     const b = await novoUsuario();
     const id = valor(
-      await uow(a.id, async (r) => r.categorias.criar({ nome: 'Casa', grupoOrcamento: null })),
+      await uow(a.id, async (r) =>
+        r.categorias.criar({ nome: 'Casa', grupoOrcamento: null, combustivel: false }),
+      ),
     );
     const { pool } = await obterBancoDeTeste();
     await emTransacao(pool, async (cx) => {
       const repB = criarRepositoriosRegistry(cx, b.id).categorias;
       expect(await repB.buscar(id)).toBeNull();
-      await repB.atualizar(id, { nome: 'Invadida', grupoOrcamento: null });
+      await repB.atualizar(id, { nome: 'Invadida', grupoOrcamento: null, combustivel: false });
       await repB.definirAtivo(id, false);
       await repB.excluir(id);
       expect(await criarRepositoriosRegistry(cx, a.id).categorias.buscar(id)).toEqual({
         id,
         nome: 'Casa',
         grupoOrcamento: null,
+        combustivel: false,
         ativo: true,
       });
     });

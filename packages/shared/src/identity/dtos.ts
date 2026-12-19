@@ -71,6 +71,20 @@ export interface EventoAuditoriaDto {
   detalhe: Record<string, unknown> | null;
 }
 
+/** Painel operacional do administrador (9c): só agregados, sem dado financeiro nem de pessoa (D-04). */
+export interface PainelAdminDto {
+  geradoEm: string;
+  usuarios: { ativos: number; bloqueados: number; administradores: number };
+  convites: { pendentes: number; expirados: number };
+  importacoes: { dia: string; concluidas: number; falhas: number }[];
+  erros: { dia: string; total: number }[];
+  grupos: { mensagem: string; origem: string; rota: string | null; total: number; ultimoEm: string }[];
+  atencao: {
+    codigo: 'ERROS_24H' | 'IMPORTACOES_FALHAS_7D' | 'USUARIOS_BLOQUEADOS' | 'CONVITES_EXPIRADOS';
+    quantidade: number;
+  }[];
+}
+
 export interface ListaDto<T> {
   itens: T[];
 }
@@ -115,6 +129,8 @@ export type SecaoExportacao =
   | 'meiosPagamento'
   | 'responsaveis'
   | 'categorias'
+  | 'veiculos'
+  | 'abastecimentos'
   | 'lancamentos'
   | 'recorrencias'
   | 'parcelamentos'

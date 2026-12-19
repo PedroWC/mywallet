@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+
 export interface DiaCalendario {
   dia: number;
   situacao: 'dentro' | 'acima' | 'gasto' | 'sem-gasto' | 'futuro';
@@ -46,13 +48,35 @@ export function CalendarioMes({
   dias,
   hoje,
   rotulo,
+  linkDoDia,
 }: {
   ano: number;
   mes: number;
   dias: DiaCalendario[];
   hoje: number | null;
   rotulo: string;
+  /** 9a F2: se devolver um endereço, o dia vira link (os lançamentos daquele dia). */
+  linkDoDia?: (dia: number) => string | null;
 }) {
+  const conteudo = (d: DiaCalendario, ehHoje: boolean) => {
+    const dentro = (
+      <>
+        <span className={`font-mono text-sm leading-none ${d.situacao === 'futuro' ? '' : 'font-bold'}`}>
+          {d.dia}
+        </span>
+        {!ehHoje && <Marca situacao={d.situacao} />}
+        <span className="sr-only">{d.descricao}</span>
+      </>
+    );
+    const para = linkDoDia?.(d.dia) ?? null;
+    return para === null ? (
+      dentro
+    ) : (
+      <Link to={para} className="flex size-full flex-col items-center justify-center rounded-lg">
+        {dentro}
+      </Link>
+    );
+  };
   const vazios = new Date(Date.UTC(ano, mes - 1, 1)).getUTCDay();
   return (
     <div>
@@ -75,13 +99,7 @@ export function CalendarioMes({
               {...(ehHoje ? { 'aria-current': 'date' as const } : {})}
               className={`${CELULA} ${ehHoje ? 'border-2 border-destaque text-texto' : ESTILO[d.situacao]}`}
             >
-              <span
-                className={`font-mono text-sm leading-none ${d.situacao === 'futuro' ? '' : 'font-bold'}`}
-              >
-                {d.dia}
-              </span>
-              {!ehHoje && <Marca situacao={d.situacao} />}
-              <span className="sr-only">{d.descricao}</span>
+              {conteudo(d, ehHoje)}
             </li>
           );
         })}

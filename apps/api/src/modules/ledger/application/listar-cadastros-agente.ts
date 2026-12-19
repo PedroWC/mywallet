@@ -7,7 +7,9 @@ import type { DepsLedger } from './deps';
 export type CadastrosParaAgente = {
   meios: { id: number; nome: string; tipo: string }[];
   responsaveis: { id: number; nome: string; titular: boolean }[];
-  categorias: { id: number; nome: string }[];
+  /** `combustivel`: despesa nesta categoria aceita o bloco `abastecimento` (RN-VEI-02). */
+  categorias: { id: number; nome: string; combustivel: boolean }[];
+  veiculos: { id: number; nome: string; combustivelPadrao: string }[];
   padroes: PadroesLancamento;
 };
 
@@ -33,17 +35,21 @@ export class ListarCadastrosAgente<Cx> extends CasoDeUsoFinanceiro<
     cx: Cx,
   ): Promise<Result<CadastrosParaAgente>> {
     const cadastros = this.deps.cadastros(cx, usuarioId);
-    const [meios, responsaveis, categorias] = await Promise.all([
+    const [meios, responsaveis, categorias, veiculos] = await Promise.all([
       cadastros.meiosAtivos(),
       cadastros.responsaveis(),
       cadastros.categorias(),
+      cadastros.veiculosAtivos(),
     ]);
     return ok({
       meios,
       responsaveis: responsaveis
         .filter((r) => r.ativo)
         .map(({ id, nome, titular }) => ({ id, nome, titular })),
-      categorias: categorias.filter((c) => c.ativo).map(({ id, nome }) => ({ id, nome })),
+      categorias: categorias
+        .filter((c) => c.ativo)
+        .map(({ id, nome, combustivel }) => ({ id, nome, combustivel })),
+      veiculos,
       padroes: await calcularPadroes(this.deps, cx, usuarioId),
     });
   }

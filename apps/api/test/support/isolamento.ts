@@ -132,6 +132,10 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
     nome: 'Invasora',
     grupoOrcamento: null,
   }),
+  recursoDeCadastro('veículo', '/veiculos', () => ({ nome: `Carro ${sufixo()}` }), {
+    nome: 'Carro Invasor',
+    combustivelPadrao: 'GASOLINA',
+  }),
   {
     nome: 'lançamento',
     async criar(app, token) {

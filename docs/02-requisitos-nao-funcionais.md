@@ -17,7 +17,7 @@
 | RNF-13 | Desempenho | Extração e casamento de uma fatura de 150 itens em até 10 s (sem LLM). | Teste de integração com fatura sintética |
 | RNF-14 | Desempenho | Tela inicial utilizável em até 2 s em 4G (LCP ≤ 2,5 s), bundle inicial ≤ 200 KB gzip. | Lighthouse no CI |
 | RNF-15 | Usabilidade | Lançamento rápido em até 4 toques. Alvos de toque ≥ 44 px. Uso com uma mão. | Teste de usabilidade manual |
-| RNF-16 | Usabilidade | Mobile first a partir de 360 px. Desktop como adaptação secundária. | Teste visual |
+| RNF-16 | Usabilidade | Mobile first a partir de 360 px. A partir de 1024 px há layout de computador com trilho lateral (ADR-17). | Teste visual e e2e em 390×844 e 1280×800 |
 | RNF-17 | Acessibilidade | WCAG 2.2 AA: contraste, foco visível, rótulos, leitor de tela. | Auditoria com axe |
 | RNF-18 | Compatibilidade | Safari iOS 16+, Chrome Android 110+, Chrome/Firefox/Edge atuais. PWA instalável. | Matriz de testes |
 | RNF-19 | Confiabilidade | Valores monetários nunca em ponto flutuante. Centavos inteiros no domínio, `numeric(14,2)` no banco. | Teste de propriedade em `Money` |

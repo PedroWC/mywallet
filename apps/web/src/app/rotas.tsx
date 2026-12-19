@@ -87,6 +87,10 @@ const PaginaAnual = lazy(() =>
   import('../features/anual/PaginaAnual').then((m) => ({ default: m.PaginaAnual })),
 );
 
+const PaginaVeiculo = lazy(() =>
+  import('../features/veiculo/PaginaVeiculo').then((m) => ({ default: m.PaginaVeiculo })),
+);
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -214,6 +218,14 @@ export function Rotas() {
           element={
             <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
               <PaginaReserva />
+            </Suspense>
+          }
+        />
+        <Route
+          path="mais/veiculo"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaVeiculo />
             </Suspense>
           }
         />

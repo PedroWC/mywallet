@@ -235,14 +235,14 @@ describe('PaginaCadastros', () => {
     fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Feira' } });
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(corpo).not.toBeNull());
-    expect(corpo).toEqual({ nome: 'Feira', grupoOrcamento: 'NECESSIDADES' });
+    expect(corpo).toEqual({ nome: 'Feira', grupoOrcamento: 'NECESSIDADES', combustivel: false });
   });
 
   test('abas: tablist rotulado, roving tabindex e setas', async () => {
     abrir({ 'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }) });
     const lista = await screen.findByRole('tablist', { name: 'Cadastros' });
     const abas = within(lista).getAllByRole('tab');
-    expect(abas.map((a) => a.getAttribute('tabindex'))).toEqual(['0', '-1', '-1']);
+    expect(abas.map((a) => a.getAttribute('tabindex'))).toEqual(['0', '-1', '-1', '-1']);
     fireEvent.keyDown(abas[0] as HTMLElement, { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: 'Responsáveis' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tab', { name: 'Responsáveis' }).getAttribute('tabindex')).toBe('0');
@@ -308,5 +308,63 @@ describe('cadastros e telas derivadas (M-08)', () => {
     await waitFor(() => {
       for (const chave of derivadas) expect(queryClient.getQueryState(chave)?.isInvalidated).toBe(true);
     });
+  });
+  test('funcionalidade 8 (RN-VEI-01): aba Veículos lista, cria com combustível padrão e mostra o vazio', async () => {
+    let corpo: unknown = null;
+    const f = abrir({
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+      'GET /api/v1/veiculos': () => respostaJson(200, { itens: [] }),
+      'POST /api/v1/veiculos': async (req) => {
+        corpo = await req.json();
+        return respostaJson(201, { id: 1, nome: 'Civic', combustivelPadrao: 'ETANOL', ativo: true });
+      },
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Veículos' }));
+    expect(await screen.findByText('Nenhum veículo ainda.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Adicionar' }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Civic' } });
+    expect((screen.getByLabelText('Combustível padrão') as HTMLSelectElement).value).toBe('GASOLINA');
+    fireEvent.change(screen.getByLabelText('Combustível padrão'), { target: { value: 'ETANOL' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(posts(f)).toHaveLength(1));
+    expect(corpo).toEqual({ nome: 'Civic', combustivelPadrao: 'ETANOL' });
+  });
+
+  test('funcionalidade 8: veículo listado mostra o combustível e permite inativar', async () => {
+    abrir({
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+      'GET /api/v1/veiculos': () =>
+        respostaJson(200, {
+          itens: [{ id: 1, nome: 'Civic', combustivelPadrao: 'DIESEL', ativo: true }],
+        }),
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Veículos' }));
+    expect(await screen.findByText('Civic')).toBeTruthy();
+    expect(screen.getByText('Diesel')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Inativar/ })).toBeTruthy();
+  });
+
+  test('funcionalidade 8 (P-3): a categoria pode ser marcada como de combustível', async () => {
+    let corpo: unknown = null;
+    abrir({
+      'GET /api/v1/meios-pagamento': () => respostaJson(200, { itens: [] }),
+      'POST /api/v1/categorias': async (req) => {
+        corpo = await req.json();
+        return respostaJson(201, {
+          id: 9,
+          nome: 'Gasolina',
+          grupoOrcamento: null,
+          combustivel: true,
+          ativo: true,
+        });
+      },
+    });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Categorias' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Adicionar' }));
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Gasolina' } });
+    fireEvent.click(screen.getByLabelText(/Categoria de combustível/));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(corpo).not.toBeNull());
+    expect(corpo).toMatchObject({ nome: 'Gasolina', combustivel: true });
   });
 });

@@ -5,8 +5,9 @@ import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
 import { Icone } from '../../components/Icone';
 import { Valor } from '../../components/Valor';
-import { formatarCompetencia } from '../../lib/formatadores';
+import { formatarCompetencia, formatarData } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { useTelaLarga } from '../../lib/useTelaLarga';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
 import { usePreferencias } from '../configuracoes/api';
 import { type FiltroLancamentos, useLancamentos, usePadroes } from './api';
@@ -15,6 +16,7 @@ import { FiltrosLancamentos } from './FiltrosLancamentos';
 import { ItemDaFila } from './ItemDaFila';
 import { ItemLancamento } from './ItemLancamento';
 import { useFilaOffline } from './ProvedorFilaOffline';
+import { TabelaLancamentos } from './TabelaLancamentos';
 
 const T = textos.lista;
 
@@ -27,6 +29,7 @@ function deslocar(competencia: string, delta: number): string {
 /** S-06: lista de lançamentos do mês com filtros, total do filtro e paginação infinita (HU-12). */
 export function PaginaLancamentos() {
   const padroes = usePadroes();
+  const larga = useTelaLarga();
   const { abrir } = useFolhaLancamento();
   const modoOrcamento = usePreferencias().data?.modoOrcamento ?? false;
   const meios = useMeios(true).data?.itens ?? [];
@@ -78,6 +81,13 @@ export function PaginaLancamentos() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const chips: { chave: string; rotulo: string; remover(): void }[] = [];
+  if (filtros.data) {
+    chips.push({
+      chave: 'data',
+      rotulo: formatarData(filtros.data),
+      remover: () => mudar({ data: undefined }),
+    });
+  }
   const meio = meios.find((m) => m.id === filtros.meioId);
   if (meio) chips.push({ chave: 'meio', rotulo: meio.nome, remover: () => mudar({ meioId: undefined }) });
   const resp = responsaveis.find((r) => r.id === filtros.responsavelId);
@@ -120,6 +130,12 @@ export function PaginaLancamentos() {
     });
   }
 
+  /** O dia escolhido no calendário só vale no mês dele. */
+  function trocarMes(novo: string) {
+    setCompetencia(novo);
+    setFiltros((f) => (f.data === undefined ? f : { ...f, data: undefined }));
+  }
+
   function mudar(p: Omit<FiltroLancamentos, 'competencia'>) {
     setFiltros((f) => ({ ...f, ...p }));
   }
@@ -160,7 +176,7 @@ export function PaginaLancamentos() {
           type="button"
           aria-label={T.mesAnterior}
           disabled={mes === ''}
-          onClick={() => setCompetencia(deslocar(mes, -1))}
+          onClick={() => trocarMes(deslocar(mes, -1))}
           className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-campo focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span aria-hidden="true">‹</span>
@@ -170,7 +186,7 @@ export function PaginaLancamentos() {
           type="button"
           aria-label={T.proximoMes}
           disabled={mes === ''}
-          onClick={() => setCompetencia(deslocar(mes, 1))}
+          onClick={() => trocarMes(deslocar(mes, 1))}
           className="flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-campo focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span aria-hidden="true">›</span>
@@ -271,18 +287,22 @@ export function PaginaLancamentos() {
       ) : (
         <>
           {limite && <Aviso tom="erro">{T.limiteLote}</Aviso>}
-          <ul className={`${SUPERFICIE} divide-y divide-linha px-4 ${selecionando ? 'pb-72' : ''}`}>
-            {itens.map((l) => (
-              <ItemLancamento
-                key={l.id}
-                l={l}
-                mostrarGrupo={modoOrcamento}
-                {...(selecionando
-                  ? { selecao: { marcado: marcados.has(l.id), aoAlternar: () => alternar(l.id) } }
-                  : {})}
-              />
-            ))}
-          </ul>
+          {larga && !selecionando ? (
+            <TabelaLancamentos itens={itens} />
+          ) : (
+            <ul className={`${SUPERFICIE} divide-y divide-linha px-4 ${selecionando ? 'pb-72' : ''}`}>
+              {itens.map((l) => (
+                <ItemLancamento
+                  key={l.id}
+                  l={l}
+                  mostrarGrupo={modoOrcamento}
+                  {...(selecionando
+                    ? { selecao: { marcado: marcados.has(l.id), aoAlternar: () => alternar(l.id) } }
+                    : {})}
+                />
+              ))}
+            </ul>
+          )}
           <div ref={sentinela} />
           {hasNextPage && (
             <button
@@ -304,6 +324,7 @@ export function PaginaLancamentos() {
 }
 
 const LIMITE_LOTE = 100;
+const DATA_VALIDA = /^\d{4}-\d{2}-\d{2}$/;
 const COMPETENCIA_VALIDA = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 /** `competencia` da URL só vale no formato AAAA-MM; senão, mês atual. */
@@ -320,7 +341,9 @@ function inteiro(v: string | null): number | undefined {
 /** Filtros iniciais vindos da URL (links do S-04, HU-16). */
 function filtrosDaUrl(p: URLSearchParams): Omit<FiltroLancamentos, 'competencia'> {
   const semCategoria = p.get('semCategoria') === 'true';
+  const data = p.get('data');
   return limpar({
+    data: data !== null && DATA_VALIDA.test(data) ? data : undefined,
     meioId: inteiro(p.get('meioId')),
     responsavelId: inteiro(p.get('responsavelId')),
     categoriaId: semCategoria ? undefined : inteiro(p.get('categoriaId')),

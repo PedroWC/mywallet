@@ -60,6 +60,7 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     ['meio de pagamento', '/meios-pagamento?incluirInativos=true'],
     ['responsável', '/responsaveis?incluirInativos=true'],
     ['categoria', '/categorias?incluirInativos=true'],
+    ['veículo', '/veiculos?incluirInativos=true'],
   ] as const) {
     test(`lista de ${nome}: B e ADMIN C não veem o item de A (A vê)`, async () => {
       const { app, a, b, adminC } = await montar();
@@ -443,6 +444,7 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
       ['meiosPagamento', 'meio de pagamento'],
       ['responsaveis', 'responsável'],
       ['categorias', 'categoria'],
+      ['veiculos', 'veículo'],
       ['parcelamentos', 'parcelamento'],
       ['recorrencias', 'recorrência'],
       ['faturas', 'fatura'],

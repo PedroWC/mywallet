@@ -88,7 +88,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Onde**: `identity/http/autenticar.ts:29-32`, `identity/infra/jwt-jose.ts:6` (`ACCESS_TOKEN_TTL_S = 900`). O `jti` é emitido e verificado, mas não é consultado em lugar nenhum.
 - **Problema**: o middleware só confere se o usuário está `ATIVO`. Revogar a família de refresh (`trocar-senha.ts:65`, `encerrar-sessao`) não invalida o access token já emitido.
 - **Impacto**: token roubado sobrevive à troca de senha por até 15 min. Bloqueio de usuário já vale na hora (RN-USR-06), então o resto da janela é pequeno.
-- **Solução**: coluna `tokens_validos_apos timestamptz` em `usuario`, atualizada nessas operações; `consultarAcesso` já faz um `SELECT` por requisição (`consultar-acesso.ts:9`), então basta trazer o campo e comparar com o `iat`. Exige migração (005, na mesma de M-10; a 004 é a de `erro_cliente`, M-14).
+- **Solução**: coluna `tokens_validos_apos timestamptz` em `usuario`, atualizada nessas operações; `consultarAcesso` já faz um `SELECT` por requisição (`consultar-acesso.ts:9`), então basta trazer o campo e comparar com o `iat`. Exige migração (006, na mesma de M-10; a 004 é a de `erro_cliente`, M-14, e a 005 a de veículo e abastecimento, funcionalidade 8).
 - **Esforço**: P a M. **Prioridade**: baixa.
 
 ### M-08. Cliente sem `staleTime` e com `retry` em erro 4xx — Confirmado — **Feito (2026-12-18)**: `app/cliente-query.ts`; `retry` só não repete 4xx (status 0 e 5xx repetem)
@@ -110,7 +110,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 
 - **Onde**: `identity/infra/auditoria-consulta-postgres.ts:30-50` filtra por `acao IN (...)` e ordena por `criado_em`; `auditoria-expurgo-postgres.ts:26-31` filtra por `ator_id IS NULL AND alvo_id = $1`. Índices existentes: `001_schema.sql:113-114` (`criado_em`, `ator_id`); não há índice em `alvo_id` nem em `acao`.
 - **Impacto**: a tela de auditoria do admin e a exclusão de conta varrem a tabela. Com M-01 resolvido o volume fica contido; sem ele, piora.
-- **Solução**: índice parcial `(criado_em DESC) WHERE acao IN (...)` para as ações de conta e `ix_auditoria_alvo (alvo_id)`. Migração 005 (a mesma de M-07).
+- **Solução**: índice parcial `(criado_em DESC) WHERE acao IN (...)` para as ações de conta e `ix_auditoria_alvo (alvo_id)`. Migração 006 (a mesma de M-07).
 - **Esforço**: P. **Prioridade**: baixa.
 
 ### M-11. Sugestão de estabelecimento percorre todo o prefixo — A verificar
@@ -140,7 +140,7 @@ Os achados reais são de **operação ao longo do tempo** (tabelas que crescem s
 - **Objetivo**: todo erro inesperado no navegador (exceção, promessa rejeitada, falha de renderização, resposta 5xx da API) é enviado à API, que o grava em uma tabela. Periodicamente alguém consulta a tabela, decide quais erros merecem correção e limpa o resto.
 - **Princípio de projeto**: o caminho de reporte precisa ser mais simples e mais robusto que o resto do app. Por isso: um endpoint, uma tabela, um arquivo no cliente, nenhuma biblioteca nova, nenhum serviço externo.
 
-**Tabela (migração 004, só `erro_cliente`; M-07 e M-10 ficam na 005)**
+**Tabela (migração 004, só `erro_cliente`; M-07 e M-10 ficam na 006)**
 
 ```sql
 CREATE TABLE erro_cliente (
@@ -262,7 +262,7 @@ A cobertura atual é boa (lançamento, cadastro, fatura, convite, sessão e usu�
 - **Solução**: mostrar a consequência concreta antes do botão perigoso ("12 parcelas futuras, R$ 960,00, serão removidas"; "o saldo de Fulano volta a R$ X"). Se a API não devolver a contagem, calcular no cliente a partir da prévia já carregada.
 - **Esforço**: P a M. **Prioridade**: baixa.
 
-#### C-03. Cada confirmação é implementada de um jeito — Confirmado
+#### C-03. Cada confirmação é implementada de um jeito — Confirmado — **Em andamento (2026-12-18)**: `components/ConfirmarAcao.tsx` criado e `ConfirmarExclusao` migrado; faltam `DialogoExcluirUsuario`, `ExcluirFatura`, `FecharFatura` (reabrir) e `ListaCadastro`, uma tela por vez
 
 - **Onde**: `lancamentos/ConfirmarExclusao.tsx`, `admin/DialogoExcluirUsuario.tsx`, `faturas/ExcluirFatura.tsx`, estado `confirmandoReabrir` em `faturas/FecharFatura.tsx`, `cadastros/ListaCadastro.tsx`.
 - **Problema**: foco, `Escape`, estado de carregando, erro e rótulo variam de uma para outra. Cada correção de acessibilidade precisa ser repetida.
@@ -392,7 +392,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 
    Spec completa, com matriz de campos, fatias F1 a F5, perguntas em aberto (Q-1 a Q-5) e critérios de aceitação CA-01 a CA-20: [`spec-lancamentos-por-tipo.md`](spec-lancamentos-por-tipo.md). A fatia F1 (rótulo da fatura) não depende das outras e não exige migração.
 
-8. **Estatísticas do veículo — Proposta, nada implementada.** O usuário cadastra seus carros e, ao registrar um gasto com combustível, escolhe **opcionalmente** o veículo e informa a quilometragem e o preço do litro. Sem veículo (por exemplo, abastecer o carro de outra pessoa) o lançamento segue como despesa comum e não entra em estatística. Pontos principais:
+8. **Estatísticas do veículo — Feita (2026-12-18): F1 a F3 e F5, API e interface (opção A); a F4, com série além do consumo, fica como melhoria.** Detalhes em `spec-estatisticas-veiculo.md`. O usuário cadastra seus carros e, ao registrar um gasto com combustível, escolhe **opcionalmente** o veículo e informa a quilometragem e o preço do litro. Sem veículo (por exemplo, abastecer o carro de outra pessoa) o lançamento segue como despesa comum e não entra em estatística. Pontos principais:
    - Veículo é cadastro do usuário (nome, combustível padrão, inativar). Os dados do abastecimento ficam em tabela própria, 1:1 com o lançamento; `lancamento` não muda.
    - O bloco "Abastecimento" aparece quando a categoria é marcada como combustível.
    - Consumo (km/l) só é calculado entre dois **tanques cheios**, ponderado por litros, e a amostra é sempre exibida; com dado insuficiente aparece "dados insuficientes", não zero.
@@ -401,7 +401,7 @@ Os estados de carregando, vazio e erro estão resolvidos por um componente únic
 
    Spec completa, com modelo de dados, fórmulas, contrato da API, fatias F1 a F5, perguntas em aberto (Q-1 a Q-7) e critérios de aceitação CA-01 a CA-23: [`spec-estatisticas-veiculo.md`](spec-estatisticas-veiculo.md). F1 (cadastro) e F2 (registro) já começam a coletar histórico; quanto antes entrarem, mais dado as estatísticas terão.
 
-9. **Layout para computador, edição direta e painel do administrador — Proposta, nada implementada.** Três partes: (9a) barra lateral e colunas a partir de 1024 px, o que ajusta o RNF-16 e pede ADR; (9b) lista de lançamentos como tabela editável no lugar, sem abrir cada item; (9c) painel só com **métricas operacionais** (usuários, importações, erros do cliente, 5xx e latência), porque a D-04 impede o administrador de ver dado financeiro de outros usuários.
+9. **Layout para computador, edição direta e painel do administrador — feita (2026-12-18): trilho lateral (opção B, ADR-17), Mês em colunas com dia clicável, tabela de lançamentos com edição direta (opção A) e painel operacional do administrador (combinação A+B+C); 5xx, latência e estado do backup ficam para quando houver registro persistido.** Três partes: (9a) barra lateral e colunas a partir de 1024 px, o que ajusta o RNF-16 e pede ADR; (9b) lista de lançamentos como tabela editável no lugar, sem abrir cada item; (9c) painel só com **métricas operacionais** (usuários, importações, erros do cliente, 5xx e latência), porque a D-04 impede o administrador de ver dado financeiro de outros usuários.
 
    Spec completa, com fatias F1 a F5, perguntas em aberto (Q-1 a Q-5) e critérios de aceitação CA-01 a CA-14: [`spec-layout-desktop.md`](spec-layout-desktop.md).
 
@@ -439,12 +439,12 @@ Spec: [`superpowers/specs/2026-12-18-onda-2-operacao-visibilidade-design.md`](su
 
 ### Onda 4: funcionalidades com migração (cerca de 2 semanas)
 
-Numeração das migrações: a 002 é a do token de API, a 003 é a dos limites do token por usuário (RN-USR-13) e a **004 é a de `erro_cliente`, da Onda 2 (M-14)**. As desta onda começam na 005.
+Numeração das migrações: a 002 é a do token de API, a 003 é a dos limites do token por usuário (RN-USR-13) e a **004 é a de `erro_cliente`, da Onda 2 (M-14)**. A **005 é a de veículo e abastecimento (funcionalidade 8, antecipada em 2026-12-18)**; M-07 e M-10 passam para a 006 e a funcionalidade 7 para a 007.
 
 | Ordem | Itens | Migração | Esforço |
 |---|---|---|---|
-| 8 | M-07 (`tokens_validos_apos`) e M-10 (índices de auditoria), na mesma migração (M-14 já saiu na Onda 2, com a 004) | 005 | P a M |
-| 9 | Funcionalidade 8, F1 e F2 (cadastro de veículo e registro de abastecimento). Antecipadas porque só coletam dado: quanto antes entrarem, mais histórico as estatísticas terão. Responder Q-1 a Q-4 da spec antes. | 006 | M |
+| 8 | M-07 (`tokens_validos_apos`) e M-10 (índices de auditoria), na mesma migração (M-14 já saiu na Onda 2, com a 004) | 006 | P a M |
+| 9 | Funcionalidade 8, F1 e F2 (cadastro de veículo e registro de abastecimento). Antecipadas porque só coletam dado: quanto antes entrarem, mais histórico as estatísticas terão. Q-1 a Q-4 respondidas (recomendações da spec, 2026-12-18). **F1 feita e API da F2 feita (2026-12-18, migração 005); falta a interface da F2.** | 005 | M |
 | 10 | Funcionalidade 8, F3 e F4 (cálculo, tela e gráfico) | não | M |
 | 11 | Funcionalidade 7, F2 a F5 (formulário por tipo; F4 traz o aporte sem meio). Responder Q-1 a Q-5 da spec antes. | 007 | M |
 
