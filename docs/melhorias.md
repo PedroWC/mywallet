@@ -33,7 +33,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | ~~**T2-O1**~~ | Fechamento e segurança — encerrada (2026-12-19) | M-07, M-10, M-06, M-13 (premissa), restante do C-03, pendências do token de API, #4 modo discreto, Q1 gates de CI, specs da #10 e de planos, limpeza documental | 4 a 7 dias | 007 |
 | ~~**T2-O2**~~ | Visão do dinheiro — encerrada (2026-12-19) | #2, #3 e #5 entregues; M-09, M-11, M-12 seguem condicionais ao O-03 | — | não |
 | ~~**T2-O3**~~ | Núcleo do lançamento — encerrada (2026-12-20) | Funcionalidade 7 F2 a F5, #10 divisão e #8 etiquetas entregues | — | 008, 009, 010 |
-| **T2-O4** | Fundação de plataforma — em andamento (aberta em 2026-12-20; spec e plano em `docs/superpowers/`) | E1 e-mail obrigatório, B1 planos, B2 cotas, D2 lista de usuários com plano, D4 auditoria ampliada | 2 a 3 semanas | 011 |
+| **T2-O4** | Fundação de plataforma — em andamento (aberta em 2026-12-20; implementada, PR aberto; spec e plano em `docs/superpowers/`) | E1 e-mail com registro e alerta, B1 planos, B2 cotas, D2 lista de usuários com plano, D4 auditoria ampliada | 2 a 3 semanas | 011 |
 | **T2-O5** | Abertura controlada | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
 | **T2-O6** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
 | **T2-O7** | Administração madura | D1, D3, D5 (se decidido), C5 (se houver decisão fiscal) | 1 a 3 semanas | 014 |
@@ -106,17 +106,14 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 
 ## T2-O4: fundação de plataforma (migração 011) — em andamento
 
-Aberta em 2026-12-20. Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`; plano: `docs/superpowers/plans/2026-12-20-t2-o4.md`; decisões: ADR-18 e D-11. Decisões da abertura: planos Fundador, Gratuito e Pessoal; cota em lançamentos, faturas, histórico e tetos de cadastro; e-mail sem SMTP avisa e alerta, sem impedir a subida.
+Aberta em 2026-12-20. Entregue em `melhorias-implementadas.md` (B1, B2, E1 parcial, D2 parcial, D4). Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`. Decisões: ADR-18 e D-11. Pendente desta onda, a decidir no fechamento (vai ao backlog se não couber):
 
-| # | Item | Esforço |
+| # | Pendência | Esforço |
 |---|---|---|
-| E1 | E-mail transacional obrigatório (SMTP ou serviço): verificação, recuperação de senha e avisos de cobrança; falha de entrega vira alerta | P a M |
-| B1 | Catálogo de planos (por exemplo Gratuito, Pessoal, Família) com limites editáveis pelo admin sem deploy. Tabelas `plano` e `assinatura` (usuário, plano, status, vigência). Contas existentes entram num plano "Fundador" sem limite | M |
-| B2 | Cotas aplicadas no servidor por um ponto único (`GuardaDeCota`, chamado pelos casos de uso). Candidatas: lançamentos por mês, faturas importadas por mês, meios de pagamento, responsáveis, veículos, recorrências, tokens de API e janela de histórico. Estouro responde `422` com `code` estável (`COTA_EXCEDIDA`) | M a G |
-| D2 | Lista de usuários com plano, uso e situação de cobrança, com filtro e busca; altera plano, concede cota extra, estende teste e dá cortesia com motivo registrado | M |
-| D4 | Auditoria ampliada: toda mudança de plano, cota e cobrança feita por admin registra autor e motivo | P |
-
-Teste a prever: varredura de todos os casos de uso para garantir que cada um passa pelo `GuardaDeCota`, de modo que um caso novo sem guarda quebre o CI.
+| D2 | Telas do admin para editar o catálogo de planos e a assinatura de um usuário (cota extra, cortesia, estender teste) e filtro e busca por plano na lista. A API (`GET/PUT /admin/planos`, `PUT /admin/usuarios/:id/assinatura`) e a lista com plano e uso já existem | M |
+| E1 | Verificação de e-mail e avisos de cobrança (dependem do cadastro público, T2-O5 A1, e da cobrança, T2-O6) | P |
+| R | Achados baixos da revisão de segurança: reter `envio_email` (expurgo, por exemplo 90 dias), travar a edição concorrente do plano padrão (hoje a violação de `ux_plano_padrao` vira 500), teto de data para cortesia e recusar o admin rebaixar a própria assinatura | P |
+| B4 | Aviso aos 80% e 100% e botão de upgrade na tela Meu plano (a tela de consulta já existe) | P |
 
 ## T2-O5: abertura controlada (migração 012)
 
@@ -139,7 +136,7 @@ Ordem interna: A2, A3, A4, A5, A1. O modo `fechado` é o padrão até tudo estar
 | C3 | Pix manual: o admin marca o pagamento como recebido e a vigência é estendida; valida o negócio antes do gateway | P a M |
 | B6 | Período de teste (por exemplo 14 dias) e cupom, definidos pelo admin | P a M |
 | B3 | Funcionalidades por plano (feature flags): importação de PDF, exportação, token de API e agente, relatório anual, modo 50/30/20 | M |
-| B4 | Tela "Meu plano": uso contra o limite, aviso aos 80% e 100%, botão de upgrade | M |
+| B4 | Aviso aos 80% e 100% e botão de upgrade na tela "Meu plano" (a consulta de uso saiu na T2-O4) | P |
 | B5 | Ao estourar ou vencer: somente leitura com carência de N dias; consulta e exportação continuam | M |
 | C1 | Cobrança recorrente por gateway com Pix e cartão (Asaas, Mercado Pago, Stripe ou Pagar.me). Checkout hospedado e webhook assinado e idempotente que atualiza a assinatura. Exige ADR | G |
 | C2 | Histórico de cobranças, segunda via e cancelamento no próprio app | M |
