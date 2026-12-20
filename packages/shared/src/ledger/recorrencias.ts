@@ -84,3 +84,29 @@ export interface ResultadoGeracaoDto {
 
 /** RN-REC: fixos e parcelas só são gerados até 12 meses à frente da competência atual (API e web). */
 export const LIMITE_MESES_GERACAO = 12;
+
+/** #5: despesa avulsa que se repete todo mês e pode virar fixo. */
+export interface SugestaoDeFixoDto {
+  estabelecimento: string;
+  valorMediano: Centavos;
+  /** As três competências da repetição, `AAAA-MM`. */
+  meses: string[];
+  categoriaId: number | null;
+  meioPagamentoId: number;
+  responsavelId: number;
+  diaMes: number;
+}
+
+/** #5: fixo cujo último lançamento subiu 5% ou mais sobre o anterior. */
+export interface AumentoDeFixoDto {
+  recorrenciaId: number;
+  descricao: string;
+  valorAnterior: Centavos;
+  valorAtual: Centavos;
+  percentual: number;
+}
+
+export interface SugestoesDeFixoDto {
+  sugestoes: SugestaoDeFixoDto[];
+  aumentos: AumentoDeFixoDto[];
+}

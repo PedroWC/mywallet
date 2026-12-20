@@ -10,3 +10,4 @@ export * from './parcelamento';
 export * from './projecao';
 export * from './recorrencia';
 export * from './repositorios';
+export * from './sugestoes-fixo';

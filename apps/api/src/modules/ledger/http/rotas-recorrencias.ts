@@ -4,6 +4,7 @@ import {
   idDeTextoSchema,
   type RecorrenciaEntrada,
   recorrenciaEntradaSchema,
+  type SugestoesDeFixoDto,
 } from '@extrato/shared';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
@@ -18,6 +19,7 @@ import type { EntradaAtualizarRecorrencia } from '../application/atualizar-recor
 import type { EntradaEncerrarRecorrencia } from '../application/encerrar-recorrencia';
 import type { EntradaGerarFixos, SaidaGerarFixos } from '../application/gerar-fixos';
 import type { SaidaPrevia } from '../application/previa-geracao-fixos';
+import type { SaidaSugestoes } from '../application/sugerir-fixos';
 import type { RecorrenciaVisao } from '../domain/recorrencia';
 import { paraPreviaDto, paraRecorrenciaDto } from './mapeadores';
 
@@ -33,6 +35,7 @@ export type DepsRotasRecorrencias = {
   excluir: Caso<{ id: number }, void>;
   previa: Caso<{ competencia: string }, SaidaPrevia>;
   gerar: Caso<EntradaGerarFixos, SaidaGerarFixos>;
+  sugestoes: Caso<Record<string, never>, SaidaSugestoes>;
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
@@ -47,6 +50,12 @@ export function rotasRecorrencias(v1: RotasV1, d: DepsRotasRecorrencias): void {
   v1.get('/recorrencias', autenticado, async (c) => {
     const r = await d.listar.rodar({}, contextoDaRequisicao(c));
     return responderResultado(c, r, (itens) => c.json({ itens: itens.map(paraRecorrenciaDto) }));
+  });
+
+  // Antes de qualquer `/recorrencias/:id`.
+  v1.get('/recorrencias/sugestoes', autenticado, async (c) => {
+    const r = await d.sugestoes.rodar({}, contextoDaRequisicao(c));
+    return responderResultado(c, r, (s) => c.json(s satisfies SugestoesDeFixoDto));
   });
 
   v1.post(

@@ -47,6 +47,7 @@ import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
 import { PreviaParcelamento } from './application/previa-parcelamento';
 import { ProjetarProximosMeses } from './application/projetar-proximos-meses';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
+import { SugerirFixos } from './application/sugerir-fixos';
 import { rotasLedger } from './http/rotas';
 import { rotasAgente } from './http/rotas-agente';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
@@ -130,6 +131,7 @@ export function criarModuloLedger(d: {
         excluir: new ExcluirRecorrencia(uow, deps),
         previa: new PreviaGeracaoFixos(uow, deps),
         gerar: new GerarFixos(uow, deps),
+        sugestoes: new SugerirFixos(uow, deps),
       });
       rotasParcelamentos(v1, {
         autenticado,

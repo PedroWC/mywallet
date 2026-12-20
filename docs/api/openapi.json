@@ -7112,6 +7112,45 @@
         }
       }
     },
+    "/api/v1/recorrencias/sugestoes": {
+      "get": {
+        "operationId": "get_recorrencias_sugestoes",
+        "tags": [
+          "Fixos"
+        ],
+        "summary": "Despesas que se repetem (sugestão de fixo) e fixos que subiram de valor",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/relatorios/anual": {
       "get": {
         "operationId": "get_relatorios_anual",
