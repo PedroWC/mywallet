@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 2 (T2-O2) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 2 (T2-O2) · status: em andamento
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -95,7 +95,7 @@ Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por 
 
 ---
 
-## T2-O2: visão do dinheiro, sem migração
+## T2-O2: visão do dinheiro, sem migração — em andamento
 
 **#2. Projeção dos próximos meses ("quanto já está comprometido")**
 - Valor: responder, de 3 a 12 meses à frente, quanto já está tomado por fixos e parcelas e quanto sobra da receita fixa.
