@@ -1,12 +1,13 @@
-import { formatarBRL } from '@extrato/shared';
 import { Link } from 'react-router-dom';
 import { Valor } from '../../components/Valor';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 
 const T = textos.reserva;
 
 /** HU-24 #2: realizado × meta da reserva no mês; some sem meta e sem aportes. */
 export function CartaoReserva({ aportes, meta }: { aportes: number; meta: number | null }) {
+  const formatarBRL = useFormatarBRL();
   if (meta === null && aportes === 0) return null;
   const atingida = meta !== null && meta > 0 && aportes >= meta;
   return (

@@ -1,4 +1,4 @@
-import { descricaoComParcela, formatarBRL } from '@extrato/shared';
+import { descricaoComParcela } from '@extrato/shared';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
@@ -9,6 +9,7 @@ import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarData } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useCandidatos, useConferencia, useResolverItem } from './api';
 import { paraFolha } from './PaginaConferencia';
@@ -25,6 +26,7 @@ const T = textos.conferencia;
 
 /** S-13: ações sobre um item da fatura (HU-20). */
 export function PaginaItemFatura() {
+  const formatarBRL = useFormatarBRL();
   const params = useParams();
   const faturaId = Number(params.id);
   const itemId = Number(params.itemId);

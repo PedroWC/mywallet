@@ -19,6 +19,7 @@ import { ProvedorFilaOffline } from '../features/lancamentos/ProvedorFilaOffline
 import { criarClienteApi } from '../lib/api';
 import type { Fetcher } from '../lib/fetcher';
 import type { ItemFila } from '../lib/fila-offline/tipos';
+import { ProvedorModoDiscreto } from '../lib/modo-discreto';
 import { criarQueryClient } from './cliente-query';
 
 export function Provedores({ children }: { children: ReactNode }) {
@@ -31,9 +32,11 @@ export function Provedores({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ProvedorSessao sessao={sessao} cliente={cliente}>
-        <ProvedorFilaOffline>
-          <BrowserRouter>{children}</BrowserRouter>
-        </ProvedorFilaOffline>
+        <ProvedorModoDiscreto>
+          <ProvedorFilaOffline>
+            <BrowserRouter>{children}</BrowserRouter>
+          </ProvedorFilaOffline>
+        </ProvedorModoDiscreto>
       </ProvedorSessao>
     </QueryClientProvider>
   );

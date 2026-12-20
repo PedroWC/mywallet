@@ -1,13 +1,13 @@
-import { formatarBRL } from '@extrato/shared';
 import { CalendarioMes, type DiaCalendario } from '../../components/CalendarioMes';
 import { Secao } from '../../components/Secao';
 import { nomeDoMes } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import type { DiaDoMes } from './calendario';
 
 const T = textos.mes;
 
-function descricao(d: DiaDoMes, mes: string, ehHoje: boolean): string {
+function descricao(d: DiaDoMes, mes: string, ehHoje: boolean, formatarBRL: (c: number) => string): string {
   const data = `${d.dia} de ${mes}`;
   if (d.situacao === 'futuro') return data;
   const base = `${data}${ehHoje ? `, ${T.hoje}` : ''}: ${formatarBRL(d.total)}`;
@@ -32,12 +32,13 @@ export function CalendarioDoMes({
   diaDeHoje: number | null;
   linkDoDia?: (dia: number) => string | null;
 }) {
+  const formatarBRL = useFormatarBRL();
   const [ano, mes] = competencia.split('-').map(Number) as [number, number];
   const nome = nomeDoMes(competencia);
   const adaptados: DiaCalendario[] = dias.map((d) => ({
     dia: d.dia,
     situacao: d.situacao,
-    descricao: descricao(d, nome, d.dia === diaDeHoje),
+    descricao: descricao(d, nome, d.dia === diaDeHoje, formatarBRL),
   }));
   return (
     <Secao

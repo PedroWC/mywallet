@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { CLASSE_SELECT, LINK, SUPERFICIE } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { Segmentado } from '../../components/Segmentado';
-import { formatarBRL, formatarCompetenciaPorExtenso, formatarData, hojeNoFuso } from '../../lib/formatadores';
+import { formatarCompetenciaPorExtenso, formatarData, hojeNoFuso } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useVeiculos } from '../cadastros/api';
 import { useEstatisticasVeiculo } from './api';
@@ -90,6 +91,7 @@ function Grafico({ e }: { e: EstatisticasVeiculoDto }) {
 }
 
 function Resultado({ e }: { e: EstatisticasVeiculoDto }) {
+  const formatarBRL = useFormatarBRL();
   const t = e.totais;
   const lista = [...e.abastecimentos].reverse();
   return (

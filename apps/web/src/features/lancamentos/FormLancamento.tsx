@@ -6,7 +6,6 @@ import {
   type Combustivel,
   competenciaDaData,
   exibirBuffer,
-  formatarBRL,
   formatarCompetenciaCurta,
   type LancamentoDto,
   lancamentoEntradaSchema,
@@ -28,6 +27,7 @@ import { Icone } from '../../components/Icone';
 import { ErroApi } from '../../lib/api';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import type { ItemFila } from '../../lib/fila-offline/tipos';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useOnline } from '../../lib/useOnline';
 import { useCategorias, useMeios, useResponsaveis, useVeiculos } from '../cadastros/api';
@@ -135,6 +135,7 @@ export function FormLancamento({
   onItemAtualizado,
   travado = false,
 }: FormLancamentoProps) {
+  const formatarBRL = useFormatarBRL();
   const meiosAtivos = useMeios(false).data;
   const convencao = usePreferencias().data?.convencaoCompetencia;
   const responsaveisAtivos = useResponsaveis(false).data;

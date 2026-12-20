@@ -1,7 +1,8 @@
-import { formatarBRL, formatarCompetenciaCurta } from '@extrato/shared';
+import { formatarCompetenciaCurta } from '@extrato/shared';
 import { Link } from 'react-router-dom';
 import { BOTAO_PRIMARIO, SUPERFICIE } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useFaturas } from './api';
 import { ROTULO_STATUS_FATURA } from './rotulos';
@@ -9,6 +10,7 @@ import { ROTULO_STATUS_FATURA } from './rotulos';
 const T = textos.faturas;
 
 export function PaginaFaturas() {
+  const formatarBRL = useFormatarBRL();
   const consulta = useFaturas();
   const acao = (
     <Link to="/faturas/importar" className={`${BOTAO_PRIMARIO} inline-flex items-center`}>

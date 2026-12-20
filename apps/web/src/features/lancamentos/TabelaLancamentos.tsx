@@ -7,7 +7,8 @@ import { Icone } from '../../components/Icone';
 import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
-import { formatarBRL, formatarData } from '../../lib/formatadores';
+import { formatarData } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
 import { type CorpoLancamento, useAtualizarLancamento } from './api';
@@ -98,6 +99,7 @@ function Detalhe({
   historico: string[];
   onFechar(): void;
 }) {
+  const formatarBRL = useFormatarBRL();
   const { abrir } = useFolhaLancamento();
   const [excluindo, setExcluindo] = useState(false);
   return (

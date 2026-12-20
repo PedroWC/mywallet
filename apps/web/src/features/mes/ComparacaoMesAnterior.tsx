@@ -1,12 +1,13 @@
-import { formatarBRL, type ResumoMesDto } from '@extrato/shared';
+import type { ResumoMesDto } from '@extrato/shared';
 import { formatarCompetenciaPorExtenso, nomeDoMes } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { mesVazio } from './mes-vazio';
 
 const T = textos.mes;
 
 /** Diferença com sinal em texto (nunca só cor); o sinal usa o menos tipográfico (U+2212). */
-function diferenca(delta: number): { texto: string; icone: string } {
+function diferenca(delta: number, formatarBRL: (c: number) => string): { texto: string; icone: string } {
   if (delta === 0) return { texto: T.igual, icone: '=' };
   return delta > 0
     ? { texto: `+${formatarBRL(delta)}`, icone: '▲' }
@@ -21,6 +22,7 @@ export function ComparacaoMesAnterior({
   atual: ResumoMesDto;
   anterior: ResumoMesDto | undefined;
 }) {
+  const formatarBRL = useFormatarBRL();
   if (!anterior) return null;
   const mes = formatarCompetenciaPorExtenso(anterior.competencia);
   if (mesVazio(anterior)) return <p className="text-sm text-texto-2">{T.semAnterior(mes)}</p>;
@@ -47,7 +49,7 @@ export function ComparacaoMesAnterior({
       )}
       <ul className="mt-1 flex flex-col gap-1 text-sm text-texto-2">
         {linhas.map((l) => {
-          const d = diferenca(l.delta);
+          const d = diferenca(l.delta, formatarBRL);
           return (
             <li key={l.chave} className="flex flex-wrap justify-between gap-x-3">
               <span>{l.rotulo}</span>

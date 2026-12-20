@@ -1,4 +1,9 @@
 export const textos = {
+  modoDiscreto: {
+    ocultar: 'Ocultar valores',
+    mostrar: 'Mostrar valores',
+    valorOculto: 'valor oculto',
+  },
   marca: 'Extrato',
   nav: {
     principal: 'Navegação principal',

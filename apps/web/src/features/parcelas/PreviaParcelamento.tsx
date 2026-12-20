@@ -1,5 +1,6 @@
-import { formatarBRL, formatarCompetenciaCurta, type PreviaParcelamentoDto } from '@extrato/shared';
+import { formatarCompetenciaCurta, type PreviaParcelamentoDto } from '@extrato/shared';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 
 const T = textos.parcelas;
@@ -13,6 +14,7 @@ export interface PreviaParcelamentoProps {
 
 /** HU-15: prévia das parcelas antes de gravar (RN-PAR). */
 export function PreviaParcelamento({ previa, onConfirmar, onVoltar, enviando }: PreviaParcelamentoProps) {
+  const formatarBRL = useFormatarBRL();
   return (
     <section aria-label={T.previa} className="flex flex-col gap-3">
       <h3 className="font-semibold">{T.previa}</h3>
