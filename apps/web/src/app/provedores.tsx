@@ -65,6 +65,8 @@ export type OrigemFolha =
     }
   /** RF-LAN-10: abre o formulário de novo lançamento preenchido a partir deste. */
   | { duplicarDe: LancamentoDto }
+  /** T2-O3 F7: abre o estorno preenchido a partir desta despesa. */
+  | { estornarDe: LancamentoDto }
   /** RF-LAN-13: edita um item da fila offline, mantendo a chave de idempotência. */
   | { itemDaFila: ItemFila };
 
@@ -96,7 +98,10 @@ export function ProvedorFolhaLancamento({
   const abrir = useCallback((dados?: OrigemFolha) => {
     // `abrir` também serve de onClick: só aceita a origem quando ela tem o item da fatura.
     setItemOrigem(
-      dados && ('itemFatura' in dados || 'duplicarDe' in dados || 'itemDaFila' in dados) ? dados : null,
+      dados &&
+        ('itemFatura' in dados || 'duplicarDe' in dados || 'estornarDe' in dados || 'itemDaFila' in dados)
+        ? dados
+        : null,
     );
     const ativo = document.activeElement;
     origem.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null;

@@ -39,7 +39,9 @@ export const porCategoria =
   (p) =>
     `l.categoria_id = ${p(id)}`;
 
-export const semCategoria = (): Especificacao => () => 'l.categoria_id IS NULL';
+/** RN-LAN-06: só despesa e estorno precisam de categoria; receita e aporte nunca a têm (RN-LAN-12). */
+export const semCategoria = (): Especificacao => () =>
+  "l.categoria_id IS NULL AND l.tipo IN ('DESPESA', 'ESTORNO')";
 
 export const porTipo =
   (t: TipoLancamento): Especificacao =>
@@ -63,6 +65,12 @@ export const porOrigem =
   (o: OrigemLancamento): Especificacao =>
   (p) =>
     `l.origem = ${p(o)}`;
+
+/** #8: filtra por etiqueta; a etiqueta alheia não casa ninguém porque o vínculo repete `usuario_id`. */
+export const porEtiqueta =
+  (id: number): Especificacao =>
+  (p) =>
+    `EXISTS (SELECT 1 FROM lancamento_etiqueta le WHERE le.lancamento_id = l.id AND le.usuario_id = l.usuario_id AND le.etiqueta_id = ${p(id)})`;
 
 /** Junta com `AND`. */
 export const e =
@@ -89,5 +97,6 @@ export function deFiltro(usuarioId: number, f: FiltroLancamentos): Especificacao
   if (f.texto) s.push(porTexto(f.texto));
   if (f.conferido !== undefined) s.push(porConferido(f.conferido));
   if (f.origem) s.push(porOrigem(f.origem));
+  if (f.etiquetaId !== undefined) s.push(porEtiqueta(f.etiquetaId));
   return e(...s);
 }

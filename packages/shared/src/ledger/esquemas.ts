@@ -3,6 +3,7 @@ import { ehDataCivil } from '../competencia';
 import { VALOR_MAXIMO_CENTAVOS } from '../dinheiro';
 import { combustivelSchema } from '../registry/esquemas';
 import { normalizarEstabelecimento } from '../texto';
+import { etiquetaIdsSchema } from './etiquetas';
 
 export const tipoLancamentoSchema = z.enum(['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA']);
 
@@ -69,22 +70,43 @@ export const abastecimentoEntradaSchema = z.object({
   tanqueCheio: z.boolean().default(true),
 });
 
+/** Uma parte da divisão: o responsável e quanto da compra é dele, em centavos (a soma é o valor do lançamento). */
+export const divisaoParteSchema = z.object({ responsavelId: idSchema, valor: valorCentavosSchema });
+
+export const MAX_PARTES_DA_DIVISAO = 10;
+
 const baseLancamento = z.object({
   tipo: tipoLancamentoSchema.default('DESPESA'),
   valor: valorCentavosSchema,
   data: dataCivilSchema.optional(),
-  estabelecimento: estabelecimentoSchema,
+  // Só o aporte à reserva dispensa a descrição ("Reserva"), o meio e o responsável (RN-RES-07).
+  estabelecimento: estabelecimentoSchema.optional(),
   observacao: observacaoSchema,
-  meioPagamentoId: idSchema,
-  responsavelId: idSchema,
+  meioPagamentoId: idSchema.nullable().default(null),
+  responsavelId: idSchema.optional(),
   categoriaId: idSchema.nullable().default(null),
   pagoComReserva: z.boolean().default(false),
   competencia: competenciaSchema.nullable().default(null),
   confirmarDuplicidade: z.boolean().default(false),
   abastecimento: abastecimentoEntradaSchema.optional(),
+  // #10: ausente = não mexe (na edição, mantém a divisão gravada); `[]` = desfaz; 2+ partes = divide (RN-DIV-01).
+  divisao: z.array(divisaoParteSchema).max(MAX_PARTES_DA_DIVISAO, 'Divisão com partes demais.').optional(),
+  // #8: ausente = não mexe (na edição); `[]` = limpa as etiquetas.
+  etiquetaIds: etiquetaIdsSchema.optional(),
 });
 
-function reservaSoDespesa(v: { pagoComReserva: boolean; tipo: string }, ctx: z.RefinementCtx): void {
+export const DESCRICAO_APORTE = 'Reserva';
+
+type CamposPorTipo = {
+  pagoComReserva: boolean;
+  tipo: string;
+  meioPagamentoId: number | null;
+  responsavelId?: number | undefined;
+  estabelecimento?: string | undefined;
+};
+
+/** Obrigatórios fora do aporte à reserva: o aporte não tem meio, e descrição e responsável são automáticos. */
+function regrasPorTipo(v: CamposPorTipo, ctx: z.RefinementCtx): void {
   if (v.pagoComReserva && v.tipo !== 'DESPESA') {
     ctx.addIssue({
       code: 'custom',
@@ -92,9 +114,26 @@ function reservaSoDespesa(v: { pagoComReserva: boolean; tipo: string }, ctx: z.R
       message: 'Só despesas podem ser pagas com a reserva.',
     });
   }
+  if (v.tipo === 'APORTE_RESERVA') return;
+  if (v.meioPagamentoId === null) {
+    ctx.addIssue({ code: 'custom', path: ['meioPagamentoId'], message: 'Escolha o meio de pagamento.' });
+  }
+  if (v.responsavelId === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['responsavelId'], message: 'Escolha o responsável.' });
+  }
+  if (v.estabelecimento === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['estabelecimento'], message: MENSAGEM_ESTABELECIMENTO });
+  }
 }
 
-export const lancamentoEntradaSchema = baseLancamento.superRefine(reservaSoDespesa);
+const aplicarDescricaoDoAporte = <T extends { estabelecimento?: string | undefined }>(v: T) => ({
+  ...v,
+  estabelecimento: v.estabelecimento ?? DESCRICAO_APORTE,
+});
+
+export const lancamentoEntradaSchema = baseLancamento
+  .superRefine(regrasPorTipo)
+  .transform(aplicarDescricaoDoAporte);
 
 export const lancamentoAtualizacaoSchema = baseLancamento
   .extend({
@@ -105,7 +144,8 @@ export const lancamentoAtualizacaoSchema = baseLancamento
     // Omitido = mantém o gravado; null = remove (ex.: a categoria deixou de ser de combustível, Q-2).
     abastecimento: abastecimentoEntradaSchema.nullable().optional(),
   })
-  .superRefine(reservaSoDespesa);
+  .superRefine(regrasPorTipo)
+  .transform(aplicarDescricaoDoAporte);
 
 const booleanoTexto = z.enum(['true', 'false']).transform((v) => v === 'true');
 
@@ -127,6 +167,7 @@ export const filtroLancamentosSchema = z
       .optional(),
     conferido: booleanoTexto.optional(),
     origem: z.enum(['APP', 'AGENTE']).optional(),
+    etiquetaId: idDeTextoSchema.optional(),
     pagina: z.coerce.number().int().min(1).max(ID_MAXIMO).default(1),
     tamanho: z.coerce.number().int().min(1).max(100).default(50),
   })
@@ -184,10 +225,18 @@ export const edicaoEmLoteSchema = z
       .refine((a) => new Set(a).size === a.length, 'Lançamentos repetidos.'),
     categoriaId: idSchema.optional(),
     responsavelId: idSchema.optional(),
+    /** #8: acrescenta esta etiqueta a todos (RN-ETQ-05: nada mais muda). */
+    etiquetarComId: idSchema.optional(),
+    /** #8: tira esta etiqueta de todos. */
+    removerEtiquetaId: idSchema.optional(),
   })
   .refine(
-    (v) => v.categoriaId !== undefined || v.responsavelId !== undefined,
-    'Escolha a categoria ou o responsável.',
+    (v) =>
+      v.categoriaId !== undefined ||
+      v.responsavelId !== undefined ||
+      v.etiquetarComId !== undefined ||
+      v.removerEtiquetaId !== undefined,
+    'Escolha a categoria, o responsável ou uma etiqueta.',
   );
 
 export const exportarMesQuerySchema = z.object({ competencia: competenciaSchema });

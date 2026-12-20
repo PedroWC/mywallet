@@ -5,6 +5,7 @@ import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../component
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useCategorias, useResponsaveis } from '../cadastros/api';
+import { useEtiquetas } from '../etiquetas/api';
 import { useEditarEmLote } from './api';
 
 const T = textos.lista;
@@ -21,15 +22,20 @@ export function BarraEdicaoEmLote({
 }) {
   const idCategoria = useId();
   const idResponsavel = useId();
+  const idEtiquetar = useId();
+  const idRemover = useId();
+  const etiquetas = useEtiquetas().data?.itens ?? [];
   const categorias = useCategorias(false).data?.itens ?? [];
   const responsaveis = useResponsaveis(false).data?.itens ?? [];
   const editar = useEditarEmLote();
   const { anunciar } = useAvisos();
   const [categoria, setCategoria] = useState('');
   const [responsavel, setResponsavel] = useState('');
+  const [etiquetar, setEtiquetar] = useState('');
+  const [remover, setRemover] = useState('');
   const [erro, setErro] = useState<string | null>(null);
 
-  const alterou = categoria !== '' || responsavel !== '';
+  const alterou = categoria !== '' || responsavel !== '' || etiquetar !== '' || remover !== '';
   const pode = alterou && ids.length > 0 && !editar.isPending;
 
   async function aplicar() {
@@ -40,6 +46,8 @@ export function BarraEdicaoEmLote({
         ids,
         ...(categoria !== '' ? { categoriaId: Number(categoria) } : {}),
         ...(responsavel !== '' ? { responsavelId: Number(responsavel) } : {}),
+        ...(etiquetar !== '' ? { etiquetarComId: Number(etiquetar) } : {}),
+        ...(remover !== '' ? { removerEtiquetaId: Number(remover) } : {}),
       });
       anunciar(T.loteAplicado(r.atualizados));
       aoConcluir();
@@ -96,6 +104,33 @@ export function BarraEdicaoEmLote({
           </select>
         </div>
       </div>
+      {etiquetas.length > 0 && (
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { id: idEtiquetar, rotulo: textos.etiquetas.etiquetarCom, valor: etiquetar, mudar: setEtiquetar },
+            { id: idRemover, rotulo: textos.etiquetas.removerEtiqueta, valor: remover, mudar: setRemover },
+          ].map((c) => (
+            <div key={c.id} className="flex flex-col gap-1">
+              <label htmlFor={c.id} className="text-sm">
+                {c.rotulo}
+              </label>
+              <select
+                id={c.id}
+                value={c.valor}
+                onChange={(e) => c.mudar(e.target.value)}
+                className={CLASSE_SELECT}
+              >
+                <option value="">{T.manter}</option>
+                {etiquetas.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex gap-2">
         <button type="button" className={BOTAO_PRIMARIO} aria-disabled={!pode} onClick={() => void aplicar()}>
           {T.aplicar}

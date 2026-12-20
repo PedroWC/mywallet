@@ -48,7 +48,7 @@ async function lancar(l: Ledger, dados: Record<string, unknown>): Promise<void> 
 }
 
 const aporte = (l: Ledger, valor: number, data: string) =>
-  lancar(l, { tipo: 'APORTE_RESERVA', valor, data, competencia: data.slice(0, 7) });
+  lancar(l, { tipo: 'APORTE_RESERVA', valor, data, competencia: data.slice(0, 7), meioPagamentoId: null });
 const comReserva = (l: Ledger, valor: number, data: string) =>
   lancar(l, { valor, data, competencia: data.slice(0, 7), pagoComReserva: true, categoriaId: l.mercado });
 

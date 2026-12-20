@@ -2,6 +2,7 @@ import type { RecorrenciaEntrada } from '@extrato/shared';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { Competencia, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { validarCamposPorTipo } from '../domain/lancamento-factory';
 import { type RecorrenciaVisao, validarEncerramento } from '../domain/recorrencia';
 import type { DepsLedger } from './deps';
 import { resolverReferencias } from './referencias';
@@ -43,6 +44,8 @@ export class AtualizarRecorrencia<Cx> extends CasoDeUsoFinanceiro<
       },
     });
     if (!refs.ok) return refs;
+    const tipoValido = validarCamposPorTipo(dados, dados.meioPagamentoId === null ? null : refs.valor.meio);
+    if (!tipoValido.ok) return tipoValido;
     await repo.atualizar(id, {
       descricao: dados.descricao,
       estabelecimento: dados.estabelecimento,

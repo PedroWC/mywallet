@@ -12,7 +12,7 @@ type LinhaLancamento = {
   estabelecimento: string;
   observacao: string | null;
   valor: string;
-  meio_pagamento_id: number;
+  meio_pagamento_id: number | null;
   responsavel_id: number;
   categoria_id: number | null;
   pago_com_reserva: boolean;
@@ -33,7 +33,7 @@ type LinhaRecorrencia = {
   valor_padrao: string;
   valor_variavel: boolean;
   dia_mes: number;
-  meio_pagamento_id: number;
+  meio_pagamento_id: number | null;
   responsavel_id: number;
   categoria_id: number | null;
   ativa: boolean;
@@ -72,6 +72,21 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
               a_confirmar, conferido, recorrencia_id, parcelamento_id, parcela_numero, importacao_id,
               criado_em
        FROM lancamento WHERE usuario_id = $1 ORDER BY id`,
+      b,
+    );
+    const divisoes = await consultar<{ lancamento_id: number; responsavel_id: number; valor: string }>(
+      cx,
+      'SELECT lancamento_id, responsavel_id, valor FROM lancamento_divisao WHERE usuario_id = $1 ORDER BY id',
+      b,
+    );
+    const etiquetas = await consultar<{ id: number; nome: string; criado_em: Date }>(
+      cx,
+      'SELECT id, nome, criado_em FROM etiqueta WHERE usuario_id = $1 ORDER BY id',
+      b,
+    );
+    const vinculos = await consultar<{ lancamento_id: number; etiqueta_id: number }>(
+      cx,
+      'SELECT lancamento_id, etiqueta_id FROM lancamento_etiqueta WHERE usuario_id = $1 ORDER BY lancamento_id, etiqueta_id',
       b,
     );
     const recorrencias = await consultar<LinhaRecorrencia>(
@@ -114,6 +129,13 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
         importacaoId: l.importacao_id,
         criadoEm: l.criado_em.toISOString(),
       })),
+      divisoes: divisoes.map((d) => ({
+        lancamentoId: d.lancamento_id,
+        responsavelId: d.responsavel_id,
+        valor: deDecimal(d.valor),
+      })),
+      etiquetas: etiquetas.map((e) => ({ id: e.id, nome: e.nome, criadoEm: e.criado_em.toISOString() })),
+      vinculosEtiqueta: vinculos.map((v) => ({ lancamentoId: v.lancamento_id, etiquetaId: v.etiqueta_id })),
       recorrencias: recorrencias.map((l) => ({
         id: l.id,
         descricao: l.descricao,

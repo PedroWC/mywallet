@@ -2,6 +2,7 @@ import type { RecorrenciaEntrada } from '@extrato/shared';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { Competencia, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { validarCamposPorTipo } from '../domain/lancamento-factory';
 import type { RecorrenciaVisao } from '../domain/recorrencia';
 import type { DepsLedger } from './deps';
 import { resolverReferencias } from './referencias';
@@ -26,6 +27,8 @@ export class CriarRecorrencia<Cx> extends CasoDeUsoFinanceiro<RecorrenciaEntrada
       exigirAtivos: { meio: true, responsavel: true, categoria: true },
     });
     if (!refs.ok) return refs;
+    const tipoValido = validarCamposPorTipo(dados, dados.meioPagamentoId === null ? null : refs.valor.meio);
+    if (!tipoValido.ok) return tipoValido;
     const repo = this.deps.repos(cx, usuarioId).recorrencias;
     const id = await repo.criar({
       descricao: dados.descricao,

@@ -28,6 +28,15 @@ export const reservaSoDespesa = () =>
     erros: [{ campo: 'pagoComReserva', mensagem: 'Só despesas podem ser pagas com a reserva.' }],
   });
 
+/** RN-LAN-12: o campo não faz sentido para o tipo do lançamento; o servidor recusa em vez de ignorar. */
+export const campoNaoAplicavel = (campo: string, mensagem: string) =>
+  new ErroDeNegocio('REGRA', 'LANCAMENTO_CAMPO_NAO_APLICAVEL', mensagem, { erros: [{ campo, mensagem }] });
+
+export const tipoNaoPermitidoAoAgente = () =>
+  new ErroDeNegocio('REGRA', 'LANCAMENTO_TIPO_NAO_PERMITIDO', 'O agente só registra despesas e estornos.', {
+    erros: [{ campo: 'tipo', mensagem: 'O agente só registra despesas e estornos.' }],
+  });
+
 const dataBR = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 
 export const possivelDuplicidade = (duplicados: LancamentoVisao[]) =>

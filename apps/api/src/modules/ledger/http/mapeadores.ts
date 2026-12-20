@@ -44,7 +44,7 @@ export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
   estabelecimento: l.estabelecimento,
   observacao: l.observacao,
   valor: l.valor,
-  meioPagamento: { id: l.meioPagamentoId, nome: l.meioNome },
+  meioPagamento: l.meioPagamentoId === null ? null : { id: l.meioPagamentoId, nome: l.meioNome ?? '' },
   responsavel: { id: l.responsavelId, nome: l.responsavelNome, titular: l.responsavelTitular },
   categoria:
     l.categoriaId === null
@@ -63,6 +63,8 @@ export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
     l.parcelamentoId !== null && l.parcelaNumero !== null && l.parcelaTotal !== null
       ? { parcelamentoId: l.parcelamentoId, numero: l.parcelaNumero, total: l.parcelaTotal }
       : null,
+  etiquetas: l.etiquetas.map((e) => ({ id: e.id, nome: e.nome })),
+  divisao: l.divisao.map((p) => ({ responsavelId: p.responsavelId, nome: p.nome, valor: p.valor })),
   abastecimento: l.abastecimento === null ? null : paraAbastecimentoDto(l.abastecimento),
   origem: l.origem,
   criadoEm: l.criadoEm.toISOString(),
@@ -120,7 +122,7 @@ export const paraRecorrenciaDto = (r: RecorrenciaVisao): RecorrenciaDto => ({
   valorPadrao: r.valorPadrao,
   valorVariavel: r.valorVariavel,
   diaMes: r.diaMes,
-  meioPagamento: { id: r.meioPagamentoId, nome: r.meioNome },
+  meioPagamento: r.meioPagamentoId === null ? null : { id: r.meioPagamentoId, nome: r.meioNome ?? '' },
   responsavel: { id: r.responsavelId, nome: r.responsavelNome },
   categoria:
     r.categoriaId === null

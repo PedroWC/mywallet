@@ -63,6 +63,8 @@ export function lancamento(extra: Partial<LancamentoDto> = {}): LancamentoDto {
     recorrenciaId: null,
     parcela: null,
     origem: 'APP',
+    divisao: [],
+    etiquetas: [],
     criadoEm: '2026-12-07T12:00:00Z',
     ...extra,
   };

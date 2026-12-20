@@ -1477,9 +1477,17 @@
                     ]
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -1562,13 +1570,42 @@
                       "odometroKm",
                       "precoLitro"
                     ]
+                  },
+                  "divisao": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "responsavelId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "valor": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99999999999999
+                        }
+                      },
+                      "required": [
+                        "responsavelId",
+                        "valor"
+                      ]
+                    }
+                  },
+                  "etiquetaIds": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    }
                   }
                 },
                 "required": [
-                  "valor",
-                  "estabelecimento",
-                  "meioPagamentoId",
-                  "responsavelId"
+                  "valor"
                 ]
               }
             }
@@ -2833,6 +2870,260 @@
         }
       }
     },
+    "/api/v1/etiquetas": {
+      "get": {
+        "operationId": "get_etiquetas",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Lista as etiquetas com quantidade de lançamentos e total do evento",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_etiquetas",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Cria uma etiqueta",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "nome"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/etiquetas/{id}": {
+      "patch": {
+        "operationId": "patch_etiquetas_por_id",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Renomeia uma etiqueta",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "nome"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_etiquetas_por_id",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Exclui uma etiqueta (só os vínculos; os lançamentos ficam)",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eu": {
       "get": {
         "operationId": "get_eu",
@@ -4048,9 +4339,17 @@
                     ]
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -4133,13 +4432,42 @@
                       "odometroKm",
                       "precoLitro"
                     ]
+                  },
+                  "divisao": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "responsavelId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "valor": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99999999999999
+                        }
+                      },
+                      "required": [
+                        "responsavelId",
+                        "valor"
+                      ]
+                    }
+                  },
+                  "etiquetaIds": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    }
                   }
                 },
                 "required": [
-                  "valor",
-                  "estabelecimento",
-                  "meioPagamentoId",
-                  "responsavelId"
+                  "valor"
                 ]
               }
             }
@@ -4294,6 +4622,16 @@
                 "APP",
                 "AGENTE"
               ]
+            }
+          },
+          {
+            "name": "etiquetaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
             }
           },
           {
@@ -4469,9 +4807,17 @@
                     ]
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -4561,6 +4907,38 @@
                       }
                     ]
                   },
+                  "divisao": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "responsavelId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "valor": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99999999999999
+                        }
+                      },
+                      "required": [
+                        "responsavelId",
+                        "valor"
+                      ]
+                    }
+                  },
+                  "etiquetaIds": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    }
+                  },
                   "confirmarConferido": {
                     "default": false,
                     "type": "boolean"
@@ -4568,10 +4946,7 @@
                 },
                 "required": [
                   "valor",
-                  "data",
-                  "estabelecimento",
-                  "meioPagamentoId",
-                  "responsavelId"
+                  "data"
                 ]
               }
             }
@@ -4963,6 +5338,16 @@
                     "maximum": 2147483647
                   },
                   "responsavelId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "etiquetarComId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "removerEtiquetaId": {
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 2147483647
@@ -6497,9 +6882,17 @@
                     "maximum": 31
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -6528,7 +6921,6 @@
                   "descricao",
                   "valorPadrao",
                   "diaMes",
-                  "meioPagamentoId",
                   "responsavelId",
                   "inicioCompetencia"
                 ]
@@ -6637,9 +7029,17 @@
                     "maximum": 31
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -6668,7 +7068,6 @@
                   "descricao",
                   "valorPadrao",
                   "diaMes",
-                  "meioPagamentoId",
                   "responsavelId",
                   "inicioCompetencia"
                 ]
@@ -8602,6 +9001,15 @@
               "DATA_INVALIDA",
               "DATA_MUITO_FUTURA",
               "RESERVA_SO_DESPESA",
+              "LANCAMENTO_CAMPO_NAO_APLICAVEL",
+              "LANCAMENTO_TIPO_NAO_PERMITIDO",
+              "DIVISAO_MINIMO_DOIS",
+              "DIVISAO_RESPONSAVEL_REPETIDO",
+              "DIVISAO_SOMA_INVALIDA",
+              "DIVISAO_PRINCIPAL_AUSENTE",
+              "LANCAMENTO_DIVIDIDO",
+              "ETIQUETA_NOME_REPETIDO",
+              "ETIQUETA_LIMITE",
               "ABASTECIMENTO_NAO_APLICAVEL",
               "VEICULO_INATIVO",
               "ODOMETRO_INCOERENTE",

@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 3 (T2-O3) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 3 (T2-O3) · status: encerrada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -9,7 +9,7 @@ Este arquivo contém **só** o que está planejado na temporada atual (T2) e o q
 - **Temporada** (T1, T2…): ciclo com tema próprio. **Onda** (`T2-O3`): grupo de itens entregue junto, com spec, plano e fechamento.
 - **Confirmado**: li o código e o caminho de execução está descrito. **A verificar**: depende de dado, volume ou ambiente que não medi.
 - **Esforço**: P (até meio dia), M (1 a 3 dias), G (mais de 3 dias). Estimativas com a premissa de uma pessoa desenvolvendo.
-- Migrações: a 007 é a última aplicada. A numeração abaixo (008 em diante) é provisória e segue a ordem de execução.
+- Migrações: a 010 é a última aplicada. A numeração abaixo (011 em diante) é provisória e segue a ordem de execução.
 
 ---
 
@@ -32,7 +32,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 |---|---|---|---|---|
 | ~~**T2-O1**~~ | Fechamento e segurança — encerrada (2026-12-19) | M-07, M-10, M-06, M-13 (premissa), restante do C-03, pendências do token de API, #4 modo discreto, Q1 gates de CI, specs da #10 e de planos, limpeza documental | 4 a 7 dias | 007 |
 | ~~**T2-O2**~~ | Visão do dinheiro — encerrada (2026-12-19) | #2, #3 e #5 entregues; M-09, M-11, M-12 seguem condicionais ao O-03 | — | não |
-| **T2-O3** | Núcleo do lançamento | Funcionalidade 7 F2 a F5, depois #10 divisão, depois #8 etiquetas | 3 a 5 semanas | 008, 009, 010 |
+| ~~**T2-O3**~~ | Núcleo do lançamento — encerrada (2026-12-20) | Funcionalidade 7 F2 a F5, #10 divisão e #8 etiquetas entregues | — | 008, 009, 010 |
 | **T2-O4** | Fundação de plataforma | E1 e-mail obrigatório, B1 planos, B2 cotas, D2 lista de usuários com plano, D4 auditoria ampliada | 2 a 3 semanas | 011 |
 | **T2-O5** | Abertura controlada | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
 | **T2-O6** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
@@ -103,27 +103,6 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 - **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medir com `autocannon`, 50 logins simultâneos no mesmo e-mail. Se ruim, verificar a senha fora da transação.
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
-
-## T2-O3: núcleo do lançamento
-
-Ordem fixa: F7, depois #10, depois #8. Fazer a validação no servidor (F3 da F7) antes de o banco aceitar meio nulo (F4).
-
-**Funcionalidade 7, F2 a F5** (`spec-lancamentos-por-tipo.md`; responder Q-1 a Q-5 antes; migração 008)
-- Cada tipo (`DESPESA`, `RECEITA`, `ESTORNO`, `APORTE_RESERVA`) aceita só os campos que fazem sentido e preenche o resto sozinho.
-- Aporte à reserva sem meio de pagamento nem categoria: exige `meio_pagamento_id` nulo e `LEFT JOIN` nas consultas.
-- Campo que não se aplica ao tipo é rejeitado com `422` (`LANCAMENTO_CAMPO_NAO_APLICAVEL`). A F1 (rótulo) foi descartada.
-
-**#10. Dividir um lançamento entre responsáveis** (prioridade alta, pedida pelo autor; migração 009; spec na T2-O1)
-- Valor: registrar de uma vez uma compra de R$ 100 que é metade do autor e metade de outra pessoa. Hoje cada lançamento tem um só responsável.
-- Restrição central: criar dois lançamentos quebra a conferência, porque `fatura_item.lancamento_id` tem `uq_fi_lancamento UNIQUE`. A divisão fica **dentro** de um lançamento, numa tabela-filha por responsável.
-- Toca: totais por responsável (RF-MES-04), saldo a receber (RN-ARE-02), `incluir_terceiros_no_saldo` (RN-ARE-04), consultas de `budget` e `settlement`, exportação (RF-CFG-02) e exclusão de conta.
-- Perguntas em aberto: arredondamento de centavos (quem fica com o resto, ADR-03); forma de informar (percentual, valor fixo ou partes iguais); como aparece e é editada ou desfeita; o agente pode dividir?; lançamento sem divisão continua valendo como hoje.
-- Testes a prever: teste de propriedade (soma das partes igual ao total), isolamento da tabela-filha, conferência com lançamento dividido, saldo a receber com divisão, centavos que não dividem exato. Teste de caracterização das consultas de `budget` e `settlement` antes de mexer.
-
-**#8. Etiquetas (viagem, reforma, aniversário)** (migração 010)
-- Valor: somar gastos de um evento que atravessa categorias e meses ("Viagem Bonito: R$ 3.420").
-- Encaixe: tabelas `etiqueta` e `lancamento_etiqueta`, ambas com `usuario_id`; filtro na lista de lançamentos (RF-LAN-09), que já mostra o total do filtro; ação "etiquetar" na edição em lote (RF-LAN-11, `BarraEdicaoEmLote.tsx`).
-- Perguntas: isolamento nas duas tabelas; exportação e exclusão de conta; o agente pode etiquetar?; uma etiqueta ou várias por lançamento.
 
 ## T2-O4: fundação de plataforma (migração 011)
 

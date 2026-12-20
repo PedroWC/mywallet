@@ -131,7 +131,14 @@ describe('abastecimento no lançamento (F2)', () => {
     const m = await montar();
     const v = await m.veiculo();
     for (const tipo of ['RECEITA', 'ESTORNO', 'APORTE_RESERVA']) {
-      const res = await m.criar(m.base({ tipo, abastecimento: m.abast(v) }));
+      const res = await m.criar(
+        m.base({
+          tipo,
+          ...(tipo === 'APORTE_RESERVA' ? { meioPagamentoId: null } : {}),
+          ...(tipo === 'ESTORNO' ? {} : { categoriaId: null }),
+          abastecimento: m.abast(v),
+        }),
+      );
       expect(res.status, tipo).toBe(422);
       expect((await json<Problema>(res)).code).toBe('ABASTECIMENTO_NAO_APLICAVEL');
     }

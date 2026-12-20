@@ -3,6 +3,7 @@ import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro
 import { Competencia, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { CompetenciaCalculator } from '../domain/competencia-calculator';
 import { confirmacaoConferidoNecessaria, faturaFechada } from '../domain/erros';
+import { MEIO_SEM_FECHAMENTO } from '../domain/lancamento-factory';
 import { type DepsLedger, detalhar, type LancamentoDetalhado } from './deps';
 
 export type EntradaMoverCompetencia = { id: number; competencia: string; confirmarConferido: boolean };
@@ -44,7 +45,10 @@ export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
     if (!alvo.ok) return falha(alvo.erro);
     if (fechada) return falha(faturaFechada());
 
-    const meio = await this.deps.cadastros(cx, usuarioId).meioParaCompetencia(atual.meioPagamentoId);
+    const meio =
+      atual.meioPagamentoId === null
+        ? MEIO_SEM_FECHAMENTO
+        : await this.deps.cadastros(cx, usuarioId).meioParaCompetencia(atual.meioPagamentoId);
     if (!meio) return falha(naoEncontrado());
     const comp = CompetenciaCalculator.forcada(atual.data, meio, alvo.valor);
     if (comp.competencia.equals(atual.competencia) && comp.competenciaManual === atual.competenciaManual) {

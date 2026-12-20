@@ -10,6 +10,7 @@ import { textos } from '../../lib/textos';
 import { useTelaLarga } from '../../lib/useTelaLarga';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
 import { usePreferencias } from '../configuracoes/api';
+import { useEtiquetas } from '../etiquetas/api';
 import { type FiltroLancamentos, useLancamentos, usePadroes } from './api';
 import { BarraEdicaoEmLote } from './BarraEdicaoEmLote';
 import { FiltrosLancamentos } from './FiltrosLancamentos';
@@ -35,6 +36,7 @@ export function PaginaLancamentos() {
   const meios = useMeios(true).data?.itens ?? [];
   const responsaveis = useResponsaveis(true).data?.itens ?? [];
   const categorias = useCategorias(true).data?.itens ?? [];
+  const etiquetas = useEtiquetas().data?.itens ?? [];
 
   const [params] = useSearchParams();
   const [competencia, setCompetencia] = useState<string | null>(() => competenciaDaUrl(params));
@@ -106,6 +108,13 @@ export function PaginaLancamentos() {
   const cat = categorias.find((c) => c.id === filtros.categoriaId);
   if (cat)
     chips.push({ chave: 'categoria', rotulo: cat.nome, remover: () => mudar({ categoriaId: undefined }) });
+  const etiqueta = etiquetas.find((x) => x.id === filtros.etiquetaId);
+  if (etiqueta)
+    chips.push({
+      chave: 'etiqueta',
+      rotulo: etiqueta.nome,
+      remover: () => mudar({ etiquetaId: undefined }),
+    });
   if (filtros.tipo)
     chips.push({
       chave: 'tipo',
@@ -348,6 +357,7 @@ function filtrosDaUrl(p: URLSearchParams): Omit<FiltroLancamentos, 'competencia'
     responsavelId: inteiro(p.get('responsavelId')),
     categoriaId: semCategoria ? undefined : inteiro(p.get('categoriaId')),
     semCategoria: semCategoria ? true : undefined,
+    etiquetaId: inteiro(p.get('etiquetaId')),
   });
 }
 

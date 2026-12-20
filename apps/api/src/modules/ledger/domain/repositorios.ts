@@ -1,6 +1,8 @@
 import type { Centavos, Competencia, DataCivil, Result } from '../../../shared-kernel';
 import type { AbastecimentoVisao, Combustivel, DadosAbastecimento, PontoDoOdometro } from './abastecimento';
+import type { ParteDivisao, ParteDivisaoVisao } from './divisao';
 import type { PontoDeAbastecimento } from './estatisticas-veiculo';
+import type { EtiquetaResumo, EtiquetaVisao } from './etiqueta';
 import type { FiltroLancamentos } from './filtro';
 import type {
   DadosLancamento,
@@ -58,6 +60,8 @@ export interface RepositorioLancamentos {
     d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
   ): Promise<void>;
   excluirVarios(ids: number[]): Promise<void>;
+  /** RN-LAN-12: dos ids dados, os que são receita ou aporte (não aceitam categoria). */
+  idsSemCategoriaPorTipo(ids: number[]): Promise<number[]>;
   /** Todos da competência, por `data_lancamento, id` (RF-REL-02). */
   listarDaCompetencia(c: Competencia): Promise<LancamentoVisao[]>;
   /** Ordenadas por `parcela_numero`. */
@@ -128,6 +132,38 @@ export interface RepositorioParcelamentos {
   ): Promise<{ competencia: Competencia; quantidade: number; total: Centavos }[]>;
 }
 
+/** Construído com `(cx, usuarioId)`; todo SQL filtra `usuario_id` (RN-ISO-01). */
+export interface RepositorioDivisoes {
+  /** Partes de cada lançamento dividido (os não divididos ficam fora do mapa), na ordem do cadastro. */
+  dosLancamentos(ids: number[]): Promise<Map<number, ParteDivisaoVisao[]>>;
+  /** Troca a divisão do lançamento pelas partes dadas (vazio = desfaz). */
+  substituir(lancamentoId: number, partes: readonly ParteDivisao[]): Promise<void>;
+  removerVarios(lancamentoIds: number[]): Promise<void>;
+}
+
+/** Construído com `(cx, usuarioId)`; todo SQL filtra `usuario_id` (RN-ISO-01). */
+export interface RepositorioEtiquetas {
+  listar(): Promise<EtiquetaResumo[]>;
+  contar(): Promise<number>;
+  buscar(id: number): Promise<EtiquetaVisao | null>;
+  /** `contar` e `nomeEmUso` travam a linha do usuário: criações e renomeações concorrentes se serializam. */
+  criar(nome: string, normalizado: string): Promise<EtiquetaVisao>;
+  /** `null` se a etiqueta não é do usuário. */
+  renomear(id: number, nome: string, normalizado: string): Promise<EtiquetaVisao | null>;
+  nomeEmUso(normalizado: string, exceto?: number): Promise<boolean>;
+  excluir(id: number): Promise<boolean>;
+  /** Dos ids pedidos, os que são do usuário. */
+  existentes(ids: number[]): Promise<number[]>;
+  dosLancamentos(lancamentoIds: number[]): Promise<Map<number, EtiquetaVisao[]>>;
+  /** Troca as etiquetas do lançamento pelas dadas (vazio = limpa). */
+  substituir(lancamentoId: number, etiquetaIds: readonly number[]): Promise<void>;
+  /** Acrescenta a etiqueta aos lançamentos (já etiquetados ficam como estão) e devolve quantos ganharam. */
+  adicionarEmLote(lancamentoIds: number[], etiquetaId: number): Promise<number>;
+  removerEmLote(lancamentoIds: number[], etiquetaId: number): Promise<number>;
+  /** Quantas etiquetas cada lançamento teria após acrescentar mais uma (limite de 10, RN-ETQ-02). */
+  lancamentosNoLimite(lancamentoIds: number[], etiquetaId: number): Promise<number[]>;
+}
+
 export interface RepositorioIdempotencia {
   reservar(
     chave: string,
@@ -142,4 +178,6 @@ export interface RepositoriosLedger {
   recorrencias: RepositorioRecorrencias;
   parcelamentos: RepositorioParcelamentos;
   abastecimentos: RepositorioAbastecimentos;
+  divisoes: RepositorioDivisoes;
+  etiquetas: RepositorioEtiquetas;
 }

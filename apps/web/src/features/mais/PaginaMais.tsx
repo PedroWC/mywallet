@@ -56,6 +56,7 @@ export function PaginaMais() {
           { para: '/mais/reserva', icone: 'reserva', rotulo: textos.reserva.titulo },
           { para: '/mais/anual', icone: 'anual', rotulo: textos.anual.titulo },
           { para: '/mais/veiculo', icone: 'parcelas', rotulo: textos.veiculo.titulo },
+          { para: '/mais/etiquetas', icone: 'pendente', rotulo: textos.etiquetas.titulo },
         ]}
       />
       <Grupo titulo="Conta" itens={conta} />

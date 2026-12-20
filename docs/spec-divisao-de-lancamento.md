@@ -67,6 +67,8 @@ lancamento_divisao
 - **Q-6** Parcelas e fixos: a divisão vale para o parcelamento inteiro? Recomendação: fora desta entrega; aplicar só a lançamento avulso e a cada parcela gerada, por edição.
 - **Q-7** Dividir com um responsável **inativo** é permitido? Recomendação: não (como no restante do app).
 
+**Respondidas na abertura da T2-O3 (2026-12-20)**, ver `superpowers/specs/2026-12-20-t2-o3-nucleo-do-lancamento-design.md`, decisões 6 a 14. Mudam em relação ao texto abaixo: RN-DIV-02 (resto de 1 em 1 centavo, começando pelo principal; o exemplo de CA-D04 vira 33,34 + 33,34 + 33,33), RN-DIV-06 (`ESTORNO` também divide, proporcional), sem segunda confirmação em lançamento conferido, principal obrigatório entre as partes, FK composta (RN-ISO-02). Novos CA-D16 a CA-D23. Os achados da revisão da T2-O1 ficam resolvidos.
+
 ## 8. Critérios de aceitação
 
 | ID | Dado / Quando / Então | Fatia | Teste previsto |

@@ -309,6 +309,31 @@ describe('FolhaLancamento (S-05)', () => {
     expect(screen.queryByRole('group', { name: 'Sugestões' })).toBeNull();
   });
 
+  test('T2-O3 F7 CA-09: sugestão registrada como receita seleciona Receita, preenche meio e responsável e esconde a categoria', async () => {
+    abrirApp({
+      'GET /api/v1/lancamentos/sugestoes': () =>
+        respostaJson(200, {
+          itens: [
+            {
+              estabelecimento: 'Freelancer João',
+              tipo: 'RECEITA',
+              meioPagamentoId: 2,
+              responsavelId: 4,
+              categoriaId: null,
+            },
+          ],
+        }),
+    });
+    await abrirFolha();
+    fireEvent.change(screen.getByLabelText('Estabelecimento'), { target: { value: 'free' } });
+    const grupo = await screen.findByRole('group', { name: 'Sugestões' });
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Freelancer João' }));
+    expect((screen.getByRole('radio', { name: 'Receita' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Meio') as HTMLSelectElement).value).toBe('2');
+    expect((screen.getByLabelText('Quem') as HTMLSelectElement).value).toBe('4');
+    expect(screen.queryByLabelText('Categoria')).toBeNull();
+  });
+
   test('HU-10 #2/#3: 409 de duplicidade mostra o parecido e "Salvar mesmo assim" confirma com a mesma chave', async () => {
     let tentativas = 0;
     const f = abrirApp({
@@ -397,6 +422,9 @@ describe('FolhaLancamento (S-05)', () => {
     expect(screen.getByLabelText('Pago com a reserva')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Receita' }));
     expect(screen.queryByLabelText('Pago com a reserva')).toBeNull();
+    // T2-O3 F7 (RN-LAN-12): receita não tem categoria.
+    expect(screen.queryByLabelText('Categoria')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Despesa' }));
     const opcoes = [...(screen.getByLabelText('Categoria') as HTMLSelectElement).options].map(
       (o) => o.textContent ?? '',
     );
@@ -756,5 +784,57 @@ describe('FolhaLancamento: fundo inerte e foco (resíduos da Fase 2)', () => {
         screen.getAllByRole('button', { name: 'Novo lançamento' }).find((b) => b.closest('nav')) ?? null,
       ),
     );
+  });
+});
+
+describe('T2-O3 F7: formulário por tipo (RN-LAN-12, RN-RES-07)', () => {
+  test('T2-O3 F7 CA-10: aporte pede só o valor (sem descrição, meio, quem nem categoria)', async () => {
+    abrirApp();
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Reserva' }));
+    expect(screen.queryByLabelText('Estabelecimento')).toBeNull();
+    expect(screen.queryByLabelText('Meio')).toBeNull();
+    expect(screen.queryByLabelText('Quem')).toBeNull();
+    expect(screen.queryByLabelText('Categoria')).toBeNull();
+    expect(screen.getByLabelText('Valor')).toBeTruthy();
+  });
+
+  test('T2-O3 F7 CA-19: "Completar meta" preenche o que falta no aporte; sem meta o botão não aparece', async () => {
+    const reserva = (meta: number | null) => ({
+      saldo: 0,
+      hoje: '2026-12-07',
+      metaVigente: null,
+      evolucao: [{ competencia: '2026-12', aportes: 35000, retiradas: 0, saldoAcumulado: 35000, meta }],
+    });
+    abrirApp({ 'GET /api/v1/reserva': () => respostaJson(200, reserva(100000)) });
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Reserva' }));
+    const botao = await screen.findByRole('button', { name: /Completar meta/ });
+    fireEvent.click(botao);
+    expect((screen.getByLabelText('Valor') as HTMLInputElement).value).toBe('R$ 650,00');
+  });
+
+  test('T2-O3 F7 CA-19: sem meta no mês, o aporte não oferece "Completar meta"', async () => {
+    abrirApp({
+      'GET /api/v1/reserva': () =>
+        respostaJson(200, {
+          saldo: 0,
+          hoje: '2026-12-07',
+          metaVigente: null,
+          evolucao: [{ competencia: '2026-12', aportes: 0, retiradas: 0, saldoAcumulado: 0, meta: null }],
+        }),
+    });
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Reserva' }));
+    await ocioso();
+    expect(screen.queryByRole('button', { name: /Completar meta/ })).toBeNull();
+  });
+
+  test('T2-O3 F7: receita troca o rótulo para "Descrição" e não oferece cartão de crédito', async () => {
+    abrirApp();
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Receita' }));
+    expect(screen.getByLabelText('Descrição')).toBeTruthy();
+    expect(screen.queryByLabelText('Estabelecimento')).toBeNull();
   });
 });

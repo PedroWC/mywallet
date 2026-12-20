@@ -5,14 +5,18 @@ import {
   bufferDeCentavos,
   type Combustivel,
   competenciaDaData,
+  DESCRICAO_APORTE,
   exibirBuffer,
   formatarCompetenciaCurta,
   type LancamentoDto,
   lancamentoEntradaSchema,
+  MAX_ETIQUETAS_POR_LANCAMENTO,
   type ParcelamentoForm,
+  type ParteDaDivisao,
   type PreviaParcelamentoDto,
   parcelamentoEntradaSchema,
   parseValorBRL,
+  redistribuirProporcional,
   type SugestaoEstabelecimentoDto,
   type TeclaValor,
   type TipoLancamento,
@@ -32,8 +36,11 @@ import { textos } from '../../lib/textos';
 import { useOnline } from '../../lib/useOnline';
 import { useCategorias, useMeios, useResponsaveis, useVeiculos } from '../cadastros/api';
 import { usePreferencias } from '../configuracoes/api';
+import { useEtiquetas } from '../etiquetas/api';
 import { useCriarParcelamento, usePreviaParcelamento } from '../parcelas/api';
 import { PreviaParcelamento } from '../parcelas/PreviaParcelamento';
+import { useReserva } from '../reserva/api';
+import { faltaParaMeta } from '../reserva/falta-para-meta';
 import { lerTresCasas } from '../veiculo/formatar';
 import {
   type CorpoLancamento,
@@ -49,6 +56,7 @@ import {
   type EstadoAbastecimento,
   estadoDoAbastecimento,
 } from './BlocoAbastecimento';
+import { BlocoDivisao, erroDaDivisao } from './BlocoDivisao';
 import { ChipsSugestao } from './ChipsSugestao';
 import { useFilaOffline } from './ProvedorFilaOffline';
 import { TecladoValor } from './TecladoValor';
@@ -94,7 +102,7 @@ function camposIniciais(l: LancamentoDto | undefined): Campos {
   return {
     tipo: l?.tipo ?? 'DESPESA',
     estabelecimento: l?.estabelecimento ?? '',
-    meioPagamentoId: l ? String(l.meioPagamento.id) : '',
+    meioPagamentoId: l?.meioPagamento ? String(l.meioPagamento.id) : '',
     responsavelId: l ? String(l.responsavel.id) : '',
     data: l?.data ?? '',
     categoriaId: l?.categoria ? String(l.categoria.id) : '',
@@ -153,6 +161,9 @@ export function FormLancamento({
   const chaveParcelamento = useChaveIdempotencia();
   const fila = useFilaOffline();
   const online = useOnline();
+  const listaDeEtiquetas = useEtiquetas(online);
+  const etiquetasDisponiveis = listaDeEtiquetas.data?.itens ?? [];
+  const etiquetasCarregadas = online && listaDeEtiquetas.data !== undefined;
   const { temCadastros } = fila;
   const [cadastrosLocais, setCadastrosLocais] = useState<boolean | null>(null);
   useEffect(() => {
@@ -172,7 +183,9 @@ export function FormLancamento({
   // Em edição, a competência só vai no PUT se o usuário mexeu nela; omitida, o servidor mantém (RN-LAN-04/05).
   const [competenciaTocada, setCompetenciaTocada] = useState(false);
   const [maisOpcoes, setMaisOpcoes] = useState(
-    Boolean(inicial?.observacao) || (inicial?.pagoComReserva ?? false),
+    Boolean(inicial?.observacao) ||
+      (inicial?.pagoComReserva ?? false) ||
+      (inicial?.etiquetas ?? []).length > 0,
   );
   const [digitouEstabelecimento, setDigitouEstabelecimento] = useState(false);
   const [escolhida, setEscolhida] = useState<string | null>(null);
@@ -191,6 +204,11 @@ export function FormLancamento({
   const [abast, setAbast] = useState<EstadoAbastecimento>(() =>
     estadoDoAbastecimento(inicial?.abastecimento),
   );
+  const [partes, setPartes] = useState<ParteDaDivisao[]>(() =>
+    (inicial?.divisao ?? []).map((d) => ({ responsavelId: d.responsavelId, valor: d.valor })),
+  );
+  const [etiquetaIds, setEtiquetaIds] = useState<number[]>(() => (inicial?.etiquetas ?? []).map((e) => e.id));
+  const [dividindo, setDividindo] = useState(partes.length > 0);
   const [errosAbast, setErrosAbast] = useState<ErrosAbastecimento>({});
   const refValor = useRef<HTMLInputElement>(null);
 
@@ -257,11 +275,75 @@ export function FormLancamento({
   const sugestoes = useSugestoes(prefixo);
   const listaSugestoes = prefixo.trim().length >= 2 ? (sugestoes.data?.itens ?? []) : [];
 
+  // RN-LAN-12 (Q-3): trocar o tipo limpa o que deixa de se aplicar, com aviso. O servidor recusa o resto.
+  const ehAporteNovo = modo === 'novo' && campos.tipo === 'APORTE_RESERVA';
+  const [avisoDeLimpeza, setAvisoDeLimpeza] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só quando o tipo muda
+  useEffect(() => {
+    const tipo = getValues('tipo');
+    const limpou: string[] = [];
+    if ((tipo === 'RECEITA' || tipo === 'APORTE_RESERVA') && getValues('categoriaId') !== '') {
+      setValue('categoriaId', '');
+      limpou.push(T.categoria.toLowerCase());
+    }
+    if (tipo === 'APORTE_RESERVA' && getValues('meioPagamentoId') !== '') {
+      setValue('meioPagamentoId', '');
+      limpou.push(T.meio.toLowerCase());
+    }
+    if (tipo === 'RECEITA') {
+      const m = meios.find((x) => String(x.id) === getValues('meioPagamentoId'));
+      if (m?.tipo === 'CREDITO') {
+        setValue('meioPagamentoId', '');
+        limpou.push(T.meio.toLowerCase());
+      }
+    }
+    setAvisoDeLimpeza(limpou.length > 0 ? T.camposLimpos(limpou.join(' e ')) : null);
+  }, [campos.tipo]);
+
+  const reserva = useReserva({ habilitada: ehAporteNovo });
+  const falta = ehAporteNovo ? faltaParaMeta(reserva.data) : null;
+
   const valor = valorDoBuffer(buffer);
-  const podeSalvar = valor !== null && valor > 0 && campos.estabelecimento.trim() !== '';
+  // RN-RES-07: o aporte à reserva é só o valor; descrição, meio, categoria e responsável são automáticos.
+  const ehAporte = campos.tipo === 'APORTE_RESERVA';
+  const ehReceita = campos.tipo === 'RECEITA';
+  const temCategoria = !ehAporte && !ehReceita;
+  const podeSalvar = valor !== null && valor > 0 && (ehAporte || campos.estabelecimento.trim() !== '');
+  // RN-LAN-12: receita não entra em cartão de crédito.
+  const meiosDoTipo = ehReceita ? meios.filter((m) => m.tipo !== 'CREDITO') : meios;
   const enviando = criar.isPending || atualizar.isPending || previaParcelas.isPending;
   // Parcelar só vale para despesa nova (HU-15).
   const parcelando = modo === 'novo' && campos.tipo === 'DESPESA' && campos.parcelar;
+  // T2-O3 #10: só despesa e estorno se dividem; a fila offline e o parcelamento não carregam divisão.
+  const podeDividir =
+    (campos.tipo === 'DESPESA' || campos.tipo === 'ESTORNO') &&
+    !parcelando &&
+    online &&
+    responsaveis.length >= 2 &&
+    inicial?.parcela == null;
+  const divisaoAtiva = podeDividir && dividindo;
+  const principalId = campos.responsavelId === '' ? null : Number(campos.responsavelId);
+
+  // O valor mudou: a divisão acompanha na mesma proporção (RN-DIV-04).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reage só ao valor do lançamento
+  useEffect(() => {
+    setPartes((atual) => {
+      const total = atual.reduce((s, p) => s + p.valor, 0);
+      return atual.length === 0 || valor === null || valor === total
+        ? atual
+        : redistribuirProporcional(atual, valor);
+    });
+  }, [valor]);
+
+  function alternarDivisao() {
+    if (dividindo) {
+      setDividindo(false);
+      setPartes([]);
+    } else {
+      setDividindo(true);
+      if (principalId !== null) setPartes([{ responsavelId: principalId, valor: valor ?? 0 }]);
+    }
+  }
 
   // Abastecimento (F2): despesa à vista numa categoria de combustível, com algum veículo cadastrado.
   const ehCombustivel = categorias.some((c) => String(c.id) === campos.categoriaId && c.combustivel);
@@ -345,16 +427,20 @@ export function FormLancamento({
     const corpo: CorpoLancamento = {
       tipo: c.tipo,
       valor: valor ?? 0,
-      estabelecimento: c.estabelecimento.trim(),
+      estabelecimento: c.tipo === 'APORTE_RESERVA' ? DESCRICAO_APORTE : c.estabelecimento.trim(),
       data: c.data,
-      meioPagamentoId: Number(c.meioPagamentoId),
+      meioPagamentoId: c.tipo === 'APORTE_RESERVA' ? null : Number(c.meioPagamentoId),
       responsavelId: Number(c.responsavelId),
-      categoriaId: idOuNulo(c.categoriaId),
+      categoriaId: c.tipo === 'DESPESA' || c.tipo === 'ESTORNO' ? idOuNulo(c.categoriaId) : null,
       observacao: c.observacao.trim() === '' ? null : c.observacao.trim(),
       pagoComReserva: c.tipo === 'DESPESA' && c.pagoComReserva,
       confirmarDuplicidade: false,
     };
     if (modo === 'novo' || competenciaTocada) corpo.competencia = competencia;
+    // #8: com a lista carregada, a seleção é a verdade (na edição, vazia limpa); sem ela, omite e mantém.
+    if (etiquetasCarregadas && (etiquetaIds.length > 0 || modo === 'edicao')) corpo.etiquetaIds = etiquetaIds;
+    if (divisaoAtiva && partes.length >= 2) corpo.divisao = partes;
+    else if (modo === 'edicao' && (inicial?.divisao ?? []).length > 0) corpo.divisao = [];
     const a = montarAbastecimento();
     if (a) corpo.abastecimento = a;
     else if (vaiRemoverAbastecimento) corpo.abastecimento = null;
@@ -513,6 +599,11 @@ export function FormLancamento({
     if (enviandoRef.current) return;
     const campos = getValues();
     const corpo = montarCorpo(campos);
+    const erroDivisao = divisaoAtiva ? erroDaDivisao(partes, valor ?? 0, principalId) : null;
+    if (erroDivisao) {
+      setMensagem(erroDivisao);
+      return;
+    }
     const valido = validar(corpo);
     if (parcelando) {
       void pedirPrevia(campos, valido);
@@ -640,6 +731,19 @@ export function FormLancamento({
         className="text-center font-mono text-[clamp(2rem,11vw,2.75rem)] font-bold tabular-nums"
       />
 
+      {falta !== null && (
+        <button
+          type="button"
+          className={BOTAO_SECUNDARIO}
+          onClick={() => {
+            setBuffer(bufferDeCentavos(falta));
+            limparErro('valor');
+          }}
+        >
+          {T.completarMeta(formatarBRL(falta))}
+        </button>
+      )}
+
       {parcelando && (
         <CampoTexto
           rotulo={TP.numeroParcelas}
@@ -701,70 +805,102 @@ export function FormLancamento({
         </Aviso>
       )}
 
-      <CampoTexto
-        rotulo={T.estabelecimento}
-        autoComplete="off"
-        erro={erroEstabelecimento}
-        {...register('estabelecimento', {
-          onChange: () => {
-            setDigitouEstabelecimento(true);
-            limparErro('estabelecimento');
-          },
-        })}
-      />
-      <ChipsSugestao sugestoes={listaSugestoes} onEscolher={escolherSugestao} />
+      {!ehAporte && (
+        <>
+          <CampoTexto
+            rotulo={ehReceita ? T.descricaoDaReceita : T.estabelecimento}
+            autoComplete="off"
+            erro={erroEstabelecimento}
+            {...register('estabelecimento', {
+              onChange: () => {
+                setDigitouEstabelecimento(true);
+                limparErro('estabelecimento');
+              },
+            })}
+          />
+          <ChipsSugestao sugestoes={listaSugestoes} onEscolher={escolherSugestao} />
+        </>
+      )}
+      {avisoDeLimpeza && <Aviso tom="info">{avisoDeLimpeza}</Aviso>}
 
-      <Controller
-        control={control}
-        name="meioPagamentoId"
-        render={({ field: { ref: _ref, ...field } }) => (
-          <CampoSelect
-            rotulo={T.meio}
-            disabled={travado}
-            erro={erros.meioPagamentoId}
-            {...field}
-            onChange={(v) => {
-              field.onChange(v);
-              limparErro('meioPagamentoId');
-            }}
+      {!ehAporte && (
+        <Controller
+          control={control}
+          name="meioPagamentoId"
+          render={({ field: { ref: _ref, ...field } }) => (
+            <CampoSelect
+              rotulo={T.meio}
+              disabled={travado}
+              erro={erros.meioPagamentoId}
+              {...field}
+              onChange={(v) => {
+                field.onChange(v);
+                limparErro('meioPagamentoId');
+              }}
+            >
+              {field.value === '' && <option value="" disabled />}
+              {meiosDoTipo.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nome}
+                </option>
+              ))}
+              {modo === 'edicao' &&
+                inicial?.meioPagamento &&
+                !meiosDoTipo.some((m) => m.id === inicial.meioPagamento?.id) && (
+                  <option value={inicial.meioPagamento.id}>{inicial.meioPagamento.nome}</option>
+                )}
+            </CampoSelect>
+          )}
+        />
+      )}
+      {!ehAporte && (
+        <Controller
+          control={control}
+          name="responsavelId"
+          render={({ field: { ref: _ref, ...field } }) => (
+            <CampoSelect
+              rotulo={T.quem}
+              erro={erros.responsavelId}
+              {...field}
+              onChange={(v) => {
+                field.onChange(v);
+                limparErro('responsavelId');
+              }}
+            >
+              {field.value === '' && <option value="" disabled />}
+              {responsaveis.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.nome}
+                </option>
+              ))}
+              {modo === 'edicao' && inicial && !responsaveis.some((r) => r.id === inicial.responsavel.id) && (
+                <option value={inicial.responsavel.id}>{inicial.responsavel.nome}</option>
+              )}
+            </CampoSelect>
+          )}
+        />
+      )}
+      {podeDividir && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={dividindo}
+            onClick={alternarDivisao}
+            className="min-h-11 self-start text-sm font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            {field.value === '' && <option value="" disabled />}
-            {meios.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.nome}
-              </option>
-            ))}
-            {modo === 'edicao' && inicial && !meios.some((m) => m.id === inicial.meioPagamento.id) && (
-              <option value={inicial.meioPagamento.id}>{inicial.meioPagamento.nome}</option>
-            )}
-          </CampoSelect>
-        )}
-      />
-      <Controller
-        control={control}
-        name="responsavelId"
-        render={({ field: { ref: _ref, ...field } }) => (
-          <CampoSelect
-            rotulo={T.quem}
-            erro={erros.responsavelId}
-            {...field}
-            onChange={(v) => {
-              field.onChange(v);
-              limparErro('responsavelId');
-            }}
-          >
-            {field.value === '' && <option value="" disabled />}
-            {responsaveis.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.nome}
-              </option>
-            ))}
-            {modo === 'edicao' && inicial && !responsaveis.some((r) => r.id === inicial.responsavel.id) && (
-              <option value={inicial.responsavel.id}>{inicial.responsavel.nome}</option>
-            )}
-          </CampoSelect>
-        )}
-      />
+            {dividindo ? textos.lancamento.divisao.desfazer : textos.lancamento.divisao.abrir}
+          </button>
+          {divisaoAtiva && (
+            <BlocoDivisao
+              total={valor ?? 0}
+              principalId={principalId}
+              responsaveis={responsaveis}
+              partes={partes}
+              onChange={setPartes}
+            />
+          )}
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <CampoTexto
           rotulo={T.data}
@@ -777,26 +913,28 @@ export function FormLancamento({
           <p className="text-sm text-texto-2">{T.hoje(ddmm(campos.data))}</p>
         )}
       </div>
-      <Controller
-        control={control}
-        name="categoriaId"
-        render={({ field: { ref: _ref, ...field } }) => (
-          <CampoSelect rotulo={T.categoria} {...field}>
-            <option value="">{T.semCategoria}</option>
-            {/* 50/30/20 desligado ou não: a opção mostra só o nome (D-03, RN-ORC-01). */}
-            {categorias.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-            {modo === 'edicao' &&
-              inicial?.categoria &&
-              !categorias.some((c) => c.id === inicial.categoria?.id) && (
-                <option value={inicial.categoria.id}>{inicial.categoria.nome}</option>
-              )}
-          </CampoSelect>
-        )}
-      />
+      {temCategoria && (
+        <Controller
+          control={control}
+          name="categoriaId"
+          render={({ field: { ref: _ref, ...field } }) => (
+            <CampoSelect rotulo={T.categoria} {...field}>
+              <option value="">{T.semCategoria}</option>
+              {/* 50/30/20 desligado ou não: a opção mostra só o nome (D-03, RN-ORC-01). */}
+              {categorias.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nome}
+                </option>
+              ))}
+              {modo === 'edicao' &&
+                inicial?.categoria &&
+                !categorias.some((c) => c.id === inicial.categoria?.id) && (
+                  <option value={inicial.categoria.id}>{inicial.categoria.nome}</option>
+                )}
+            </CampoSelect>
+          )}
+        />
+      )}
 
       {mostrarAbastecimento && (
         <BlocoAbastecimento veiculos={veiculos} valor={abast} onChange={setAbast} erros={errosAbast} />
@@ -854,6 +992,42 @@ export function FormLancamento({
         {maisOpcoes && (
           <div className="flex flex-col gap-3">
             <CampoTexto rotulo={T.observacao} {...register('observacao')} />
+            {etiquetasCarregadas && (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="text-sm font-medium">{textos.etiquetas.campo}</legend>
+                {etiquetasDisponiveis.length === 0 ? (
+                  <p className="text-sm text-texto-2">{textos.etiquetas.semEtiquetas}</p>
+                ) : (
+                  <ul className="flex flex-wrap gap-2">
+                    {etiquetasDisponiveis.map((x) => {
+                      const marcada = etiquetaIds.includes(x.id);
+                      const cheio = !marcada && etiquetaIds.length >= MAX_ETIQUETAS_POR_LANCAMENTO;
+                      return (
+                        <li key={x.id}>
+                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-campo px-3">
+                            <input
+                              type="checkbox"
+                              className="size-5"
+                              checked={marcada}
+                              disabled={cheio}
+                              onChange={() =>
+                                setEtiquetaIds((atual) =>
+                                  marcada ? atual.filter((i) => i !== x.id) : [...atual, x.id],
+                                )
+                              }
+                            />
+                            {x.nome}
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {etiquetaIds.length >= MAX_ETIQUETAS_POR_LANCAMENTO && (
+                  <p className="text-sm text-texto-2">{textos.etiquetas.limite}</p>
+                )}
+              </fieldset>
+            )}
             {campos.tipo === 'DESPESA' && (
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" className="size-5" {...register('pagoComReserva')} />

@@ -99,6 +99,8 @@ Consequências:
 - **Q-4** O agente pode criar `APORTE_RESERVA` e `RECEITA`, ou só `DESPESA` e `ESTORNO`? Recomendação: começar só com `DESPESA` e `ESTORNO`.
 - **Q-5** Receita de responsável não titular conta no limite diário e no 50/30/20? *(a confirmar em RN-MES-01 e na consulta do resumo.)*
 
+**Respondidas na abertura da T2-O3 (2026-12-20)**, ver `superpowers/specs/2026-12-20-t2-o3-nucleo-do-lancamento-design.md`: Q-2 bloquear crédito em receita; Q-3 limpar com aviso; Q-4 agente só `DESPESA` e `ESTORNO`; Q-5 sem mudança, com teste de caracterização. Novos CA-21 e CA-22; CA-20 emendado.
+
 ## 9. Fora do escopo
 
 - Vínculo permanente de estorno com a despesa estornada (`estornoDeId`).

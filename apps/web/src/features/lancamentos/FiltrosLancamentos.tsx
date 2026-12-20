@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { CLASSE_SELECT } from '../../components/classes';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
+import { useEtiquetas } from '../etiquetas/api';
 import type { FiltroLancamentos } from './api';
 
 const T = textos.lista;
@@ -48,6 +49,7 @@ export function FiltrosLancamentos({
   const meios = useMeios(true).data?.itens ?? [];
   const responsaveis = useResponsaveis(true).data?.itens ?? [];
   const categorias = useCategorias(true).data?.itens ?? [];
+  const etiquetas = useEtiquetas().data?.itens ?? [];
   const categoria = filtro.semCategoria
     ? 'sem'
     : filtro.categoriaId === undefined
@@ -100,6 +102,20 @@ export function FiltrosLancamentos({
           </option>
         ))}
       </Seletor>
+      {etiquetas.length > 0 && (
+        <Seletor
+          rotulo={textos.etiquetas.filtro}
+          value={filtro.etiquetaId === undefined ? '' : String(filtro.etiquetaId)}
+          onChange={(v) => onMudar({ etiquetaId: num(v) })}
+        >
+          <option value="">{T.todas}</option>
+          {etiquetas.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.nome}
+            </option>
+          ))}
+        </Seletor>
+      )}
       <Seletor
         rotulo={T.tipo}
         value={filtro.tipo ?? ''}

@@ -2,6 +2,7 @@ import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { cadastroInativo } from '../../registry/application/consulta-cadastros';
+import { campoNaoAplicavel } from '../domain/erros';
 import { type DepsLedger, detalhar, type LancamentoDetalhado } from './deps';
 
 /**
@@ -26,7 +27,11 @@ export class ClassificarLancamento<Cx> extends CasoDeUsoFinanceiro<
     cx: Cx,
   ): Promise<Result<LancamentoDetalhado>> {
     const repos = this.deps.repos(cx, usuarioId);
-    if (!(await repos.lancamentos.buscar(id))) return falha(naoEncontrado());
+    const atual = await repos.lancamentos.buscar(id);
+    if (!atual) return falha(naoEncontrado());
+    if (atual.tipo === 'RECEITA' || atual.tipo === 'APORTE_RESERVA') {
+      return falha(campoNaoAplicavel('categoriaId', 'Receita e reserva não têm categoria.'));
+    }
     const categoria = await this.deps.cadastros(cx, usuarioId).categoria(categoriaId);
     if (!categoria) return falha(naoEncontrado());
     if (!categoria.ativo) return falha(cadastroInativo());

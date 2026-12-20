@@ -58,6 +58,8 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-LAN-12 | Campo de observação. | M | 2 |
 | RF-LAN-13 | Fila offline de lançamentos (avulso novo, com o app aberto) com envio automático. | S | 6 |
 | RF-LAN-14 | Lista "Pendentes de classificação" (sem categoria). | S | 3 |
+| RF-LAN-15 | Dividir despesa ou estorno entre responsáveis (RN-DIV, T2-O3 #10). | S | T2 |
+| RF-LAN-16 | Etiquetas de lançamento com total por etiqueta, filtro e edição em lote (RN-ETQ, T2-O3 #8). | S | T2 |
 
 ## Recorrências (REC)
 

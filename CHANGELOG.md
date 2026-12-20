@@ -6,8 +6,15 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
+## [2.1.0] - 2026-12-20
+
 ### Adicionado
 
+- **Lançamentos por tipo** (T2-O3, funcionalidade 7): o aporte à reserva pede só o valor (sem meio, categoria nem responsável), a receita não tem categoria nem cartão de crédito, e campo que não se aplica ao tipo é recusado com `LANCAMENTO_CAMPO_NAO_APLICAVEL`. Atalho "Estornar" na despesa, "Completar meta" no aporte e "Pendentes de classificação" só com despesa e estorno. O agente registra só despesas e estornos. Migração 008 (meio nulo no aporte e `CHECK` por tipo).
+- **Índice de auditoria** (T2-O1, M-10): `ix_auditoria_alvo` acelera a consulta por alvo (migração 007).
+- **Premissa do limite de taxa** (T2-O1, M-13): limite e atraso de login ficam em memória, por processo; registrado em `docs/06-arquitetura.md`.
+- **Divisão de lançamento** (T2-O3, #10): despesa ou estorno dividido entre 2 a 10 responsáveis (partes iguais ou valor de cada um), com totais, saldo a receber e extrato por responsável usando a parte de cada um. O valor e o ajuste à fatura reescalam a divisão; a conferência 1:1 não muda; entra na exportação. Migração 009 (`lancamento_divisao` e visão `lancamento_parte`).
+- **Etiquetas** (T2-O3, #8): marque lançamentos de um mesmo evento (até 10 por lançamento, 200 por usuário) e veja o total de cada etiqueta (despesa menos estorno, valor inteiro). Cadastro em Mais → Etiquetas, seletor no formulário, filtro e edição em lote na lista; entram na exportação (`GET/POST/PATCH/DELETE /etiquetas`). Migração 010.
 - **Categorias ao longo do ano** (#3): matriz categoria × mês na tela Anual, com variação e exportação em CSV (`GET /relatorios/anual/categorias`).
 - **Projeção dos próximos meses** (#2): na tela Parcelas, quanto já está comprometido por parcelas e fixos e quanto sobra da receita fixa, marcado como estimativa (`GET /projecao`).
 - **Sugestão de virar fixo e aviso de aumento** (#5): despesas que se repetem 3 meses seguidos viram sugestão de fixo; fixo que subiu 5% ou mais gera aviso. A dispensa fica no aparelho (`GET /recorrencias/sugestoes`).
@@ -107,6 +114,7 @@ Primeira versão: o MVP completo (fases 0 a 5) e o endurecimento feito na audito
 - Leitura de fatura com IA e login em duas etapas (TOTP) não foram implementados.
 - Sem modo offline e sem demonstração publicada.
 
-[Não lançado]: https://github.com/PedroWC/mywallet/compare/v2.0.0...HEAD
+[Não lançado]: https://github.com/PedroWC/mywallet/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/PedroWC/mywallet/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/PedroWC/mywallet/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/PedroWC/mywallet/releases/tag/v1.0.0

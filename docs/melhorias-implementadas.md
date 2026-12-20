@@ -64,7 +64,7 @@ Continha só a funcionalidade 7 F1 (rótulo "Fatura de novembro"). **Não foi fe
 
 ## Pendências transferidas da T1 para a T2
 
-Itens da T1 que não foram feitos e seguem em [`melhorias.md`](melhorias.md) (M-06, M-07, M-10, M-13, C-03 e as pendências do token de API foram entregues na T2-O1): funcionalidade 7 F2 a F5, e, condicionais a medida, M-09, M-11 e M-12. Sem onda definida: C-01, C-02, funcionalidades 3 e 4, F4 da funcionalidade 8 além do consumo e a verificação de UX de `decisoes.md:117`.
+Itens da T1 que não foram feitos e seguem em [`melhorias.md`](melhorias.md) (M-06, M-07, M-10, M-13, C-03 e as pendências do token de API foram entregues na T2-O1; a funcionalidade 7 F2 a F5 saiu na T2-O3): condicionais a medida, M-09, M-11 e M-12. Sem onda definida: C-01, C-02, funcionalidades 3 e 4, F4 da funcionalidade 8 além do consumo e a verificação de UX de `decisoes.md:117`.
 
 ---
 
@@ -105,3 +105,18 @@ Spec: `docs/superpowers/specs/2026-12-19-t2-o2-visao-do-dinheiro-design.md`. Pla
 
 **Retrospectiva.** Funcionou: spec curta com limiares explícitos e a semântica da matriz amarrada ao resumo do mês. Atrasou: testes de integração com relógio no futuro (token de 15 min) e dois testes antigos que montam rotas à mão, que quebram a cada consulta nova na tela. Para a T2-O3: antes de mexer em tela com várias consultas, usar um auxiliar de rotas padrão nos testes.
 
+## T2-O3: núcleo do lançamento (2026-12-20) — encerrada (2026-12-20)
+
+Spec: `docs/superpowers/specs/2026-12-20-t2-o3-nucleo-do-lancamento-design.md`. Plano: `docs/superpowers/plans/2026-12-20-t2-o3.md`. Migrações 008, 009 e 010. Branch `feat/t2-o3-nucleo-do-lancamento`, um PR para a onda.
+
+- **Funcionalidade 7, lançamentos por tipo** (RN-LAN-12, RN-RES-07, `T2-O3 F7 CA-01..23`): cada tipo pede só o que faz sentido. Aporte à reserva só com o valor (meio nulo, responsável sempre o titular, descrição "Reserva"); receita sem categoria nem crédito; campo que não se aplica responde `422 LANCAMENTO_CAMPO_NAO_APLICAVEL`; o agente registra só despesa e estorno (`LANCAMENTO_TIPO_NAO_PERMITIDO`). Atalhos "Estornar" e "Completar meta"; pendentes só com despesa e estorno. Migração 008. Testes: `tipos-lancamento.int.test.ts`, testes de `FormLancamento`.
+- **#10, divisão de lançamento** (RN-DIV-01..07, `T2-O3 #10 CA-D01..D23`): despesa ou estorno dividido entre 2 a 10 responsáveis, por partes iguais (resto de 1 em 1 centavo, a começar pelo principal) ou por valor. Tabela `lancamento_divisao` com FKs compostas e visão `lancamento_parte`, usada por totais por responsável, saldo a receber, extrato, `incluir_terceiros_no_saldo` e CSV; a conferência de fatura segue 1:1 e o ajuste de valor reescala a divisão (piso de 1 centavo). Entra na exportação (`divisoes`). Interface: bloco "Dividir" no formulário, indicação "Dividido em N" na lista e reescala ao editar o valor. Migração 009. Testes: `divisao.int.test.ts`, `divisao-caracterizacao.int.test.ts`, `conferencia.int.test.ts` (CA-D11), `divisao.test.ts` (fast-check), `BlocoDivisao.test.tsx`.
+- **#8, etiquetas** (RN-ETQ-01..05, `T2-O3 #8 CA-E01..E14`): cadastro (`GET/POST/PATCH/DELETE /etiquetas`), até 10 por lançamento e 200 por usuário, nome único normalizado; total por etiqueta = despesa − estorno, valor inteiro. Seletor no formulário, filtro e "etiquetar/remover" em lote, tela em Mais → Etiquetas; `etiquetaIds` ausente mantém e `[]` limpa; o agente não etiqueta; exportação com `etiquetas` e `vinculosEtiqueta`. Migração 010. Testes: `etiquetas.int.test.ts`, `etiqueta.test.ts`, `PaginaEtiquetas.test.tsx`.
+- **Migrações sobre dados** (F7 CA-16, #10 CA-D12, #8 CA-E13): `migracao-nucleo-do-lancamento.int.test.ts` aplica 008 a 010 sobre banco da versão 007 com aporte antigo (meio e categoria), prova que nada muda, que a 008 falha com mensagem clara e que o banco recusa vínculo entre usuários; CA-09 em `FolhaLancamento.test.tsx`.
+- **Isolamento e contrato:** dois usuários e ADMIN na varredura (`etiqueta` em `support/isolamento.ts`), 401 para token de API, OpenAPI regenerado. e2e em 390×844: `nucleo-do-lancamento.spec.ts` (axe).
+- **Revisões:** `revisor-seguranca-isolamento` (sem vazamento; corrigido id de etiqueta acima de int4 que dava 500 e o teste de lote que passava pelo motivo errado) e `revisor-regras-de-negocio` (corrigidos o ajuste à fatura que zerava uma parte e o aporte com responsável diferente do titular; RN-DIV-04 esclarece que a edição pela API reenvia a divisão).
+- **Descartado, com motivo:** F1 (rótulo) da funcionalidade 7; divisão herdada por fixo e parcelamento e etiqueta herdada (fora do escopo, decisões 18 e Q-5); reescala automática no servidor ao editar o valor (o app reescala; a API exige a divisão com a soma nova).
+
+**Pendências:** triagem de produção manual; limite de 10 etiquetas por lançamento sem proteção no banco (só no caso de uso, travado por `travarVarios`); `GuardaDeCota` (T2-O4) trocará os limites provisórios.
+
+**Retrospectiva.** Funcionou: caracterizar as consultas antes de dividir, a visão `lancamento_parte` (evitou reescrever consultas) e a revisão por agentes, que achou casos de borda reais. Atrasou: fixtures de teste espalhadas quebravam a cada campo novo no DTO e a invalidação de cache das etiquetas só apareceu no e2e. Para a T2-O4: testar a invalidação de consultas derivadas ao mexer em `invalidarFinanceiro`.

@@ -8,7 +8,7 @@ import {
 } from '../../../shared-kernel';
 import { confirmacaoConferidoNecessaria } from './erros';
 import type { DadosLancamento, EntradaAlteracao, Lancamento, MeioParaCompetencia } from './lancamento';
-import { resolverCompetencia, validarEntrada } from './lancamento-factory';
+import { resolverCompetencia, validarCamposPorTipo, validarEntrada } from './lancamento-factory';
 
 export interface ResultadoAlteracao {
   dados: DadosLancamento;
@@ -57,6 +57,8 @@ export function aplicarAlteracao(
   const dataMudou = e.data !== atual.data;
   const v = validarEntrada({ ...e, competencia: e.competencia ?? null }, c.hoje, dataMudou);
   if (!v.ok) return falha(v.erro);
+  const t = validarCamposPorTipo(e, e.meioPagamentoId === null ? null : c.meio);
+  if (!t.ok) return falha(t.erro);
   const comp = competenciaDaAlteracao(atual, e, c.meio);
   if (!comp.ok) return falha(comp.erro);
 

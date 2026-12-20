@@ -7,7 +7,7 @@ import { Icone } from '../../components/Icone';
 import { textos } from '../../lib/textos';
 import { FormCriarDoItem } from '../faturas/FormCriarDoItem';
 import { usePadroes } from './api';
-import { paraDuplicar, paraEdicaoDaFila } from './duplicar';
+import { paraDuplicar, paraEdicaoDaFila, paraEstornar } from './duplicar';
 import { FormLancamento } from './FormLancamento';
 
 const FOCAVEIS = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -25,7 +25,8 @@ export function FolhaLancamento({
   const { anunciar } = useAvisos();
   const ref = useRef<HTMLDivElement>(null);
   const padroes = usePadroes();
-  const duplicando = origem && 'duplicarDe' in origem ? origem.duplicarDe : null;
+  const estornando = origem && 'estornarDe' in origem ? origem.estornarDe : null;
+  const duplicando = origem && 'duplicarDe' in origem ? origem.duplicarDe : estornando;
   const doItem = origem && 'itemFatura' in origem ? origem : null;
   const daFila = origem && 'itemDaFila' in origem ? origem.itemDaFila : null;
 
@@ -69,9 +70,11 @@ export function FolhaLancamento({
               ? textos.conferencia.criar
               : daFila
                 ? textos.fila.tituloEditar
-                : duplicando
-                  ? textos.lancamento.duplicar
-                  : textos.lancamento.novo}
+                : estornando
+                  ? textos.lancamento.estornar
+                  : duplicando
+                    ? textos.lancamento.duplicar
+                    : textos.lancamento.novo}
           </h2>
           <button
             type="button"
@@ -106,9 +109,11 @@ export function FolhaLancamento({
             inicial={
               daFila
                 ? paraEdicaoDaFila(daFila)
-                : duplicando && padroes.data
-                  ? paraDuplicar(duplicando, padroes.data.hoje)
-                  : undefined
+                : estornando && padroes.data
+                  ? paraEstornar(estornando, padroes.data.hoje)
+                  : duplicando && padroes.data
+                    ? paraDuplicar(duplicando, padroes.data.hoje)
+                    : undefined
             }
             {...(daFila
               ? {

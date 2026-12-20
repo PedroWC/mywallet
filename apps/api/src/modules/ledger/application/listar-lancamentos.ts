@@ -23,6 +23,7 @@ export type FiltroListagem = {
   texto?: string;
   conferido?: boolean;
   origem?: OrigemLancamento;
+  etiquetaId?: number;
 };
 export type EntradaListarLancamentos = { filtro: FiltroListagem; pagina: number; tamanho: number };
 export type SaidaListarLancamentos = {

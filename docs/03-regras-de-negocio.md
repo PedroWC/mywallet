@@ -45,12 +45,31 @@
 - **RN-LAN-03** **Competência.** Para meio de pagamento de crédito com dia de fechamento, a competência depende da convenção escolhida pelo usuário em Configurações (`convencaoCompetencia`, D-09). `INICIO_CICLO` (padrão): a fatura é do mês em que o ciclo começa; com fechamento no dia 2, de 03/12 a 02/01 a competência é dezembro (dia ≤ fechamento cai no mês anterior, salvo fechamento no último dia do mês anterior, quando o ciclo começa no dia 1). `FIM_CICLO`: a fatura é do mês em que fecha; dia ≤ fechamento é o mês da data, e depois, o mês seguinte. Fechamento maior que o último dia do mês vale o último dia. Para os demais meios, é o mês da data. Mudar a convenção vale para os próximos cálculos; lançamentos gravados não são recalculados.
 - **RN-LAN-04** O usuário pode forçar outra competência. O lançamento fica marcado `competencia_manual` e a regra automática não o recalcula.
 - **RN-LAN-05** Alterar a data ou o meio de pagamento recalcula a competência, exceto se for manual.
-- **RN-LAN-06** Lançamento sem categoria é válido e aparece em "Pendentes de classificação".
+- **RN-LAN-06** Despesa ou estorno sem categoria é válido e aparece em "Pendentes de classificação". Receita e aporte à reserva não têm categoria (RN-LAN-12) e nunca aparecem ali (T2-O3).
 - **RN-LAN-07** Possível duplicidade: mesmo usuário, mesma data, mesmo valor e mesmo estabelecimento normalizado. O app alerta e o usuário decide.
 - **RN-LAN-08** Lançamento conferido exige confirmação extra para alterar valor, data, meio, competência ou tipo, e exclusão; confirmada a alteração, o vínculo com o item da fatura é desfeito (decisão da Fase 4).
 - **RN-LAN-09** Lançamento de fatura fechada não aceita alteração de valor, data, meio, competência ou tipo, nem exclusão, até a reabertura da fatura (decisão da Fase 4).
 - **RN-LAN-10** A data não pode estar mais de 366 dias à frente de hoje. Parcelas futuras geradas pelo sistema ficam isentas.
+- **RN-LAN-12** Cada tipo aceita só os campos que fazem sentido; campo que não se aplica ao tipo é recusado com `422 LANCAMENTO_CAMPO_NAO_APLICAVEL`, nunca ignorado. Receita: sem categoria e sem cartão de crédito. Aporte à reserva: sem categoria e sem meio de pagamento; a descrição é "Reserva" e o responsável é o titular. Trocar o tipo de um lançamento existente exige limpar o que deixa de se aplicar (a interface limpa e avisa). O agente (token de API) registra só `DESPESA` e `ESTORNO` (`422 LANCAMENTO_TIPO_NAO_PERMITIDO`). Decisões Q-2 a Q-4 da T2-O3.
 - **RN-LAN-11** O estabelecimento é normalizado para busca e sugestão: minúsculas, sem acento, sem pontuação, sem espaços duplicados.
+
+## Divisão de lançamento (RN-DIV)
+
+- **RN-DIV-01** Uma `DESPESA` ou um `ESTORNO` pode ser dividido entre 2 a 10 responsáveis ativos do próprio usuário, sem repetir responsável; a soma das partes é exatamente o valor do lançamento, em centavos. O responsável principal precisa estar entre as partes. Violações: `DIVISAO_MINIMO_DOIS`, `DIVISAO_RESPONSAVEL_REPETIDO`, `DIVISAO_SOMA_INVALIDA`, `DIVISAO_PRINCIPAL_AUSENTE` (422).
+- **RN-DIV-02** Na divisão em partes iguais, o resto de centavos vai de 1 em 1, começando pelo principal (R$ 100,01 em duas partes: 50,01 e 50,00). O cliente calcula; o servidor só valida a soma.
+- **RN-DIV-03** Totais por responsável (RF-MES-04), saldo a receber (RN-ARE-02), `incluir_terceiros_no_saldo` (RN-ARE-04) e o extrato por responsável usam a parte de cada um (visão `lancamento_parte`), não o valor inteiro.
+- **RN-DIV-04** A divisão não altera competência, fatura, conferência, parcelas nem o total do mês. Quando o valor do lançamento muda (edição ou ajuste à fatura), as partes são reescaladas na mesma proporção, pelo maior resto, com no mínimo 1 centavo por parte e soma exata (no ajuste à fatura, valor menor que o número de partes desfaz a divisão). Na edição pela API, quem muda o valor de um lançamento dividido reenvia a `divisao` com a soma nova (o app já faz isso); sem isso, `DIVISAO_SOMA_INVALIDA`.
+- **RN-DIV-05** Desfazer a divisão (`divisao: []`) devolve o lançamento inteiro ao responsável principal. Editar um lançamento dividido sem enviar `divisao` mantém a divisão e a revalida.
+- **RN-DIV-06** `RECEITA` e `APORTE_RESERVA` não se dividem. Mudar o responsável em lote de um lançamento dividido é recusado (`LANCAMENTO_DIVIDIDO`). Parcelas e fixos não herdam divisão; reescrever um parcelamento limpa a divisão das parcelas. O agente não divide.
+- **RN-DIV-07** Excluir o lançamento ou a conta remove a divisão em cascata; a exportação dos dados inclui a seção `divisoes` (RF-CFG-02). Responsável inativo não entra numa divisão nova.
+
+## Etiquetas (RN-ETQ)
+
+- **RN-ETQ-01** O usuário cria, renomeia e exclui etiquetas próprias. O nome é único por usuário, comparado normalizado (RN-LAN-11: sem caixa, acento nem espaço repetido), tem até 40 caracteres e cada usuário tem até 200 etiquetas (`ETIQUETA_NOME_REPETIDO` 409, `ETIQUETA_LIMITE` 422). Limites do código, provisórios até o `GuardaDeCota` da T2-O4.
+- **RN-ETQ-02** Um lançamento tem de 0 a 10 etiquetas, de qualquer tipo. Na edição, `etiquetaIds` ausente mantém e `[]` limpa. Etiqueta de outro usuário responde 404, igual à inexistente. O agente (token de API) não etiqueta.
+- **RN-ETQ-03** O total de uma etiqueta é a soma de DESPESA menos ESTORNO dos lançamentos etiquetados, pelo valor inteiro, sem olhar a divisão. A etiqueta marca o evento, não a pessoa.
+- **RN-ETQ-04** Excluir a etiqueta remove só os vínculos. Excluir o lançamento ou a conta remove os vínculos em cascata. A exportação inclui `etiquetas` e `vinculosEtiqueta`.
+- **RN-ETQ-05** Etiquetar (no formulário ou em lote) não altera competência, fatura, conferência nem os totais do mês. Fixo e parcelamento não herdam etiqueta nesta versão.
 
 ## Reserva (RN-RES)
 
@@ -59,6 +78,7 @@
 - **RN-RES-03** Despesa paga com a reserva entra nos totais por categoria e por responsável, e sai do saldo do mês, pois não consome a renda do mês.
 - **RN-RES-04** Aporte é saída de caixa do mês, mas não entra como despesa nos totais de consumo. No 50/30/20 o aporte conta em Poupança/Dívidas, conforme RN-ORC-04.
 - **RN-RES-05** Saldo da reserva = soma dos aportes − soma das despesas pagas com a reserva, até a data de consulta. O saldo é por data do lançamento; a evolução mensal é por competência (decisão da Fase 5).
+- **RN-RES-07** O aporte à reserva não tem meio de pagamento: a reserva é única do usuário e não é separada por conta. A competência do aporte é o mês da data, sem deslocamento de fatura. O fixo do tipo aporte também não tem meio (T2-O3).
 - **RN-RES-06** A meta da reserva vale a partir da competência em que é definida (valor ou percentual inteiro da receita do mês) até a próxima definição; "sem meta" também é uma definição. Realizado do mês = aportes da competência (decisão da Fase 5).
 
 ## Fixos e parcelas (RN-REC, RN-PAR)

@@ -62,7 +62,8 @@ export interface LancamentoDto {
   estabelecimento: string;
   observacao: string | null;
   valor: Centavos;
-  meioPagamento: { id: number; nome: string };
+  /** Nulo só no aporte à reserva (RN-RES-07). */
+  meioPagamento: { id: number; nome: string } | null;
   responsavel: { id: number; nome: string; titular: boolean };
   categoria: { id: number; nome: string; grupoOrcamento: GrupoOrcamento | null } | null;
   pagoComReserva: boolean;
@@ -71,6 +72,10 @@ export interface LancamentoDto {
   emFaturaFechada: boolean;
   recorrenciaId: number | null;
   parcela: { parcelamentoId: number; numero: number; total: number } | null;
+  /** #10: partes por responsável; vazia quando o lançamento não é dividido. A soma é `valor`. */
+  divisao: { responsavelId: number; nome: string; valor: Centavos }[];
+  /** #8: etiquetas do lançamento, em ordem alfabética. */
+  etiquetas: { id: number; nome: string }[];
   /** Só em despesa de combustível com veículo escolhido; `null` nos demais (RN-VEI-02). */
   abastecimento: AbastecimentoDto | null;
   /** `APP` = digitado no app; `AGENTE` = criado por token de API. */

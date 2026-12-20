@@ -15,7 +15,7 @@ type Linha = {
   valor_padrao: string;
   valor_variavel: boolean;
   dia_mes: number;
-  meio_pagamento_id: number;
+  meio_pagamento_id: number | null;
   responsavel_id: number;
   categoria_id: number | null;
   ativa: boolean;
@@ -24,7 +24,7 @@ type Linha = {
 };
 
 type LinhaVisao = Linha & {
-  meio_nome: string;
+  meio_nome: string | null;
   responsavel_nome: string;
   categoria_nome: string | null;
   categoria_grupo: string | null;
@@ -39,7 +39,7 @@ const COLUNAS_VISAO = `${COLUNAS}, m.nome AS meio_nome, rs.nome AS responsavel_n
   c.nome AS categoria_nome, c.grupo_orcamento AS categoria_grupo`;
 
 const JUNCOES = `FROM recorrencia r
-  JOIN meio_pagamento m ON m.id = r.meio_pagamento_id AND m.usuario_id = r.usuario_id
+  LEFT JOIN meio_pagamento m ON m.id = r.meio_pagamento_id AND m.usuario_id = r.usuario_id
   JOIN responsavel rs ON rs.id = r.responsavel_id AND rs.usuario_id = r.usuario_id
   LEFT JOIN categoria c ON c.id = r.categoria_id AND c.usuario_id = r.usuario_id`;
 

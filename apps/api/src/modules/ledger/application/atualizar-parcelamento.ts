@@ -67,6 +67,8 @@ export class AtualizarParcelamento<Cx> extends CasoDeUsoFinanceiro<
       });
       if (p.valor !== dados.valorParcela) valorMudou.push(p.id);
     }
+    // #10: a edição do parcelamento reescreve valor e responsável das parcelas; a divisão delas não vale mais.
+    await repos.divisoes.removerVarios(afetadas.filter((p) => !fechadas.has(p.id)).map((p) => p.id));
     // RN-LAN-08: parcela com valor novo deixa de casar com o item da fatura em conferência.
     if (valorMudou.length > 0) await this.deps.vinculoFatura(cx, usuarioId).desvincular(valorMudou);
     await repos.parcelamentos.atualizar(id, dados);

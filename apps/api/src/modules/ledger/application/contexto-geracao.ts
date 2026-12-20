@@ -36,7 +36,7 @@ export async function carregarContextoGeracao(
     repos.recorrencias.valoresAnteriores(c.valor),
   ]);
   const meios = new Map<number, MeioParaCompetencia>();
-  for (const id of new Set(aplicaveis.map((r) => r.meioPagamentoId))) {
+  for (const id of new Set(aplicaveis.map((r) => r.meioPagamentoId).filter((m): m is number => m !== null))) {
     const m = await cadastros.meioParaCompetencia(id);
     if (m) meios.set(id, m);
   }

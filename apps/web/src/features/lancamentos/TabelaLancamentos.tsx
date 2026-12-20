@@ -1,4 +1,9 @@
-import { descricaoComParcela, type LancamentoDto, parseValorBRL } from '@extrato/shared';
+import {
+  descricaoComParcela,
+  type LancamentoDto,
+  parseValorBRL,
+  redistribuirProporcional,
+} from '@extrato/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
@@ -28,7 +33,7 @@ export function corpoDeEdicao(l: LancamentoDto, campo: Campo, texto: string): Co
     valor: l.valor,
     estabelecimento: l.estabelecimento,
     data: l.data,
-    meioPagamentoId: l.meioPagamento.id,
+    meioPagamentoId: l.meioPagamento?.id ?? null,
     responsavelId: l.responsavel.id,
     categoriaId: l.categoria?.id ?? null,
     observacao: l.observacao,
@@ -42,6 +47,12 @@ export function corpoDeEdicao(l: LancamentoDto, campo: Campo, texto: string): Co
     const c = parseValorBRL(texto);
     if (c === null || c <= 0) return textos.lancamento.valorObrigatorio;
     corpo.valor = c;
+    // T2-O3 #10: lançamento dividido acompanha o novo valor na mesma proporção (RN-DIV-04).
+    if ((l.divisao ?? []).length > 0)
+      corpo.divisao = redistribuirProporcional(
+        l.divisao.map((d) => ({ responsavelId: d.responsavelId, valor: d.valor })),
+        c,
+      );
   } else if (campo === 'data') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return textos.lancamento.dataObrigatoria;
     corpo.data = texto;
@@ -122,7 +133,7 @@ function Detalhe({
             <dt className="text-texto-2">{TT.colunas.categoria}</dt>
             <dd>{l.categoria?.nome ?? TT.semCategoria}</dd>
             <dt className="text-texto-2">{TT.colunas.meio}</dt>
-            <dd>{l.meioPagamento.nome}</dd>
+            <dd>{l.meioPagamento?.nome ?? '—'}</dd>
             <dt className="text-texto-2">{TT.colunas.responsavel}</dt>
             <dd>{l.responsavel.nome}</dd>
             {l.observacao && (
@@ -139,6 +150,11 @@ function Detalhe({
             <button type="button" className={BOTAO_SECUNDARIO} onClick={() => abrir({ duplicarDe: l })}>
               {T.duplicar}
             </button>
+            {l.tipo === 'DESPESA' && (
+              <button type="button" className={BOTAO_SECUNDARIO} onClick={() => abrir({ estornarDe: l })}>
+                {T.estornar}
+              </button>
+            )}
             {!l.emFaturaFechada && !excluindo && (
               <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setExcluindo(true)}>
                 {T.excluir}
@@ -318,10 +334,12 @@ export function TabelaLancamentos({ itens }: { itens: LancamentoDto[] }) {
                   </td>
                   {!detalhe && (
                     <td className="px-3 py-1">
-                      {celula('meio', l.meioPagamento.nome, String(l.meioPagamento.id), 'selecao', {
-                        opcoes: opcoes(meios, l.meioPagamento),
-                        editavel: simples,
-                      })}
+                      {l.meioPagamento
+                        ? celula('meio', l.meioPagamento.nome, String(l.meioPagamento.id), 'selecao', {
+                            opcoes: opcoes(meios, l.meioPagamento),
+                            editavel: simples,
+                          })
+                        : '—'}
                     </td>
                   )}
                   {!detalhe && (

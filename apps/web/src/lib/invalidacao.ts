@@ -23,6 +23,8 @@ export function invalidarFinanceiro(qc: QueryClient, opcoes: { manterFatura?: nu
     qc.invalidateQueries({ queryKey: ['a-receber'] }),
     qc.invalidateQueries({ queryKey: ['reserva'] }),
     qc.invalidateQueries({ queryKey: ['relatorio-anual'] }),
+    // #8: quantidade e total de cada etiqueta mudam com qualquer lançamento.
+    qc.invalidateQueries({ queryKey: ['etiquetas'] }),
   ]);
 }
 
