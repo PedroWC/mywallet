@@ -277,6 +277,7 @@ export const textos = {
     estabelecimento: 'Estabelecimento',
     /** Na receita o campo é uma descrição livre ("Freelancer João"); a coluna é a mesma. */
     descricaoDaReceita: 'Descrição',
+    completarMeta: (falta: string) => `Completar meta (${falta})`,
     camposLimpos: (campos: string) => `Limpamos ${campos}: não se aplica a este tipo.`,
     meio: 'Meio',
     quem: 'Quem',

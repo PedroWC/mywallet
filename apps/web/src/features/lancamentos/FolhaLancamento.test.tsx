@@ -774,6 +774,37 @@ describe('T2-O3 F7: formulário por tipo (RN-LAN-12, RN-RES-07)', () => {
     expect(screen.getByLabelText('Valor')).toBeTruthy();
   });
 
+  test('T2-O3 F7 CA-19: "Completar meta" preenche o que falta no aporte; sem meta o botão não aparece', async () => {
+    const reserva = (meta: number | null) => ({
+      saldo: 0,
+      hoje: '2026-12-07',
+      metaVigente: null,
+      evolucao: [{ competencia: '2026-12', aportes: 35000, retiradas: 0, saldoAcumulado: 35000, meta }],
+    });
+    abrirApp({ 'GET /api/v1/reserva': () => respostaJson(200, reserva(100000)) });
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Reserva' }));
+    const botao = await screen.findByRole('button', { name: /Completar meta/ });
+    fireEvent.click(botao);
+    expect((screen.getByLabelText('Valor') as HTMLInputElement).value).toBe('650,00');
+  });
+
+  test('T2-O3 F7 CA-19: sem meta no mês, o aporte não oferece "Completar meta"', async () => {
+    abrirApp({
+      'GET /api/v1/reserva': () =>
+        respostaJson(200, {
+          saldo: 0,
+          hoje: '2026-12-07',
+          metaVigente: null,
+          evolucao: [{ competencia: '2026-12', aportes: 0, retiradas: 0, saldoAcumulado: 0, meta: null }],
+        }),
+    });
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Reserva' }));
+    await ocioso();
+    expect(screen.queryByRole('button', { name: /Completar meta/ })).toBeNull();
+  });
+
   test('T2-O3 F7: receita troca o rótulo para "Descrição" e não oferece cartão de crédito', async () => {
     abrirApp();
     await abrirFolha();

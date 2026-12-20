@@ -5,10 +5,11 @@ import { CHAVE_RESUMO_MES } from '../mes/api';
 
 export const CHAVE_RESERVA = ['reserva'] as const;
 
-export const useReserva = () => {
+export const useReserva = (opcoes: { habilitada?: boolean } = {}) => {
   const api = useApi();
   return useQuery({
     queryKey: CHAVE_RESERVA,
+    enabled: opcoes.habilitada ?? true,
     queryFn: () => api.requisitar<ReservaDto>('/reserva'),
   });
 };

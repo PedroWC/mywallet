@@ -35,6 +35,8 @@ import { useCategorias, useMeios, useResponsaveis, useVeiculos } from '../cadast
 import { usePreferencias } from '../configuracoes/api';
 import { useCriarParcelamento, usePreviaParcelamento } from '../parcelas/api';
 import { PreviaParcelamento } from '../parcelas/PreviaParcelamento';
+import { useReserva } from '../reserva/api';
+import { faltaParaMeta } from '../reserva/falta-para-meta';
 import { lerTresCasas } from '../veiculo/formatar';
 import {
   type CorpoLancamento,
@@ -259,6 +261,7 @@ export function FormLancamento({
   const listaSugestoes = prefixo.trim().length >= 2 ? (sugestoes.data?.itens ?? []) : [];
 
   // RN-LAN-12 (Q-3): trocar o tipo limpa o que deixa de se aplicar, com aviso. O servidor recusa o resto.
+  const ehAporteNovo = modo === 'novo' && campos.tipo === 'APORTE_RESERVA';
   const [avisoDeLimpeza, setAvisoDeLimpeza] = useState<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: só quando o tipo muda
   useEffect(() => {
@@ -281,6 +284,9 @@ export function FormLancamento({
     }
     setAvisoDeLimpeza(limpou.length > 0 ? T.camposLimpos(limpou.join(' e ')) : null);
   }, [campos.tipo]);
+
+  const reserva = useReserva({ habilitada: ehAporteNovo });
+  const falta = ehAporteNovo ? faltaParaMeta(reserva.data) : null;
 
   const valor = valorDoBuffer(buffer);
   // RN-RES-07: o aporte à reserva é só o valor; descrição, meio, categoria e responsável são automáticos.
@@ -670,6 +676,19 @@ export function FormLancamento({
         erro={erros.valor}
         className="text-center font-mono text-[clamp(2rem,11vw,2.75rem)] font-bold tabular-nums"
       />
+
+      {falta !== null && (
+        <button
+          type="button"
+          className={BOTAO_SECUNDARIO}
+          onClick={() => {
+            setBuffer(bufferDeCentavos(falta));
+            limparErro('valor');
+          }}
+        >
+          {T.completarMeta(formatarBRL(falta))}
+        </button>
+      )}
 
       {parcelando && (
         <CampoTexto
