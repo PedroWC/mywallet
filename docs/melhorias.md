@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 3 (T2-O3) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 3 (T2-O3) · status: em andamento
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -32,7 +32,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 |---|---|---|---|---|
 | ~~**T2-O1**~~ | Fechamento e segurança — encerrada (2026-12-19) | M-07, M-10, M-06, M-13 (premissa), restante do C-03, pendências do token de API, #4 modo discreto, Q1 gates de CI, specs da #10 e de planos, limpeza documental | 4 a 7 dias | 007 |
 | ~~**T2-O2**~~ | Visão do dinheiro — encerrada (2026-12-19) | #2, #3 e #5 entregues; M-09, M-11, M-12 seguem condicionais ao O-03 | — | não |
-| **T2-O3** | Núcleo do lançamento | Funcionalidade 7 F2 a F5, depois #10 divisão, depois #8 etiquetas | 3 a 5 semanas | 008, 009, 010 |
+| **T2-O3** | Núcleo do lançamento — em andamento | Funcionalidade 7 F2 a F5, depois #10 divisão, depois #8 etiquetas | 3 a 5 semanas | 008, 009, 010 |
 | **T2-O4** | Fundação de plataforma | E1 e-mail obrigatório, B1 planos, B2 cotas, D2 lista de usuários com plano, D4 auditoria ampliada | 2 a 3 semanas | 011 |
 | **T2-O5** | Abertura controlada | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
 | **T2-O6** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
@@ -104,7 +104,9 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
 
-## T2-O3: núcleo do lançamento
+## T2-O3: núcleo do lançamento — em andamento
+
+Aberta em 2026-12-20. Spec: `docs/superpowers/specs/2026-12-20-t2-o3-nucleo-do-lancamento-design.md` (decisões da abertura, critérios e a spec das etiquetas); plano: `docs/superpowers/plans/2026-12-20-t2-o3.md`. As perguntas em aberto abaixo foram respondidas na spec da onda.
 
 Ordem fixa: F7, depois #10, depois #8. Fazer a validação no servidor (F3 da F7) antes de o banco aceitar meio nulo (F4).
 
