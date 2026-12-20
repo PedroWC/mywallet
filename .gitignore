@@ -13,3 +13,7 @@ apps/web/playwright-report/
 # Superdesign (temporários)
 .superdesign/tmp/
 backups-extrato
+
+# Relatórios de cobertura (Q1)
+cov-unidade/
+cov-int/

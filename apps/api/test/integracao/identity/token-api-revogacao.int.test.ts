@@ -3,7 +3,7 @@ import type { TokenApiCriadoDto, TokenApiDto } from '@extrato/shared';
 import { MailFalso } from '../../support/identity';
 import { pedirComo, usuariosComOnboarding } from '../../support/isolamento';
 import { obterBancoDeTeste } from '../../support/postgres';
-import { criarAppDeTeste, SENHA_PADRAO_TESTE } from '../../support/usuarios';
+import { criarAppDeTeste, emitirAccessToken, SENHA_PADRAO_TESTE } from '../../support/usuarios';
 
 async function montar() {
   const { pool } = await obterBancoDeTeste();
@@ -49,7 +49,8 @@ describe('revogação automática dos tokens de API (ADR-15)', () => {
     });
     expect(desbloqueio.status).toBe(200);
     expect((await lerCadastros(app, t.token)).status).toBe(401);
-    expect(await statusDe(app, a.token, t.id)).toBe('REVOGADO');
+    // M-07: o bloqueio corta o access token anterior; o dono entra de novo com um token novo.
+    expect(await statusDe(app, await emitirAccessToken(a.usuario), t.id)).toBe('REVOGADO');
   });
 
   test('CA-20: redefinir a senha pelo link revoga os tokens de API do usuário e só os dele', async () => {
