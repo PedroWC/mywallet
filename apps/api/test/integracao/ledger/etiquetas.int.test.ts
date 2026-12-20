@@ -284,7 +284,7 @@ describe('T2-O3 #8 RN-ETQ-05: etiquetar não altera os totais do mês', () => {
     const c = await cenario();
     const a = await corpo<LancamentoDto>(await c.criar({ valor: 4590 }));
     await c.criar({ valor: 1000, tipo: 'ESTORNO' });
-    const resumo = async () => c.pedir('GET', '/mes/resumo?competencia=2026-12').then((r) => r.json());
+    const resumo = async () => (await c.pedir('GET', '/mes/resumo?competencia=2026-12')).json();
     const antes = await resumo();
     const e = await c.etiqueta('Sem efeito');
     await c.pedir('PUT', '/lancamentos/lote', { ids: [a.id], etiquetarComId: e });
