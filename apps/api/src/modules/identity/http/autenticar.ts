@@ -12,7 +12,9 @@ type Ambiente = { Variables: VariaveisApp };
 
 export type DepsAutenticar = {
   jwt: EmissorDeAccessToken;
-  consultarAcesso: (usuarioId: number) => Promise<{ status: StatusUsuario; papel: Papel } | null>;
+  consultarAcesso: (
+    usuarioId: number,
+  ) => Promise<{ status: StatusUsuario; papel: Papel; tokensValidosApos?: Date | null } | null>;
 };
 
 const naoAutenticado = () =>
@@ -33,6 +35,15 @@ export function autenticar(deps: DepsAutenticar): MiddlewareHandler<Ambiente> {
     if (!claims) return responderProblema(c, sessaoInvalida());
     const acesso = await deps.consultarAcesso(claims.usuarioId);
     if (acesso?.status !== 'ATIVO') return responderProblema(c, sessaoInvalida());
+    // M-07: logout, troca/redefinição de senha, encerrar sessões e bloqueio cortam os access tokens já emitidos.
+    // O `iat` tem resolução de segundos: compara com o corte truncado, para que o token emitido logo depois
+    // do corte (renovação no mesmo segundo) valha. Custo aceito: token emitido no próprio segundo do corte também vale.
+    if (
+      acesso.tokensValidosApos &&
+      claims.emitidoEm.getTime() < Math.floor(acesso.tokensValidosApos.getTime() / 1000) * 1000
+    ) {
+      return responderProblema(c, sessaoInvalida());
+    }
     const ip = ipDoCliente(c) ?? undefined;
     // Só o id numérico (nunca e-mail ou nome): permite filtrar o log por usuário (O-01).
     const logger = c.get('logger');

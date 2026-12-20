@@ -87,4 +87,22 @@ describe('revogação automática dos tokens de API (ADR-15)', () => {
     expect(troca.status).toBe(204);
     expect((await lerCadastros(app, t.token)).status).toBe(200);
   });
+
+  test('T2-O1 CA-03: logout (que corta os access tokens, M-07) não derruba o token de API', async () => {
+    const { app, a } = await montar();
+    const t = await criarToken(app, a.token);
+    const login = await app.request('/api/v1/auth/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Real-IP': '198.51.100.77' },
+      body: JSON.stringify({ email: a.usuario.email, senha: a.usuario.senha }),
+    });
+    const cookie = login.headers.get('set-cookie')?.match(/extrato_refresh=([^;]*)/)?.[1] ?? '';
+    expect(cookie).not.toBe('');
+    const sair = await app.request('/api/v1/auth/logout', {
+      method: 'POST',
+      headers: { 'X-Real-IP': '198.51.100.77', Cookie: `extrato_refresh=${cookie}` },
+    });
+    expect(sair.status).toBe(204);
+    expect((await lerCadastros(app, t.token)).status).toBe(200);
+  });
 });

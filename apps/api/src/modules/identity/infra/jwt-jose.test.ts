@@ -14,7 +14,12 @@ describe('EmissorJwt', () => {
     const { token, expiraEm } = await emissor.emitir({ usuarioId: 7, papel: 'USER' });
     expect(expiraEm.toISOString()).toBe('2026-12-07T12:15:00.000Z');
     const v = await emissor.verificar(token);
-    expect(v).toEqual({ usuarioId: 7, papel: 'USER', jti: expect.stringMatching(/^[0-9a-f-]{36}$/) });
+    expect(v).toEqual({
+      usuarioId: 7,
+      papel: 'USER',
+      jti: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      emitidoEm: new Date('2026-12-07T12:00:00Z'),
+    });
   });
 
   test('expirado (12:15:01) devolve null', async () => {

@@ -23,6 +23,8 @@ export interface RepositorioUsuarios {
   /** Zera falhas e bloqueio. */
   atualizarSenha(id: number, senhaHash: string, agora: Date): Promise<void>;
   atualizarStatus(id: number, status: StatusUsuario, agora: Date): Promise<void>;
+  /** M-07: o access token emitido antes de `corte` deixa de valer. Nunca recua um corte mais recente. */
+  invalidarAccessTokens(id: number, corte: Date): Promise<void>;
   atualizarPapel(id: number, papel: Papel, agora: Date): Promise<void>;
   /** Ajuste individual dos limites do token de API; `null` = padrão do papel. */
   lerLimitesToken(id: number): Promise<AjusteDeLimitesToken>;

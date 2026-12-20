@@ -512,3 +512,43 @@ describe('HTTP de administração', () => {
     expect(corpo.detail).toBe('O sistema precisa de ao menos um administrador ativo.');
   });
 });
+
+describe('M-07: access token cortado por tokens_validos_apos (T2-O1)', () => {
+  const SENHA_NOVA = 'nova-senha-segura-456';
+
+  test('T2-O1 CA-01: logout invalida o access token em circulação; novo login funciona', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const { pedir, entrar, relogio } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const antigo = await entrar(u);
+    expect((await pedir('GET', '/eu', { token: antigo.token })).status).toBe(200);
+    relogio.avancar(2000);
+    expect((await pedir('POST', '/auth/logout', { cookie: antigo.cookie })).status).toBe(204);
+    expect((await pedir('GET', '/eu', { token: antigo.token })).status).toBe(401);
+    relogio.avancar(2000);
+    const novo = await entrar(u);
+    expect((await pedir('GET', '/eu', { token: novo.token })).status).toBe(200);
+  });
+
+  test('T2-O1 CA-02: troca de senha corta o token anterior e a sessão renovada pelo cookie segue', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const { pedir, entrar, relogio } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const outro = await entrar(u);
+    const atual = await entrar(u);
+    relogio.avancar(2000);
+    const troca = await pedir('PUT', '/auth/senha', {
+      token: atual.token,
+      cookie: atual.cookie,
+      corpo: { senhaAtual: u.senha, novaSenha: SENHA_NOVA },
+    });
+    expect(troca.status).toBeLessThan(300);
+    expect((await pedir('GET', '/eu', { token: outro.token })).status).toBe(401);
+    expect((await pedir('GET', '/eu', { token: atual.token })).status).toBe(401);
+    // O cliente renova pelo cookie da sessão preservada e continua.
+    const renovada = await pedir('POST', '/auth/refresh', { cookie: atual.cookie });
+    expect(renovada.status).toBe(200);
+    const token = ((await renovada.json()) as { accessToken: string }).accessToken;
+    expect((await pedir('GET', '/eu', { token })).status).toBe(200);
+  });
+});

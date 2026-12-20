@@ -252,6 +252,7 @@ describe('consultarAcesso', () => {
       papel: 'USER',
       limiteTokenMinuto: null,
       limiteTokenDia: null,
+      tokensValidosApos: null,
     });
     expect(await consultarAcesso(pool, -1)).toBeNull();
   });

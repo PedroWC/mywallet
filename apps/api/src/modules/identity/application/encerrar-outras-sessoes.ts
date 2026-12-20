@@ -31,6 +31,7 @@ export class EncerrarOutrasSessoes<Cx> extends CasoDeUsoIdentity<Entrada, { ence
       agora,
       atual ? { familiaId: atual } : undefined,
     );
+    await repos.usuarios.invalidarAccessTokens(usuario.id, agora);
     const encerradas = vivas.filter((s) => s.familiaId !== atual).length;
     if (encerradas > 0) {
       await this.auditar(cx, ctx, {

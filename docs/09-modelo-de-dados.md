@@ -112,7 +112,7 @@ erDiagram
     }
 ```
 
-A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são números soltos), então o registro de uma ação de conta não depende de o usuário continuar existindo. Índices `ix_auditoria_alvo (alvo_id)` e `ix_auditoria_criado_em_id (criado_em DESC, id DESC)` (migração 007) servem ao expurgo e à listagem do admin. `schema_version` registra as migrações aplicadas.
+A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são números soltos), então o registro de uma ação de conta não depende de o usuário continuar existindo. O índice `ix_auditoria_alvo (alvo_id)` (migração 007) serve ao expurgo e à exclusão de conta. `schema_version` registra as migrações aplicadas.
 
 ## Convenções
 

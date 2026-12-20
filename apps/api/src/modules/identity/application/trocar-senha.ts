@@ -63,6 +63,8 @@ export class TrocarSenha<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<void>, 
         ? { familiaId: atual.familiaId }
         : undefined;
     await repos.refreshTokens.revogarTodasDoUsuario(usuario.id, agora, preservar);
+    // M-07: a sessão atual renova pelo cookie; os demais access tokens deixam de valer na hora.
+    await repos.usuarios.invalidarAccessTokens(usuario.id, agora);
     await this.auditar(cx, ctx, { acao: ACOES_AUDITORIA.AUTH_SENHA_TROCADA, atorId: usuario.id });
     return ok(sucesso(undefined));
   }

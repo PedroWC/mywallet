@@ -127,6 +127,14 @@ export class UsuarioRepositorioPostgres implements RepositorioUsuarios {
     );
   }
 
+  async invalidarAccessTokens(id: number, corte: Date): Promise<void> {
+    await executar(
+      this.cx,
+      `UPDATE usuario SET tokens_validos_apos = GREATEST(COALESCE(tokens_validos_apos, $1), $1) WHERE id = $2`,
+      [corte, id],
+    );
+  }
+
   async atualizarStatus(id: number, status: StatusUsuario, agora: Date): Promise<void> {
     await executar(this.cx, 'UPDATE usuario SET status = $1, atualizado_em = $2 WHERE id = $3', [
       status,
