@@ -1,0 +1,69 @@
+import type { MeuPlanoDto, RecursoLimitadoDto } from '@extrato/shared';
+import { Aviso } from '../../components/Aviso';
+import { SUPERFICIE } from '../../components/classes';
+import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { formatarDataHora } from '../../lib/formatadores';
+import { textos } from '../../lib/textos';
+import { useMeuPlano } from './api';
+
+const T = textos.plano;
+
+const ORDEM: RecursoLimitadoDto[] = [
+  'lancamentosPorMes',
+  'faturasPorMes',
+  'mesesDeHistorico',
+  'meiosPagamento',
+  'responsaveis',
+  'veiculos',
+  'recorrencias',
+  'etiquetas',
+  'tokensApi',
+];
+
+function Linha({ recurso, plano }: { recurso: RecursoLimitadoDto; plano: MeuPlanoDto }) {
+  const limite = plano.limites[recurso];
+  const uso = recurso === 'mesesDeHistorico' ? undefined : plano.uso[recurso];
+  const texto =
+    limite === undefined ? T.semLimite : uso === undefined ? String(limite) : T.usoDe(uso, limite);
+  const cheio = limite !== undefined && uso !== undefined && uso >= limite;
+  return (
+    <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+      <span>{T.recursos[recurso]}</span>
+      <span className={cheio ? 'font-bold' : 'text-texto-2'}>
+        {texto}
+        {cheio && <span className="sr-only"> (limite atingido)</span>}
+      </span>
+    </li>
+  );
+}
+
+/** ADR-18, RN-PLA-05: o usuário vê o plano, o status e o uso de cada limite. */
+export function PaginaPlano() {
+  const consulta = useMeuPlano();
+  const plano = consulta.data;
+  return (
+    <section className="flex flex-col gap-4">
+      <h1>{T.titulo}</h1>
+      <p className="text-sm text-texto-2">{T.ajuda}</p>
+      <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.ajuda }}>
+        {plano && (
+          <>
+            <div className={`${SUPERFICIE} flex flex-col gap-1 px-4 py-3`}>
+              <p className="text-lg font-bold">{plano.plano.nome}</p>
+              <p className="text-sm text-texto-2">{T.status[plano.status]}</p>
+              {plano.cortesiaAte && (
+                <p className="text-sm text-texto-2">{T.cortesiaAte(formatarDataHora(plano.cortesiaAte))}</p>
+              )}
+            </div>
+            {plano.status === 'SOMENTE_LEITURA' && <Aviso tom="info">{T.avisoSomenteLeitura}</Aviso>}
+            <ul className={`${SUPERFICIE} divide-y divide-linha`} aria-label="Limites e uso">
+              {ORDEM.map((r) => (
+                <Linha key={r} recurso={r} plano={plano} />
+              ))}
+            </ul>
+          </>
+        )}
+      </EstadoConsulta>
+    </section>
+  );
+}

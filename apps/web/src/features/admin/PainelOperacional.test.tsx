@@ -14,6 +14,7 @@ const dias = (valores: Record<string, number> = {}) =>
 
 const painel = (extra: Partial<PainelAdminDto> = {}): PainelAdminDto => ({
   geradoEm: '2026-12-07T12:00:00Z',
+  email: { configurado: true, falhas24h: 0 },
   usuarios: { ativos: 5, bloqueados: 1, administradores: 2 },
   convites: { pendentes: 3, expirados: 0 },
   importacoes: dias().map(({ dia, concluidas, falhas }) => ({ dia, concluidas, falhas })),

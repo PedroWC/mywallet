@@ -248,6 +248,32 @@ export const textos = {
       `Você tem ${n} ${n === 1 ? 'lançamento guardado' : 'lançamentos guardados'} neste aparelho que ainda ${n === 1 ? 'não foi enviado' : 'não foram enviados'}. Se sair agora, eles serão perdidos.`,
     sairEPerder: 'Sair e perder os lançamentos',
   },
+  plano: {
+    titulo: 'Meu plano',
+    ajuda: 'O plano da sua conta e quanto você já usou de cada limite.',
+    status: {
+      TESTE: 'Em teste',
+      ATIVA: 'Ativa',
+      SOMENTE_LEITURA: 'Somente leitura',
+      CANCELADA: 'Cancelada',
+    },
+    avisoSomenteLeitura:
+      'Sua conta está em modo somente leitura: você consulta e exporta seus dados, mas não cria nem altera lançamentos.',
+    cortesiaAte: (data: string) => `Cortesia até ${data}`,
+    semLimite: 'Sem limite',
+    usoDe: (uso: number, limite: number) => `${uso} de ${limite}`,
+    recursos: {
+      lancamentosPorMes: 'Lançamentos no mês',
+      faturasPorMes: 'Faturas importadas no mês',
+      mesesDeHistorico: 'Meses de histórico',
+      meiosPagamento: 'Meios de pagamento',
+      responsaveis: 'Responsáveis',
+      veiculos: 'Veículos',
+      recorrencias: 'Lançamentos fixos',
+      etiquetas: 'Etiquetas',
+      tokensApi: 'Tokens de API',
+    },
+  },
   etiquetas: {
     titulo: 'Etiquetas',
     ajuda:
@@ -864,6 +890,10 @@ export const textos = {
           `${n} usuário${n === 1 ? '' : 's'} bloqueado${n === 1 ? '' : 's'}`,
         CONVITES_EXPIRADOS: (n: number) =>
           `${n} convite${n === 1 ? '' : 's'} expirado${n === 1 ? '' : 's'} sem uso`,
+        EMAIL_FALHAS_24H: (n: number) =>
+          `${n} e-mail${n === 1 ? '' : 's'} não ${n === 1 ? 'foi entregue' : 'foram entregues'} nas últimas 24 horas`,
+        EMAIL_NAO_CONFIGURADO: () =>
+          'E-mail não configurado: convites e redefinições só funcionam pelo link copiado',
       },
       usuariosAtivos: 'Usuários ativos',
       administradores: 'Administradores',

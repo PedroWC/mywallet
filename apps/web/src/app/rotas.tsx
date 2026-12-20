@@ -41,6 +41,10 @@ const PaginaCadastros = lazy(() =>
   import('../features/cadastros/PaginaCadastros').then((m) => ({ default: m.PaginaCadastros })),
 );
 
+const PaginaPlano = lazy(() =>
+  import('../features/plano/PaginaPlano').then((m) => ({ default: m.PaginaPlano })),
+);
+
 const PaginaEtiquetas = lazy(() =>
   import('../features/etiquetas/PaginaEtiquetas').then((m) => ({ default: m.PaginaEtiquetas })),
 );
@@ -182,6 +186,14 @@ export function Rotas() {
           element={
             <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
               <PaginaCadastros />
+            </Suspense>
+          }
+        />
+        <Route
+          path="mais/plano"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaPlano />
             </Suspense>
           }
         />

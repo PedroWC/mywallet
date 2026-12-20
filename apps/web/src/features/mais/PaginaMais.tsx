@@ -36,6 +36,7 @@ export function PaginaMais() {
   const admin = sessao.status === 'autenticado' && sessao.usuario.papel === 'ADMIN';
   const conta: Item[] = [
     { para: '/mais/cadastros', icone: 'cadastros', rotulo: textos.cadastros.titulo },
+    { para: '/mais/plano', icone: 'pessoas', rotulo: textos.plano.titulo },
     { para: '/mais/configuracoes', icone: 'config', rotulo: textos.paginas.configuracoes },
   ];
   return (
