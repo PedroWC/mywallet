@@ -3,7 +3,9 @@ import type { z } from 'zod';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
+import { validarDivisao } from '../domain/divisao';
 import {
+  campoNaoAplicavel,
   chaveIdempotenciaInvalida,
   idempotenciaConflito,
   possivelDuplicidade,
@@ -14,6 +16,7 @@ import type { OrigemLancamento } from '../domain/lancamento';
 import { LancamentoFactory } from '../domain/lancamento-factory';
 import { prepararAbastecimento } from './abastecimento';
 import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
+import { conferirResponsaveisDaDivisao } from './divisao';
 import { resolverReferencias } from './referencias';
 
 export type EntradaCriarLancamento = {
@@ -47,6 +50,10 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
     // T2-O3 Q-4: o agente registra só despesas e estornos.
     if (entrada.origem === 'AGENTE' && dados.tipo !== 'DESPESA' && dados.tipo !== 'ESTORNO') {
       return falha(tipoNaoPermitidoAoAgente());
+    }
+    // #10 Q-4: o agente não divide.
+    if (entrada.origem === 'AGENTE' && dados.divisao !== undefined) {
+      return falha(campoNaoAplicavel('divisao', 'O agente não divide lançamentos.'));
     }
 
     const cadastros = this.deps.cadastros(cx, usuarioId);
@@ -83,6 +90,15 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
     );
     if (!novo.ok) return novo;
 
+    // #10: divisão entre responsáveis (RN-DIV-01); vazia ou ausente = um só responsável.
+    const partes = dados.divisao ?? [];
+    if (partes.length > 0) {
+      const valida = validarDivisao(novo.valor, partes);
+      if (!valida.ok) return valida;
+      const responsaveis = await conferirResponsaveisDaDivisao(cadastros, partes);
+      if (!responsaveis.ok) return responsaveis;
+    }
+
     if (!confirmarDuplicidade) {
       const duplicados = await repos.lancamentos.buscarDuplicados({
         data: novo.valor.data,
@@ -103,6 +119,7 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
 
     const id = await repos.lancamentos.inserir(novo.valor, entrada.origem ?? 'APP');
     if (abastecimento) await repos.abastecimentos.gravar(id, abastecimento.valor);
+    if (partes.length > 0) await repos.divisoes.substituir(id, partes);
     if (chave !== null) await repos.idempotencia.vincular(chave, id);
     const criado = await repos.lancamentos.buscar(id);
     if (!criado) return falha(naoEncontrado());

@@ -2,6 +2,8 @@ import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { cadastroInativo } from '../../registry/application/consulta-cadastros';
+import { lancamentoDividido } from '../domain/divisao';
+import { campoNaoAplicavel } from '../domain/erros';
 import type { DepsLedger } from './deps';
 
 export type EntradaEditarEmLote = { ids: number[]; categoriaId?: number; responsavelId?: number };
@@ -36,6 +38,20 @@ export class EditarEmLote<Cx> extends CasoDeUsoFinanceiro<EntradaEditarEmLote, {
     await this.deps.faturaFechada(cx, usuarioId).travarEVerificar(unicos);
     const achados = await repos.lancamentos.travarVarios(unicos);
     if (achados.length !== unicos.length) return falha(naoEncontrado());
+    // RN-LAN-12: receita e aporte não têm categoria; "tudo ou nada" recusa o lote que a incluiria.
+    if (categoriaId !== undefined) {
+      const semCategoria = await repos.lancamentos.idsSemCategoriaPorTipo(unicos);
+      if (semCategoria.length > 0) {
+        return falha(
+          campoNaoAplicavel('categoriaId', 'Receita e reserva não têm categoria. Tire-as da seleção.'),
+        );
+      }
+    }
+    // #10: trocar o responsável de um lançamento dividido tiraria o principal da divisão.
+    if (responsavelId !== undefined) {
+      const divididos = await repos.divisoes.dosLancamentos(unicos);
+      if (divididos.size > 0) return falha(lancamentoDividido('trocar o responsável'));
+    }
     if (categoriaId !== undefined) {
       const categoria = await cadastros.categoria(categoriaId);
       if (!categoria) return falha(naoEncontrado());

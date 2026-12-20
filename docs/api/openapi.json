@@ -1570,6 +1570,29 @@
                       "odometroKm",
                       "precoLitro"
                     ]
+                  },
+                  "divisao": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "responsavelId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "valor": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99999999999999
+                        }
+                      },
+                      "required": [
+                        "responsavelId",
+                        "valor"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -4146,6 +4169,29 @@
                       "odometroKm",
                       "precoLitro"
                     ]
+                  },
+                  "divisao": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "responsavelId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "valor": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99999999999999
+                        }
+                      },
+                      "required": [
+                        "responsavelId",
+                        "valor"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -4578,6 +4624,29 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "divisao": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "responsavelId": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 2147483647
+                        },
+                        "valor": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99999999999999
+                        }
+                      },
+                      "required": [
+                        "responsavelId",
+                        "valor"
+                      ]
+                    }
                   },
                   "confirmarConferido": {
                     "default": false,
@@ -8633,6 +8702,11 @@
               "RESERVA_SO_DESPESA",
               "LANCAMENTO_CAMPO_NAO_APLICAVEL",
               "LANCAMENTO_TIPO_NAO_PERMITIDO",
+              "DIVISAO_MINIMO_DOIS",
+              "DIVISAO_RESPONSAVEL_REPETIDO",
+              "DIVISAO_SOMA_INVALIDA",
+              "DIVISAO_PRINCIPAL_AUSENTE",
+              "LANCAMENTO_DIVIDIDO",
               "ABASTECIMENTO_NAO_APLICAVEL",
               "VEICULO_INATIVO",
               "ODOMETRO_INCOERENTE",

@@ -63,6 +63,7 @@ export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
     l.parcelamentoId !== null && l.parcelaNumero !== null && l.parcelaTotal !== null
       ? { parcelamentoId: l.parcelamentoId, numero: l.parcelaNumero, total: l.parcelaTotal }
       : null,
+  divisao: l.divisao.map((p) => ({ responsavelId: p.responsavelId, nome: p.nome, valor: p.valor })),
   abastecimento: l.abastecimento === null ? null : paraAbastecimentoDto(l.abastecimento),
   origem: l.origem,
   criadoEm: l.criadoEm.toISOString(),

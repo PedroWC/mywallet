@@ -85,6 +85,15 @@ export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
     { lanc: simples, u: u.usuario.id, v: veiculo },
   );
   const comReserva = await lancar({ estabelecimento: `Reserva ${sufixo}`, pagoComReserva: true });
+  // #10: um lançamento dividido entre o responsável criado e o titular.
+  await lancar({
+    estabelecimento: `Dividido ${sufixo}`,
+    valor: 1001,
+    divisao: [
+      { responsavelId: responsavel, valor: 501 },
+      { responsavelId: u.titular, valor: 500 },
+    ],
+  });
   const recorrencia = await recurso('recorrência').criar(app, token);
   const geracao = await pedir(app, token, {
     metodo: 'POST',

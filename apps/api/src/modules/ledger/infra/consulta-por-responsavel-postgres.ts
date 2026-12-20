@@ -5,6 +5,7 @@ import type { ConsultaPorResponsavel } from '../application/consulta-por-respons
 
 type Decimal = string | null;
 
+/** RN-DIV-03: a parte de cada responsável (view `lancamento_parte`), não o valor inteiro do lançamento. */
 /** Leitura do `ledger` para o `settlement`: `usuario_id` em toda tabela (RN-ISO-01). */
 export class ConsultaPorResponsavelPostgres implements ConsultaPorResponsavel {
   constructor(
@@ -18,7 +19,7 @@ export class ConsultaPorResponsavelPostgres implements ConsultaPorResponsavel {
       `SELECT l.responsavel_id,
               SUM(CASE WHEN l.tipo = 'DESPESA' THEN l.valor END) AS despesas,
               SUM(CASE WHEN l.tipo = 'ESTORNO' THEN l.valor END) AS estornos
-       FROM lancamento l
+       FROM lancamento_parte l
        WHERE l.usuario_id = $1 AND l.tipo IN ('DESPESA', 'ESTORNO')
        GROUP BY l.responsavel_id`,
       [this.usuarioId],
@@ -43,7 +44,7 @@ export class ConsultaPorResponsavelPostgres implements ConsultaPorResponsavel {
       this.cx,
       `SELECT l.id, to_char(l.data_lancamento, 'YYYY-MM-DD') AS data_lancamento, l.estabelecimento,
               l.tipo, l.valor, l.parcela_numero, pc.total_parcelas AS parcela_total
-       FROM lancamento l
+       FROM lancamento_parte l
        LEFT JOIN parcelamento pc ON pc.id = l.parcelamento_id AND pc.usuario_id = l.usuario_id
        WHERE l.usuario_id = $1 AND l.responsavel_id = $2 AND l.tipo IN ('DESPESA', 'ESTORNO')
        ORDER BY l.data_lancamento DESC, l.id DESC

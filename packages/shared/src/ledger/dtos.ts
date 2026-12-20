@@ -72,6 +72,8 @@ export interface LancamentoDto {
   emFaturaFechada: boolean;
   recorrenciaId: number | null;
   parcela: { parcelamentoId: number; numero: number; total: number } | null;
+  /** #10: partes por responsável; vazia quando o lançamento não é dividido. A soma é `valor`. */
+  divisao: { responsavelId: number; nome: string; valor: Centavos }[];
   /** Só em despesa de combustível com veículo escolhido; `null` nos demais (RN-VEI-02). */
   abastecimento: AbastecimentoDto | null;
   /** `APP` = digitado no app; `AGENTE` = criado por token de API. */

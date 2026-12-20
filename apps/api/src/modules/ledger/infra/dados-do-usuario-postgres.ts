@@ -74,6 +74,11 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
        FROM lancamento WHERE usuario_id = $1 ORDER BY id`,
       b,
     );
+    const divisoes = await consultar<{ lancamento_id: number; responsavel_id: number; valor: string }>(
+      cx,
+      'SELECT lancamento_id, responsavel_id, valor FROM lancamento_divisao WHERE usuario_id = $1 ORDER BY id',
+      b,
+    );
     const recorrencias = await consultar<LinhaRecorrencia>(
       cx,
       `SELECT id, descricao, estabelecimento, tipo, valor_padrao, valor_variavel, dia_mes,
@@ -113,6 +118,11 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
         parcelaNumero: l.parcela_numero,
         importacaoId: l.importacao_id,
         criadoEm: l.criado_em.toISOString(),
+      })),
+      divisoes: divisoes.map((d) => ({
+        lancamentoId: d.lancamento_id,
+        responsavelId: d.responsavel_id,
+        valor: deDecimal(d.valor),
       })),
       recorrencias: recorrencias.map((l) => ({
         id: l.id,

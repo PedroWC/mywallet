@@ -1,5 +1,6 @@
 import type { Centavos, Competencia, DataCivil, Result } from '../../../shared-kernel';
 import type { AbastecimentoVisao, Combustivel, DadosAbastecimento, PontoDoOdometro } from './abastecimento';
+import type { ParteDivisao, ParteDivisaoVisao } from './divisao';
 import type { PontoDeAbastecimento } from './estatisticas-veiculo';
 import type { FiltroLancamentos } from './filtro';
 import type {
@@ -58,6 +59,8 @@ export interface RepositorioLancamentos {
     d: { valor: Centavos; responsavelId: number; categoriaId: number | null },
   ): Promise<void>;
   excluirVarios(ids: number[]): Promise<void>;
+  /** RN-LAN-12: dos ids dados, os que são receita ou aporte (não aceitam categoria). */
+  idsSemCategoriaPorTipo(ids: number[]): Promise<number[]>;
   /** Todos da competência, por `data_lancamento, id` (RF-REL-02). */
   listarDaCompetencia(c: Competencia): Promise<LancamentoVisao[]>;
   /** Ordenadas por `parcela_numero`. */
@@ -128,6 +131,15 @@ export interface RepositorioParcelamentos {
   ): Promise<{ competencia: Competencia; quantidade: number; total: Centavos }[]>;
 }
 
+/** Construído com `(cx, usuarioId)`; todo SQL filtra `usuario_id` (RN-ISO-01). */
+export interface RepositorioDivisoes {
+  /** Partes de cada lançamento dividido (os não divididos ficam fora do mapa), na ordem do cadastro. */
+  dosLancamentos(ids: number[]): Promise<Map<number, ParteDivisaoVisao[]>>;
+  /** Troca a divisão do lançamento pelas partes dadas (vazio = desfaz). */
+  substituir(lancamentoId: number, partes: readonly ParteDivisao[]): Promise<void>;
+  removerVarios(lancamentoIds: number[]): Promise<void>;
+}
+
 export interface RepositorioIdempotencia {
   reservar(
     chave: string,
@@ -142,4 +154,5 @@ export interface RepositoriosLedger {
   recorrencias: RepositorioRecorrencias;
   parcelamentos: RepositorioParcelamentos;
   abastecimentos: RepositorioAbastecimentos;
+  divisoes: RepositorioDivisoes;
 }

@@ -61,7 +61,9 @@ describe('T2-O3 D0 CA-D10: caracterização das consultas por responsável (sem 
   test('com terceiros incluídos no saldo, a despesa da Mãe entra em despesas e saldo do mês', async () => {
     const l = await montarLedger();
     const prefs = (await (await l.pedir('GET', '/preferencias')).json()) as Record<string, unknown>;
-    expect((await l.pedir('PUT', '/preferencias', { ...prefs, incluirTerceirosNoSaldo: true })).status).toBe(200);
+    expect((await l.pedir('PUT', '/preferencias', { ...prefs, incluirTerceirosNoSaldo: true })).status).toBe(
+      200,
+    );
     const mae = (await (await l.pedir('POST', '/responsaveis', { nome: 'Mãe' })).json()) as { id: number };
     for (const [resp, valor, estab] of [
       [l.titular, 6000, 'Aluguel'],

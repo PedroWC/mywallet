@@ -4,9 +4,11 @@ import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { aplicarAlteracao } from '../domain/alteracao';
+import { validarDivisao } from '../domain/divisao';
 import { abastecimentoNaoAplicavel, faturaFechada, possivelDuplicidade } from '../domain/erros';
 import { comoEntrada, iguais, prepararAbastecimento } from './abastecimento';
 import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
+import { conferirResponsaveisDaDivisao } from './divisao';
 import { resolverReferencias } from './referencias';
 
 export type EntradaAtualizarLancamento = {
@@ -85,6 +87,21 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     const { dados: novos, mudouChaveDuplicidade, mudouCampoVinculado } = alteracao.valor;
     if (fechada && mudouCampoVinculado) return falha(faturaFechada());
 
+    // #10: `divisao` ausente mantém a gravada (e ela precisa continuar valendo para o valor, tipo e
+    // responsável novos); `[]` desfaz; 2+ partes substituem (RN-DIV-01..05).
+    const existentes = (await repos.divisoes.dosLancamentos([id])).get(id) ?? [];
+    const efetiva = entrada.divisao ?? existentes;
+    if (efetiva.length > 0) {
+      const valida = validarDivisao(novos, efetiva);
+      if (!valida.ok) return valida;
+      const responsaveis = await conferirResponsaveisDaDivisao(
+        cadastros,
+        efetiva,
+        new Set(existentes.map((p) => p.responsavelId)),
+      );
+      if (!responsaveis.ok) return responsaveis;
+    }
+
     if (mudouChaveDuplicidade && !confirmarDuplicidade) {
       const duplicados = await repos.lancamentos.buscarDuplicados({
         data: novos.data,
@@ -99,6 +116,7 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
 
     const gravado = await repos.lancamentos.atualizar(id, novos);
     if (!gravado.ok) return gravado;
+    if (entrada.divisao !== undefined) await repos.divisoes.substituir(id, entrada.divisao);
     const abastecimento = await this.atualizarAbastecimento(repos, id, novos, atual.data, pedido, fechada);
     if (!abastecimento.ok) return abastecimento;
     // RN-LAN-08: o item da fatura em conferência volta a SO_NA_FATURA, na mesma transação.

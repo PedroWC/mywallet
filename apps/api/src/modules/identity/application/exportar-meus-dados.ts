@@ -26,6 +26,7 @@ const SECOES: readonly SecaoExportacao[] = [
   'veiculos',
   'abastecimentos',
   'lancamentos',
+  'divisoes',
   'recorrencias',
   'parcelamentos',
   'faturas',

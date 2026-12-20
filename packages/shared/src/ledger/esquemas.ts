@@ -69,6 +69,11 @@ export const abastecimentoEntradaSchema = z.object({
   tanqueCheio: z.boolean().default(true),
 });
 
+/** Uma parte da divisão: o responsável e quanto da compra é dele, em centavos (a soma é o valor do lançamento). */
+export const divisaoParteSchema = z.object({ responsavelId: idSchema, valor: valorCentavosSchema });
+
+export const MAX_PARTES_DA_DIVISAO = 10;
+
 const baseLancamento = z.object({
   tipo: tipoLancamentoSchema.default('DESPESA'),
   valor: valorCentavosSchema,
@@ -83,6 +88,8 @@ const baseLancamento = z.object({
   competencia: competenciaSchema.nullable().default(null),
   confirmarDuplicidade: z.boolean().default(false),
   abastecimento: abastecimentoEntradaSchema.optional(),
+  // #10: ausente = não mexe (na edição, mantém a divisão gravada); `[]` = desfaz; 2+ partes = divide (RN-DIV-01).
+  divisao: z.array(divisaoParteSchema).max(MAX_PARTES_DA_DIVISAO, 'Divisão com partes demais.').optional(),
 });
 
 export const DESCRICAO_APORTE = 'Reserva';

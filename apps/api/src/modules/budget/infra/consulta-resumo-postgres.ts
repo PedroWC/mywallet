@@ -32,6 +32,10 @@ type LinhaTotais = {
 const cent = (v: Decimal | undefined): Centavos => deDecimal(v ?? 0);
 
 /**
+ * `lancamento_parte` (migração 009): uma linha por responsável do lançamento, com a parte dele; sem divisão é o
+ * próprio lançamento. A soma das partes é o valor do lançamento, então totais por meio, categoria e mês não mudam;
+ * só a atribuição por responsável (RN-DIV-03).
+ *
  * Linhas da competência com as marcas usadas nas somas:
  * - `conta`: entra no saldo e no 50/30/20 (titular, ou terceiros com `incluir_terceiros_no_saldo`, RN-ARE-04);
  * - `fixo`: recorrência ou parcela (RN-MES-02); `consumo`: DESPESA − ESTORNO (RN-LAN-01);
@@ -67,7 +71,7 @@ const SQL_TOTAIS = `
            CASE WHEN l.data_lancamento BETWEEN to_date($5, 'YYYY-MM-DD') AND to_date($4, 'YYYY-MM-DD')
                 THEN 1 ELSE 0 END AS ate_hoje,
            CASE l.tipo WHEN 'DESPESA' THEN l.valor WHEN 'ESTORNO' THEN -l.valor END AS consumo
-    FROM lancamento l
+    FROM lancamento_parte l
     JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = $1
     LEFT JOIN categoria c ON c.id = l.categoria_id AND c.usuario_id = $1
     WHERE l.usuario_id = $1
@@ -103,7 +107,7 @@ export async function totaisPorCompetencia(
 const SQL_GASTO_DIARIO = `
   SELECT EXTRACT(DAY FROM l.data_lancamento)::int AS dia,
          SUM(CASE l.tipo WHEN 'DESPESA' THEN l.valor ELSE -l.valor END) AS total
-  FROM lancamento l
+  FROM lancamento_parte l
   JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = $1
   WHERE l.usuario_id = $1
     AND l.competencia = to_date($2, 'YYYY-MM-DD')
@@ -149,7 +153,7 @@ const DA_COMPETENCIA = `l.usuario_id = $1 AND l.competencia = to_date($2, 'YYYY-
 /** RN-MES-06: fatura prevista por meio, de todos os responsáveis, com reserva. */
 const SQL_POR_MEIO = `
   SELECT m.id, m.nome, m.tipo, ${CONSUMO} AS total
-  FROM lancamento l JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = $1
+  FROM lancamento_parte l JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = $1
   WHERE ${DA_COMPETENCIA}
   GROUP BY m.id, m.nome, m.tipo
   ORDER BY total DESC, m.nome`;
@@ -157,14 +161,14 @@ const SQL_POR_MEIO = `
 /** RN-RES-03: por responsável e por categoria incluem as despesas pagas com a reserva. */
 const SQL_POR_RESPONSAVEL = `
   SELECT r.id, r.nome, r.titular, ${CONSUMO} AS total
-  FROM lancamento l JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = $1
+  FROM lancamento_parte l JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = $1
   WHERE ${DA_COMPETENCIA}
   GROUP BY r.id, r.nome, r.titular
   ORDER BY total DESC, r.nome`;
 
 const SQL_POR_CATEGORIA = `
   SELECT c.id, c.nome, ${CONSUMO} AS total
-  FROM lancamento l LEFT JOIN categoria c ON c.id = l.categoria_id AND c.usuario_id = $1
+  FROM lancamento_parte l LEFT JOIN categoria c ON c.id = l.categoria_id AND c.usuario_id = $1
   WHERE ${DA_COMPETENCIA}
   GROUP BY c.id, c.nome
   ORDER BY total DESC, c.nome NULLS LAST`;

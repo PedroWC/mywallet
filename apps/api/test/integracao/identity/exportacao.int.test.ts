@@ -22,6 +22,7 @@ const SECOES: SecaoExportacao[] = [
   'veiculos',
   'abastecimentos',
   'lancamentos',
+  'divisoes',
   'recorrencias',
   'parcelamentos',
   'faturas',
@@ -83,7 +84,7 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     expect(texto).not.toContain('Agente do Bruno');
   });
 
-  test('HU-27 #1: o JSON traz a conta e as 14 seções do próprio usuário, em centavos e sem segredos', async () => {
+  test('HU-27 #1: o JSON traz a conta e as 15 seções do próprio usuário, em centavos e sem segredos', async () => {
     const { app, a } = await montar();
     const p = await povoar(app, a);
     await importarPlanilha(app, a);
@@ -122,6 +123,14 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
         combustivel: 'GASOLINA',
         tanqueCheio: true,
       },
+    ]);
+    // T2-O3 #10 CA-D14: a divisão entra na exportação, em centavos.
+    const dividido = (dto.dados.lancamentos as Item[]).find((l) =>
+      String(l.estabelecimento).startsWith('Dividido'),
+    );
+    expect(dto.dados.divisoes).toEqual([
+      { lancamentoId: dividido?.id, responsavelId: p.responsavel, valor: 501 },
+      { lancamentoId: dividido?.id, responsavelId: a.titular, valor: 500 },
     ]);
     expect(idsDe(dto, 'recorrencias')).toEqual([p.recorrencia]);
     expect(idsDe(dto, 'parcelamentos')).toEqual([p.parcelamento]);

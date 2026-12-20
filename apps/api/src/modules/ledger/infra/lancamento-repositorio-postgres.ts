@@ -241,6 +241,16 @@ export class LancamentoRepositorioPostgres implements RepositorioLancamentos {
     return r.map((l) => l.id);
   }
 
+  async idsSemCategoriaPorTipo(ids: number[]): Promise<number[]> {
+    const r = await consultar<{ id: number }>(
+      this.cx,
+      `SELECT l.id FROM lancamento l
+       WHERE l.usuario_id = $1 AND l.id = ANY($2::int[]) AND l.tipo IN ('RECEITA', 'APORTE_RESERVA')`,
+      [this.usuarioId, ids],
+    );
+    return r.map((l) => l.id);
+  }
+
   async atualizarEmLote(ids: number[], c: { categoriaId?: number; responsavelId?: number }): Promise<number> {
     const params: Parametro[] = [this.usuarioId, ids];
     const sets = ['atualizado_em = now()'];

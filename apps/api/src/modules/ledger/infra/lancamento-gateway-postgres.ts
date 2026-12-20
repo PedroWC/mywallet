@@ -1,3 +1,4 @@
+import { redistribuirProporcional } from '@extrato/shared';
 import type { Conexao } from '../../../infra/postgres/conexao';
 import { consultar, executar } from '../../../infra/postgres/linhas';
 import {
@@ -25,6 +26,7 @@ import { CompetenciaCalculator } from '../domain/competencia-calculator';
 import { entradaInvalida, estabelecimentoVazio } from '../domain/erros';
 import { validarDataNaoMuitoFutura, validarValor } from '../domain/lancamento-factory';
 import type { RepositorioLancamentos } from '../domain/repositorios';
+import { DivisaoRepositorioPostgres } from './divisao-repositorio-postgres';
 
 type Linha = {
   id: number;
@@ -153,6 +155,12 @@ export class LancamentoGatewayPostgres implements LancamentoGateway {
        WHERE id = $4 AND usuario_id = $5`,
       [a.valor ?? atual.valor, data, competenciaManual, id, this.usuarioId],
     );
+    // #10, RN-DIV-04: o valor da fatura vale; a divisão acompanha em proporção, com a soma exata.
+    if (a.valor !== undefined && a.valor !== atual.valor) {
+      const divisoes = new DivisaoRepositorioPostgres(this.cx, this.usuarioId);
+      const partes = (await divisoes.dosLancamentos([id])).get(id);
+      if (partes) await divisoes.substituir(id, redistribuirProporcional(partes, a.valor));
+    }
     return ok(undefined);
   }
 
