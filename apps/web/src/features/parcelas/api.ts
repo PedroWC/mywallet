@@ -5,6 +5,7 @@ import type {
   ParcelamentoForm,
   ParcelasAVencerDto,
   PreviaParcelamentoDto,
+  ProjecaoDto,
 } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidarFinanceiro } from '../../lib/invalidacao';
@@ -54,6 +55,15 @@ export function useParcelamentos() {
   return useQuery({
     queryKey: CHAVE_PARCELAMENTOS,
     queryFn: () => api.requisitar<ListaDto<ParcelamentoDto>>('/parcelamentos'),
+  });
+}
+
+/** #2: chave sob `parcelamentos`, para as mutações de fixos e parcelas a invalidarem. */
+export function useProjecao(meses = 6) {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...CHAVE_PARCELAMENTOS, 'projecao', meses],
+    queryFn: () => api.requisitar<ProjecaoDto>(`/projecao?meses=${meses}`),
   });
 }
 

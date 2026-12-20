@@ -149,6 +149,22 @@ export const textos = {
     confirmar: 'Confirmar parcelamento',
     salvo: 'Parcelamento salvo.',
     aVencer: 'A vencer por mês',
+    projecao: {
+      titulo: 'Quanto já está comprometido',
+      aviso: 'Estimativa: fixos de valor variável usam o último valor lançado.',
+      vazio: 'Nada comprometido nos próximos meses.',
+      regiao: 'Tabela da projeção dos próximos meses',
+      colunas: {
+        mes: 'Mês',
+        parcelas: 'Parcelas',
+        fixos: 'Fixos',
+        comprometido: 'Comprometido',
+        receita: 'Receita fixa',
+        sobra: 'Sobra',
+      },
+      faltaRotulo: 'Falta',
+      sobraRotulo: 'Sobra',
+    },
     aVencerLinha: (mmaaaa: string, n: number, v: string) =>
       `${mmaaaa} · ${n} ${n === 1 ? 'parcela' : 'parcelas'} · ${v}`,
     parcelaVezes: (v: string, n: number) => `${v} × ${n}`,

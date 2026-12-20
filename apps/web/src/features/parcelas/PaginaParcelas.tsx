@@ -23,6 +23,7 @@ import {
   useParcelamentos,
   useParcelasAVencer,
 } from './api';
+import { ProjecaoDosMeses } from './ProjecaoDosMeses';
 
 const T = textos.parcelas;
 
@@ -322,6 +323,7 @@ export function PaginaParcelas() {
           </ul>
         </EstadoConsulta>
       </section>
+      <ProjecaoDosMeses />
       <EstadoConsulta consulta={lista} vazio={{ mensagem: T.vazio }}>
         <ul className="divide-y divide-linha">
           {lista.data?.itens.map((p) => (
