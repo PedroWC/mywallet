@@ -1,9 +1,10 @@
+import type { MetaDeExecucao } from '../../application/base-use-case';
 import type { Result } from '../../shared-kernel';
 import type { Conexao } from './conexao';
 import type { Pool } from './pool';
 
 export interface UnitOfWork {
-  executar<T, E>(fn: (cx: Conexao) => Promise<Result<T, E>>): Promise<Result<T, E>>;
+  executar<T, E>(fn: (cx: Conexao) => Promise<Result<T, E>>, meta?: MetaDeExecucao): Promise<Result<T, E>>;
 }
 
 export class UnitOfWorkPostgres implements UnitOfWork {

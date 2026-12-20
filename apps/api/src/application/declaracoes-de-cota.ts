@@ -1,0 +1,95 @@
+import { consome, type DeclaracaoDeCota, escrita, leitura } from './cota';
+
+const L = leitura;
+const cadastro = (m: string) => escrita(`${m}: não cria recurso limitado`);
+
+/**
+ * RN-PLA-02: uma entrada por caso de uso que estende `CasoDeUsoFinanceiro` (chave = nome da classe).
+ * A varredura `declaracoes-de-cota.test.ts` exige que a lista cubra todas as classes e que cada `consome`
+ * chame a guarda no código do caso de uso. Caso de uso novo sem entrada quebra a CI.
+ */
+export const DECLARACOES_DE_COTA: Readonly<Record<string, DeclaracaoDeCota>> = {
+  // Cria recurso limitado
+  CriarLancamento: consome(['lancamentosPorMes'], true),
+  CriarParcelamento: consome(['lancamentosPorMes'], true),
+  ImportarFatura: consome(['faturasPorMes'], true),
+  ImportarPlanilha: consome(['lancamentosPorMes'], true),
+  ResolverItem: consome(['lancamentosPorMes']),
+  MoverCompetencia: consome([], true),
+  CriarMeio: consome(['meiosPagamento']),
+  CriarResponsavel: consome(['responsaveis']),
+  CriarVeiculo: consome(['veiculos']),
+  CriarRecorrencia: consome(['recorrencias']),
+  CriarEtiqueta: consome(['etiquetas']),
+
+  // Grava, mas não cria recurso limitado
+  GerarFixos: escrita(
+    'fixo gerado conta no uso do mês, mas nunca é recusado: o usuário já o aceitou (decisão 7)',
+  ),
+  CriarCategoria: cadastro('categoria'),
+  AlterarAtivoCategoria: cadastro('categoria'),
+  AlterarAtivoMeio: cadastro('meio'),
+  AlterarAtivoResponsavel: cadastro('responsável'),
+  AlterarAtivoVeiculo: cadastro('veículo'),
+  AlterarSituacaoRecorrencia: cadastro('recorrência'),
+  AtualizarCategoria: cadastro('categoria'),
+  AtualizarLancamento: cadastro('lançamento existente'),
+  AtualizarMeio: cadastro('meio'),
+  AtualizarParcelamento: cadastro('parcelamento existente'),
+  AtualizarPreferencias: cadastro('preferências'),
+  AtualizarRecorrencia: cadastro('recorrência'),
+  AtualizarResponsavel: cadastro('responsável'),
+  AtualizarVeiculo: cadastro('veículo'),
+  CancelarParcelamento: cadastro('parcelamento'),
+  ClassificarLancamento: cadastro('lançamento existente'),
+  DefinirMetaReserva: cadastro('meta da reserva'),
+  EditarEmLote: cadastro('lançamentos existentes'),
+  EncerrarRecorrencia: cadastro('recorrência'),
+  ExcluirAcerto: cadastro('acerto'),
+  ExcluirCategoria: cadastro('categoria'),
+  ExcluirEtiqueta: cadastro('etiqueta'),
+  ExcluirFatura: cadastro('fatura'),
+  ExcluirLancamento: cadastro('lançamento'),
+  ExcluirMeio: cadastro('meio'),
+  ExcluirRecorrencia: cadastro('recorrência'),
+  ExcluirResponsavel: cadastro('responsável'),
+  ExcluirVeiculo: cadastro('veículo'),
+  FecharFatura: cadastro('fatura'),
+  ReabrirFatura: cadastro('fatura'),
+  RegistrarAcerto: cadastro('acerto'),
+  RenomearEtiqueta: cadastro('etiqueta'),
+  ReprocessarFatura: cadastro('fatura existente'),
+
+  // Só lê
+  ConsultarCategoriasDoAno: L,
+  ConsultarConferencia: L,
+  ConsultarEstatisticasVeiculo: L,
+  ConsultarExtrato: L,
+  ConsultarLancamento: L,
+  ConsultarPadroes: L,
+  ConsultarParcelamento: L,
+  ConsultarPreferencias: L,
+  ConsultarRelatorioAnual: L,
+  ConsultarReserva: L,
+  ConsultarResumoMes: L,
+  ExportarMes: L,
+  ListarAReceber: L,
+  ListarCadastrosAgente: L,
+  ListarCandidatos: L,
+  ListarCategorias: L,
+  ListarEtiquetas: L,
+  ListarFaturas: L,
+  ListarLancamentos: L,
+  ListarMeios: L,
+  ListarParcelamentos: L,
+  ListarRecorrencias: L,
+  ListarResponsaveis: L,
+  ListarVeiculos: L,
+  ParcelasAVencer: L,
+  PreviaGeracaoFixos: L,
+  PreviaParcelamento: L,
+  PreviaPlanilha: L,
+  ProjetarProximosMeses: L,
+  SugerirEstabelecimentos: L,
+  SugerirFixos: L,
+};

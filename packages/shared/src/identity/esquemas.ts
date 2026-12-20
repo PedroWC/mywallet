@@ -153,3 +153,43 @@ export const criarTokenApiSchema = z.object({
     .min(1, 'Escolha ao menos uma permissão.')
     .refine((l) => new Set(l).size === l.length, 'Há permissões repetidas.'),
 });
+
+const limiteDePlano = z.number().int('Use um número inteiro.').min(0, 'Use zero ou mais.').max(10_000_000);
+
+/** Limites de um plano ou cota extra: só as chaves conhecidas; ausente = sem limite (ADR-18). */
+export const limitesSchema = z
+  .object({
+    lancamentosPorMes: limiteDePlano.optional(),
+    faturasPorMes: limiteDePlano.optional(),
+    mesesDeHistorico: limiteDePlano.optional(),
+    meiosPagamento: limiteDePlano.optional(),
+    responsaveis: limiteDePlano.optional(),
+    veiculos: limiteDePlano.optional(),
+    recorrencias: limiteDePlano.optional(),
+    etiquetas: limiteDePlano.optional(),
+    tokensApi: limiteDePlano.optional(),
+  })
+  .strict();
+
+/** Todo ajuste do admin leva motivo; o caso de uso recusa vazio com `MOTIVO_OBRIGATORIO` (RN-PLA-05). */
+const motivoSchema = z.string().trim().max(200, 'O motivo pode ter no máximo 200 caracteres.');
+
+export const atualizarPlanoSchema = z.object({
+  nome: z.string().trim().min(1, 'Informe o nome.').max(60, 'O nome pode ter no máximo 60 caracteres.'),
+  ativo: z.boolean(),
+  padrao: z.boolean(),
+  limites: limitesSchema,
+  motivo: motivoSchema,
+});
+
+export const alterarAssinaturaSchema = z.object({
+  planoId: z.number().int().positive(),
+  status: z.enum(['TESTE', 'ATIVA', 'SOMENTE_LEITURA', 'CANCELADA'], 'Status inválido.'),
+  limitesExtra: limitesSchema,
+  /** Cortesia: a conta fica no plano até `ate` e depois volta ao plano de antes (decisão 11). */
+  cortesia: z
+    .object({ ate: z.string().datetime({ offset: true }).optional() })
+    .nullable()
+    .optional(),
+  motivo: motivoSchema,
+});

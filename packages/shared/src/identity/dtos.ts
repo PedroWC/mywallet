@@ -46,6 +46,8 @@ export interface UsuarioAdminDto {
   ultimoAcessoEm: string | null;
   /** Só na listagem de usuários (RN-USR-13). */
   limitesToken?: LimitesTokenDto;
+  /** Só na listagem de usuários (D-11). */
+  assinatura?: AssinaturaAdminDto;
 }
 
 export interface LimitesTokenDto {
@@ -80,9 +82,17 @@ export interface PainelAdminDto {
   erros: { dia: string; total: number }[];
   grupos: { mensagem: string; origem: string; rota: string | null; total: number; ultimoEm: string }[];
   atencao: {
-    codigo: 'ERROS_24H' | 'IMPORTACOES_FALHAS_7D' | 'USUARIOS_BLOQUEADOS' | 'CONVITES_EXPIRADOS';
+    codigo:
+      | 'ERROS_24H'
+      | 'IMPORTACOES_FALHAS_7D'
+      | 'USUARIOS_BLOQUEADOS'
+      | 'CONVITES_EXPIRADOS'
+      | 'EMAIL_FALHAS_24H'
+      | 'EMAIL_NAO_CONFIGURADO';
     quantidade: number;
   }[];
+  /** E1: SMTP configurado e envios que falharam de vez nas últimas 24 horas. */
+  email: { configurado: boolean; falhas24h: number };
 }
 
 export interface ListaDto<T> {
@@ -141,7 +151,8 @@ export type SecaoExportacao =
   | 'acertos'
   | 'metasReserva'
   | 'importacoes'
-  | 'tokensApi';
+  | 'tokensApi'
+  | 'assinatura';
 
 export interface ExportacaoDadosDto {
   formato: 'extrato-meus-dados';
@@ -170,4 +181,55 @@ export interface TokenApiDto {
 /** Resposta da criação: o `token` aparece só aqui, uma única vez. */
 export interface TokenApiCriadoDto extends TokenApiDto {
   token: string;
+}
+
+/** Chaves estáveis dos limites de um plano (ADR-18); ausente = sem limite. */
+export type RecursoLimitadoDto =
+  | 'lancamentosPorMes'
+  | 'faturasPorMes'
+  | 'mesesDeHistorico'
+  | 'meiosPagamento'
+  | 'responsaveis'
+  | 'veiculos'
+  | 'recorrencias'
+  | 'etiquetas'
+  | 'tokensApi';
+
+export type LimitesDto = Partial<Record<RecursoLimitadoDto, number>>;
+
+/** Uso medido por contagem; `mesesDeHistorico` não tem contagem. */
+export type UsoDto = Partial<Record<Exclude<RecursoLimitadoDto, 'mesesDeHistorico'>, number>>;
+
+export type StatusAssinaturaDto = 'TESTE' | 'ATIVA' | 'SOMENTE_LEITURA' | 'CANCELADA';
+
+/** `GET /eu/plano`: o plano, o status, os limites que valem hoje e o uso do próprio usuário. */
+export interface MeuPlanoDto {
+  plano: { codigo: string; nome: string };
+  status: StatusAssinaturaDto;
+  /** Só na cortesia: quando a conta volta ao plano de antes. */
+  cortesiaAte: string | null;
+  limites: LimitesDto;
+  uso: UsoDto;
+}
+
+export interface PlanoDto {
+  id: string;
+  codigo: string;
+  nome: string;
+  ativo: boolean;
+  padrao: boolean;
+  limites: LimitesDto;
+  atualizadoEm: string;
+}
+
+/**
+ * Plano, status e contagens de uso de cada usuário, vistos pelo admin (D-11). Contagens, nunca
+ * valores, descrições nem categorias.
+ */
+export interface AssinaturaAdminDto {
+  plano: { id: string; codigo: string; nome: string };
+  status: StatusAssinaturaDto;
+  limitesExtra: LimitesDto;
+  cortesiaAte: string | null;
+  uso: UsoDto;
 }
