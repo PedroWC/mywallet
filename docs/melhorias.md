@@ -106,12 +106,9 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 
 ## T2-O4: fundação de plataforma (migração 011) — em andamento
 
-Aberta em 2026-12-20 e implementada; o registro está em `melhorias-implementadas.md` (B1, B2, B4 parcial, D2, D4, E1 parcial). Fecha com a skill `fechar-onda` (revisão, tag). Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`. Decisões: ADR-18 e D-11.
+Aberta em 2026-12-20 e implementada; o registro está em `melhorias-implementadas.md` (B1, B2, B4, D2, D4, E1). Fecha com a skill `fechar-onda` (revisão, tag) depois do merge do PR. Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`. Decisões: ADR-18 e D-11.
 
-Resta apenas o que depende de outra onda (movido, não esquecido):
-
-- **E1, verificação de e-mail e avisos de cobrança:** exigem o cadastro público (T2-O5, A1) e a cobrança (T2-O6). O envio com registro e alerta já saiu.
-- **B4, botão de upgrade:** depende do checkout (T2-O6, C1). Hoje a tela Meu plano orienta a falar com o administrador.
+Fica para as ondas seguintes o que só existe com elas: verificação de e-mail separada do convite (cadastro público, T2-O5 A1), avisos de cobrança e upgrade por checkout (T2-O6, C1).
 
 ## T2-O5: abertura controlada (migração 012)
 
@@ -134,7 +131,7 @@ Ordem interna: A2, A3, A4, A5, A1. O modo `fechado` é o padrão até tudo estar
 | C3 | Pix manual: o admin marca o pagamento como recebido e a vigência é estendida; valida o negócio antes do gateway | P a M |
 | B6 | Período de teste (por exemplo 14 dias) e cupom, definidos pelo admin | P a M |
 | B3 | Funcionalidades por plano (feature flags): importação de PDF, exportação, token de API e agente, relatório anual, modo 50/30/20 | M |
-| B4 | Botão de upgrade na tela "Meu plano" (a consulta de uso e os avisos aos 80% e 100% saíram na T2-O4) | P |
+| B4 | Upgrade por checkout na tela "Meu plano" (uso, avisos aos 80% e 100% e pedido de ampliação ao admin saíram na T2-O4) | P |
 | B5 | Ao estourar ou vencer: somente leitura com carência de N dias; consulta e exportação continuam | M |
 | C1 | Cobrança recorrente por gateway com Pix e cartão (Asaas, Mercado Pago, Stripe ou Pagar.me). Checkout hospedado e webhook assinado e idempotente que atualiza a assinatura. Exige ADR | G |
 | C2 | Histórico de cobranças, segunda via e cancelamento no próprio app | M |

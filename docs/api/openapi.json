@@ -3643,6 +3643,86 @@
         }
       }
     },
+    "/api/v1/eu/plano/ampliacao": {
+      "post": {
+        "operationId": "post_eu_plano_ampliacao",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Pede ao admin mais cota",
+        "description": "Registra o pedido na auditoria (recurso e mensagem opcionais); o admin atende em Plano e cota.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "recurso": {
+                    "type": "string",
+                    "enum": [
+                      "lancamentosPorMes",
+                      "faturasPorMes",
+                      "mesesDeHistorico",
+                      "meiosPagamento",
+                      "responsaveis",
+                      "veiculos",
+                      "recorrencias",
+                      "etiquetas",
+                      "tokensApi"
+                    ]
+                  },
+                  "mensagem": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/faturas": {
       "get": {
         "operationId": "get_faturas",
