@@ -316,4 +316,22 @@ describe('Aceite de convite (HU-04)', () => {
     );
     expect(linhas[0]?.N).toBe(1);
   });
+
+  test('T2-O4 CA-P13: aceitar um convite cria exatamente uma assinatura, no plano padrão e ativa', async () => {
+    const t = await montar();
+    const convite = valor(await t.criar(emailUnico()));
+    valor(await t.aceitar(convite.link));
+    const linhas = await consultar<{ N: number; CODIGO: string; STATUS: string }>(
+      t.pool,
+      `SELECT count(*)::int AS n, max(p.codigo) AS codigo, max(a.status) AS status
+         FROM assinatura a JOIN plano p ON p.id = a.plano_id
+         JOIN usuario u ON u.id = a.usuario_id
+        WHERE u.email = :email`,
+      { email: convite.convite.email },
+    );
+    expect(linhas[0]?.N).toBe(1);
+    const [padrao] = await consultar<{ CODIGO: string }>(t.pool, 'SELECT codigo FROM plano WHERE padrao', {});
+    expect(linhas[0]?.CODIGO).toBe(padrao?.CODIGO ?? '');
+    expect(linhas[0]?.STATUS).toBe('ATIVA');
+  });
 });

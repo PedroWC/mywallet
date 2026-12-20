@@ -14,6 +14,7 @@
 --   DROP TABLE assinatura;
 --   DROP TABLE plano;
 --   ALTER TABLE usuario DROP COLUMN email_verificado_em;
+--   DELETE FROM schema_version WHERE versao = 11;
 
 CREATE TABLE plano (
   id             integer GENERATED ALWAYS AS IDENTITY,

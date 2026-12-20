@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 4 (T2-O4) · status: em andamento
+**Estado atual:** Temporada 2 · Onda 5 (T2-O5) · status: planejada, não iniciada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -33,7 +33,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | ~~**T2-O1**~~ | Fechamento e segurança — encerrada (2026-12-19) | M-07, M-10, M-06, M-13 (premissa), restante do C-03, pendências do token de API, #4 modo discreto, Q1 gates de CI, specs da #10 e de planos, limpeza documental | 4 a 7 dias | 007 |
 | ~~**T2-O2**~~ | Visão do dinheiro — encerrada (2026-12-19) | #2, #3 e #5 entregues; M-09, M-11, M-12 seguem condicionais ao O-03 | — | não |
 | ~~**T2-O3**~~ | Núcleo do lançamento — encerrada (2026-12-20) | Funcionalidade 7 F2 a F5, #10 divisão e #8 etiquetas entregues | — | 008, 009, 010 |
-| **T2-O4** | Fundação de plataforma — em andamento (aberta em 2026-12-20; implementada, PR #38; spec e plano em `docs/superpowers/`) | E1 e-mail com registro e alerta, B1 planos, B2 cotas, D2 lista de usuários com plano, D4 auditoria ampliada | 2 a 3 semanas | 011 |
+| ~~**T2-O4**~~ | Fundação de plataforma — encerrada (2026-12-20) | B1, B2, D2, D4 entregues; E1 e B4 parciais (o restante vai à T2-O5 A1 e à T2-O6) | — | 011 |
 | **T2-O5** | Abertura controlada | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
 | **T2-O6** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
 | **T2-O7** | Administração madura | D1, D3, D5 (se decidido), C5 (se houver decisão fiscal) | 1 a 3 semanas | 014 |
@@ -104,12 +104,6 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
 
-## T2-O4: fundação de plataforma (migração 011) — em andamento
-
-Aberta em 2026-12-20 e implementada; o registro está em `melhorias-implementadas.md` (B1, B2, B4, D2, D4, E1). Fecha com a skill `fechar-onda` (revisão, tag) depois do merge do PR. Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`. Decisões: ADR-18 e D-11.
-
-Fica para as ondas seguintes só a parte que depende delas: o link de confirmação de e-mail do cadastro público (T2-O5, A1; o estado `email_verificado_em` já existe) e os avisos de cobrança e o upgrade por checkout (T2-O6, C1).
-
 ## T2-O5: abertura controlada (migração 012)
 
 | # | Item | Esforço |
@@ -118,7 +112,7 @@ Fica para as ondas seguintes só a parte que depende delas: o link de confirmaç
 | A3 | Limite global de usuários configurável pelo admin; ao atingir o teto o cadastro vira lista de espera e o admin libera em lotes | P |
 | A4 | Proteção contra abuso no cadastro: CAPTCHA, limite de taxa por IP e por domínio de e-mail, bloqueio de e-mail descartável | M |
 | A5 | Termos de uso e política de privacidade com aceite registrado (versão e data) e reaceite quando mudarem (LGPD) | M |
-| A1 | Cadastro público com verificação de e-mail: formulário, link de confirmação de uso único, conta criada só depois de confirmar | M |
+| A1 | Cadastro público com verificação de e-mail: formulário, link de confirmação de uso único, conta criada só depois de confirmar. O estado `usuario.email_verificado_em` já existe (T2-O4): o cadastro público grava nulo até confirmar | M |
 | E2 | Limite de taxa compartilhado em banco ou Redis (M-13), para valer com mais de uma instância e sobreviver a deploy | M |
 | E4 | Backup externo obrigatório e monitoramento com alerta (disponibilidade, fila de e-mail, webhook de pagamento falhando) | M |
 
@@ -135,7 +129,7 @@ Ordem interna: A2, A3, A4, A5, A1. O modo `fechado` é o padrão até tudo estar
 | B5 | Ao estourar ou vencer: somente leitura com carência de N dias; consulta e exportação continuam | M |
 | C1 | Cobrança recorrente por gateway com Pix e cartão (Asaas, Mercado Pago, Stripe ou Pagar.me). Checkout hospedado e webhook assinado e idempotente que atualiza a assinatura. Exige ADR | G |
 | C2 | Histórico de cobranças, segunda via e cancelamento no próprio app | M |
-| C4 | Inadimplência: tentativas, e-mails de aviso, carência e rebaixamento para o plano gratuito (B5) | M |
+| C4 | Inadimplência: tentativas, e-mails de aviso (tipo `AVISO`, já suportado pelo envio com registro da T2-O4), carência e rebaixamento para o plano gratuito (B5) | M |
 
 Testes a prever: webhook com assinatura inválida rejeitada, idempotência por evento, replay e fluxo completo no sandbox do gateway.
 

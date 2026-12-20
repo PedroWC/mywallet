@@ -264,4 +264,25 @@ describe('T2-O4 planos: administração (ADR-18, D-11)', () => {
     ).itens;
     expect(depois.find((u) => u.email === m.alvo.email)?.emailVerificado).toBe(false);
   });
+
+  test('T2-O4 CA-P14: excluir a conta remove a assinatura do usuário (resíduo zero) e mantém a dos outros', async () => {
+    const m = await montar();
+    const outro = await criarUsuarioDeTeste(m.pool, {});
+    await atribuirPlano(m.pool, m.alvo.id, { etiquetas: 3 });
+    await atribuirPlano(m.pool, outro.id, { etiquetas: 4 });
+    const res = await m.pedir(m.tokenAdmin, 'POST', `/admin/usuarios/${m.alvo.id}/excluir`, {
+      email: m.alvo.email,
+    });
+    expect(res.status).toBe(204);
+    const conta = async (id: number) =>
+      (
+        await consultar<{ N: number }>(
+          m.pool,
+          'SELECT count(*)::int AS n FROM assinatura WHERE usuario_id = :id',
+          { id },
+        )
+      )[0]?.N;
+    expect(await conta(m.alvo.id)).toBe(0);
+    expect(await conta(outro.id)).toBe(1);
+  });
 });

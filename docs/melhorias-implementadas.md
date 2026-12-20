@@ -123,12 +123,13 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o3-nucleo-do-lancamento-design.md`. 
 
 **Retrospectiva.** Funcionou: caracterizar as consultas antes de dividir, a visão `lancamento_parte` (evitou reescrever consultas) e a revisão por agentes, que achou casos de borda reais. Atrasou: fixtures de teste espalhadas quebravam a cada campo novo no DTO e a invalidação de cache das etiquetas só apareceu no e2e. Para a T2-O4: testar a invalidação de consultas derivadas ao mexer em `invalidarFinanceiro`.
 
-## T2-O4: fundação de plataforma (2026-12-20) — em andamento
+## T2-O4: fundação de plataforma (2026-12-20) — encerrada (2026-12-20)
 
 Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`. Plano: `docs/superpowers/plans/2026-12-20-t2-o4.md`. Decisões: ADR-18, D-11 (emenda da RN-USR-08). Migração 011. Branch `feat/t2-o4-fundacao-de-plataforma`.
 
 - **B1, planos e assinatura** (RN-PLA-01, RN-PLA-06, `T2-O4 CA-P01, CA-P08, CA-P09, CA-P11`): tabelas `plano` e `assinatura` (uma por usuário), planos `FUNDADOR` (sem limite, padrão, para as contas existentes), `GRATUITO` e `PESSOAL`; o admin edita planos e assinaturas com motivo (`GET/PUT /admin/planos`, `PUT /admin/usuarios/:id/assinatura`), com auditoria (`PLANO_ALTERADO`, `ASSINATURA_ALTERADA`). Cortesia exige fim futuro e volta ao plano de antes na leitura. Teste da migração sobre dados da 010 e do caminho de volta (`migracao-planos.int.test.ts`).
 - **B2, cotas** (RN-PLA-02..04, `T2-O4 CA-P02..P07, CA-P15, CA-P17`): `GuardaDeCota` único, aplicado por `UnitOfWorkComCota` e pelos casos que criam recurso limitado; estouro `422 COTA_EXCEDIDA` com `recurso`, `limite` e `uso`; `SOMENTE_LEITURA`/`CANCELADA` recusam escrita (`CONTA_SOMENTE_LEITURA`); contagem por advisory lock por usuário. O teto fixo de 200 etiquetas virou o limite `etiquetas` do plano. Varredura `declaracoes-de-cota.test.ts` (CA-P04) quebra a CI se um caso de uso financeiro novo não declarar a relação com a cota.
+- **D4, auditoria ampliada** (RN-PLA-06, `T2-O4 CA-P08, CA-P09, CA-P20`): toda mudança de plano, de limites ou de assinatura feita pelo admin grava ator, alvo e motivo (`PLANO_ALTERADO`, `ASSINATURA_ALTERADA`), e o pedido de ampliação do usuário grava `AMPLIACAO_SOLICITADA`; as três ações têm rótulo na tela de auditoria.
 - **Tela Meu plano e `GET /eu/plano`** (RN-PLA-05, `T2-O4 CA-P10, CA-P12`): plano, status, cortesia, limites e uso, com estados carregando, erro e somente leitura. Isolamento: cada usuário vê só o próprio plano.
 - **D2, telas do admin** (D-11, `T2-O4 CA-P10, CA-P19`): Admin → Planos edita nome, situação e limites do catálogo com motivo; na lista de usuários, cada conta mostra plano, situação e contagens de uso (nunca valores), há busca por nome, e-mail ou plano, e "Plano e cota" altera plano, situação, cota extra e cortesia com motivo. e2e em 390×844 com axe.
 - **B4, avisos de limite e pedido de ampliação** (`T2-O4 CA-P20`): Meu plano avisa ao chegar a 80% e ao atingir 100% de qualquer limite, e "Pedir ampliação" (`POST /eu/plano/ampliacao`) registra o pedido na auditoria para o admin atender. O upgrade por checkout fica para a T2-O6.
@@ -138,4 +139,6 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`
 - **E1, e-mail com registro e alerta** (RN-EML-01, `T2-O4 CA-M01..M06`): 3 tentativas, tabela `envio_email` sem endereço nem conteúdo, painel com `EMAIL_FALHAS_24H` e `EMAIL_NAO_CONFIGURADO`, aviso na subida sem SMTP.
 - **Achado na integração:** o driver devolve `jsonb` como texto; a leitura de limites passou a converter (`lerLimites`), com teste (a cota de etiquetas só valia depois disso).
 - **Pendências:** link de confirmação de e-mail do cadastro público (T2-O5 A1) e avisos de cobrança e upgrade por checkout (T2-O6); ver `melhorias.md`.
+
+**Retrospectiva.** Funcionou: registrar a relação de cada caso de uso com a cota num mapa verificado por varredura (evitou editar 76 construtores) e os revisores, que acharam lacunas de teste reais. Atrasou: o driver devolve `jsonb` como texto, o que deixou a cota de etiquetas sem efeito até um teste real pegar, e o escopo de E1 e B4, que dependiam de ondas futuras. Para a próxima onda: separar no plano o que depende de outra onda antes de listar como item, e escrever os testes com os IDs da spec desde o início.
 
