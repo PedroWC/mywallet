@@ -11,7 +11,7 @@ import { CasoDeUsoIdentity, type DepsIdentity } from './deps';
  * Seções do JSON, uma por tabela financeira própria do usuário (cada módulo exporta as suas pela
  * porta `ExportadorDeDados`). Ficam de fora, de propósito:
  * - convites, refresh tokens e links de redefinição: credenciais e controle de acesso, não dados
- *   do usuário (e trazem hashes de token);
+ *   do usuário (e trazem hashes de token). Os tokens de API entram só como metadados (`tokensApi`);
  * - `idempotencia`: chave técnica de repetição de requisição;
  * - `auditoria`: trilha de segurança do sistema, não conteúdo do usuário;
  * - hashes e campos normalizados (`hash_arquivo` de fatura e importação, `estabelecimento_normalizado`,
@@ -32,6 +32,7 @@ const SECOES: readonly SecaoExportacao[] = [
   'acertos',
   'metasReserva',
   'importacoes',
+  'tokensApi',
 ];
 
 export type ExportacaoGerada = { dados: ExportacaoDadosDto; nomeArquivo: string };
@@ -95,6 +96,18 @@ export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, Exportac
         if (itens) dados[secao] = itens;
       }
     }
+
+    // ADR-15: os tokens de API entram sem o segredo e sem o hash (só metadados).
+    dados.tokensApi = (await repos.tokensApi.listarDoUsuario(u.id)).map((t) => ({
+      id: t.id,
+      nome: t.nome,
+      prefixo: t.prefixo,
+      escopos: t.escopos,
+      expiraEm: t.expiraEm.toISOString(),
+      revogadoEm: t.revogadoEm?.toISOString() ?? null,
+      ultimoUsoEm: t.ultimoUsoEm?.toISOString() ?? null,
+      criadoEm: t.criadoEm.toISOString(),
+    }));
 
     const agora = this.deps.relogio.agora();
     const fuso = (dados.preferencias[0] as { fuso?: string } | undefined)?.fuso ?? FUSO_PADRAO;
