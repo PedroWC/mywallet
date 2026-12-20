@@ -38,10 +38,17 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 - Migração 002 (`token_api` e `lancamento.origem`), só aditiva.
 - **Limites do token de API por usuário** (RN-USR-13): administrador passa a ter 100 por minuto e 1000 por dia (usuário comum segue com 20 e 300). O admin ajusta o limite de um usuário em `PUT /admin/usuarios/:id/limites-token` (auditado); `null` volta ao padrão do papel. Migração 003, só aditiva (colunas anuláveis em `usuario`). A tela de Usuários (S-23) ganhou o diálogo "Limites do token de API", e a listagem de usuários passou a trazer `limitesToken` (limite efetivo e ajuste).
 - **Diagnóstico de erros** (E-01, E-02, E-03, O-01): erro de conexão do pool do PostgreSQL vai ao log em `warn` só com código e nome; `uncaughtException` e `unhandledRejection` registram `fatal` e encerram o processo com código 1 (saída forçada após 10 s); toda linha `requisicao` de usuário autenticado (sessão ou token de API) leva `usuario_id`; em falha 5xx a tela mostra "Código: <request_id>" para achar a linha do log.
+- **Lançamento offline** (ADR-14, RF-LAN-13, HU-28 a HU-30): sem rede, o lançamento avulso novo entra numa fila local (IndexedDB), aparece com o selo "pendente de envio" e é reenviado com a mesma chave de idempotência, sem duplicar.
+- **Estatísticas do veículo** (funcionalidade 8, migração 005, só aditiva): cadastro de veículo, registro de abastecimento no lançamento, cálculo de consumo e tela com as estatísticas; o agente externo também registra abastecimento e lista veículos.
+- **Layout de computador** (funcionalidade 9, ADR-17): a partir de 1024 px há trilho lateral, Mês em duas colunas com o dia do calendário clicável, tabela de lançamentos com edição direta na célula e painel operacional do administrador, sem dado financeiro (D-04).
+- **Reporte de erros do cliente** (M-14, migração 004, só aditiva): tela de erro em pt-BR, fila local com reenvio para `POST /api/v1/erros-cliente` (público, com limite de taxa) e expurgo de 30 dias.
+- **Observabilidade** (O-02, O-03): uma linha de log por caso de uso (nome, usuário, resultado, duração, sem valores) e aviso de consulta lenta com limite configurável.
+- **Operação** (M-05): deploy com volta automática para a imagem anterior, imagens publicadas no GHCR, backup com cópia externa opcional e teste de restauração, tudo em `docs/operacao.md`.
 
 ### Corrigido
 
 - **Competência da fatura do cartão** (RN-LAN-03, D-09): a atribuição automática jogava para janeiro a compra de 03/12 a 02/01 de um cartão que fecha dia 2. O padrão passa a ser o mês em que o ciclo começa (dezembro), e a escolha entre isso e o mês em que a fatura fecha fica em Configurações > Competência da fatura do cartão. Migração 006 (coluna `parametro_usuario.convencao_competencia`, só aditiva, padrão `INICIO_CICLO`); lançamentos já gravados não são recalculados.
+- **Janela de reuso do refresh token** (M-03, RN-USR-11): reapresentar o mesmo token em até 20 s do consumo reemite a sessão em vez de derrubar a família; corrida entre abas e resposta perdida em rede ruim não deslogam mais.
 - **Importação de fatura** (M-02): linha de PDF com descrição só de símbolos (ex.: `05/12 *** 10,00`) não derruba mais a importação; o item entra na conferência com a descrição original e a coluna normalizada recebe `sem descricao`.
 - **Erros de constraint do PostgreSQL** (M-04): violação `23xxx` que o domínio deixou passar responde `422 DADO_INCONSISTENTE`, sem texto do banco, em vez de `500`.
 
