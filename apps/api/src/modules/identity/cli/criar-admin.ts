@@ -8,6 +8,7 @@ import { ErroDeNegocio, type Relogio } from '../../../shared-kernel';
 import { OnboardingPostgres } from '../../registry/infra/onboarding-postgres';
 import { CriarPrimeiroAdmin } from '../application/criar-primeiro-admin';
 import type { DepsIdentity } from '../application/deps';
+import { FalhasDeLoginEmMemoria } from '../infra/falhas-de-login-memoria';
 import { HasherArgon2 } from '../infra/hasher-argon2';
 import { EmissorJwt } from '../infra/jwt-jose';
 import { criarRepositoriosPostgres } from '../infra/repositorios-postgres';
@@ -53,6 +54,7 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     tokens: new TokensOpacos(),
     // Não emite tokens aqui; o EmissorJwt só satisfaz a interface das dependências.
     jwt: new EmissorJwt(crypto.randomUUID() + crypto.randomUUID(), d.relogio),
+    falhasDeLogin: new FalhasDeLoginEmMemoria(),
     mail: new MailSenderNulo(),
     onboarding: new OnboardingPostgres(),
     // O bootstrap não exporta nem remove dados financeiros.

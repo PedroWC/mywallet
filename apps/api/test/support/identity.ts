@@ -9,6 +9,7 @@ import type { Pool } from '../../src/infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../src/infra/postgres/unit-of-work';
 import type { DepsIdentity } from '../../src/modules/identity/application/deps';
 import type { Papel } from '../../src/modules/identity/domain/usuario';
+import { FalhasDeLoginEmMemoria } from '../../src/modules/identity/infra/falhas-de-login-memoria';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
 import { criarRepositoriosPostgres } from '../../src/modules/identity/infra/repositorios-postgres';
@@ -49,6 +50,7 @@ export function montarDepsDeTeste(
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt: new EmissorJwt(SEGREDO_JWT_TESTE, relogio),
+    falhasDeLogin: new FalhasDeLoginEmMemoria(),
     mail: opcoes.mail ?? new MailFalso(),
     onboarding: new OnboardingPostgres(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),

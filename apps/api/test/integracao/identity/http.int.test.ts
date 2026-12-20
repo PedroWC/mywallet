@@ -118,11 +118,11 @@ describe('HTTP de sessão', () => {
     expect(b.detail).toBe(a.detail);
   });
 
-  test('HU-01 #3: 5 senhas erradas bloqueiam por 15 min (423 com segundosRestantes)', async () => {
+  test('HU-01 #3 / RN-USR-14: após 4 senhas erradas do par, a próxima tentativa recebe 423 com segundosRestantes', async () => {
     const { pool } = await obterBancoDeTeste();
     const { pedir } = await montar();
     const u = await criarUsuarioDeTeste(pool);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const r = await pedir('POST', '/auth/login', { corpo: { email: u.email, senha: 'outra-senha-123' } });
       expect(r.status).toBe(401);
     }
@@ -130,15 +130,16 @@ describe('HTTP de sessão', () => {
     expect(res.status).toBe(423);
     const corpo = await res.json();
     expect(corpo.code).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
-    expect(corpo.segundosRestantes).toBe(900);
-    expect(corpo.detail).toBe('Muitas tentativas. Tente de novo em 15:00.');
+    expect(corpo.segundosRestantes).toBe(1);
+    expect(corpo.detail).toBe('Muitas tentativas. Tente de novo em 00:01.');
   });
 
   test('RNF-04: 11º login do mesmo IP → 429 com Retry-After', async () => {
     const { pedir } = await montar();
     for (let i = 0; i < 10; i++) {
+      // Um e-mail por tentativa: o atraso por par (RN-USR-14) não deve mascarar o limite por IP.
       const r = await pedir('POST', '/auth/login', {
-        corpo: { email: 'x@teste.dev', senha: 'qualquer-coisa' },
+        corpo: { email: `x${i}@teste.dev`, senha: 'qualquer-coisa' },
       });
       expect(r.status).toBe(401);
     }
@@ -160,7 +161,10 @@ describe('HTTP de sessão', () => {
       ambiente: { ...ambiente, NODE_ENV: 'production', LIMITE_LOGIN_TESTE: 1000 },
     });
     const corpo = { email: 'x@teste.dev', senha: 'qualquer-coisa' };
-    for (let i = 0; i < 10; i++) expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
+    for (let i = 0; i < 10; i++) {
+      const r = await pedir('POST', '/auth/login', { corpo: { ...corpo, email: `x${i}@teste.dev` } });
+      expect(r.status).toBe(401);
+    }
     expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(429);
     expect(linhas.some((l) => l.includes('LIMITE_LOGIN_TESTE ignorada fora de NODE_ENV=test'))).toBe(true);
   });
@@ -168,7 +172,10 @@ describe('HTTP de sessão', () => {
   test('RNF-04: com NODE_ENV=test, LIMITE_LOGIN_TESTE amplia o limite (11º login não é 429)', async () => {
     const { pedir } = await montar({ ambiente: { ...ambiente, NODE_ENV: 'test', LIMITE_LOGIN_TESTE: 1000 } });
     const corpo = { email: 'x@teste.dev', senha: 'qualquer-coisa' };
-    for (let i = 0; i < 10; i++) expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
+    for (let i = 0; i < 10; i++) {
+      const r = await pedir('POST', '/auth/login', { corpo: { ...corpo, email: `x${i}@teste.dev` } });
+      expect(r.status).toBe(401);
+    }
     expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
   });
 

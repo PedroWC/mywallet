@@ -327,13 +327,21 @@ describe('Troca de senha (HU-02 #4)', () => {
     expect((await falhas())?.F).toBe(0);
   });
 
-  test('RN-USR-10: falhas no login e na troca somam no mesmo contador', async () => {
+  test('RN-USR-14: falhas no login não travam a conta; só as da troca de senha (sessão autenticada) contam em falhas_login', async () => {
     const { pool, login, trocar } = await montar();
     const u = await criarUsuarioDeTeste(pool);
     for (let i = 0; i < 3; i++) await login(u.email, 'errada-no-login');
     for (let i = 0; i < 2; i++) {
       await trocar.rodar({ senhaAtual: 'errada', novaSenha: NOVA_SENHA, refreshToken: null }, ctxDe(u));
     }
-    expect(codigo(await login(u.email, u.senha))).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+    const [conta] = await consultar<{ F: number }>(
+      pool,
+      'SELECT falhas_login AS f FROM usuario WHERE id = :id',
+      {
+        id: u.id,
+      },
+    );
+    expect(conta?.F).toBe(2);
+    sessaoDe(await login(u.email, u.senha));
   });
 });

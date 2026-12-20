@@ -56,6 +56,7 @@ import { rotasAuth } from './http/rotas-auth';
 import { rotasConvites } from './http/rotas-convites';
 import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
+import { FalhasDeLoginEmMemoria } from './infra/falhas-de-login-memoria';
 import { HasherArgon2 } from './infra/hasher-argon2';
 import { EmissorJwt } from './infra/jwt-jose';
 import { criarRepositoriosPostgres } from './infra/repositorios-postgres';
@@ -122,6 +123,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt,
+    falhasDeLogin: new FalhasDeLoginEmMemoria(),
     mail: d.mail,
     onboarding: d.onboarding,
     dadosDoUsuario: d.dadosDoUsuario,

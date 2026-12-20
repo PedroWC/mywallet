@@ -11,6 +11,14 @@ export interface GeradorDeTokens {
   novaFamilia(): string;
 }
 
+/** M-06 / RN-USR-14: atraso progressivo por par (e-mail, IP). */
+export interface FalhasDeLogin {
+  /** Segundos que o par ainda precisa esperar (0 = pode tentar). */
+  segundosRestantes(chave: string, agora: Date): number;
+  registrarFalha(chave: string, agora: Date): void;
+  zerar(chave: string): void;
+}
+
 export interface EmissorDeAccessToken {
   emitir(d: { usuarioId: number; papel: Papel }): Promise<{ token: string; expiraEm: Date }>;
   /** `emitidoEm` é o `iat` (segundos): M-07 compara com `tokens_validos_apos` do usuário. */
