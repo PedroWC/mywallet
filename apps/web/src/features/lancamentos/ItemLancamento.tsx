@@ -32,7 +32,10 @@ export function ItemLancamento({
     mostrarGrupo && l.categoria?.grupoOrcamento ? textos.cadastros.grupos[l.categoria.grupoOrcamento] : null;
   const dividido =
     (l.divisao ?? []).length > 0 ? textos.lancamento.divisao.indicador((l.divisao ?? []).length) : null;
-  const detalhe = [l.meioPagamento?.nome, l.responsavel.nome, dividido, grupo].filter(Boolean).join(' · ');
+  const etiquetas = (l.etiquetas ?? []).map((e) => `#${e.nome}`).join(' ');
+  const detalhe = [l.meioPagamento?.nome, l.responsavel.nome, dividido, grupo, etiquetas]
+    .filter(Boolean)
+    .join(' · ');
   const sinal = l.tipo === 'DESPESA' || l.tipo === 'APORTE_RESERVA';
 
   return (

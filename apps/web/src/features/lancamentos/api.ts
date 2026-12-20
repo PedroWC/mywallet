@@ -37,6 +37,8 @@ export interface CorpoLancamento {
   abastecimento?: AbastecimentoEntrada | null;
   /** T2-O3 #10: omitida = mantém a divisão (PUT) ou não divide (POST); `[]` = desfaz; 2+ partes = divide. */
   divisao?: { responsavelId: number; valor: number }[];
+  /** #8: omitido = mantém (PUT) ou sem etiquetas (POST); `[]` = limpa. */
+  etiquetaIds?: number[];
 }
 
 export function usePadroes() {
@@ -163,6 +165,7 @@ export interface FiltroLancamentos {
   tipo?: TipoLancamento | undefined;
   texto?: string | undefined;
   conferido?: boolean | undefined;
+  etiquetaId?: number | undefined;
 }
 
 function consulta(f: FiltroLancamentos, pagina: number): string {
@@ -176,6 +179,7 @@ function consulta(f: FiltroLancamentos, pagina: number): string {
   if (f.tipo !== undefined) p.set('tipo', f.tipo);
   if (f.texto) p.set('texto', f.texto);
   if (f.conferido !== undefined) p.set('conferido', String(f.conferido));
+  if (f.etiquetaId !== undefined) p.set('etiquetaId', String(f.etiquetaId));
   p.set('pagina', String(pagina));
   p.set('tamanho', String(TAMANHO_PAGINA));
   return p.toString();
@@ -200,8 +204,13 @@ export function useEditarEmLote() {
   const api = useApi();
   const invalidar = useInvalidar();
   return useMutation({
-    mutationFn: (v: { ids: number[]; categoriaId?: number; responsavelId?: number }) =>
-      api.requisitar<{ atualizados: number }>('/lancamentos/lote', { metodo: 'PUT', corpo: v }),
+    mutationFn: (v: {
+      ids: number[];
+      categoriaId?: number;
+      responsavelId?: number;
+      etiquetarComId?: number;
+      removerEtiquetaId?: number;
+    }) => api.requisitar<{ atualizados: number }>('/lancamentos/lote', { metodo: 'PUT', corpo: v }),
     onSuccess: invalidar,
   });
 }

@@ -12,6 +12,7 @@ const TITULOS: Array<[prefixo: string, titulo: string]> = [
   ['/faturas/importar', 'Importar fatura'],
   ['/faturas', 'Faturas'],
   ['/mais/cadastros', 'Cadastros'],
+  ['/mais/etiquetas', 'Etiquetas'],
   ['/mais/fixos', 'Fixos'],
   ['/mais/parcelas', 'Parcelas'],
   ['/mais/a-receber', 'A receber'],

@@ -10,6 +10,7 @@ import {
   formatarCompetenciaCurta,
   type LancamentoDto,
   lancamentoEntradaSchema,
+  MAX_ETIQUETAS_POR_LANCAMENTO,
   type ParcelamentoForm,
   type ParteDaDivisao,
   type PreviaParcelamentoDto,
@@ -35,6 +36,7 @@ import { textos } from '../../lib/textos';
 import { useOnline } from '../../lib/useOnline';
 import { useCategorias, useMeios, useResponsaveis, useVeiculos } from '../cadastros/api';
 import { usePreferencias } from '../configuracoes/api';
+import { useEtiquetas } from '../etiquetas/api';
 import { useCriarParcelamento, usePreviaParcelamento } from '../parcelas/api';
 import { PreviaParcelamento } from '../parcelas/PreviaParcelamento';
 import { useReserva } from '../reserva/api';
@@ -159,6 +161,9 @@ export function FormLancamento({
   const chaveParcelamento = useChaveIdempotencia();
   const fila = useFilaOffline();
   const online = useOnline();
+  const listaDeEtiquetas = useEtiquetas(online);
+  const etiquetasDisponiveis = listaDeEtiquetas.data?.itens ?? [];
+  const etiquetasCarregadas = online && listaDeEtiquetas.data !== undefined;
   const { temCadastros } = fila;
   const [cadastrosLocais, setCadastrosLocais] = useState<boolean | null>(null);
   useEffect(() => {
@@ -178,7 +183,9 @@ export function FormLancamento({
   // Em edição, a competência só vai no PUT se o usuário mexeu nela; omitida, o servidor mantém (RN-LAN-04/05).
   const [competenciaTocada, setCompetenciaTocada] = useState(false);
   const [maisOpcoes, setMaisOpcoes] = useState(
-    Boolean(inicial?.observacao) || (inicial?.pagoComReserva ?? false),
+    Boolean(inicial?.observacao) ||
+      (inicial?.pagoComReserva ?? false) ||
+      (inicial?.etiquetas ?? []).length > 0,
   );
   const [digitouEstabelecimento, setDigitouEstabelecimento] = useState(false);
   const [escolhida, setEscolhida] = useState<string | null>(null);
@@ -200,6 +207,7 @@ export function FormLancamento({
   const [partes, setPartes] = useState<ParteDaDivisao[]>(() =>
     (inicial?.divisao ?? []).map((d) => ({ responsavelId: d.responsavelId, valor: d.valor })),
   );
+  const [etiquetaIds, setEtiquetaIds] = useState<number[]>(() => (inicial?.etiquetas ?? []).map((e) => e.id));
   const [dividindo, setDividindo] = useState(partes.length > 0);
   const [errosAbast, setErrosAbast] = useState<ErrosAbastecimento>({});
   const refValor = useRef<HTMLInputElement>(null);
@@ -429,6 +437,8 @@ export function FormLancamento({
       confirmarDuplicidade: false,
     };
     if (modo === 'novo' || competenciaTocada) corpo.competencia = competencia;
+    // #8: com a lista carregada, a seleção é a verdade (na edição, vazia limpa); sem ela, omite e mantém.
+    if (etiquetasCarregadas && (etiquetaIds.length > 0 || modo === 'edicao')) corpo.etiquetaIds = etiquetaIds;
     if (divisaoAtiva && partes.length >= 2) corpo.divisao = partes;
     else if (modo === 'edicao' && (inicial?.divisao ?? []).length > 0) corpo.divisao = [];
     const a = montarAbastecimento();
@@ -982,6 +992,42 @@ export function FormLancamento({
         {maisOpcoes && (
           <div className="flex flex-col gap-3">
             <CampoTexto rotulo={T.observacao} {...register('observacao')} />
+            {etiquetasCarregadas && (
+              <fieldset className="flex flex-col gap-1">
+                <legend className="text-sm font-medium">{textos.etiquetas.campo}</legend>
+                {etiquetasDisponiveis.length === 0 ? (
+                  <p className="text-sm text-texto-2">{textos.etiquetas.semEtiquetas}</p>
+                ) : (
+                  <ul className="flex flex-wrap gap-2">
+                    {etiquetasDisponiveis.map((x) => {
+                      const marcada = etiquetaIds.includes(x.id);
+                      const cheio = !marcada && etiquetaIds.length >= MAX_ETIQUETAS_POR_LANCAMENTO;
+                      return (
+                        <li key={x.id}>
+                          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-campo px-3">
+                            <input
+                              type="checkbox"
+                              className="size-5"
+                              checked={marcada}
+                              disabled={cheio}
+                              onChange={() =>
+                                setEtiquetaIds((atual) =>
+                                  marcada ? atual.filter((i) => i !== x.id) : [...atual, x.id],
+                                )
+                              }
+                            />
+                            {x.nome}
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {etiquetaIds.length >= MAX_ETIQUETAS_POR_LANCAMENTO && (
+                  <p className="text-sm text-texto-2">{textos.etiquetas.limite}</p>
+                )}
+              </fieldset>
+            )}
             {campos.tipo === 'DESPESA' && (
               <label className="flex min-h-11 items-center gap-2">
                 <input type="checkbox" className="size-5" {...register('pagoComReserva')} />
