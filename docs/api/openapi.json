@@ -9456,6 +9456,7 @@
               "PLANO_PADRAO_INVALIDO",
               "MOTIVO_OBRIGATORIO",
               "CORTESIA_SEM_FIM",
+              "ASSINATURA_PROPRIA_BLOQUEADA",
               "ABASTECIMENTO_NAO_APLICAVEL",
               "VEICULO_INATIVO",
               "ODOMETRO_INCOERENTE",

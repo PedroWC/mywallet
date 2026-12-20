@@ -78,7 +78,7 @@
 - **RN-PLA-03** O estouro responde `422 COTA_EXCEDIDA` com `recurso`, `limite` e `uso` no problema e não grava nada. Toda classe de caso de uso financeiro declara a sua relação com a cota (`application/declaracoes-de-cota.ts`); uma varredura de teste quebra a CI se uma classe nova ficar sem declaração.
 - **RN-PLA-04** Assinatura `SOMENTE_LEITURA` ou `CANCELADA` recusa toda escrita financeira (`422 CONTA_SOMENTE_LEITURA`). Consulta, exportação e ações de conta (trocar senha, sair, revogar token, excluir a conta) continuam.
 - **RN-PLA-05** O usuário vê o próprio plano, status, limites e uso em `GET /eu/plano` (Mais → Meu plano). O admin vê plano, status e **contagens** de uso na lista de usuários, nunca valores, descrições nem categorias (D-11).
-- **RN-PLA-06** Mudança de plano, de limites ou de assinatura exige motivo (`MOTIVO_OBRIGATORIO`) e é auditada (`PLANO_ALTERADO`, `ASSINATURA_ALTERADA`). Cortesia exige fim futuro (`CORTESIA_SEM_FIM`); ao vencer, a conta volta ao plano de antes, calculado na leitura, sem rotina agendada.
+- **RN-PLA-06** Mudança de plano, de limites ou de assinatura exige motivo (`MOTIVO_OBRIGATORIO`) e é auditada (`PLANO_ALTERADO`, `ASSINATURA_ALTERADA`). Cortesia exige fim futuro de até 1 ano (`CORTESIA_SEM_FIM`); o admin não coloca a própria conta em somente leitura ou cancelada (`ASSINATURA_PROPRIA_BLOQUEADA`); ao vencer, a conta volta ao plano de antes, calculado na leitura, sem rotina agendada.
 
 ## E-mail transacional (RN-EML)
 
