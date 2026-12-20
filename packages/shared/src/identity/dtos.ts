@@ -44,6 +44,8 @@ export interface UsuarioAdminDto {
   papel: Papel;
   status: StatusUsuario;
   ultimoAcessoEm: string | null;
+  /** E1: o e-mail da conta foi provado (convite ou confirmação). */
+  emailVerificado: boolean;
   /** Só na listagem de usuários (RN-USR-13). */
   limitesToken?: LimitesTokenDto;
   /** Só na listagem de usuários (D-11). */

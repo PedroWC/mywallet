@@ -191,6 +191,7 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     expect(Object.keys(lista[0] ?? {}).sort()).toEqual([
       'assinatura',
       'email',
+      'emailVerificado',
       'id',
       'limitesToken',
       'nome',

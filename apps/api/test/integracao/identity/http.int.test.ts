@@ -476,6 +476,7 @@ describe('HTTP de administração', () => {
       expect(Object.keys(item).sort()).toEqual([
         'assinatura',
         'email',
+        'emailVerificado',
         'id',
         'limitesToken',
         'nome',

@@ -898,6 +898,7 @@ export const textos = {
     cortesiaAte: 'Cortesia até (vazio = sem cortesia)',
     limitesExtra: 'Cota extra (soma sobre o plano)',
     menuPlano: 'Plano e cota',
+    emailNaoVerificado: 'e-mail não verificado',
     buscar: 'Buscar por nome, e-mail ou plano',
     resumo: (plano: string, status: string) => `Plano ${plano} · ${status}`,
     uso: (itens: string) => `Uso: ${itens}`,

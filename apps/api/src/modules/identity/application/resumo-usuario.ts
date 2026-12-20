@@ -11,6 +11,7 @@ export interface UsuarioResumoAdmin {
   papel: Papel;
   status: StatusUsuario;
   ultimoAcessoEm: Date | null;
+  emailVerificado: boolean;
   /** Só a listagem preenche (RN-USR-13). */
   limitesToken?: LimitesTokenDto;
   /** Só a listagem preenche (D-11): plano, status e contagens, nunca valores. */
@@ -31,5 +32,6 @@ export function resumoDoUsuario(u: Usuario): UsuarioResumoAdmin {
     papel: u.papel,
     status: u.status,
     ultimoAcessoEm: u.ultimoLoginEm,
+    emailVerificado: u.emailVerificadoEm !== null,
   };
 }

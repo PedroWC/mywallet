@@ -42,6 +42,10 @@ describe('T2-O4 CA-P01: migração 011 sobre dados da 010 e caminho de volta', (
       expect(planos.rows.map((p) => p.codigo)).toEqual(['FUNDADOR', 'GRATUITO', 'PESSOAL']);
       expect(planos.rows.filter((p) => p.padrao).map((p) => p.codigo)).toEqual(['FUNDADOR']);
       expect((await alvo.query('SELECT 1 FROM usuario')).rowCount).toBe(2);
+      const verif = await alvo.query(
+        'SELECT count(*)::int AS n FROM usuario WHERE email_verificado_em IS NOT NULL',
+      );
+      expect(verif.rows[0]?.n).toBe(2);
 
       // uma assinatura por usuário (RN-PLA-01)
       await expect(

@@ -251,4 +251,17 @@ describe('T2-O4 planos: administração (ADR-18, D-11)', () => {
     });
     expect(semToken.status).toBe(401);
   });
+
+  test('T2-O4 CA-M09: conta criada por convite ou pelo operador nasce com e-mail verificado; a lista do admin mostra o estado', async () => {
+    const m = await montar();
+    const res = await m.pedir(m.tokenAdmin, 'GET', '/admin/usuarios');
+    const itens = (await json<ListaDto<UsuarioAdminDto>>(res)).itens;
+    const a = itens.find((u) => u.email === m.alvo.email) as UsuarioAdminDto;
+    expect(a.emailVerificado).toBe(true);
+    await m.pool.query('UPDATE usuario SET email_verificado_em = NULL WHERE id = $1', [m.alvo.id]);
+    const depois = (
+      await json<ListaDto<UsuarioAdminDto>>(await m.pedir(m.tokenAdmin, 'GET', '/admin/usuarios'))
+    ).itens;
+    expect(depois.find((u) => u.email === m.alvo.email)?.emailVerificado).toBe(false);
+  });
 });

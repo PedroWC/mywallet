@@ -51,6 +51,7 @@ export function paraUsuarioAdminDto(u: UsuarioResumoAdmin): UsuarioAdminDto {
     papel: u.papel,
     status: u.status,
     ultimoAcessoEm: u.ultimoAcessoEm?.toISOString() ?? null,
+    emailVerificado: u.emailVerificado,
     ...(u.limitesToken === undefined ? {} : { limitesToken: u.limitesToken }),
     ...(u.assinatura === undefined
       ? {}

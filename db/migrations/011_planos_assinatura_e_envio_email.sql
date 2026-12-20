@@ -13,6 +13,7 @@
 --   DROP TABLE envio_email;
 --   DROP TABLE assinatura;
 --   DROP TABLE plano;
+--   ALTER TABLE usuario DROP COLUMN email_verificado_em;
 
 CREATE TABLE plano (
   id             integer GENERATED ALWAYS AS IDENTITY,
@@ -73,6 +74,12 @@ CREATE INDEX ix_envio_email_criado_em ON envio_email (criado_em);
 
 CREATE INDEX ix_lanc_usuario_criado ON lancamento (usuario_id, criado_em);
 CREATE INDEX ix_fatura_usuario_importada ON fatura (usuario_id, importada_em);
+
+-- E1: e-mail verificado. Hoje toda conta nasce de um convite enviado ao próprio e-mail (ou do operador),
+-- então as existentes contam como verificadas na data de criação; o cadastro público (T2-O5) grava nulo
+-- até a confirmação.
+ALTER TABLE usuario ADD COLUMN email_verificado_em timestamptz;
+UPDATE usuario SET email_verificado_em = criado_em;
 
 -- Catálogo inicial. Os limites do GRATUITO e do PESSOAL são provisórios e o admin os edita sem deploy.
 INSERT INTO plano (codigo, nome, padrao, limites) VALUES

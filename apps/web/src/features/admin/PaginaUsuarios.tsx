@@ -69,7 +69,10 @@ function LinhaUsuario({
       <div className="flex items-start justify-between gap-2">
         <div>
           <p className="font-medium">{`${usuario.nome} · ${textos.admin.papeis[usuario.papel]} · ${textos.admin.status[usuario.status]}`}</p>
-          <p className="text-sm">{usuario.email}</p>
+          <p className="text-sm">
+            {usuario.email}
+            {usuario.emailVerificado === false ? ` · ${textos.adminPlanos.emailNaoVerificado}` : ''}
+          </p>
           {usuario.assinatura && (
             <>
               <p className="text-sm">
