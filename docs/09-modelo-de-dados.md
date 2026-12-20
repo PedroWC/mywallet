@@ -52,6 +52,7 @@ erDiagram
         varchar status "ATIVO ou BLOQUEADO"
         int falhas_login
         timestamp bloqueado_ate
+        timestamp tokens_validos_apos "007: corte de access tokens"
     }
     lancamento {
         int id PK
@@ -111,7 +112,7 @@ erDiagram
     }
 ```
 
-A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são números soltos), então o registro de uma ação de conta não depende de o usuário continuar existindo. `schema_version` registra as migrações aplicadas.
+A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são números soltos), então o registro de uma ação de conta não depende de o usuário continuar existindo. Índices `ix_auditoria_alvo (alvo_id)` e `ix_auditoria_criado_em_id (criado_em DESC, id DESC)` (migração 007) servem ao expurgo e à listagem do admin. `schema_version` registra as migrações aplicadas.
 
 ## Convenções
 
@@ -136,7 +137,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 
 | Tabela | Para quê | Pontos de atenção |
 |---|---|---|
-| `usuario` | Conta, papel, status e bloqueio de login | `limite_token_minuto` e `limite_token_dia` (anuláveis, migração 003) ajustam o limite do token de API; `NULL` usa o padrão do papel (RN-USR-13); `email` único e minúsculo; `papel` ADMIN ou USER; `falhas_login` e `bloqueado_ate` sustentam o bloqueio progressivo |
+| `usuario` | Conta, papel, status e bloqueio de login | `limite_token_minuto` e `limite_token_dia` (anuláveis, migração 003) ajustam o limite do token de API; `NULL` usa o padrão do papel (RN-USR-13); `tokens_validos_apos` (anulável, migração 007) corta os access tokens com `iat` anterior (M-07); `email` único e minúsculo; `papel` ADMIN ou USER; `falhas_login` e `bloqueado_ate` sustentam o bloqueio progressivo |
 | `convite` | Convite para criar conta (não há cadastro público, D-05) | Token só como hash; `criado_por` vira `NULL` se o admin for excluído (baseline 001) |
 | `refresh_token` | Sessões abertas | `familia_id` agrupa a rotação; reuso de token revoga a família (ADR-09) |
 | `token_api` | Tokens `ext_...` de agente externo (migração 002, ADR-15) | Só o SHA-256 do token; `escopos` não vazio; `expira_em` obrigatório; revogar preenche `revogado_em`; apagar o usuário apaga os tokens |
