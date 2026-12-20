@@ -541,3 +541,26 @@ describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)',
     }
   });
 });
+
+describe('T2-O3 #10: conferência com lançamento dividido (RN-DIV-04)', () => {
+  test('T2-O3 #10 CA-D11: o casamento segue 1:1 e o ajuste de valor reescala a divisão', async () => {
+    const m = await montar();
+    const mae = (await corpo<{ id: number }>(await m.u.pedir('POST', '/responsaveis', { nome: 'Mãe' }))).id;
+    const drogaria = await m.lancar('Drogaria', 750, '2026-12-09', {
+      divisao: [
+        { responsavelId: m.u.titular, valor: 450 },
+        { responsavelId: mae, valor: 300 },
+      ],
+    });
+    const c = await m.importar();
+    expect(item(c, 'DROGARIA').status).toBe('DIVERGENTE');
+    const d = await m.resolver(c, 'DROGARIA', { acao: 'AJUSTAR', campos: ['VALOR'] });
+    expect(item(d, 'DROGARIA').status).toBe('CONFERIDO');
+    const l = await m.lancamento(drogaria);
+    expect(l).toMatchObject({ valor: 1250, conferido: true });
+    expect(l.divisao.map((p) => p.valor)).toEqual([750, 500]);
+    expect(l.divisao.reduce((s, p) => s + p.valor, 0)).toBe(1250);
+    // Um só lançamento casado: o total do mês não dobra por causa das partes.
+    expect(await m.lancamentos()).toBe(1);
+  });
+});

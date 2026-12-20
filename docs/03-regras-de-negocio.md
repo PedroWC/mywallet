@@ -63,6 +63,14 @@
 - **RN-DIV-06** `RECEITA` e `APORTE_RESERVA` não se dividem. Mudar o responsável em lote de um lançamento dividido é recusado (`LANCAMENTO_DIVIDIDO`). Parcelas e fixos não herdam divisão; reescrever um parcelamento limpa a divisão das parcelas. O agente não divide.
 - **RN-DIV-07** Excluir o lançamento ou a conta remove a divisão em cascata; a exportação dos dados inclui a seção `divisoes` (RF-CFG-02). Responsável inativo não entra numa divisão nova.
 
+## Etiquetas (RN-ETQ)
+
+- **RN-ETQ-01** O usuário cria, renomeia e exclui etiquetas próprias. O nome é único por usuário, comparado normalizado (RN-LAN-11: sem caixa, acento nem espaço repetido), tem até 40 caracteres e cada usuário tem até 200 etiquetas (`ETIQUETA_NOME_REPETIDO` 409, `ETIQUETA_LIMITE` 422). Limites do código, provisórios até o `GuardaDeCota` da T2-O4.
+- **RN-ETQ-02** Um lançamento tem de 0 a 10 etiquetas, de qualquer tipo. Na edição, `etiquetaIds` ausente mantém e `[]` limpa. Etiqueta de outro usuário responde 404, igual à inexistente. O agente (token de API) não etiqueta.
+- **RN-ETQ-03** O total de uma etiqueta é a soma de DESPESA menos ESTORNO dos lançamentos etiquetados, pelo valor inteiro, sem olhar a divisão. A etiqueta marca o evento, não a pessoa.
+- **RN-ETQ-04** Excluir a etiqueta remove só os vínculos. Excluir o lançamento ou a conta remove os vínculos em cascata. A exportação inclui `etiquetas` e `vinculosEtiqueta`.
+- **RN-ETQ-05** Etiquetar (no formulário ou em lote) não altera competência, fatura, conferência nem os totais do mês. Fixo e parcelamento não herdam etiqueta nesta versão.
+
 ## Reserva (RN-RES)
 
 - **RN-RES-01** `APORTE_RESERVA` aumenta o saldo da reserva.

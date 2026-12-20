@@ -339,6 +339,18 @@ Fase 6 · 2 pontos · RF-LAN-13 · ADR-14
 3. **Dado** exclusão de conta, **então** fila e cadastros locais são apagados.
 4. **Dado** sessão expirada, **então** nada é apagado.
 
+### HU-31 — Lançamento que respeita o tipo (T2-O3, F7)
+**Como** usuário, **quero** que cada tipo de lançamento peça só o que faz sentido **para** lançar um aporte só com o valor e não classificar uma receita.
+RN-LAN-12 · RN-RES-07 · critérios CA-01 a CA-22 de `docs/spec-lancamentos-por-tipo.md` (testes `T2-O3 F7 CA-xx`).
+
+### HU-32 — Dividir uma despesa entre responsáveis (T2-O3, #10)
+**Como** usuário, **quero** dividir uma compra entre mim e outras pessoas **para** que cada um deva só a sua parte.
+RN-DIV-01..07 · critérios CA-D01 a CA-D23 de `docs/spec-divisao-de-lancamento.md` (testes `T2-O3 #10 CA-Dxx`, e2e em `nucleo-do-lancamento.spec.ts`).
+
+### HU-33 — Etiquetar lançamentos de um evento (T2-O3, #8)
+**Como** usuário, **quero** marcar lançamentos de uma viagem ou reforma com uma etiqueta **para** ver quanto o evento custou, em qualquer categoria e mês.
+RN-ETQ-01..05 · critérios CA-E01 a CA-E14 da seção 3 da spec da onda (testes `T2-O3 #8 CA-Exx`, e2e em `nucleo-do-lancamento.spec.ts`).
+
 ### Rastreabilidade da fila offline (HU-28..30)
 
 Cada critério tem pelo menos um teste automatizado com o ID no nome. Unidade e componente em `apps/web/src`, integração em `apps/api/test/integracao/identity`, e2e em `apps/web/e2e/fila-offline.spec.ts`.
