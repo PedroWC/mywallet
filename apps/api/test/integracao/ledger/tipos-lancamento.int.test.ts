@@ -250,3 +250,20 @@ describe('T2-O3 F7: campos por tipo (RN-LAN-12, RN-RES-07)', () => {
     });
   });
 });
+
+describe('T2-O3 F7: aporte sempre no titular (RN-RES-07)', () => {
+  test('T2-O3 F7 CA-23: aporte com responsável que não é o titular grava no titular', async () => {
+    const l = await montarLedger();
+    const outro = (await (await l.pedir('POST', '/responsaveis', { nome: 'Terceiro' })).json()) as {
+      id: number;
+    };
+    const res = await l.pedir('POST', '/lancamentos', {
+      tipo: 'APORTE_RESERVA',
+      valor: 1000,
+      data: '2026-12-05',
+      responsavelId: outro.id,
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { responsavel: { id: number } }).responsavel.id).toBe(l.titular);
+  });
+});

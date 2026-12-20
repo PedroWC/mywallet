@@ -50,7 +50,8 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
 
     const { confirmarDuplicidade, confirmarConferido, abastecimento: pedido, ...restante } = dados;
     // RN-RES-07: o aporte não pede responsável; vale o titular.
-    const responsavelId = restante.responsavelId ?? (await cadastros.titular())?.id;
+    const titular = (await cadastros.titular())?.id;
+    const responsavelId = restante.tipo === 'APORTE_RESERVA' ? titular : (restante.responsavelId ?? titular);
     if (responsavelId === undefined) return falha(naoEncontrado());
     const entrada = { ...restante, responsavelId };
     // Antes das referências quando o que muda já se vê na entrada; a competência recalculada

@@ -22,6 +22,7 @@ export function dividirEmPartesIguais(total: Centavos, responsavelIds: readonly 
 /**
  * Reescala as partes para um total novo, mantendo a proporção entre elas (ajuste do valor do lançamento à
  * fatura, RN-DIV-04). Maior resto: a soma é exatamente `novoTotal`; empate no resto cai na primeira parte.
+ * Nenhuma parte fica abaixo de 1 centavo quando `novoTotal` tem pelo menos um centavo por parte.
  */
 export function redistribuirProporcional(
   partes: readonly ParteDaDivisao[],
@@ -44,5 +45,16 @@ export function redistribuirProporcional(
     extra.add(i);
     sobra--;
   }
-  return bruto.map((b, i) => ({ responsavelId: b.p.responsavelId, valor: b.base + (extra.has(i) ? 1 : 0) }));
+  const valores = bruto.map((b, i) => b.base + (extra.has(i) ? 1 : 0));
+  // Piso de 1 centavo por parte (`ck_ldiv_valor`): o que falta sai da maior parte. Só vale com `novoTotal >= partes`.
+  if (novoTotal >= partes.length) {
+    for (let i = 0; i < valores.length; i++) {
+      while ((valores[i] ?? 0) < 1) {
+        const maior = valores.indexOf(Math.max(...valores));
+        valores[maior] = (valores[maior] ?? 0) - 1;
+        valores[i] = (valores[i] ?? 0) + 1;
+      }
+    }
+  }
+  return bruto.map((b, i) => ({ responsavelId: b.p.responsavelId, valor: valores[i] ?? 0 }));
 }

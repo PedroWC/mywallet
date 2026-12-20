@@ -159,7 +159,12 @@ export class LancamentoGatewayPostgres implements LancamentoGateway {
     if (a.valor !== undefined && a.valor !== atual.valor) {
       const divisoes = new DivisaoRepositorioPostgres(this.cx, this.usuarioId);
       const partes = (await divisoes.dosLancamentos([id])).get(id);
-      if (partes) await divisoes.substituir(id, redistribuirProporcional(partes, a.valor));
+      // Valor menor que uma parte por responsável não se divide: a divisão se desfaz (RN-DIV-01).
+      if (partes)
+        await divisoes.substituir(
+          id,
+          a.valor < partes.length ? [] : redistribuirProporcional(partes, a.valor),
+        );
     }
     return ok(undefined);
   }

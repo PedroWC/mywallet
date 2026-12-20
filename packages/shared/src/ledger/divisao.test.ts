@@ -68,3 +68,27 @@ describe('redistribuirProporcional (T2-O3 #10, RN-DIV-04)', () => {
     );
   });
 });
+
+describe('redistribuirProporcional: piso de 1 centavo (T2-O3 #10 RN-DIV-04)', () => {
+  test('parte pequena não zera ao reescalar', () => {
+    const r = redistribuirProporcional(
+      [
+        { responsavelId: 1, valor: 1 },
+        { responsavelId: 2, valor: 9999 },
+      ],
+      50,
+    );
+    expect(r.map((p) => p.valor)).toEqual([1, 49]);
+    expect(r.reduce((s, p) => s + p.valor, 0)).toBe(50);
+  });
+  test('total igual ao número de partes dá 1 centavo para cada', () => {
+    const r = redistribuirProporcional(
+      [
+        { responsavelId: 1, valor: 5000 },
+        { responsavelId: 2, valor: 5000 },
+      ],
+      2,
+    );
+    expect(r.map((p) => p.valor)).toEqual([1, 1]);
+  });
+});

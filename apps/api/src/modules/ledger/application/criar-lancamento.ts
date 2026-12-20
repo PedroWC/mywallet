@@ -82,7 +82,8 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
     // Daqui em diante, qualquer falha faz rollback na UoW e libera a chave reservada.
     const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
     // RN-RES-07: o aporte não pede responsável; vale o titular.
-    const responsavelId = dados.responsavelId ?? (await cadastros.titular())?.id;
+    const titular = (await cadastros.titular())?.id;
+    const responsavelId = dados.tipo === 'APORTE_RESERVA' ? titular : (dados.responsavelId ?? titular);
     if (responsavelId === undefined) return falha(naoEncontrado());
     const completos = { ...semConfirmacao, responsavelId };
     const refs = await resolverReferencias(cadastros, completos, {

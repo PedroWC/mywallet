@@ -200,7 +200,21 @@ describe('T2-O3 #8: isolamento, agente e banco', () => {
     const minha = await c.etiqueta('Minha');
     expect((await b.pedir('PATCH', `/etiquetas/${minha}`, { nome: 'Roubada' })).status).toBe(404);
     expect((await b.pedir('DELETE', `/etiquetas/${minha}`)).status).toBe(404);
-    expect((await b.pedir('PUT', '/lancamentos/lote', { ids: [1], etiquetarComId: minha })).status).toBe(404);
+    // Lançamento do próprio B: o 404 vem da etiqueta alheia, não do lançamento.
+    const doB = (
+      await corpo<LancamentoDto>(
+        await b.pedir('POST', '/lancamentos', {
+          valor: 100,
+          estabelecimento: 'Do Bruno',
+          data: '2026-12-05',
+          meioPagamentoId: b.contaPropria,
+          responsavelId: b.titular,
+        }),
+      )
+    ).id;
+    for (const campo of ['etiquetarComId', 'removerEtiquetaId']) {
+      expect((await b.pedir('PUT', '/lancamentos/lote', { ids: [doB], [campo]: minha })).status).toBe(404);
+    }
     const listaB = await corpo<{ itens: EtiquetaResumoDto[] }>(await b.pedir('GET', '/etiquetas'));
     expect(listaB.itens.map((x) => x.id)).toEqual([deB]);
     expect((await c.resumo()).map((x) => x.nome)).toEqual(['Minha']);
@@ -229,6 +243,12 @@ describe('T2-O3 #8: isolamento, agente e banco', () => {
       },
     });
     expect(res.status).toBe(422);
+  });
+
+  test('T2-O3 #8: id de etiqueta acima de int4 → 400, não 500', async () => {
+    const c = await cenario();
+    const res = await c.criar({ etiquetaIds: [2147483648] });
+    expect(res.status).toBe(400);
   });
 
   test('T2-O3 #8 CA-E13: o banco recusa vínculo que mistura usuários', async () => {
