@@ -21,6 +21,7 @@ Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decis
 | [ADR-15](ADR-15-token-de-api-para-agente-externo.md) | Token de API de poder mínimo para um agente externo | Aceito |
 | [ADR-16](ADR-16-telemetria-operacional.md) | Telemetria operacional e imagens publicadas | Aceito |
 | [ADR-17](ADR-17-layout-de-computador.md) | Layout de computador com trilho lateral a partir de 1024 px | Aceito |
+| [ADR-18](ADR-18-planos-assinatura-e-guarda-de-cota.md) | Planos, assinatura e `GuardaDeCota` como ponto único de limite | Aceito |
 
 ## Como registrar uma nova decisão
 

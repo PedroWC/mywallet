@@ -9,7 +9,7 @@
 - **RN-USR-05** Não há e-mail duplicado entre contas. Convite para e-mail já cadastrado é recusado.
 - **RN-USR-06** Usuário bloqueado perde acesso de imediato. As sessões dele são revogadas.
 - **RN-USR-07** O sistema mantém ao menos um administrador ativo. Bloquear, rebaixar ou excluir o último é recusado.
-- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso).
+- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso) e, a partir da T2-O4 (D-11, planejado), plano, status da assinatura e contagens de uso, nunca valores.
 - **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail.
 - **RN-USR-10** *(login: substituída pela RN-USR-14, D-10)* Cinco falhas de senha seguidas na **troca de senha** e na **exclusão da própria conta** (usuário já autenticado) bloqueiam a troca e o login da conta por 15 minutos; o login correto zera o contador. Falhas no próprio login já não travam a conta.
 - **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão, **salvo** se o mesmo token for reapresentado em até 20 s do consumo (`JANELA_REUSO_REFRESH_MS`): é retentativa legítima (resposta de renovação perdida, abas renovando juntas) e emite um token novo na mesma família, sem revogar e sem auditar reuso. Token revogado (logout) continua recusado.
