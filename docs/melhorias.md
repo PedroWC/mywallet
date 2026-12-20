@@ -165,6 +165,7 @@ Itens que não têm onda definida. Entram numa onda quando o autor decidir ou qu
 - **Funcionalidade 3, teto por categoria**: tabela `meta_categoria`, consumo por categoria (o resumo já agrega) e destaque no mês. Só aparece se o usuário ligar (D-03). Esforço M. A #3 prepara o terreno.
 - **Funcionalidade 4, lembretes** (vencimento da fatura e fixos a confirmar): por e-mail (SMTP, custo P) ou Web Push (VAPID, assinaturas e agendador, custo M). Nunca por mensageria externa.
 - **Funcionalidade 8, F4 além do consumo**: série e gráfico de preço do litro, km rodados e custo por km.
+- **Aviso de depreciação do `pg`** (achado na triagem da T2-O3): na subida da API aparece "Calling client.query() when the client is already executing a query is deprecated", que deixa de funcionar no `pg@9`. Origem não identificada (executor de migrações ou consulta sem `await` no mesmo cliente); investigar com `bun --trace-warnings`. Esforço P.
 - **Verificação de UX**: `.claude/plano/decisoes.md:117` lista pendências conhecidas (por exemplo, o ramo `padroes.isError` esconde lista já carregada em refetch falho). Não reconferi cada uma; a verificar antes de priorizar.
 
 ## Fora do plano por decisão do autor (2026-12-18)
