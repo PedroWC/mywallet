@@ -1,4 +1,4 @@
-import { MAX_ETIQUETAS_POR_LANCAMENTO, MAX_ETIQUETAS_POR_USUARIO } from '@extrato/shared';
+import { MAX_ETIQUETAS_POR_LANCAMENTO } from '@extrato/shared';
 import {
   type Centavos,
   ErroDeNegocio,
@@ -43,13 +43,6 @@ export function nomeValido(nome: string): Result<string> {
     );
   }
   return ok(limpo);
-}
-
-/** RN-ETQ-01: até 200 etiquetas por usuário. */
-export function podeCriarMais(quantidadeAtual: number): Result<void> {
-  return quantidadeAtual >= MAX_ETIQUETAS_POR_USUARIO
-    ? falha(etiquetaLimite(`Limite de ${MAX_ETIQUETAS_POR_USUARIO} etiquetas atingido.`, 'nome'))
-    : ok(undefined);
 }
 
 /** RN-ETQ-02: de 0 a 10 etiquetas por lançamento. */

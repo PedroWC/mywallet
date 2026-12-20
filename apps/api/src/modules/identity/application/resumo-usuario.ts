@@ -1,4 +1,6 @@
 import type { LimitesTokenDto } from '@extrato/shared';
+import type { Limites, StatusAssinatura } from '../../../shared-kernel';
+import type { UsoDeCota } from '../domain/plano';
 import type { Papel, StatusUsuario, Usuario } from '../domain/usuario';
 
 /** Único formato de usuário visto pelo admin: dados de conta, nunca financeiros (RN-USR-08). */
@@ -11,6 +13,14 @@ export interface UsuarioResumoAdmin {
   ultimoAcessoEm: Date | null;
   /** Só a listagem preenche (RN-USR-13). */
   limitesToken?: LimitesTokenDto;
+  /** Só a listagem preenche (D-11): plano, status e contagens, nunca valores. */
+  assinatura?: {
+    plano: { id: number; codigo: string; nome: string };
+    status: StatusAssinatura;
+    limitesExtra: Limites;
+    cortesiaAte: Date | null;
+    uso: UsoDeCota;
+  };
 }
 
 export function resumoDoUsuario(u: Usuario): UsuarioResumoAdmin {

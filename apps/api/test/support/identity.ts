@@ -16,6 +16,7 @@ import { criarRepositoriosPostgres } from '../../src/modules/identity/infra/repo
 import { TokensOpacos } from '../../src/modules/identity/infra/tokens-opacos';
 import { OnboardingPostgres } from '../../src/modules/registry/infra/onboarding-postgres';
 import type { Relogio } from '../../src/shared-kernel';
+import { guardaDeTeste } from './guarda';
 
 export const SEGREDO_JWT_TESTE = 'segredo-de-teste-com-mais-de-32-caracteres';
 
@@ -47,6 +48,7 @@ export function montarDepsDeTeste(
     ...(opcoes.tetoEnvioEmailMs === undefined ? {} : { tetoEnvioEmailMs: opcoes.tetoEnvioEmailMs }),
     repos: criarRepositoriosPostgres,
     relogio,
+    guarda: guardaDeTeste,
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt: new EmissorJwt(SEGREDO_JWT_TESTE, relogio),

@@ -94,6 +94,13 @@ export class UsuarioRepositorioPostgres implements RepositorioUsuarios {
     await executar(this.cx, 'INSERT INTO parametro_usuario (usuario_id, modo_orcamento) VALUES ($1, false)', [
       id,
     ]);
+    // RN-PLA-01: toda conta nasce com exatamente uma assinatura, no plano padrão.
+    await executar(
+      this.cx,
+      `INSERT INTO assinatura (usuario_id, plano_id, status)
+       SELECT $1, id, 'ATIVA' FROM plano WHERE padrao`,
+      [id],
+    );
     return ok(id);
   }
 

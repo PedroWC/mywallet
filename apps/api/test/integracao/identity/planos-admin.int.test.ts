@@ -1,0 +1,190 @@
+import { describe, expect, test } from 'bun:test';
+import type { AssinaturaAdminDto, ListaDto, MeuPlanoDto, PlanoDto, UsuarioAdminDto } from '@extrato/shared';
+import { atribuirPlano } from '../../support/planos';
+import { consultar, obterBancoDeTeste } from '../../support/postgres';
+import { relogioAjustavel } from '../../support/relogio';
+import { criarAppDeTeste, criarUsuarioDeTeste, emitirAccessToken } from '../../support/usuarios';
+
+const json = async <T>(res: Response) => (await res.json()) as T;
+
+async function montar() {
+  const { pool } = await obterBancoDeTeste();
+  const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
+  const app = await criarAppDeTeste({ relogio });
+  const admin = await criarUsuarioDeTeste(pool, { papel: 'ADMIN' });
+  const alvo = await criarUsuarioDeTeste(pool, {});
+  const tokenAdmin = await emitirAccessToken(admin, relogio);
+  const tokenAlvo = await emitirAccessToken(alvo, relogio);
+  const pedir = (token: string, metodo: string, caminho: string, corpo?: unknown) =>
+    app.request(`/api/v1${caminho}`, {
+      method: metodo,
+      headers: {
+        'X-Real-IP': '198.51.100.77',
+        Authorization: `Bearer ${token}`,
+        ...(corpo === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+    });
+  const planos = async () =>
+    (await json<ListaDto<PlanoDto>>(await pedir(tokenAdmin, 'GET', '/admin/planos'))).itens;
+  return { pool, relogio, admin, alvo, tokenAdmin, tokenAlvo, pedir, planos };
+}
+
+describe('T2-O4 planos: administração (ADR-18, D-11)', () => {
+  test('T2-O4 CA-P08: o catálogo traz FUNDADOR (padrão), GRATUITO e PESSOAL; admin edita limites com motivo e a ação é auditada', async () => {
+    const m = await montar();
+    const lista = await m.planos();
+    expect(lista.map((p) => p.codigo)).toEqual(expect.arrayContaining(['FUNDADOR', 'GRATUITO', 'PESSOAL']));
+    expect(lista.find((p) => p.codigo === 'FUNDADOR')?.padrao).toBe(true);
+    const gratuito = lista.find((p) => p.codigo === 'GRATUITO') as PlanoDto;
+    const res = await m.pedir(m.tokenAdmin, 'PUT', `/admin/planos/${gratuito.id}`, {
+      nome: gratuito.nome,
+      ativo: true,
+      padrao: false,
+      limites: { ...gratuito.limites, etiquetas: 17 },
+      motivo: 'ajuste de teste',
+    });
+    expect(res.status).toBe(200);
+    expect((await json<PlanoDto>(res)).limites.etiquetas).toBe(17);
+    const aud = await consultar<{ N: number }>(
+      m.pool,
+      "SELECT count(*)::int AS n FROM auditoria WHERE acao = 'PLANO_ALTERADO' AND ator_id = :u",
+      { u: m.admin.id },
+    );
+    expect(aud[0]?.N).toBe(1);
+    // restaura
+    await m.pedir(m.tokenAdmin, 'PUT', `/admin/planos/${gratuito.id}`, {
+      nome: gratuito.nome,
+      ativo: true,
+      padrao: false,
+      limites: gratuito.limites,
+      motivo: 'restaura',
+    });
+  });
+
+  test('T2-O4 CA-P08: plano padrão tem de continuar ativo e único → 422 PLANO_PADRAO_INVALIDO; motivo vazio → 422 MOTIVO_OBRIGATORIO', async () => {
+    const m = await montar();
+    const fundador = (await m.planos()).find((p) => p.padrao) as PlanoDto;
+    const desativar = await m.pedir(m.tokenAdmin, 'PUT', `/admin/planos/${fundador.id}`, {
+      nome: fundador.nome,
+      ativo: false,
+      padrao: true,
+      limites: fundador.limites,
+      motivo: 'teste',
+    });
+    expect(desativar.status).toBe(422);
+    expect((await json<{ code: string }>(desativar)).code).toBe('PLANO_PADRAO_INVALIDO');
+    const semMotivo = await m.pedir(m.tokenAdmin, 'PUT', `/admin/planos/${fundador.id}`, {
+      nome: fundador.nome,
+      ativo: true,
+      padrao: true,
+      limites: fundador.limites,
+      motivo: '',
+    });
+    expect(semMotivo.status).toBe(422);
+    expect((await json<{ code: string }>(semMotivo)).code).toBe('MOTIVO_OBRIGATORIO');
+  });
+
+  test('T2-O4 CA-P09: admin muda plano, status e limites extra do usuário (204); o usuário vê no GET /eu/plano; ação auditada', async () => {
+    const m = await montar();
+    const pessoal = (await m.planos()).find((p) => p.codigo === 'PESSOAL') as PlanoDto;
+    const res = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: Number(pessoal.id),
+      status: 'TESTE',
+      limitesExtra: { etiquetas: 5 },
+      motivo: 'piloto',
+    });
+    expect(res.status).toBe(204);
+    const meu = await json<MeuPlanoDto>(await m.pedir(m.tokenAlvo, 'GET', '/eu/plano'));
+    expect(meu.plano.codigo).toBe('PESSOAL');
+    expect(meu.status).toBe('TESTE');
+    expect(meu.limites.etiquetas).toBe(5);
+    const aud = await consultar<{ N: number }>(
+      m.pool,
+      "SELECT count(*)::int AS n FROM auditoria WHERE acao = 'ASSINATURA_ALTERADA' AND alvo_id = :u",
+      { u: m.alvo.id },
+    );
+    expect(aud[0]?.N).toBe(1);
+  });
+
+  test('T2-O4 CA-P09: plano inexistente → 404/422 estável e motivo obrigatório', async () => {
+    const m = await montar();
+    const inexistente = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: 999999,
+      status: 'ATIVA',
+      limitesExtra: {},
+      motivo: 'teste',
+    });
+    expect([404, 422]).toContain(inexistente.status);
+    expect((await json<{ code: string }>(inexistente)).code).toBe('PLANO_INEXISTENTE');
+    const semMotivo = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: 1,
+      status: 'ATIVA',
+      limitesExtra: {},
+      motivo: '',
+    });
+    expect(semMotivo.status).toBe(422);
+    expect((await json<{ code: string }>(semMotivo)).code).toBe('MOTIVO_OBRIGATORIO');
+  });
+
+  test('T2-O4 CA-P11: cortesia exige fim futuro; ao vencer, o usuário volta ao plano de antes sem ninguém mexer', async () => {
+    const m = await montar();
+    const planos = await m.planos();
+    const gratuito = planos.find((p) => p.codigo === 'GRATUITO') as PlanoDto;
+    const pessoal = planos.find((p) => p.codigo === 'PESSOAL') as PlanoDto;
+    await atribuirPlano(m.pool, m.alvo.id, {});
+    await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: Number(gratuito.id),
+      status: 'ATIVA',
+      limitesExtra: {},
+      motivo: 'base',
+    });
+    const passado = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: Number(pessoal.id),
+      status: 'ATIVA',
+      limitesExtra: {},
+      cortesia: { ate: '2026-12-01T00:00:00Z' },
+      motivo: 'cortesia vencida',
+    });
+    expect(passado.status).toBe(422);
+    expect((await json<{ code: string }>(passado)).code).toBe('CORTESIA_SEM_FIM');
+    const ok = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: Number(pessoal.id),
+      status: 'ATIVA',
+      limitesExtra: {},
+      cortesia: { ate: '2026-12-20T00:00:00Z' },
+      motivo: 'cortesia',
+    });
+    expect(ok.status).toBe(204);
+    expect((await json<MeuPlanoDto>(await m.pedir(m.tokenAlvo, 'GET', '/eu/plano'))).plano.codigo).toBe(
+      'PESSOAL',
+    );
+    m.relogio.definir('2026-12-21T12:00:00Z');
+    const tokenDepois = await emitirAccessToken(m.alvo, m.relogio);
+    const depois = await json<MeuPlanoDto>(await m.pedir(tokenDepois, 'GET', '/eu/plano'));
+    expect(depois.plano.codigo).toBe('GRATUITO');
+  });
+
+  test('T2-O4 CA-P10: a lista de usuários do admin traz plano, status e contagens, nunca valores financeiros', async () => {
+    const m = await montar();
+    const res = await m.pedir(m.tokenAdmin, 'GET', '/admin/usuarios');
+    expect(res.status).toBe(200);
+    const itens = (await json<ListaDto<UsuarioAdminDto>>(res)).itens;
+    const a = itens.find(
+      (u) => u.id === String(m.alvo.id) || u.id === (m.alvo.id as unknown),
+    ) as UsuarioAdminDto;
+    expect(a.assinatura).toBeDefined();
+    const ass = a.assinatura as AssinaturaAdminDto;
+    expect(Object.keys(ass.uso).sort()).toEqual(expect.arrayContaining(['lancamentosPorMes', 'etiquetas']));
+    const texto = JSON.stringify(itens);
+    expect(texto).not.toMatch(/valor|descricao|estabelecimento/i);
+  });
+
+  test('T2-O4 CA-P10: GET /eu/plano de A nunca mostra dados de B', async () => {
+    const m = await montar();
+    const outro = await criarUsuarioDeTeste(m.pool, {});
+    await atribuirPlano(m.pool, outro.id, { etiquetas: 1 });
+    const meu = await json<MeuPlanoDto>(await m.pedir(m.tokenAlvo, 'GET', '/eu/plano'));
+    expect(meu.limites.etiquetas).not.toBe(1);
+  });
+});

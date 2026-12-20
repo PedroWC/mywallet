@@ -36,6 +36,7 @@ const SECOES: readonly SecaoExportacao[] = [
   'metasReserva',
   'importacoes',
   'tokensApi',
+  'assinatura',
 ];
 
 export type ExportacaoGerada = { dados: ExportacaoDadosDto; nomeArquivo: string };
@@ -111,6 +112,20 @@ export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, Exportac
       ultimoUsoEm: t.ultimoUsoEm?.toISOString() ?? null,
       criadoEm: t.criadoEm.toISOString(),
     }));
+
+    // ADR-18: plano e assinatura do próprio usuário (limites efetivos, sem dado de outra pessoa).
+    const agora0 = this.deps.relogio.agora();
+    const situacao = await repos.planos.situacao(u.id, agora0);
+    const assinatura = await repos.planos.buscarAssinatura(u.id);
+    dados.assinatura = [
+      {
+        plano: situacao.planoCodigo,
+        status: situacao.status,
+        limites: situacao.limites,
+        limitesExtra: assinatura?.limitesExtra ?? {},
+        cortesiaAte: situacao.cortesiaAte?.toISOString() ?? null,
+      },
+    ];
 
     const agora = this.deps.relogio.agora();
     const fuso = (dados.preferencias[0] as { fuso?: string } | undefined)?.fuso ?? FUSO_PADRAO;

@@ -6,10 +6,21 @@ import { CasoDeUsoIdentity } from './deps';
 
 type Entrada = { dia: string | null };
 export type PontoDeAtencao = {
-  codigo: 'ERROS_24H' | 'IMPORTACOES_FALHAS_7D' | 'USUARIOS_BLOQUEADOS' | 'CONVITES_EXPIRADOS';
+  codigo:
+    | 'ERROS_24H'
+    | 'IMPORTACOES_FALHAS_7D'
+    | 'USUARIOS_BLOQUEADOS'
+    | 'CONVITES_EXPIRADOS'
+    | 'EMAIL_FALHAS_24H'
+    | 'EMAIL_NAO_CONFIGURADO';
   quantidade: number;
 };
-export type PainelAdmin = PainelOperacional & { atencao: PontoDeAtencao[]; geradoEm: Date };
+export type PainelAdmin = PainelOperacional & {
+  atencao: PontoDeAtencao[];
+  geradoEm: Date;
+  /** E1: `configurado` é `false` quando a API sobe sem SMTP. */
+  email: { configurado: boolean; falhas24h: number };
+};
 
 /** 9c: estado operacional do sistema, só com agregados (D-04, RN-USR-08). */
 export class ConsultarPainelAdmin<Cx> extends CasoDeUsoIdentity<Entrada, PainelAdmin, Cx> {
@@ -34,7 +45,14 @@ export class ConsultarPainelAdmin<Cx> extends CasoDeUsoIdentity<Entrada, PainelA
       { codigo: 'IMPORTACOES_FALHAS_7D', quantidade: p.importacoesFalhas7d },
       { codigo: 'USUARIOS_BLOQUEADOS', quantidade: p.usuarios.bloqueados },
       { codigo: 'CONVITES_EXPIRADOS', quantidade: p.convites.expirados },
+      { codigo: 'EMAIL_FALHAS_24H', quantidade: p.emailFalhas24h },
+      { codigo: 'EMAIL_NAO_CONFIGURADO', quantidade: this.deps.mail.disponivel ? 0 : 1 },
     ];
-    return ok({ ...p, geradoEm, atencao: candidatos.filter((a) => a.quantidade > 0) });
+    return ok({
+      ...p,
+      geradoEm,
+      atencao: candidatos.filter((a) => a.quantidade > 0),
+      email: { configurado: this.deps.mail.disponivel, falhas24h: p.emailFalhas24h },
+    });
   }
 }

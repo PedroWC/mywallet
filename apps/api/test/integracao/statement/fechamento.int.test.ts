@@ -13,6 +13,7 @@ import type { DepsStatement } from '../../../src/modules/statement/application/d
 import { FecharFatura } from '../../../src/modules/statement/application/fechar-fatura';
 import { criarDepsStatement, criarGatewaysFatura } from '../../../src/modules/statement/composicao';
 import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
+import { guardaDeTeste } from '../../support/guarda';
 import { montarLedger } from '../../support/ledger-http';
 
 const AGORA = '2026-12-20T15:00:00Z';
@@ -513,6 +514,7 @@ describe('alterar lançamento vinculado desfaz o vínculo do item (RN-LAN-08, Re
     const { drogaria, c } = await faturaConferida(m);
     const gateways = criarGatewaysFatura();
     const deps: DepsLedger<Conexao> = {
+      guarda: guardaDeTeste,
       repos: (cx, u) => {
         const r = criarRepositoriosLedger(cx, u);
         return {

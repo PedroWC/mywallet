@@ -36,6 +36,10 @@ export class CriarTokenApi<Cx> extends CasoDeUsoIdentity<EntradaCriarTokenApi, S
     const expiraEm = expiracaoDoTokenApi(agora, entrada.validadeDias);
     if (!expiraEm.ok) return expiraEm;
 
+    // ADR-18: quantos tokens existem (o uso de cada um segue o limite de taxa, ADR-15).
+    const cota = await this.deps.guarda.garantir(cx, ctx.usuarioId, 'tokensApi', 1);
+    if (!cota.ok) return cota;
+
     const claro = montarTokenApi(this.deps.tokens.gerar().claro);
     const token = await this.deps.repos(cx).tokensApi.criar({
       usuarioId: ctx.usuarioId,

@@ -6,7 +6,6 @@ import {
   etiquetaNomeRepetido,
   nomeValido,
   normalizarNomeEtiqueta,
-  podeCriarMais,
 } from '../domain/etiqueta';
 import type { DepsLedger } from './deps';
 
@@ -29,8 +28,9 @@ export class CriarEtiqueta<Cx> extends CasoDeUsoFinanceiro<{ nome: string }, Eti
     const repo = this.deps.repos(cx, usuarioId).etiquetas;
     const normalizado = normalizarNomeEtiqueta(limpo.valor);
     if (await repo.nomeEmUso(normalizado)) return falha(etiquetaNomeRepetido());
-    const cabe = podeCriarMais(await repo.contar());
-    if (!cabe.ok) return cabe;
+    // ADR-18: o teto fixo de 200 virou o limite `etiquetas` do plano.
+    const cota = await this.deps.guarda.garantir(cx, usuarioId, 'etiquetas', 1);
+    if (!cota.ok) return cota;
     return ok(await repo.criar(limpo.valor, normalizado));
   }
 }

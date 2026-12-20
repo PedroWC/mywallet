@@ -97,6 +97,16 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
     );
     if (!novo.ok) return novo;
 
+    // ADR-18, RN-PLA-02: cota do mês e janela de histórico, antes de gravar.
+    const cota = await this.deps.guarda.garantir(cx, usuarioId, 'lancamentosPorMes', 1);
+    if (!cota.ok) return cota;
+    const historico = await this.deps.guarda.garantirHistorico(
+      cx,
+      usuarioId,
+      novo.valor.competencia.toString(),
+    );
+    if (!historico.ok) return historico;
+
     // #10: divisão entre responsáveis (RN-DIV-01); vazia ou ausente = um só responsável.
     const partes = dados.divisao ?? [];
     if (partes.length > 0) {

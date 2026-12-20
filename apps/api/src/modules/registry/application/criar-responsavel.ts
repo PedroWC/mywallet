@@ -21,6 +21,8 @@ export class CriarResponsavel<Cx> extends CasoDeUsoFinanceiro<{ dados: { nome: s
     const repos = this.deps.repos(cx, usuarioId);
     const nome = validarNome(entrada.dados.nome);
     if (!nome.ok) return nome;
+    const cota = await this.deps.guarda.garantir(cx, usuarioId, 'responsaveis', 1);
+    if (!cota.ok) return cota;
     const criado = await repos.responsaveis.criar({ nome: nome.valor, titular: false });
     if (!criado.ok) return criado;
     const item = await repos.responsaveis.buscar(criado.valor);

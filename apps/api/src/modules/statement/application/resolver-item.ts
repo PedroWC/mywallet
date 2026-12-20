@@ -114,6 +114,8 @@ export class ResolverItem<Cx> extends CasoDeUsoFinanceiro<EntradaResolverItem, C
     let lancamentoId = p.item.lancamentoId;
 
     if (p.criarLancamento && a.acao === 'CRIAR_LANCAMENTO') {
+      const cota = await this.deps.guarda.garantir(cx, usuarioId, 'lancamentosPorMes', 1);
+      if (!cota.ok) return cota;
       const criado = await lancamentos.criarDoItem({
         tipo: tipoDoItem(item.valor),
         data: item.data,

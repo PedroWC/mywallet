@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { guardaDeTeste } from '../../../test/support/guarda';
 import { carregarAmbiente } from '../../config/ambiente';
 import { criarApp } from '../../infra/http/app';
 import { criarLogger } from '../../infra/logger';
@@ -30,6 +31,7 @@ function montar() {
     ambiente,
     relogio,
     mail: new MailSenderNulo(),
+    guarda: guardaDeTeste,
     onboarding: { garantir: async () => ({ criado: false }) },
     dadosDoUsuario: [],
     logger,

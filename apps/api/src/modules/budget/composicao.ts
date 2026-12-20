@@ -1,9 +1,12 @@
 import type { MiddlewareHandler } from 'hono';
+import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import type { Conexao } from '../../infra/postgres/conexao';
+import { GuardaDeCotaPostgres } from '../../infra/postgres/guarda-de-cota-postgres';
 import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
+import { UnitOfWorkComCota } from '../../infra/postgres/unit-of-work-com-cota';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import type { ConsultaAReceber } from '../settlement/application/consulta-a-receber';
@@ -28,8 +31,12 @@ export function criarModuloBudget(d: {
   relogio: Relogio;
   consultaCadastros: (cx: Conexao, usuarioId: number) => ConsultaCadastros;
   consultaAReceber: (cx: Conexao, usuarioId: number) => ConsultaAReceber;
+  guarda?: GuardaDeCota<Conexao>;
 }): ModuloBudget {
-  const uow = new UnitOfWorkPostgres(d.pool);
+  const uow = new UnitOfWorkComCota(
+    new UnitOfWorkPostgres(d.pool),
+    d.guarda ?? new GuardaDeCotaPostgres(d.relogio),
+  );
   const deps: DepsBudget<Conexao> = {
     consulta: (cx, usuarioId) => new ConsultaResumoPostgres(cx, usuarioId),
     cadastros: d.consultaCadastros,

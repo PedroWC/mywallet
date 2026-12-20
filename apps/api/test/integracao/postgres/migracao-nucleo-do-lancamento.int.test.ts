@@ -68,7 +68,7 @@ describe('T2-O3 CA-D12, F7 CA-16 e #8 CA-E13: migrações 008 a 010 sobre dados 
           'SELECT id, tipo, valor, meio_pagamento_id, categoria_id FROM lancamento ORDER BY id',
         )
       ).rows;
-      for (const a of (await readdir(MIGRACOES)).filter((f) => /^0(0[89]|1\d)_/.test(f))) {
+      for (const a of (await readdir(MIGRACOES)).filter((f) => /^0(0[89]|10)_/.test(f))) {
         await copyFile(join(MIGRACOES, a), join(dir, a));
       }
       const r = await aplicarMigracoes(alvo, dir);

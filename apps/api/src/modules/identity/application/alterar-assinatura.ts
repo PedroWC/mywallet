@@ -1,0 +1,90 @@
+import { ACOES_AUDITORIA } from '../../../application/auditoria';
+import { exigirAdmin } from '../../../application/autorizacao';
+import type { ContextoExecucao } from '../../../application/contexto';
+import {
+  falha,
+  type Limites,
+  naoEncontrado,
+  ok,
+  type Result,
+  type StatusAssinatura,
+} from '../../../shared-kernel';
+import { cortesiaSemFim, motivoObrigatorio, motivoValido, planoInexistente } from '../domain/plano';
+import { CasoDeUsoIdentity } from './deps';
+
+export type EntradaAlterarAssinatura = {
+  usuarioId: number;
+  planoId: number;
+  status: StatusAssinatura;
+  limitesExtra: Limites;
+  /** `undefined` ou `null` = sem cortesia. Com cortesia, `ate` é obrigatório e futuro (decisão 11). */
+  cortesia?: { ate?: Date } | null;
+  motivo: string;
+};
+
+/**
+ * D2, D4, RN-PLA-05: o admin muda plano, cota extra, cortesia e status de uma conta, sempre com motivo.
+ * Não lê nem devolve dado financeiro (D-11).
+ */
+export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
+  EntradaAlterarAssinatura,
+  { usuarioId: number },
+  Cx
+> {
+  protected override autorizar(_entrada: EntradaAlterarAssinatura, ctx: ContextoExecucao): Result<void> {
+    return exigirAdmin(ctx);
+  }
+
+  protected override async executar(
+    entrada: EntradaAlterarAssinatura,
+    ctx: ContextoExecucao,
+    cx: Cx,
+  ): Promise<Result<{ usuarioId: number }>> {
+    const motivo = motivoValido(entrada.motivo);
+    if (motivo === null) return falha(motivoObrigatorio());
+    const repos = this.deps.repos(cx);
+    const alvo = await repos.usuarios.buscarPorId(entrada.usuarioId);
+    if (!alvo) return falha(naoEncontrado());
+    const plano = await repos.planos.buscarPorId(entrada.planoId);
+    if (!plano?.ativo) return falha(planoInexistente());
+
+    const agora = this.deps.relogio.agora();
+    const atual = await repos.planos.buscarAssinaturaParaAtualizar(entrada.usuarioId);
+    let fimEm: Date | null = null;
+    let planoAposFimId: number | null = null;
+    if (entrada.cortesia) {
+      const ate = entrada.cortesia.ate;
+      if (!ate || ate.getTime() <= agora.getTime()) return falha(cortesiaSemFim());
+      fimEm = ate;
+      // Volta ao plano de antes; numa cortesia já em curso, ao plano que valia antes dela.
+      planoAposFimId = atual?.planoAposFimId ?? atual?.planoId ?? plano.id;
+    }
+    await repos.planos.atualizarAssinatura(
+      entrada.usuarioId,
+      {
+        planoId: plano.id,
+        status: entrada.status,
+        limitesExtra: entrada.limitesExtra,
+        fimEm,
+        planoAposFimId,
+        motivo,
+      },
+      agora,
+    );
+    await this.auditar(cx, ctx, {
+      acao: ACOES_AUDITORIA.ASSINATURA_ALTERADA,
+      atorId: ctx.usuarioId,
+      alvoId: entrada.usuarioId,
+      entidade: 'assinatura',
+      detalhe: {
+        motivo,
+        planoId: plano.id,
+        plano: plano.codigo,
+        status: entrada.status,
+        limitesExtra: entrada.limitesExtra,
+        cortesiaAte: fimEm?.toISOString() ?? null,
+      },
+    });
+    return ok({ usuarioId: entrada.usuarioId });
+  }
+}

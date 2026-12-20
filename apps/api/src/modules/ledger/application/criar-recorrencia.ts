@@ -29,6 +29,8 @@ export class CriarRecorrencia<Cx> extends CasoDeUsoFinanceiro<RecorrenciaEntrada
     if (!refs.ok) return refs;
     const tipoValido = validarCamposPorTipo(dados, dados.meioPagamentoId === null ? null : refs.valor.meio);
     if (!tipoValido.ok) return tipoValido;
+    const cota = await this.deps.guarda.garantir(cx, usuarioId, 'recorrencias', 1);
+    if (!cota.ok) return cota;
     const repo = this.deps.repos(cx, usuarioId).recorrencias;
     const id = await repo.criar({
       descricao: dados.descricao,

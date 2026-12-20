@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { MailSenderNulo } from '../../../infra/mail/mail-nulo';
 import { AuditorPostgres } from '../../../infra/postgres/auditor-postgres';
 import type { Conexao } from '../../../infra/postgres/conexao';
+import { GuardaDeCotaPostgres } from '../../../infra/postgres/guarda-de-cota-postgres';
 import type { Pool } from '../../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../../infra/postgres/unit-of-work';
 import { ErroDeNegocio, type Relogio } from '../../../shared-kernel';
@@ -56,6 +57,8 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     jwt: new EmissorJwt(crypto.randomUUID() + crypto.randomUUID(), d.relogio),
     falhasDeLogin: new FalhasDeLoginEmMemoria(),
     mail: new MailSenderNulo(),
+    // O bootstrap não cria tokens de API; a guarda só existe para satisfazer as dependências.
+    guarda: new GuardaDeCotaPostgres(d.relogio),
     onboarding: new OnboardingPostgres(),
     // O bootstrap não exporta nem remove dados financeiros.
     dadosDoUsuario: [],

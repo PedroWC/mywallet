@@ -189,6 +189,7 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     const lista = valor(await m.listar.rodar(undefined, m.ctxAdmin));
     expect(lista.length).toBeGreaterThan(0);
     expect(Object.keys(lista[0] ?? {}).sort()).toEqual([
+      'assinatura',
       'email',
       'id',
       'limitesToken',

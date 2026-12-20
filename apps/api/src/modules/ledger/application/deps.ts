@@ -1,3 +1,4 @@
+import type { GuardaDeCota } from '../../../application/cota';
 import type { Relogio } from '../../../shared-kernel';
 import type { ConsultaCadastros } from '../../registry/application/consulta-cadastros';
 import type { AbastecimentoVisao } from '../domain/abastecimento';
@@ -8,6 +9,8 @@ import type { RepositoriosLedger } from '../domain/repositorios';
 import type { FaturaFechadaGateway, VinculoFaturaGateway } from './fatura-gateways';
 
 export interface DepsLedger<Cx> {
+  /** ADR-18: ponto único do limite do plano; os casos de uso que criam recurso limitado o chamam. */
+  guarda: GuardaDeCota<Cx>;
   repos: (cx: Cx, usuarioId: number) => RepositoriosLedger;
   cadastros: (cx: Cx, usuarioId: number) => ConsultaCadastros;
   faturaFechada: (cx: Cx, usuarioId: number) => FaturaFechadaGateway;

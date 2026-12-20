@@ -11,6 +11,7 @@ import { GerarFixos } from '../../../src/modules/ledger/application/gerar-fixos'
 import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
+import { guardaDeTeste } from '../../support/guarda';
 import { montarLedger } from '../../support/ledger-http';
 
 const corpo = async <T>(res: Response) => (await res.json()) as T;
@@ -249,6 +250,7 @@ describe('HTTP de fixos (HU-13, HU-14)', () => {
     for (const d of ['Internet', 'Aluguel', 'Academia']) await criarFixo(l, { descricao: d });
     const uow = new UnitOfWorkPostgres(l.pool);
     const deps: DepsLedger<Parameters<typeof criarRepositoriosLedger>[0]> = {
+      guarda: guardaDeTeste,
       repos: (cx, usuarioId) => {
         const repos = criarRepositoriosLedger(cx, usuarioId);
         let chamadas = 0;

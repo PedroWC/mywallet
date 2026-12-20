@@ -55,7 +55,7 @@ export class GerarLinkRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, 
       this.aposCommit(
         async () => {
           try {
-            await this.deps.mail.enviar({ para, ...mensagem });
+            await this.deps.mail.enviar({ para, ...mensagem, tipo: 'REDEFINICAO', usuarioId: alvo.id });
             resolver(true);
           } catch (erro) {
             resolver(false);

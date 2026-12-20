@@ -73,11 +73,13 @@ export class PainelConsultaPostgres implements ConsultaPainel {
         LIMIT ${LIMITE_GRUPOS}`,
       [agora, p.dia],
     );
-    const [recentes] = await consultar<{ erros24: number; falhas7: number }>(
+    const [recentes] = await consultar<{ erros24: number; falhas7: number; email24: number }>(
       this.cx,
       `SELECT (SELECT count(*) FROM erro_cliente WHERE criado_em > $1::timestamptz - interval '24 hours')::int AS erros24,
               (SELECT count(*) FROM importacao
-                WHERE status = 'FALHA' AND criado_em > $1::timestamptz - interval '7 days')::int AS falhas7`,
+                WHERE status = 'FALHA' AND criado_em > $1::timestamptz - interval '7 days')::int AS falhas7,
+              (SELECT count(*) FROM envio_email
+                WHERE status = 'FALHOU' AND criado_em > $1::timestamptz - interval '24 hours')::int AS email24`,
       [agora],
     );
     return {
@@ -94,6 +96,7 @@ export class PainelConsultaPostgres implements ConsultaPainel {
       })),
       errosUltimas24h: recentes?.erros24 ?? 0,
       importacoesFalhas7d: recentes?.falhas7 ?? 0,
+      emailFalhas24h: recentes?.email24 ?? 0,
     };
   }
 }

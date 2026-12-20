@@ -21,6 +21,8 @@ export class CriarMeio<Cx> extends CasoDeUsoFinanceiro<{ dados: DadosMeio }, Mei
     const repos = this.deps.repos(cx, usuarioId);
     const v = validarMeio(entrada.dados);
     if (!v.ok) return v;
+    const cota = await this.deps.guarda.garantir(cx, usuarioId, 'meiosPagamento', 1);
+    if (!cota.ok) return cota;
     const criado = await repos.meios.criar(v.valor);
     if (!criado.ok) return criado;
     const item = await repos.meios.buscar(criado.valor);

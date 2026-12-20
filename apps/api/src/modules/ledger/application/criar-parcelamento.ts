@@ -56,6 +56,23 @@ export class CriarParcelamento<Cx> extends CasoDeUsoFinanceiro<
 
     const plano = await planejarParcelamento(this.deps, cx, usuarioId, dados);
     if (!plano.ok) return plano;
+    // ADR-18, CA-P15: todas as parcelas contam; estouro não grava nenhuma.
+    const cota = await this.deps.guarda.garantir(
+      cx,
+      usuarioId,
+      'lancamentosPorMes',
+      plano.valor.parcelas.length,
+    );
+    if (!cota.ok) return cota;
+    const primeiraParcela = plano.valor.parcelas[0];
+    if (primeiraParcela) {
+      const historico = await this.deps.guarda.garantirHistorico(
+        cx,
+        usuarioId,
+        primeiraParcela.competencia.toString(),
+      );
+      if (!historico.ok) return historico;
+    }
     const id = await repos.parcelamentos.criar(plano.valor.parcelamento);
     let primeira: number | null = null;
     for (const p of plano.valor.parcelas) {

@@ -1,5 +1,6 @@
-import type { Result } from '../../../shared-kernel';
+import type { Limites, Result, SituacaoDeCota } from '../../../shared-kernel';
 import type { Convite } from './convite';
+import type { Assinatura, AssinaturaComPlano, Plano, UsoDeCota } from './plano';
 import type { EscopoTokenApi, TokenApi } from './token-api';
 import type { Papel, StatusUsuario, Usuario } from './usuario';
 
@@ -149,6 +150,8 @@ export interface PainelOperacional {
   grupos: { mensagem: string; origem: string; rota: string | null; total: number; ultimoEm: Date }[];
   errosUltimas24h: number;
   importacoesFalhas7d: number;
+  /** E1: envios de e-mail que falharam de vez nas últimas 24 horas. */
+  emailFalhas24h: number;
 }
 
 export interface ConsultaPainel {
@@ -177,6 +180,39 @@ export interface RepositorioTokensApi {
 }
 
 /** Controle da transação corrente da unidade de trabalho. */
+export interface RepositorioPlanos {
+  listar(): Promise<Plano[]>;
+  buscarPorId(id: number): Promise<Plano | null>;
+  /** `padrao: true` desmarca o plano padrão anterior na mesma transação. */
+  atualizar(
+    id: number,
+    d: { nome: string; ativo: boolean; padrao: boolean; limites: Limites },
+    agora: Date,
+  ): Promise<void>;
+  buscarAssinatura(usuarioId: number): Promise<Assinatura | null>;
+  /** SELECT ... FOR UPDATE: duas alterações do admin não se pisam. */
+  buscarAssinaturaParaAtualizar(usuarioId: number): Promise<Assinatura | null>;
+  atualizarAssinatura(
+    usuarioId: number,
+    d: {
+      planoId: number;
+      status: string;
+      limitesExtra: Limites;
+      fimEm: Date | null;
+      planoAposFimId: number | null;
+      motivo: string;
+    },
+    agora: Date,
+  ): Promise<void>;
+  /** Plano efetivo, status e limites já somados à cota extra (cortesia vencida volta ao plano de antes). */
+  situacao(usuarioId: number, agora: Date): Promise<SituacaoDeCota>;
+  /** Contagens do próprio usuário, só dele (RN-ISO-01). */
+  usoDoUsuario(usuarioId: number): Promise<UsoDeCota>;
+  /** Só contagens, nunca valores (D-11). */
+  usoDeTodos(): Promise<Map<number, UsoDeCota>>;
+  assinaturasDeTodos(): Promise<Map<number, AssinaturaComPlano>>;
+}
+
 export interface TransacaoIdentity {
   /** Primeira instrução da transação: retrato único das leituras seguintes, sem gravação. */
   tornarSomenteLeitura(): Promise<void>;
@@ -189,6 +225,7 @@ export interface RepositoriosIdentity {
   refreshTokens: RepositorioRefreshTokens;
   resetSenha: RepositorioResetSenha;
   tokensApi: RepositorioTokensApi;
+  planos: RepositorioPlanos;
   auditoria: ConsultaAuditoria;
   painel: ConsultaPainel;
   expurgoAuditoria: ExpurgoAuditoria;
