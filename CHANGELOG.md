@@ -6,7 +6,11 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
-Nada ainda.
+### Adicionado
+
+- **Categorias ao longo do ano** (#3): matriz categoria × mês na tela Anual, com variação e exportação em CSV (`GET /relatorios/anual/categorias`).
+- **Projeção dos próximos meses** (#2): na tela Parcelas, quanto já está comprometido por parcelas e fixos e quanto sobra da receita fixa, marcado como estimativa (`GET /projecao`).
+- **Sugestão de virar fixo e aviso de aumento** (#5): despesas que se repetem 3 meses seguidos viram sugestão de fixo; fixo que subiu 5% ou mais gera aviso. A dispensa fica no aparelho (`GET /recorrencias/sugestoes`).
 
 ## [2.0.0] - 2026-12-19
 

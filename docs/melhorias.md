@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 2 (T2-O2) · status: em andamento
+**Estado atual:** Temporada 2 · Onda 3 (T2-O3) · status: planejada, não iniciada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -31,7 +31,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | Onda | Tema | Itens | Esforço | Migração |
 |---|---|---|---|---|
 | ~~**T2-O1**~~ | Fechamento e segurança — encerrada (2026-12-19) | M-07, M-10, M-06, M-13 (premissa), restante do C-03, pendências do token de API, #4 modo discreto, Q1 gates de CI, specs da #10 e de planos, limpeza documental | 4 a 7 dias | 007 |
-| **T2-O2** | Visão do dinheiro, sem migração | #2 projeção, #3 categorias ao longo do ano, #5 sugestão de "virar fixo"; M-09, M-11, M-12 só se o O-03 mostrar número ruim | 5 a 9 dias | não |
+| ~~**T2-O2**~~ | Visão do dinheiro — encerrada (2026-12-19) | #2, #3 e #5 entregues; M-09, M-11, M-12 seguem condicionais ao O-03 | — | não |
 | **T2-O3** | Núcleo do lançamento | Funcionalidade 7 F2 a F5, depois #10 divisão, depois #8 etiquetas | 3 a 5 semanas | 008, 009, 010 |
 | **T2-O4** | Fundação de plataforma | E1 e-mail obrigatório, B1 planos, B2 cotas, D2 lista de usuários com plano, D4 auditoria ampliada | 2 a 3 semanas | 011 |
 | **T2-O5** | Abertura controlada | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
@@ -44,7 +44,7 @@ Alternativa a considerar: se a #10 for mais urgente que a visão do dinheiro, a 
 
 ```
 T2-O1 (encerrada) ──────────────────────────────────────────┐
-T2-O2 independente                                           │
+T2-O2 (encerrada)                                            │
 T2-O3: F7 → #10 → #8        (F7 antes: aporte sem meio e validação por tipo)
 T2-O3 ──► T2-O4: cota vale para os casos de uso novos
 T2-O4 (B1, B2, E1, D4) ──► T2-O5 (A1..A5, E2, E4) ──► T2-O6 (C3 → C1)
@@ -95,22 +95,9 @@ Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por 
 
 ---
 
-## T2-O2: visão do dinheiro, sem migração — em andamento
+## T2-O2: visão do dinheiro — encerrada (2026-12-19), com pendência condicional
 
-**#2. Projeção dos próximos meses ("quanto já está comprometido")**
-- Valor: responder, de 3 a 12 meses à frente, quanto já está tomado por fixos e parcelas e quanto sobra da receita fixa.
-- Encaixe: `ParcelasAVencer` (`ledger/application/parcelas-a-vencer.ts`, RF-PAR-04) hoje só soma parcelas. Falta somar as recorrências ativas ainda não geradas (`valor_padrao`, `inicio_competencia`, `fim_competencia`) e as receitas fixas; `previa-geracao-fixos.ts` já calcula isso para uma competência. Na compra parcelada, a `PreviaParcelamento` mostraria o efeito de cada parcela no que sobra de cada mês. Tela em Parcelas (S-09) ou Mês (S-04).
-- Riscos: a competência do cartão segue a convenção do usuário (D-09); fixo de valor variável pede decisão entre valor padrão e último valor; deixar claro que é estimativa.
-
-**#3. Categorias ao longo do ano**
-- Valor: mostrar para onde o dinheiro vai mês a mês e se cada categoria cresce. Hoje o total por categoria existe só no resumo do mês (`ResumoMes.porCategoria`); o relatório anual (`budget/domain/relatorio-anual.ts`) só traz receita, despesa, reserva e saldo.
-- Encaixe: matriz categoria × mês na tela Anual (S-18), com variação e exportação em `csv-anual.ts`; consulta agregada em SQL no `budget`. Prepara o teto por categoria (funcionalidade 3 do backlog).
-- Riscos: respeitar `incluir_terceiros_no_saldo` (RN-ARE-04) e as regras da reserva (RN-RES-03 e 04); p95 abaixo de 300 ms com 20 mil lançamentos por usuário (RNF-12).
-
-**#5. Sugestão de "virar fixo" e aviso de aumento**
-- Valor: achar cobranças que se repetem todo mês (mesmo estabelecimento por 3 meses seguidos, valor parecido) que ainda não são fixo, e oferecer cadastrar. Avisar quando um fixo sobe de valor.
-- Encaixe: `lancamento.estabelecimento_normalizado` com `ix_lanc_estabelecimento`, `CriarRecorrencia` existente e `PendenciasMes.tsx` para exibir o aviso. Não há detecção de recorrência hoje.
-- Riscos: falso positivo (mercado toda semana); definir o limiar de "valor parecido"; não sugerir o que já veio de recorrência (`recorrencia_id`). Sem migração se a dispensa ficar no aparelho; com tabela pequena se ficar no servidor.
+Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo, condicional a medida.
 
 **M-09, M-11, M-12: só se o log de consulta lenta (O-03) mostrar número ruim.**
 - **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medir com `autocannon`, 50 logins simultâneos no mesmo e-mail. Se ruim, verificar a senha fora da transação.
