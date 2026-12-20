@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 1 (T2-O1) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 1 (T2-O1) · status: em andamento
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -95,7 +95,9 @@ Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por 
 
 ---
 
-## T2-O1: fechamento e segurança
+## T2-O1: fechamento e segurança — em andamento
+
+Spec: `docs/superpowers/specs/2026-12-19-t2-o1-fechamento-e-seguranca-design.md`. Plano: `docs/superpowers/plans/2026-12-19-t2-o1.md`. Decisões da abertura: M-06 por atraso progressivo (D-10), versão v2.0.0 no fecho da T1, todos os gates de Q1.
 
 Reúne as pendências da T1 que precisam estar prontas antes da abertura, mais a spec dos dois maiores itens seguintes. Pré-requisito de tudo que vem depois: **M-06 e M-07** (E3 da abertura).
 
