@@ -44,4 +44,25 @@ describe('T2-O4 CA-P12: tela Meu plano (RN-PLA-05)', () => {
     abrirApp('/mais', {});
     expect(await screen.findByRole('link', { name: 'Meu plano' })).toBeTruthy();
   });
+
+  test('T2-O4 CA-P20: aviso ao chegar a 80% e outro, mais forte, ao atingir o limite (B4)', async () => {
+    await abrir(() =>
+      respostaJson(
+        200,
+        plano({
+          limites: { lancamentosPorMes: 100, etiquetas: 3, veiculos: 10 },
+          uso: { lancamentosPorMes: 85, etiquetas: 3, veiculos: 1 },
+        }),
+      ),
+    );
+    expect(await screen.findByText(/Você atingiu o limite de: Etiquetas/)).toBeTruthy();
+    expect(screen.getByText(/80% ou mais de: Lançamentos no mês/)).toBeTruthy();
+  });
+
+  test('T2-O4 CA-P20: abaixo de 80% não há aviso', async () => {
+    await abrir(() => respostaJson(200, plano({ limites: { etiquetas: 10 }, uso: { etiquetas: 2 } })));
+    await screen.findByText('Gratuito');
+    expect(screen.queryByText(/80% ou mais/)).toBeNull();
+    expect(screen.queryByText(/atingiu o limite/)).toBeNull();
+  });
 });

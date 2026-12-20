@@ -8,6 +8,20 @@ import { useMeuPlano } from './api';
 
 const T = textos.plano;
 
+/** B4: 100% = limite atingido; a partir de 80% = perto do limite. */
+function recursosNoLimite(plano: MeuPlanoDto): { cheios: RecursoLimitadoDto[]; perto: RecursoLimitadoDto[] } {
+  const cheios: RecursoLimitadoDto[] = [];
+  const perto: RecursoLimitadoDto[] = [];
+  for (const r of ORDEM) {
+    const limite = plano.limites[r];
+    const uso = r === 'mesesDeHistorico' ? undefined : plano.uso[r];
+    if (limite === undefined || uso === undefined) continue;
+    if (uso >= limite) cheios.push(r);
+    else if (limite > 0 && uso / limite >= 0.8) perto.push(r);
+  }
+  return { cheios, perto };
+}
+
 const ORDEM: RecursoLimitadoDto[] = [
   'lancamentosPorMes',
   'faturasPorMes',
@@ -37,6 +51,17 @@ function Linha({ recurso, plano }: { recurso: RecursoLimitadoDto; plano: MeuPlan
   );
 }
 
+function AvisosDeLimite({ plano }: { plano: MeuPlanoDto }) {
+  const { cheios, perto } = recursosNoLimite(plano);
+  const nomes = (l: RecursoLimitadoDto[]) => l.map((r) => T.recursos[r]).join(', ');
+  return (
+    <>
+      {cheios.length > 0 && <Aviso tom="erro">{T.limiteAtingido(nomes(cheios))}</Aviso>}
+      {perto.length > 0 && <Aviso tom="info">{T.pertoDoLimite(nomes(perto))}</Aviso>}
+    </>
+  );
+}
+
 /** ADR-18, RN-PLA-05: o usuário vê o plano, o status e o uso de cada limite. */
 export function PaginaPlano() {
   const consulta = useMeuPlano();
@@ -55,6 +80,7 @@ export function PaginaPlano() {
                 <p className="text-sm text-texto-2">{T.cortesiaAte(formatarDataHora(plano.cortesiaAte))}</p>
               )}
             </div>
+            <AvisosDeLimite plano={plano} />
             {plano.status === 'SOMENTE_LEITURA' && <Aviso tom="info">{T.avisoSomenteLeitura}</Aviso>}
             <ul className={`${SUPERFICIE} divide-y divide-linha`} aria-label="Limites e uso">
               {ORDEM.map((r) => (

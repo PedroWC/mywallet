@@ -2,6 +2,7 @@ import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
+import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PERIGO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
@@ -11,6 +12,7 @@ import { textos } from '../../lib/textos';
 import { useControleSessao, useSessao } from '../auth/ProvedorSessao';
 import { useFilaOffline } from '../lancamentos/ProvedorFilaOffline';
 import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUsuarios } from './api';
+import { DialogoAssinatura } from './DialogoAssinatura';
 import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { DialogoLimitesToken } from './DialogoLimitesToken';
 import { LinkCopiavel } from './LinkCopiavel';
@@ -42,6 +44,7 @@ function LinhaUsuario({
   const [menuAberto, setMenuAberto] = useState(false);
   const [confirmando, setConfirmando] = useState(false);
   const [limitesAberto, setLimitesAberto] = useState(false);
+  const [planoAberto, setPlanoAberto] = useState(false);
   const botaoMenu = useRef<HTMLButtonElement>(null);
   const [link, setLink] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -67,6 +70,23 @@ function LinhaUsuario({
         <div>
           <p className="font-medium">{`${usuario.nome} · ${textos.admin.papeis[usuario.papel]} · ${textos.admin.status[usuario.status]}`}</p>
           <p className="text-sm">{usuario.email}</p>
+          {usuario.assinatura && (
+            <>
+              <p className="text-sm">
+                {textos.adminPlanos.resumo(
+                  usuario.assinatura.plano.nome,
+                  textos.adminPlanos.status_[usuario.assinatura.status],
+                )}
+              </p>
+              <p className="text-sm text-texto-2">
+                {textos.adminPlanos.uso(
+                  Object.entries(usuario.assinatura.uso)
+                    .map(([r, n]) => `${textos.plano.recursos[r as keyof typeof textos.plano.recursos]} ${n}`)
+                    .join(' · '),
+                )}
+              </p>
+            </>
+          )}
           <p className="text-sm">
             {usuario.ultimoAcessoEm
               ? `${textos.admin.ultimoAcesso}: ${formatarDataHora(usuario.ultimoAcessoEm)}`
@@ -160,6 +180,19 @@ function LinhaUsuario({
               disabled={ocupado}
               onClick={() => {
                 setMenuAberto(false);
+                setPlanoAberto(true);
+              }}
+            >
+              {textos.adminPlanos.menuPlano}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              disabled={ocupado}
+              onClick={() => {
+                setMenuAberto(false);
                 onAlternarExclusao(true);
               }}
             >
@@ -167,6 +200,15 @@ function LinhaUsuario({
             </button>
           </li>
         </ul>
+      )}
+      {planoAberto && (
+        <DialogoAssinatura
+          usuario={usuario}
+          onFechar={() => {
+            setPlanoAberto(false);
+            botaoMenu.current?.focus();
+          }}
+        />
       )}
       {limitesAberto && (
         <DialogoLimitesToken
@@ -221,6 +263,13 @@ export function PaginaUsuarios() {
   const fila = useFilaOffline();
   // S-23: um diálogo de exclusão por vez; abrir o de outra linha fecha o anterior.
   const [excluindoId, setExcluindoId] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
+  const termo = busca.trim().toLowerCase();
+  const itens = (consulta.data?.itens ?? []).filter(
+    (u) =>
+      termo === '' ||
+      [u.nome, u.email, u.assinatura?.plano.nome ?? ''].some((t) => t.toLowerCase().includes(termo)),
+  );
 
   function aoExcluir(u: UsuarioAdminDto) {
     setExcluindoId(null);
@@ -245,9 +294,16 @@ export function PaginaUsuarios() {
         </Link>
       </div>
       <Aviso tom="info">{textos.admin.avisoPrivacidade}</Aviso>
+      <CampoTexto
+        rotulo={textos.adminPlanos.buscar}
+        type="search"
+        value={busca}
+        onChange={(e) => setBusca(e.target.value)}
+      />
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.estado.vazio }}>
+        {itens.length === 0 && <p>{textos.adminPlanos.semResultado}</p>}
         <ul className="flex flex-col gap-3">
-          {consulta.data?.itens.map((u) => (
+          {itens.map((u) => (
             <LinhaUsuario
               key={u.id}
               usuario={u}

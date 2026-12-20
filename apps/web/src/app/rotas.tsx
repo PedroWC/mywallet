@@ -23,6 +23,10 @@ const PaginaUsuarios = lazy(() =>
 const PaginaConvites = lazy(() =>
   import('../features/admin/PaginaConvites').then((m) => ({ default: m.PaginaConvites })),
 );
+const PaginaPlanos = lazy(() =>
+  import('../features/admin/PaginaPlanos').then((m) => ({ default: m.PaginaPlanos })),
+);
+
 const PaginaAuditoria = lazy(() =>
   import('../features/admin/PaginaAuditoria').then((m) => ({ default: m.PaginaAuditoria })),
 );
@@ -291,6 +295,14 @@ export function Rotas() {
           element={
             <Admin>
               <PaginaConvites />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/planos"
+          element={
+            <Admin>
+              <PaginaPlanos />
             </Admin>
           }
         />
