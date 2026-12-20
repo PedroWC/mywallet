@@ -11,6 +11,7 @@ import type {
 } from './lancamento';
 import type { DadosParcelamento, Parcelamento, ParcelamentoVisao } from './parcelamento';
 import type { DadosRecorrencia, Recorrencia, RecorrenciaVisao } from './recorrencia';
+import type { LancamentoCandidato, UltimoLancamentoDeFixo } from './sugestoes-fixo';
 
 /** Ids `null` quando o item está inativo. */
 export interface SugestaoEstabelecimento {
@@ -106,6 +107,10 @@ export interface RepositorioRecorrencias {
   geradas(c: Competencia): Promise<Set<number>>;
   /** Valor do lançamento mais recente de cada recorrência variável com competência anterior a `c`. */
   valoresAnteriores(c: Competencia): Promise<Map<number, Centavos>>;
+  /** #5: despesas avulsas (sem fixo nem parcelamento) desde a competência `desde`, para achar repetições. */
+  candidatosASugestao(desde: Competencia): Promise<LancamentoCandidato[]>;
+  /** #5: os dois lançamentos mais recentes de cada recorrência ativa. */
+  ultimosDeFixosAtivos(): Promise<UltimoLancamentoDeFixo[]>;
 }
 
 export interface RepositorioParcelamentos {

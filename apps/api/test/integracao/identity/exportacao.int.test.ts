@@ -28,6 +28,7 @@ const SECOES: SecaoExportacao[] = [
   'acertos',
   'metasReserva',
   'importacoes',
+  'tokensApi',
 ];
 
 async function montar(opcoes: { logger?: Logger } = {}) {
@@ -56,7 +57,33 @@ function valoresDe(x: unknown, saida: unknown[] = []): unknown[] {
 }
 
 describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
-  test('HU-27 #1: o JSON traz a conta e as 13 seções do próprio usuário, em centavos e sem segredos', async () => {
+  test('T2-O1 CA-10: tokens de API entram na exportação sem segredo nem hash, só do próprio usuário', async () => {
+    const { app, a, b } = await montar();
+    const criar = async (token: string, nome: string) => {
+      const r = await pedir(app, token, {
+        metodo: 'POST',
+        caminho: '/tokens-api',
+        corpo: { nome, validadeDias: 30, escopos: ['cadastros:ler'] },
+      });
+      expect(r.status).toBe(201);
+      return (await r.json()) as { token: string; id: number };
+    };
+    const meu = await criar(a.token, 'Agente da Ana');
+    await criar(b.token, 'Agente do Bruno');
+    const texto = await (await exportar(app, a.token)).text();
+    const dto = JSON.parse(texto) as ExportacaoDadosDto;
+    expect(dto.dados.tokensApi).toHaveLength(1);
+    const item = dto.dados.tokensApi[0] as Record<string, unknown>;
+    expect(item).toMatchObject({ id: meu.id, nome: 'Agente da Ana', escopos: ['cadastros:ler'] });
+    expect(Object.keys(item).sort()).toEqual(
+      ['criadoEm', 'escopos', 'expiraEm', 'id', 'nome', 'prefixo', 'revogadoEm', 'ultimoUsoEm'].sort(),
+    );
+    expect(texto).not.toContain(meu.token);
+    expect(texto).not.toContain('token_hash');
+    expect(texto).not.toContain('Agente do Bruno');
+  });
+
+  test('HU-27 #1: o JSON traz a conta e as 14 seções do próprio usuário, em centavos e sem segredos', async () => {
     const { app, a } = await montar();
     const p = await povoar(app, a);
     await importarPlanilha(app, a);
@@ -144,8 +171,12 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
       'senha_hash',
       'senhaHash',
       p.hashPdf,
-      'token',
-      'Token',
+      // Credenciais: a seção `tokensApi` só traz metadados (CA-10), nunca segredo, hash nem refresh.
+      'token_hash',
+      'tokenHash',
+      'accessToken',
+      'refresh',
+      'ext_',
       'estabelecimentoNormalizado',
       'estabelecimento_normalizado',
       'chaveImportacao',

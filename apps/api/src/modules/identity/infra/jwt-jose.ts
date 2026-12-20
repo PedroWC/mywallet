@@ -31,12 +31,14 @@ export class EmissorJwt implements EmissorDeAccessToken {
     return { token, expiraEm: new Date(exp * 1000) };
   }
 
-  async verificar(token: string): Promise<{ usuarioId: number; papel: Papel; jti: string } | null> {
+  async verificar(
+    token: string,
+  ): Promise<{ usuarioId: number; papel: Papel; jti: string; emitidoEm: Date } | null> {
     try {
       const { payload } = await jwtVerify(token, this.chave, {
         algorithms: ['HS256'],
         currentDate: this.relogio.agora(),
-        requiredClaims: ['exp', 'sub', 'jti'],
+        requiredClaims: ['exp', 'sub', 'jti', 'iat'],
       });
       const sub = payload.sub ?? '';
       const usuarioId = Number(sub);
@@ -46,11 +48,12 @@ export class EmissorJwt implements EmissorDeAccessToken {
         !Number.isSafeInteger(usuarioId) ||
         typeof papel !== 'string' ||
         !PAPEIS.includes(papel) ||
-        typeof payload.jti !== 'string'
+        typeof payload.jti !== 'string' ||
+        typeof payload.iat !== 'number'
       ) {
         return null;
       }
-      return { usuarioId, papel: papel as Papel, jti: payload.jti };
+      return { usuarioId, papel: papel as Papel, jti: payload.jti, emitidoEm: new Date(payload.iat * 1000) };
     } catch {
       return null;
     }

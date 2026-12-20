@@ -7,6 +7,7 @@ import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
 import type { ConsultaAReceber } from '../settlement/application/consulta-a-receber';
+import { ConsultarCategoriasDoAno } from './application/consultar-categorias-do-ano';
 import { ConsultarRelatorioAnual } from './application/consultar-relatorio-anual';
 import { ConsultarReserva } from './application/consultar-reserva';
 import { ConsultarResumoMes } from './application/consultar-resumo-mes';
@@ -45,6 +46,7 @@ export function criarModuloBudget(d: {
         resumo: new ConsultarResumoMes(uow, deps),
         reserva: new ConsultarReserva(uow, deps),
         relatorioAnual: new ConsultarRelatorioAnual(uow, deps),
+        categoriasDoAno: new ConsultarCategoriasDoAno(uow, deps),
         definirMeta: new DefinirMetaReserva(uow, deps),
       });
     },

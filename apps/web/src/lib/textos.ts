@@ -1,4 +1,9 @@
 export const textos = {
+  modoDiscreto: {
+    ocultar: 'Ocultar valores',
+    mostrar: 'Mostrar valores',
+    valorOculto: 'valor oculto',
+  },
   marca: 'Extrato',
   nav: {
     principal: 'Navegação principal',
@@ -102,6 +107,20 @@ export const textos = {
     },
   },
   fixos: {
+    sugestoes: {
+      titulo: 'Sugestões de fixo',
+      descricao: (nome: string, valor: string, dia: number) =>
+        `${nome} se repete todo mês, por volta de ${valor}, perto do dia ${dia}.`,
+      criar: (nome: string) => `Criar fixo ${nome}`,
+      criarRotulo: 'Criar fixo',
+      dispensar: (nome: string) => `Dispensar sugestão ${nome}`,
+      dispensarRotulo: 'Dispensar',
+      aumentoTitulo: 'Fixos que subiram',
+      aumento: (nome: string, antes: string, agora: string, p: number) =>
+        `${nome} subiu ${p}%: de ${antes} para ${agora}.`,
+      entendi: (nome: string) => `Entendi, ${nome}`,
+      entendiRotulo: 'Entendi',
+    },
     titulo: 'Fixos',
     adicionar: 'Adicionar fixo',
     descricao: 'Descrição',
@@ -144,6 +163,22 @@ export const textos = {
     confirmar: 'Confirmar parcelamento',
     salvo: 'Parcelamento salvo.',
     aVencer: 'A vencer por mês',
+    projecao: {
+      titulo: 'Quanto já está comprometido',
+      aviso: 'Estimativa: fixos de valor variável usam o último valor lançado.',
+      vazio: 'Nada comprometido nos próximos meses.',
+      regiao: 'Tabela da projeção dos próximos meses',
+      colunas: {
+        mes: 'Mês',
+        parcelas: 'Parcelas',
+        fixos: 'Fixos',
+        comprometido: 'Comprometido',
+        receita: 'Receita fixa',
+        sobra: 'Sobra',
+      },
+      faltaRotulo: 'Falta',
+      sobraRotulo: 'Sobra',
+    },
     aVencerLinha: (mmaaaa: string, n: number, v: string) =>
       `${mmaaaa} · ${n} ${n === 1 ? 'parcela' : 'parcelas'} · ${v}`,
     parcelaVezes: (v: string, n: number) => `${v} × ${n}`,
@@ -423,6 +458,25 @@ export const textos = {
     total: 'Total',
     vazio: 'Nenhum lançamento neste ano.',
     regiao: 'Tabela do relatório anual por mês',
+    categorias: {
+      titulo: 'Categorias ao longo do ano',
+      regiao: 'Tabela de gastos por categoria e mês',
+      exportar: 'Exportar categorias (CSV)',
+      vazio: 'Nenhuma despesa neste ano.',
+      categoria: 'Categoria',
+      total: 'Total do ano',
+      variacao: 'Variação',
+      semBase: '—',
+      semBaseRotulo: 'Sem base de comparação',
+      variacaoTexto: (p: number) => (p > 0 ? `+${p}%` : `${p}%`),
+      variacaoRotulo: (p: number) =>
+        p > 0
+          ? `Subiu ${p}% sobre o mês anterior`
+          : p < 0
+            ? `Caiu ${-p}% sobre o mês anterior`
+            : 'Sem variação',
+      arquivo: (ano: number) => `categorias-${ano}.csv`,
+    },
     colunas: {
       mes: 'Mês',
       receitas: 'Receitas',
@@ -497,6 +551,8 @@ export const textos = {
     totaisPorCartaoOuResponsavel: 'Totais por cartão ou responsável',
     projecaoSemFixos: 'A projeção não inclui os fixos ainda não gerados.',
     fixosPendentes: 'Fixos ainda não gerados',
+    sugestoesDeFixo: (n: number) => (n === 1 ? '1 novidade nos fixos' : `${n} novidades nos fixos`),
+    ver: 'Ver',
     gerarFixos: 'Gerar fixos',
     porCartao: 'Por cartão',
     porResponsavel: 'Por responsável',
@@ -594,6 +650,7 @@ export const textos = {
     lancamentoVinculado: 'Lançamento vinculado',
     fechar: 'Fechar fatura',
     reabrir: 'Reabrir fatura',
+    confirmarReabrir: 'Reabrir esta fatura?',
     fechada: 'Fechada',
     notaFechamento: 'Nota de fechamento',
     notaObrigatoria: 'Explique a diferença na nota de fechamento.',

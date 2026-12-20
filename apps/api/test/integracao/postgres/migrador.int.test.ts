@@ -192,4 +192,34 @@ describe('migrador', () => {
       expect(linhas[0]?.CRIADO_POR).toBeNull();
     });
   });
+  test('T2-O1 CA-04: 007 é aditiva (usuário existente fica com tokens_validos_apos nulo) e tem caminho de volta', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const u = await criarUsuarioDeTeste(pool);
+    const [antes] = await consultar<{ TOKENS_VALIDOS_APOS: Date | null }>(
+      pool,
+      'SELECT tokens_validos_apos FROM usuario WHERE id = :u',
+      { u: u.id },
+    );
+    expect(antes?.TOKENS_VALIDOS_APOS).toBeNull();
+    await descartando(async (cx) => {
+      // Caminho de volta documentado no cabeçalho da 007.
+      await executar(cx, 'DROP INDEX ix_auditoria_alvo');
+      await executar(cx, 'ALTER TABLE usuario DROP COLUMN tokens_validos_apos');
+      const [l] = await consultar<{ ID: number }>(cx, 'SELECT id FROM usuario WHERE id = :u', { u: u.id });
+      expect(l?.ID).toBe(u.id);
+    });
+  });
+
+  test('T2-O1 CA-08: auditoria por alvo usa o índice novo (M-10)', async () => {
+    const { pool } = await obterBancoDeTeste();
+    await descartando(async (cx) => {
+      await cx.query('SET LOCAL enable_seqscan = off');
+      const plano = async (sql: string) =>
+        (await cx.query<{ 'QUERY PLAN': string }>(`EXPLAIN ${sql}`)).rows
+          .map((r) => r['QUERY PLAN'])
+          .join('\n');
+      expect(await plano('SELECT id FROM auditoria WHERE alvo_id = 1')).toContain('ix_auditoria_alvo');
+    });
+    expect(pool).toBeDefined();
+  });
 });

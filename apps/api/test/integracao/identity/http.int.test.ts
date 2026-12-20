@@ -118,11 +118,11 @@ describe('HTTP de sessão', () => {
     expect(b.detail).toBe(a.detail);
   });
 
-  test('HU-01 #3: 5 senhas erradas bloqueiam por 15 min (423 com segundosRestantes)', async () => {
+  test('HU-01 #3 / RN-USR-14: após 4 senhas erradas do par, a próxima tentativa recebe 423 com segundosRestantes', async () => {
     const { pool } = await obterBancoDeTeste();
     const { pedir } = await montar();
     const u = await criarUsuarioDeTeste(pool);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 4; i++) {
       const r = await pedir('POST', '/auth/login', { corpo: { email: u.email, senha: 'outra-senha-123' } });
       expect(r.status).toBe(401);
     }
@@ -130,15 +130,16 @@ describe('HTTP de sessão', () => {
     expect(res.status).toBe(423);
     const corpo = await res.json();
     expect(corpo.code).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
-    expect(corpo.segundosRestantes).toBe(900);
-    expect(corpo.detail).toBe('Muitas tentativas. Tente de novo em 15:00.');
+    expect(corpo.segundosRestantes).toBe(1);
+    expect(corpo.detail).toBe('Muitas tentativas. Tente de novo em 00:01.');
   });
 
   test('RNF-04: 11º login do mesmo IP → 429 com Retry-After', async () => {
     const { pedir } = await montar();
     for (let i = 0; i < 10; i++) {
+      // Um e-mail por tentativa: o atraso por par (RN-USR-14) não deve mascarar o limite por IP.
       const r = await pedir('POST', '/auth/login', {
-        corpo: { email: 'x@teste.dev', senha: 'qualquer-coisa' },
+        corpo: { email: `x${i}@teste.dev`, senha: 'qualquer-coisa' },
       });
       expect(r.status).toBe(401);
     }
@@ -160,7 +161,10 @@ describe('HTTP de sessão', () => {
       ambiente: { ...ambiente, NODE_ENV: 'production', LIMITE_LOGIN_TESTE: 1000 },
     });
     const corpo = { email: 'x@teste.dev', senha: 'qualquer-coisa' };
-    for (let i = 0; i < 10; i++) expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
+    for (let i = 0; i < 10; i++) {
+      const r = await pedir('POST', '/auth/login', { corpo: { ...corpo, email: `x${i}@teste.dev` } });
+      expect(r.status).toBe(401);
+    }
     expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(429);
     expect(linhas.some((l) => l.includes('LIMITE_LOGIN_TESTE ignorada fora de NODE_ENV=test'))).toBe(true);
   });
@@ -168,7 +172,10 @@ describe('HTTP de sessão', () => {
   test('RNF-04: com NODE_ENV=test, LIMITE_LOGIN_TESTE amplia o limite (11º login não é 429)', async () => {
     const { pedir } = await montar({ ambiente: { ...ambiente, NODE_ENV: 'test', LIMITE_LOGIN_TESTE: 1000 } });
     const corpo = { email: 'x@teste.dev', senha: 'qualquer-coisa' };
-    for (let i = 0; i < 10; i++) expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
+    for (let i = 0; i < 10; i++) {
+      const r = await pedir('POST', '/auth/login', { corpo: { ...corpo, email: `x${i}@teste.dev` } });
+      expect(r.status).toBe(401);
+    }
     expect((await pedir('POST', '/auth/login', { corpo })).status).toBe(401);
   });
 
@@ -510,5 +517,45 @@ describe('HTTP de administração', () => {
     const corpo = await res.json();
     expect(corpo.code).toBe('ULTIMO_ADMIN');
     expect(corpo.detail).toBe('O sistema precisa de ao menos um administrador ativo.');
+  });
+});
+
+describe('M-07: access token cortado por tokens_validos_apos (T2-O1)', () => {
+  const SENHA_NOVA = 'nova-senha-segura-456';
+
+  test('T2-O1 CA-01: logout invalida o access token em circulação; novo login funciona', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const { pedir, entrar, relogio } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const antigo = await entrar(u);
+    expect((await pedir('GET', '/eu', { token: antigo.token })).status).toBe(200);
+    relogio.avancar(2000);
+    expect((await pedir('POST', '/auth/logout', { cookie: antigo.cookie })).status).toBe(204);
+    expect((await pedir('GET', '/eu', { token: antigo.token })).status).toBe(401);
+    relogio.avancar(2000);
+    const novo = await entrar(u);
+    expect((await pedir('GET', '/eu', { token: novo.token })).status).toBe(200);
+  });
+
+  test('T2-O1 CA-02: troca de senha corta o token anterior e a sessão renovada pelo cookie segue', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const { pedir, entrar, relogio } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const outro = await entrar(u);
+    const atual = await entrar(u);
+    relogio.avancar(2000);
+    const troca = await pedir('PUT', '/auth/senha', {
+      token: atual.token,
+      cookie: atual.cookie,
+      corpo: { senhaAtual: u.senha, novaSenha: SENHA_NOVA },
+    });
+    expect(troca.status).toBeLessThan(300);
+    expect((await pedir('GET', '/eu', { token: outro.token })).status).toBe(401);
+    expect((await pedir('GET', '/eu', { token: atual.token })).status).toBe(401);
+    // O cliente renova pelo cookie da sessão preservada e continua.
+    const renovada = await pedir('POST', '/auth/refresh', { cookie: atual.cookie });
+    expect(renovada.status).toBe(200);
+    const token = ((await renovada.json()) as { accessToken: string }).accessToken;
+    expect((await pedir('GET', '/eu', { token })).status).toBe(200);
   });
 });

@@ -1,9 +1,10 @@
 import type { StatusItemFatura } from '@extrato/shared';
-import { descricaoComParcela, formatarBRL, type ItemFaturaDto } from '@extrato/shared';
+import { descricaoComParcela, type ItemFaturaDto } from '@extrato/shared';
 import { Link } from 'react-router-dom';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
 import { Icone, type NomeIcone } from '../../components/Icone';
 import { Valor } from '../../components/Valor';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { ddmm, ROTULO_STATUS_ITEM } from './rotulos';
 
@@ -70,6 +71,7 @@ export function ItemConferencia({
   onCriar,
   onIgnorar,
 }: Props) {
+  const formatarBRL = useFormatarBRL();
   const idDescricao = `item-fatura-${item.id}`;
   const l = item.lancamento;
   const credito = item.valor < 0;

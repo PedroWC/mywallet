@@ -1,7 +1,8 @@
-import { type ConferenciaDto, formatarBRL, type StatusItemFatura } from '@extrato/shared';
+import type { ConferenciaDto, StatusItemFatura } from '@extrato/shared';
 import { Aviso } from '../../components/Aviso';
 import { SUPERFICIE } from '../../components/classes';
 import { Valor } from '../../components/Valor';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { ORDEM_STATUS_ITEM, ROTULO_STATUS_ITEM } from './rotulos';
 
@@ -17,6 +18,7 @@ interface Props {
 
 /** Topo da S-12: totais, alerta da soma e chips de status (HU-19 #7). */
 export function ResumoConferencia({ conferencia, filtro, onFiltro }: Props) {
+  const formatarBRL = useFormatarBRL();
   const { fatura, contagem } = conferencia;
   const chips = ORDEM_STATUS_ITEM.filter((s) => contagem[s] > 0);
   return (

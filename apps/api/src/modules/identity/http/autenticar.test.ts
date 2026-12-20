@@ -12,7 +12,8 @@ import { autenticarToken } from './autenticar-token';
 
 const jwt: EmissorDeAccessToken = {
   emitir: async () => ({ token: 'x', expiraEm: new Date(0) }),
-  verificar: async (token) => (token === 'valido-7' ? { usuarioId: 7, papel: 'ADMIN', jti: 'j' } : null),
+  verificar: async (token) =>
+    token === 'valido-7' ? { usuarioId: 7, papel: 'ADMIN', jti: 'j', emitidoEm: new Date(0) } : null,
 };
 
 function app(acesso: { status: StatusUsuario; papel: Papel } | null, papelExigido?: Papel) {
@@ -42,6 +43,39 @@ const pedir = (a: ReturnType<typeof app>['a'], auth?: string) =>
   });
 
 describe('autenticar', () => {
+  test('T2-O1 CA-01: access token emitido antes de tokens_validos_apos é recusado; depois, aceito (M-07)', async () => {
+    const emissor: EmissorDeAccessToken = {
+      emitir: jwt.emitir,
+      verificar: async () => ({
+        usuarioId: 7,
+        papel: 'USER',
+        jti: 'j',
+        emitidoEm: new Date('2026-12-07T12:00:00Z'),
+      }),
+    };
+    const montar = (corte: Date | null) =>
+      criarApp({
+        logger: pino({ level: 'silent' }),
+        prontidao: async () => true,
+        relogio: relogioFixo('2026-12-07T12:00:00Z'),
+        montarRotasV1: (v1) => {
+          v1.get(
+            '/p',
+            autenticar({
+              jwt: emissor,
+              consultarAcesso: async () => ({ status: 'ATIVO', papel: 'USER', tokensValidosApos: corte }),
+            }),
+            (c) => c.json({}),
+          );
+        },
+      });
+    const pedirCom = (a: ReturnType<typeof montar>) =>
+      a.request('/api/v1/p', { headers: { Authorization: 'Bearer t', 'X-Real-IP': '198.51.100.9' } });
+    expect((await pedirCom(montar(new Date('2026-12-07T12:00:01Z')))).status).toBe(401);
+    // mesmo segundo do corte: vale (iat tem resolução de segundos)
+    expect((await pedirCom(montar(new Date('2026-12-07T12:00:00.500Z')))).status).toBe(200);
+    expect((await pedirCom(montar(null))).status).toBe(200);
+  });
   test('CA-07: token de API (ext_) é recusado de forma explícita, sem consultar o JWT nem o banco', async () => {
     const verificados: string[] = [];
     const emissor: EmissorDeAccessToken = {
@@ -49,7 +83,7 @@ describe('autenticar', () => {
       // Um emissor que aceitasse qualquer texto abriria a brecha: a recusa não pode depender dele.
       verificar: async (t) => {
         verificados.push(t);
-        return { usuarioId: 7, papel: 'ADMIN', jti: 'j' };
+        return { usuarioId: 7, papel: 'ADMIN', jti: 'j', emitidoEm: new Date(0) };
       },
     };
     const consultas: number[] = [];

@@ -1,10 +1,11 @@
-import { formatarBRL, type LancamentoDto } from '@extrato/shared';
+import type { LancamentoDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarData } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useCategorias } from '../cadastros/api';
 import { useClassificarLancamento, useLancamentos } from './api';
@@ -20,6 +21,7 @@ function Item({
   categorias: { id: number; nome: string }[];
   aoClassificar(id: number): void;
 }) {
+  const formatarBRL = useFormatarBRL();
   const classificar = useClassificarLancamento();
   const { anunciar } = useAvisos();
   const [categoriaId, setCategoriaId] = useState('');

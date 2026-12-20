@@ -1,10 +1,11 @@
-import { formatarBRL, type ResultadoGeracaoDto } from '@extrato/shared';
+import type { ResultadoGeracaoDto } from '@extrato/shared';
 import { useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarData } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useGerarFixos, usePreviaGeracao } from './api';
 
@@ -19,6 +20,7 @@ export interface GerarFixosProps {
 
 /** HU-14: prévia dos fixos do mês e geração dos lançamentos (reutilizado no S-04). */
 export function GerarFixos({ competencia, onConcluido, onCancelar }: GerarFixosProps) {
+  const formatarBRL = useFormatarBRL();
   const previa = usePreviaGeracao(competencia, true);
   const gerar = useGerarFixos();
   const [mensagem, setMensagem] = useState<string | null>(null);

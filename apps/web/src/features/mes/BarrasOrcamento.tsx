@@ -1,12 +1,14 @@
-import { formatarBRL, type GrupoOrcamentoAvaliadoDto, type OrcamentoDto } from '@extrato/shared';
+import type { GrupoOrcamentoAvaliadoDto, OrcamentoDto } from '@extrato/shared';
 import { BarraProporcao } from '../../components/BarraProporcao';
 import { Icone } from '../../components/Icone';
 import { Secao } from '../../components/Secao';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 
 const T = textos.orcamento;
 
 function Grupo({ g }: { g: GrupoOrcamentoAvaliadoDto }) {
+  const formatarBRL = useFormatarBRL();
   const rotulo = T.grupos[g.grupo];
   const uso = g.uso ?? 0;
   const situacao = g.situacao === 'ATENCAO' ? T.atencao : g.situacao === 'EXCEDIDO' ? T.excedido : null;
@@ -41,6 +43,7 @@ function Grupo({ g }: { g: GrupoOrcamentoAvaliadoDto }) {
 
 /** HU-17: consumo por grupo do 50/30/20; a situação sempre em texto, além da cor. */
 export function BarrasOrcamento({ orcamento }: { orcamento: OrcamentoDto }) {
+  const formatarBRL = useFormatarBRL();
   return (
     <Secao id="titulo-503020" titulo={T.titulo} etiqueta={textos.mes.opcional}>
       <ul className="flex flex-col gap-5">

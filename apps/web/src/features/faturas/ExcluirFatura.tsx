@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
-import { BOTAO_PERIGO, BOTAO_SECUNDARIO } from '../../components/classes';
-import { mensagemDoErro } from '../../lib/erros';
+import { ConfirmarAcao } from '../../components/ConfirmarAcao';
+import { BOTAO_SECUNDARIO } from '../../components/classes';
 import { textos } from '../../lib/textos';
 import { useExcluirFatura } from './api';
 
 const T = textos.conferencia;
 
 /**
- * S-12: "Excluir fatura" (só aberta) com confirmação inline. Sucesso volta para /faturas e anuncia;
+ * S-12: "Excluir fatura" (só aberta) com `ConfirmarAcao` (C-03). Sucesso volta para /faturas e anuncia;
  * o mesmo PDF pode então ser importado no cartão/mês certo.
  */
 export function ExcluirFatura({ faturaId }: { faturaId: number }) {
@@ -18,28 +17,14 @@ export function ExcluirFatura({ faturaId }: { faturaId: number }) {
   const navigate = useNavigate();
   const { anunciar } = useAvisos();
   const [confirmando, setConfirmando] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
-  const confirmar = useRef<HTMLButtonElement>(null);
   const abriu = useRef(false);
 
-  // Foco entre passos: abre → botão de confirmar; cancela → botão "Excluir fatura".
+  // Ao cancelar, o foco volta para o botão "Excluir fatura" (o ConfirmarAcao já foca o cancelar ao abrir).
   useEffect(() => {
-    if (confirmando) confirmar.current?.focus();
-    else if (abriu.current) botao.current?.focus();
+    if (!confirmando && abriu.current) botao.current?.focus();
     abriu.current = confirmando;
   }, [confirmando]);
-
-  async function enviar() {
-    setErro(null);
-    try {
-      await excluir.mutateAsync();
-      anunciar(T.excluida);
-      navigate('/faturas');
-    } catch (e) {
-      setErro(mensagemDoErro(e));
-    }
-  }
 
   if (!confirmando) {
     return (
@@ -54,31 +39,17 @@ export function ExcluirFatura({ faturaId }: { faturaId: number }) {
     );
   }
   return (
-    <div className="flex flex-col gap-2">
-      <p>{T.confirmarExclusao}</p>
-      {erro && <Aviso tom="erro">{erro}</Aviso>}
-      <div className="flex gap-2">
-        <button
-          ref={confirmar}
-          type="button"
-          className={BOTAO_PERIGO}
-          disabled={excluir.isPending}
-          onClick={() => void enviar()}
-        >
-          {T.confirmarExcluir}
-        </button>
-        <button
-          type="button"
-          className={BOTAO_SECUNDARIO}
-          disabled={excluir.isPending}
-          onClick={() => {
-            setErro(null);
-            setConfirmando(false);
-          }}
-        >
-          {T.cancelar}
-        </button>
-      </div>
-    </div>
+    <ConfirmarAcao
+      texto={T.confirmarExclusao}
+      rotuloConfirmar={T.confirmarExcluir}
+      rotuloCancelar={T.cancelar}
+      onCancelar={() => setConfirmando(false)}
+      onConfirmar={async () => {
+        await excluir.mutateAsync();
+        anunciar(T.excluida);
+        navigate('/faturas');
+        return undefined;
+      }}
+    />
   );
 }

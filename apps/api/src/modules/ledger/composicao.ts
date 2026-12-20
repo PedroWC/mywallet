@@ -45,7 +45,9 @@ import { MoverCompetencia } from './application/mover-competencia';
 import { ParcelasAVencer } from './application/parcelas-a-vencer';
 import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
 import { PreviaParcelamento } from './application/previa-parcelamento';
+import { ProjetarProximosMeses } from './application/projetar-proximos-meses';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
+import { SugerirFixos } from './application/sugerir-fixos';
 import { rotasLedger } from './http/rotas';
 import { rotasAgente } from './http/rotas-agente';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
@@ -129,6 +131,7 @@ export function criarModuloLedger(d: {
         excluir: new ExcluirRecorrencia(uow, deps),
         previa: new PreviaGeracaoFixos(uow, deps),
         gerar: new GerarFixos(uow, deps),
+        sugestoes: new SugerirFixos(uow, deps),
       });
       rotasParcelamentos(v1, {
         autenticado,
@@ -136,6 +139,7 @@ export function criarModuloLedger(d: {
         criar: new CriarParcelamento(uow, deps),
         listar: new ListarParcelamentos(uow, deps),
         aVencer: new ParcelasAVencer(uow, deps),
+        projecao: new ProjetarProximosMeses(uow, deps),
         consultar: new ConsultarParcelamento(uow, deps),
         atualizar: new AtualizarParcelamento(uow, deps),
         cancelar: new CancelarParcelamento(uow, deps),

@@ -1,6 +1,7 @@
 import { type Ref, useCallback, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { ProvedorAvisos } from '../../components/Avisos';
+import { BotaoModoDiscreto } from '../../components/BotaoModoDiscreto';
 import { FaixaPendentes } from '../../features/lancamentos/FaixaPendentes';
 import { useTelaLarga } from '../../lib/useTelaLarga';
 import { ProvedorFolhaLancamento, useFolhaLancamento } from '../provedores';
@@ -27,6 +28,9 @@ function Conteudo() {
   return (
     <main className="min-w-0 flex-1 p-4 lg:px-8 lg:py-7 min-[1280px]:px-10" {...inerte}>
       <div className={`mx-auto ${larga ? 'max-w-3xl lg:max-w-[1180px]' : 'max-w-3xl'}`}>
+        <div className="flex justify-end">
+          <BotaoModoDiscreto />
+        </div>
         <FaixaPendentes />
         <Outlet />
       </div>

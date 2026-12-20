@@ -9,6 +9,7 @@ import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
 import { usePadroes } from '../lancamentos/api';
 import { useRelatorioAnual } from './api';
+import { CategoriasDoAno } from './CategoriasDoAno';
 import { montarCsvAnual, nomeArquivoAnual } from './csv-anual';
 
 const T = textos.anual;
@@ -157,6 +158,7 @@ export function PaginaAnual() {
             </>
           ))}
       </EstadoConsulta>
+      <CategoriasDoAno ano={ano} />
     </section>
   );
 }

@@ -12,7 +12,7 @@ type Entrada = { senhaAtual: string; novaSenha: string; refreshToken: string | n
 
 /**
  * HU-02 #4: troca a senha e encerra as outras sessões, preservando a atual.
- * RN-USR-10: senha atual errada conta no mesmo contador do login (5 falhas → 15 min); a recusa
+ * RN-USR-10: senha atual errada conta no contador próprio da conta, que já não é o do login (5 falhas → 15 min); a recusa
  * é um desfecho RECUSADO para o contador ser gravado (commit).
  */
 export class TrocarSenha<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<void>, Cx> {
@@ -63,6 +63,8 @@ export class TrocarSenha<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<void>, 
         ? { familiaId: atual.familiaId }
         : undefined;
     await repos.refreshTokens.revogarTodasDoUsuario(usuario.id, agora, preservar);
+    // M-07: a sessão atual renova pelo cookie; os demais access tokens deixam de valer na hora.
+    await repos.usuarios.invalidarAccessTokens(usuario.id, agora);
     await this.auditar(cx, ctx, { acao: ACOES_AUDITORIA.AUTH_SENHA_TROCADA, atorId: usuario.id });
     return ok(sucesso(undefined));
   }

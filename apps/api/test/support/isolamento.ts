@@ -99,6 +99,7 @@ function recursoDeCadastro(
   base: string,
   corpo: () => unknown,
   corpoNovo: unknown,
+  extras: (id: number) => RequisicaoDeTeste[] = () => [],
 ): RecursoFinanceiro {
   return {
     nome,
@@ -109,6 +110,7 @@ function recursoDeCadastro(
       { metodo: 'POST', caminho: `${base}/${id}/inativar` },
       { metodo: 'POST', caminho: `${base}/${id}/reativar` },
       { metodo: 'DELETE', caminho: `${base}/${id}` },
+      ...extras(id),
     ],
   };
 }
@@ -132,10 +134,16 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
     nome: 'Invasora',
     grupoOrcamento: null,
   }),
-  recursoDeCadastro('veículo', '/veiculos', () => ({ nome: `Carro ${sufixo()}` }), {
-    nome: 'Carro Invasor',
-    combustivelPadrao: 'GASOLINA',
-  }),
+  recursoDeCadastro(
+    'veículo',
+    '/veiculos',
+    () => ({ nome: `Carro ${sufixo()}` }),
+    {
+      nome: 'Carro Invasor',
+      combustivelPadrao: 'GASOLINA',
+    },
+    (id) => [{ metodo: 'GET', caminho: `/veiculos/${id}/estatisticas` }],
+  ),
   {
     nome: 'lançamento',
     async criar(app, token) {
@@ -275,6 +283,7 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
       { metodo: 'POST', caminho: `/faturas/${id}/reprocessar` },
       { metodo: 'POST', caminho: `/faturas/${id}/fechar`, corpo: { nota: 'x' } },
       { metodo: 'POST', caminho: `/faturas/${id}/reabrir` },
+      { metodo: 'DELETE', caminho: `/faturas/${id}` },
     ],
   },
   {

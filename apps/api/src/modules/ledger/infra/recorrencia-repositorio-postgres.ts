@@ -5,6 +5,7 @@ import { type Centavos, Competencia, deDecimal, falha, ok, type Result } from '.
 import { recorrenciaComLancamentos } from '../domain/erros';
 import type { DadosRecorrencia, Recorrencia, RecorrenciaVisao, TipoRecorrencia } from '../domain/recorrencia';
 import type { RepositorioRecorrencias } from '../domain/repositorios';
+import type { LancamentoCandidato, UltimoLancamentoDeFixo } from '../domain/sugestoes-fixo';
 
 type Linha = {
   id: number;
@@ -210,5 +211,60 @@ export class RecorrenciaRepositorioPostgres implements RepositorioRecorrencias {
       [this.usuarioId, c.primeiroDia()],
     );
     return new Map(r.map((l) => [l.recorrencia_id, deDecimal(l.valor)]));
+  }
+
+  async candidatosASugestao(desde: Competencia): Promise<LancamentoCandidato[]> {
+    const r = await consultar<{
+      estabelecimento_normalizado: string;
+      estabelecimento: string;
+      competencia: string;
+      valor: string;
+      categoria_id: number | null;
+      meio_pagamento_id: number;
+      responsavel_id: number;
+      dia: number;
+    }>(
+      this.cx,
+      `SELECT l.estabelecimento_normalizado, l.estabelecimento,
+              to_char(l.competencia, 'YYYY-MM-DD') AS competencia, l.valor, l.categoria_id,
+              l.meio_pagamento_id, l.responsavel_id, EXTRACT(DAY FROM l.data_lancamento)::int AS dia
+       FROM lancamento l
+       WHERE l.usuario_id = $1 AND l.tipo = 'DESPESA'
+         AND l.recorrencia_id IS NULL AND l.parcelamento_id IS NULL
+         AND l.competencia >= to_date($2, 'YYYY-MM-DD')
+         AND l.estabelecimento_normalizado <> ''
+       ORDER BY l.competencia, l.id`,
+      [this.usuarioId, desde.primeiroDia()],
+    );
+    return r.map((l) => ({
+      estabelecimentoNormalizado: l.estabelecimento_normalizado,
+      estabelecimento: l.estabelecimento,
+      competencia: Competencia.daData(l.competencia),
+      valor: deDecimal(l.valor),
+      categoriaId: l.categoria_id,
+      meioPagamentoId: l.meio_pagamento_id,
+      responsavelId: l.responsavel_id,
+      dia: Number(l.dia),
+    }));
+  }
+
+  async ultimosDeFixosAtivos(): Promise<UltimoLancamentoDeFixo[]> {
+    const r = await consultar<{ recorrencia_id: number; competencia: string; valor: string }>(
+      this.cx,
+      `SELECT x.recorrencia_id, to_char(x.competencia, 'YYYY-MM-DD') AS competencia, x.valor FROM (
+         SELECT l.recorrencia_id, l.competencia, l.valor,
+                ROW_NUMBER() OVER (PARTITION BY l.recorrencia_id
+                                   ORDER BY l.competencia DESC, l.id DESC) AS rn
+         FROM lancamento l
+         JOIN recorrencia r ON r.id = l.recorrencia_id AND r.usuario_id = l.usuario_id
+         WHERE l.usuario_id = $1 AND r.ativa AND r.tipo = 'DESPESA'
+       ) x WHERE x.rn <= 2`,
+      [this.usuarioId],
+    );
+    return r.map((l) => ({
+      recorrenciaId: l.recorrencia_id,
+      competencia: Competencia.daData(l.competencia),
+      valor: deDecimal(l.valor),
+    }));
   }
 }

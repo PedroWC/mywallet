@@ -17,7 +17,6 @@ import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste, type UsuarioDeTeste } from '../../support/usuarios';
 
-const MIN = 60_000;
 const DIA = 86_400_000;
 
 type LinhaAuditoria = {
@@ -143,47 +142,79 @@ describe('Entrar (HU-01)', () => {
     expect(eventos.some((e) => e.DETALHE?.toLowerCase().includes('nao-existe'))).toBe(false);
   });
 
-  test('HU-01 #3 / RN-USR-10: 5 falhas bloqueiam por 15 min; depois a senha certa entra', async () => {
+  test('T2-O1 CA-07 / RN-USR-14: a 4ª falha seguida do par impõe atraso de 1 s, que dobra; a senha certa entra depois', async () => {
     const { pool, relogio, login } = await montar();
     const u = await criarUsuarioDeTeste(pool);
-    for (let i = 0; i < 5; i++) {
-      expect(codigoRecusado(await login(u, 'senha-errada-123'))).toBe('CREDENCIAIS_INVALIDAS');
-    }
-    const sexta = await login(u, u.senha);
-    if (!sexta.ok || sexta.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
-    expect(sexta.valor.erro.code).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
-    expect(sexta.valor.erro.detalhes?.segundosRestantes).toBe(900);
-    expect(sexta.valor.erro.mensagem).toBe('Muitas tentativas. Tente de novo em 15:00.');
-
-    relogio.avancar(15 * MIN);
-    sessaoDe(await login(u, u.senha));
-
-    const bloqueios = await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_LOGIN_BLOQUEIO_TEMPORARIO'", {
-      id: u.id,
-    });
-    expect(bloqueios).toHaveLength(1);
-    expect(bloqueios[0]?.ATOR_ID).toBeNull();
-    const motivoBloqueio = await auditoria(
-      pool,
-      "alvo_id = :id AND acao = 'AUTH_LOGIN_FALHA' AND JSON_VALUE(detalhe, '$.motivo') = 'BLOQUEIO_TEMPORARIO'",
-      { id: u.id },
-    );
-    expect(motivoBloqueio).toHaveLength(1);
-  });
-
-  test('HU-01 #3: login certo no meio zera o contador de falhas', async () => {
-    const { pool, login } = await montar();
-    const u = await criarUsuarioDeTeste(pool);
-    for (let i = 0; i < 4; i++) await login(u, 'senha-errada-123');
-    sessaoDe(await login(u, u.senha));
+    const ip = ipAleatorio();
     for (let i = 0; i < 4; i++) {
-      expect(codigoRecusado(await login(u, 'senha-errada-123'))).toBe('CREDENCIAIS_INVALIDAS');
+      expect(codigoRecusado(await login(u, 'senha-errada-123', ip))).toBe('CREDENCIAIS_INVALIDAS');
     }
-    sessaoDe(await login(u, u.senha));
+    const quinta = await login(u, u.senha, ip);
+    if (!quinta.ok || quinta.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
+    expect(quinta.valor.erro.code).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+    expect(quinta.valor.erro.detalhes?.segundosRestantes).toBe(1);
+
+    relogio.avancar(1000);
+    expect(codigoRecusado(await login(u, 'senha-errada-123', ip))).toBe('CREDENCIAIS_INVALIDAS');
+    const sexta = await login(u, u.senha, ip);
+    if (!sexta.ok || sexta.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
+    expect(sexta.valor.erro.detalhes?.segundosRestantes).toBe(2);
+    relogio.avancar(2000);
+    sessaoDe(await login(u, u.senha, ip));
+
+    // A conta nunca foi travada: nenhum bloqueio gravado nem auditado como bloqueio de conta.
+    const [conta] = await consultar<{ B: Date | null }>(
+      pool,
+      'SELECT bloqueado_ate AS b FROM usuario WHERE id = :id',
+      {
+        id: u.id,
+      },
+    );
+    expect(conta?.B).toBeNull();
     const bloqueios = await auditoria(pool, "alvo_id = :id AND acao = 'AUTH_LOGIN_BLOQUEIO_TEMPORARIO'", {
       id: u.id,
     });
     expect(bloqueios).toHaveLength(0);
+  });
+
+  test('T2-O1 CA-05: falhas do par (e-mail, IP) do atacante não impedem o dono de entrar de outro IP', async () => {
+    const { pool, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const ipAtacante = ipAleatorio();
+    for (let i = 0; i < 8; i++) await login(u, 'senha-errada-123', ipAtacante);
+    expect(codigoRecusado(await login(u, u.senha, ipAtacante))).toBe('LOGIN_BLOQUEADO_TEMPORARIAMENTE');
+    sessaoDe(await login(u, u.senha, ipAleatorio()));
+  });
+
+  test('T2-O1 CA-06: e-mail inexistente e e-mail existente com senha errada têm respostas idênticas, inclusive no atraso', async () => {
+    const { pool, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const fantasma = { email: `fantasma-${crypto.randomUUID()}@teste.dev` };
+    const ipA = ipAleatorio();
+    const ipB = ipAleatorio();
+    const sequencia = async (alvo: { email: string }, ip: string) => {
+      const saidas: unknown[] = [];
+      for (let i = 0; i < 6; i++) {
+        const r = await login(alvo, 'senha-errada-123', ip);
+        if (!r.ok || r.valor.tipo !== 'RECUSADO') throw new Error('esperava RECUSADO');
+        saidas.push([r.valor.erro.code, r.valor.erro.mensagem, r.valor.erro.detalhes ?? null]);
+      }
+      return saidas;
+    };
+    expect(await sequencia(u, ipA)).toEqual(await sequencia(fantasma, ipB));
+  });
+
+  test('HU-01 #3: login certo no meio zera o contador do par', async () => {
+    const { pool, relogio, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const ip = ipAleatorio();
+    for (let i = 0; i < 4; i++) await login(u, 'senha-errada-123', ip);
+    relogio.avancar(1000);
+    sessaoDe(await login(u, u.senha, ip));
+    for (let i = 0; i < 3; i++) {
+      expect(codigoRecusado(await login(u, 'senha-errada-123', ip))).toBe('CREDENCIAIS_INVALIDAS');
+    }
+    sessaoDe(await login(u, u.senha, ip));
   });
 
   test('HU-01 #4: usuário BLOQUEADO com senha certa recebe CONTA_SUSPENSA', async () => {

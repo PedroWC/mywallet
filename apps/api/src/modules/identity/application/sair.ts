@@ -17,7 +17,10 @@ export class Sair<Cx> extends CasoDeUsoIdentity<Entrada, void, Cx> {
     const repos = this.deps.repos(cx);
     const rt = await repos.refreshTokens.buscarPorHash(this.deps.tokens.hash(entrada.refreshToken));
     if (!rt) return ok(undefined);
-    await repos.refreshTokens.revogarFamilia(rt.familiaId, this.deps.relogio.agora());
+    const agora = this.deps.relogio.agora();
+    await repos.refreshTokens.revogarFamilia(rt.familiaId, agora);
+    // M-07: o access token em circulação (até 15 min) não sobrevive ao logout.
+    await repos.usuarios.invalidarAccessTokens(rt.usuarioId, agora);
     await this.auditar(cx, ctx, { acao: ACOES_AUDITORIA.AUTH_LOGOUT, atorId: rt.usuarioId });
     return ok(undefined);
   }

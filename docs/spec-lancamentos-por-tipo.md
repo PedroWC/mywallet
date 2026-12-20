@@ -1,6 +1,6 @@
 # Spec: lançamentos por tipo e mês de referência da fatura
 
-Status: **proposta, nada implementado** (2026-12-18). Origem: análise dos tipos de lançamento feita em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita.
+Status: **proposta, nada implementado** (2026-12-18); a F1 (rótulo da fatura, seção 5) foi **descartada** em 2026-12-19. Origem: análise dos tipos de lançamento feita em conversa. Itens marcados *(a confirmar)* dependem de decisão do autor ou de leitura do código ainda não feita.
 
 Registrada em [`melhorias.md`](melhorias.md), funcionalidade 7. Quando for implementada, as regras viram RN- em `03-regras-de-negocio.md`, as histórias entram em `05-historias-de-usuario.md` e a migração segue a skill `nova-migracao`.
 
@@ -12,8 +12,6 @@ Os quatro tipos (`DESPESA`, `RECEITA`, `ESTORNO`, `APORTE_RESERVA`) compartilham
 - o aporte para a reserva herda a regra de competência de cartão, que não faz sentido para ele;
 - receita e aporte sem categoria podem cair em "Pendentes de classificação" sem haver o que classificar *(a confirmar na consulta de pendentes)*;
 - registrar fica mais lento do que precisa.
-
-Além disso, o rótulo da fatura ("Fatura de MM/AAAA") não segue o modo como o autor nomeia a fatura (seção 5).
 
 ## 2. Decisões do autor
 
@@ -61,27 +59,15 @@ Mudanças em relação ao que existe hoje:
 5. **Pendentes.** "Pendentes de classificação" lista só `DESPESA` e `ESTORNO` sem categoria. *(a confirmar a consulta atual.)*
 6. **Agente (token de API).** Só `valor` e `descricao` bastam; o `tipo` é inferido pela mesma sugestão, com `DESPESA` como padrão. Quais tipos o agente pode criar é decisão pendente (seção 8).
 
-## 5. Mês de referência e rótulo da fatura
+## 5. Mês de referência e rótulo da fatura: descartado
 
-**Interpretação a confirmar:** a competência do lançamento não muda. O que muda é o **nome** da fatura exibido ao usuário.
+**Descartada em 2026-12-19 (T2-O1).** A proposta era exibir a fatura com o nome do mês anterior à competência ("Fatura de novembro" para a compra de 3/12 no C6). O D-09 (convenção `INICIO_CICLO`, migração 006) mudou o ponto de partida: com o padrão atual a competência já é o mês em que o ciclo começa, que é o mês que o autor chama de fatura. O rótulo "competência − 1" passaria a mostrar o mês errado.
 
-- A **competência** continua sendo a de RN-LAN-03: em crédito, se o dia da data é menor ou igual ao dia de fechamento, a competência é o mês da data; senão, o mês seguinte. Ou seja, é o mês "atual" em que a fatura é paga e o gasto pesa no orçamento.
-- O **rótulo da fatura** passa a ser o **mês anterior à competência**. Hoje o app mostra "Fatura de MM/AAAA" com a própria competência (`textos.ts:214`, `HU` de `05-historias-de-usuario.md:107`, wireframe de `08-telas.md:134`).
+Consequências:
 
-Exemplo com o C6 (fechamento dia 3):
-
-| Data da compra | Competência (mês de referência) | Rótulo da fatura hoje | Rótulo proposto |
-|---|---|---|---|
-| 2/12/2026 | 12/2026 | Fatura de 12/2026 | Fatura de novembro |
-| 3/12/2026 | 12/2026 | Fatura de 12/2026 | Fatura de novembro |
-| 4/12/2026 | 01/2027 | Fatura de 01/2027 | Fatura de dezembro |
-
-Regras propostas:
-
-- Rótulo = nome do mês de `competencia − 1`, para qualquer dia de fechamento. É determinístico e bate com o exemplo. Para fechamento no fim do mês (ex.: dia 25) o nome também seria o mês anterior; se o autor preferir outro critério, ver pergunta Q-1.
-- O rótulo é só de exibição. Nada muda em `lancamento.competencia`, em `fatura.competencia`, no casamento da conferência (RN-FAT-04), nos totais do mês, no 50/30/20 nem nas parcelas.
-- `RECEITA` e `APORTE_RESERVA` não têm fatura e, portanto, não têm rótulo de fatura.
-- O formato é "Fatura de novembro" (nome do mês), com o ano só quando for diferente do ano corrente. O texto sai de uma única função em `lib/textos.ts`.
+- A decisão 4 da seção 2 fica coberta pelo D-09; nada mais a fazer nesta spec sobre competência.
+- Não existe RN-LAN-13, não há fatia F1 e os antigos CA-12 a CA-15 foram retirados.
+- A Q-1 deixa de existir. Se o rótulo voltar a ser desejado, é uma funcionalidade nova, com spec própria.
 
 ## 6. Contrato e dados
 
@@ -102,13 +88,12 @@ Regras propostas:
 ## 7. Regras propostas (a incorporar em `03`)
 
 - **RN-LAN-12** Cada tipo aceita só os campos da seção 3; campo que não se aplica ao tipo é recusado.
-- **RN-LAN-13** O rótulo da fatura é o nome do mês anterior à competência; é só de exibição (seção 5).
 - **RN-RES-07** O aporte à reserva não tem meio de pagamento nem categoria; a reserva é única do usuário e não é dividida por conta.
 - **RN-LAN-06 (ajuste)** "Pendentes de classificação" considera só `DESPESA` e `ESTORNO`.
 
 ## 8. Perguntas em aberto
 
-- **Q-1** O rótulo é sempre "mês anterior à competência", ou depende do dia de fechamento (por exemplo, fechamento no fim do mês nomeado pelo próprio mês)? Recomendação: sempre o mês anterior.
+- ~~Q-1~~ (rótulo da fatura): descartada com a seção 5.
 - **Q-2** Receita pode usar qualquer meio ou só os que não são crédito? Recomendação: bloquear crédito, pelo deslocamento de competência de RN-LAN-03.
 - **Q-3** Ao editar o tipo de um lançamento existente, o sistema limpa os campos que deixam de se aplicar (com aviso) ou bloqueia a troca? Recomendação: limpar com aviso, exceto em lançamento conferido (RN-LAN-08).
 - **Q-4** O agente pode criar `APORTE_RESERVA` e `RECEITA`, ou só `DESPESA` e `ESTORNO`? Recomendação: começar só com `DESPESA` e `ESTORNO`.
@@ -127,13 +112,13 @@ Cada fatia é vertical, entra por branch e PR com a CI verde.
 
 | Fatia | Conteúdo | Migração |
 |---|---|---|
-| F1 | Rótulo da fatura (seção 5): função única em `textos.ts`, folha de lançamento, lista de faturas, conferência, `05` e `08` | não |
+| ~~F1~~ | Rótulo da fatura: **descartada** (seção 5) | n/a |
 | F2 | Formulário por tipo, tipo inferido pela sugestão, descrição como rótulo, aporte de um campo, atalho "Estornar", fora dos pendentes | não |
 | F3 | União discriminada no zod, `422` para campo não aplicável, aporte sem categoria e receita sem crédito na validação | não |
 | F4 | Migração (meio nulo no aporte, `CHECK` por tipo), `LEFT JOIN` nas consultas, DTO com meio nulo | sim |
 | F5 | "Completar meta" no aporte e ajuste do agente | não |
 
-F1 é independente e pode ir primeiro. F3 antes de F4 deixa a validação no servidor pronta quando o banco passar a aceitar meio nulo.
+F3 antes de F4 deixa a validação no servidor pronta quando o banco passar a aceitar meio nulo.
 
 ## 11. Definição de pronto
 
@@ -141,7 +126,7 @@ Vale a definição de pronto do projeto (`05-historias-de-usuario.md`) e a globa
 
 ### Critérios de aceitação
 
-Cada critério tem pelo menos um teste automatizado nomeado com o ID.
+Cada critério tem pelo menos um teste automatizado nomeado com o ID. Os antigos CA-12 a CA-15 (rótulo da fatura, F1) foram retirados com a seção 5; os números ficam sem uso para não renumerar o restante.
 
 | ID | Dado / Quando / Então | Fatia |
 |---|---|---|
@@ -156,17 +141,13 @@ Cada critério tem pelo menos um teste automatizado nomeado com o ID.
 | CA-09 | **Dado** que o usuário escolhe a sugestão "Freelancer João", registrada antes como `RECEITA`, **quando** a sugestão é aplicada, **então** o formulário seleciona Receita e preenche meio e responsável, sem mostrar categoria. | F2 |
 | CA-10 | **Dado** o formulário aberto, **quando** o tipo é Aporte, **então** só o campo de valor é pedido e o envio funciona com o teclado numérico em até dois toques além do valor. | F2 |
 | CA-11 | **Dado** uma despesa de crédito, **quando** o usuário toca em "Estornar", **então** o estorno abre com valor, meio, categoria e responsável copiados e nada é gravado antes da confirmação. | F2 |
-| CA-12 | **Dado** o C6 com fechamento no dia 3, **quando** a compra é de 3/12/2026, **então** a competência é 12/2026 e o rótulo da fatura é "Fatura de novembro". | F1 |
-| CA-13 | **Dado** o mesmo cartão, **quando** a compra é de 4/12/2026, **então** a competência é 01/2027 e o rótulo é "Fatura de dezembro". | F1 |
-| CA-14 | **Dado** uma fatura importada com competência 12/2026, **quando** é exibida, **então** o rótulo é "Fatura de novembro" e o casamento da conferência continua usando a competência 12/2026 (RN-FAT-04). | F1 |
-| CA-15 | **Dado** uma `RECEITA` ou um `APORTE_RESERVA`, **quando** o lançamento é exibido, **então** nenhum rótulo de fatura aparece. | F1 |
 | CA-16 | **Dado** dados existentes (aportes antigos com meio e categoria), **quando** a migração é aplicada, **então** nenhum registro é alterado e o `CHECK` novo passa; a migração falha com mensagem clara se houver violação. | F4 |
 | CA-17 | **Dado** a migração aplicada, **quando** a versão anterior do app lê um aporte sem meio, **então** a leitura não quebra (campo presente, valor nulo) e a listagem, o resumo, o CSV do mês e a reserva continuam funcionando. | F4 |
 | CA-18 | **Dado** um lançamento de outro usuário, **quando** o usuário tenta ler, editar, estornar ou excluir, **então** a API responde 404 igual ao inexistente (RN-ISO-01..03). | F3, F4 |
 | CA-19 | **Dado** um aporte, **quando** o usuário toca em "Completar meta" e há meta no mês, **então** o valor é preenchido com o que falta para a meta; sem meta, o botão não aparece. | F5 |
 | CA-20 | **Dado** uma entrada pelo token de agente com `valor` e `descricao`, **quando** o tipo não é enviado, **então** o lançamento é criado como `DESPESA`; tipo não permitido ao agente responde 422 (conforme Q-4). | F5 |
 
-Caminhos de erro e de borda cobertos: campo proibido (CA-02, CA-05, CA-07, CA-08), crédito em receita (CA-04), competência no dia de fechamento e no dia seguinte (CA-12, CA-13), dado legado (CA-16, CA-17), isolamento (CA-18), ausência de meta (CA-19).
+Caminhos de erro e de borda cobertos: campo proibido (CA-02, CA-05, CA-07, CA-08), crédito em receita (CA-04), dado legado (CA-16, CA-17), isolamento (CA-18), ausência de meta (CA-19).
 
 ## 12. Itens a confirmar no código antes de começar
 

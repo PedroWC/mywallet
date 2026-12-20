@@ -1,6 +1,7 @@
 import { type ConferenciaDto, STATUS_PENDENTES } from '@extrato/shared';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
+import { ConfirmarAcao } from '../../components/ConfirmarAcao';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { Valor } from '../../components/Valor';
 import { ErroApi } from '../../lib/api';
@@ -13,7 +14,7 @@ import { ROTULO_STATUS_ITEM } from './rotulos';
 const T = textos.conferencia;
 
 type Pendencia = { status: string; quantidade: number };
-type Foco = 'fechar' | 'reabrir' | 'confirmar' | null;
+type Foco = 'fechar' | 'reabrir' | null;
 
 /** HU-22: fechar (resumo final + nota) e reabrir a fatura, na S-12. */
 export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
@@ -37,7 +38,6 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
   const refNota = useRef<HTMLTextAreaElement>(null);
   const refFechar = useRef<HTMLButtonElement>(null);
   const refReabrir = useRef<HTMLButtonElement>(null);
-  const refConfirmarReabrir = useRef<HTMLButtonElement>(null);
 
   const pendentes: Pendencia[] = STATUS_PENDENTES.filter((s) => contagem[s] > 0).map((status) => ({
     status,
@@ -53,7 +53,7 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `fechada` reexecuta quando o botão de destino passa a existir.
   useEffect(() => {
     if (foco === null) return;
-    const alvo = { fechar: refFechar, reabrir: refReabrir, confirmar: refConfirmarReabrir }[foco];
+    const alvo = { fechar: refFechar, reabrir: refReabrir }[foco];
     // Se o botão ainda não existe (a conferência nova não chegou), tenta de novo no próximo render.
     if (!alvo.current) return;
     alvo.current.focus();
@@ -101,17 +101,6 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
     }
   }
 
-  async function confirmarReabertura() {
-    setErro(null);
-    try {
-      await reabrir.mutateAsync(undefined);
-      setConfirmandoReabrir(false);
-      setFoco('fechar');
-    } catch (e) {
-      setErro(mensagemDoErro(e));
-    }
-  }
-
   if (fechada) {
     return (
       <section className="flex flex-col gap-2">
@@ -125,27 +114,21 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
         )}
         {erro && <Aviso tom="erro">{erro}</Aviso>}
         {confirmandoReabrir ? (
-          <div className="flex flex-wrap gap-2">
-            <button
-              ref={refConfirmarReabrir}
-              type="button"
-              className={BOTAO_PRIMARIO}
-              disabled={reabrir.isPending}
-              onClick={() => void confirmarReabertura()}
-            >
-              {textos.lista.confirmar}
-            </button>
-            <button
-              type="button"
-              className={BOTAO_SECUNDARIO}
-              onClick={() => {
-                setConfirmandoReabrir(false);
-                setFoco('reabrir');
-              }}
-            >
-              {textos.lista.cancelar}
-            </button>
-          </div>
+          <ConfirmarAcao
+            texto={T.confirmarReabrir}
+            rotuloConfirmar={textos.lista.confirmar}
+            rotuloCancelar={textos.lista.cancelar}
+            onCancelar={() => {
+              setConfirmandoReabrir(false);
+              setFoco('reabrir');
+            }}
+            onConfirmar={async () => {
+              await reabrir.mutateAsync(undefined);
+              setConfirmandoReabrir(false);
+              setFoco('fechar');
+              return undefined;
+            }}
+          />
         ) : (
           <button
             ref={refReabrir}
@@ -153,7 +136,6 @@ export function FecharFatura({ conferencia }: { conferencia: ConferenciaDto }) {
             className={`${BOTAO_SECUNDARIO} self-start`}
             onClick={() => {
               setConfirmandoReabrir(true);
-              setFoco('confirmar');
             }}
           >
             {T.reabrir}

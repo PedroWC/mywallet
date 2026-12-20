@@ -30,6 +30,7 @@ export class RedefinirSenha<Cx> extends CasoDeUsoIdentity<Entrada, void, Cx> {
       agora,
     );
     await repos.refreshTokens.revogarTodasDoUsuario(reset.usuarioId, agora);
+    await repos.usuarios.invalidarAccessTokens(reset.usuarioId, agora);
     // Redefinir pelo link sugere conta em risco: tokens de API criados antes não sobrevivem (ADR-15).
     await repos.tokensApi.revogarTodosDoUsuario(reset.usuarioId, agora);
     await this.auditar(cx, ctx, {

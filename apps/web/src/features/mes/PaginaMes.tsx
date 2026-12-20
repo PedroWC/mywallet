@@ -16,6 +16,7 @@ import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
 import { useApi } from '../auth/ProvedorSessao';
 import { GerarFixos } from '../fixos/GerarFixos';
+import { useNovidadesDeFixo } from '../fixos/SugestoesDeFixo';
 import { usePadroes } from '../lancamentos/api';
 import { CHAVE_RESUMO_MES, useResumoMes } from './api';
 import { BarrasOrcamento } from './BarrasOrcamento';
@@ -50,6 +51,7 @@ function mesesEntre(de: string, ate: string): number {
 export function PaginaMes() {
   const { abrir } = useFolhaLancamento();
   const padroes = usePadroes();
+  const novidades = useNovidadesDeFixo();
   const [params, setParams] = useSearchParams();
   const daUrl = params.get('competencia');
   const mesDeHoje = padroes.data?.hoje.slice(0, 7);
@@ -95,6 +97,7 @@ export function PaginaMes() {
     r && competencia ? (
       <PendenciasMes
         semCategoria={r.pendentesClassificacao}
+        novidadesDeFixo={novidades.sugestoes.length + novidades.aumentos.length}
         {...(r.fixosPendentes > 0 && podeGerar
           ? {
               fixos: {

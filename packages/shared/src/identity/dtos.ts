@@ -137,7 +137,8 @@ export type SecaoExportacao =
   | 'faturas'
   | 'acertos'
   | 'metasReserva'
-  | 'importacoes';
+  | 'importacoes'
+  | 'tokensApi';
 
 export interface ExportacaoDadosDto {
   formato: 'extrato-meus-dados';

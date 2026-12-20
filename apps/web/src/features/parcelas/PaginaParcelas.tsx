@@ -1,6 +1,5 @@
 import {
   bufferDeCentavos,
-  formatarBRL,
   formatarCompetenciaCurta,
   type ParcelamentoDto,
   parcelamentoAtualizacaoSchema,
@@ -14,6 +13,7 @@ import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { mensagemDoErro } from '../../lib/erros';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useCategorias, useResponsaveis } from '../cadastros/api';
 import {
@@ -23,6 +23,7 @@ import {
   useParcelamentos,
   useParcelasAVencer,
 } from './api';
+import { ProjecaoDosMeses } from './ProjecaoDosMeses';
 
 const T = textos.parcelas;
 
@@ -168,6 +169,7 @@ function CorpoEdicao({
 const idBotao = (id: number) => `parcelamento-${id}-botao`;
 
 function Detalhe({ resumo }: { resumo: ParcelamentoDto }) {
+  const formatarBRL = useFormatarBRL();
   const consulta = useParcelamento(resumo.id);
   const cancelar = useCancelarParcelamento();
   const [painel, setPainel] = useState<'editar' | 'cancelar' | null>(null);
@@ -250,6 +252,7 @@ function ItemParcelamento({
   aberto: boolean;
   alternar(): void;
 }) {
+  const formatarBRL = useFormatarBRL();
   const idDetalhe = `parcelamento-${p.id}-detalhe`;
   return (
     <li>
@@ -285,6 +288,7 @@ function ItemParcelamento({
 
 /** S-09: parcelamentos, a vencer por mês e detalhe (HU-15, HU-16). */
 export function PaginaParcelas() {
+  const formatarBRL = useFormatarBRL();
   const lista = useParcelamentos();
   const aVencer = useParcelasAVencer();
   const [params] = useSearchParams();
@@ -319,6 +323,7 @@ export function PaginaParcelas() {
           </ul>
         </EstadoConsulta>
       </section>
+      <ProjecaoDosMeses />
       <EstadoConsulta consulta={lista} vazio={{ mensagem: T.vazio }}>
         <ul className="divide-y divide-linha">
           {lista.data?.itens.map((p) => (

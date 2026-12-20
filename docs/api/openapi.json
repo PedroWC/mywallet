@@ -6360,6 +6360,58 @@
         }
       }
     },
+    "/api/v1/projecao": {
+      "get": {
+        "operationId": "get_projecao",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Projeção dos próximos meses: parcelas, fixos e sobra (estimativa)",
+        "parameters": [
+          {
+            "name": "meses",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "type": "integer",
+              "minimum": 3,
+              "maximum": 12
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/recorrencias": {
       "get": {
         "operationId": "get_recorrencias",
@@ -7060,6 +7112,45 @@
         }
       }
     },
+    "/api/v1/recorrencias/sugestoes": {
+      "get": {
+        "operationId": "get_recorrencias_sugestoes",
+        "tags": [
+          "Fixos"
+        ],
+        "summary": "Despesas que se repetem (sugestão de fixo) e fixos que subiram de valor",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/relatorios/anual": {
       "get": {
         "operationId": "get_relatorios_anual",
@@ -7067,6 +7158,57 @@
           "Relatórios"
         ],
         "summary": "Relatório anual mês a mês",
+        "parameters": [
+          {
+            "name": "ano",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/relatorios/anual/categorias": {
+      "get": {
+        "operationId": "get_relatorios_anual_categorias",
+        "tags": [
+          "Relatórios"
+        ],
+        "summary": "Consumo por categoria em cada mês do ano, com variação",
         "parameters": [
           {
             "name": "ano",

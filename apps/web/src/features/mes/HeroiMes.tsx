@@ -1,8 +1,8 @@
-import { formatarBRL } from '@extrato/shared';
 import { BarraProporcao } from '../../components/BarraProporcao';
 import { Icone } from '../../components/Icone';
 import { TanqueDeDias } from '../../components/TanqueDeDias';
 import { Valor } from '../../components/Valor';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import type { Disponivel } from './disponivel';
 
@@ -112,6 +112,7 @@ function Leitura({
   receitas: number;
   fixosPendentes: number;
 }) {
+  const formatarBRL = useFormatarBRL();
   const uso = d.periodo === 'ATUAL' && d.usoRenda !== null && d.mesDecorrido !== null;
   if (!uso && projecao === null) return null;
   return (

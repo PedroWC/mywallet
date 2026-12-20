@@ -34,7 +34,7 @@ Atores: **Admin** (administrador), **Usuário** (inclui o administrador no uso d
   - A1. Segundo fator ativo: o sistema pede o código TOTP antes do passo 3.
   - A2. Access token expirado: o cliente renova com o refresh token, sem nova tela de login.
 - **Exceções:**
-  - E1. Credenciais inválidas: mensagem genérica; o sistema incrementa as falhas (RN-USR-10).
+  - E1. Credenciais inválidas: mensagem genérica; o sistema registra a falha do par (e-mail, IP) e aplica o atraso progressivo (RN-USR-14).
   - E2. Conta bloqueada pelo administrador: mensagem "Acesso suspenso. Fale com o administrador."
   - E3. Bloqueio temporário: mensagem com o tempo restante.
 - **Pós-condição:** sessão ativa; evento de login auditado.

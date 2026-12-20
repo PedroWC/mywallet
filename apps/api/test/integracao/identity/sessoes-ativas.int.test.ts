@@ -6,7 +6,13 @@ import { RefreshTokenRepositorioPostgres } from '../../../src/modules/identity/i
 import { ok } from '../../../src/shared-kernel';
 import { corpoDoProblema, usuariosComOnboarding } from '../../support/isolamento';
 import { consultar, obterBancoDeTeste } from '../../support/postgres';
-import { criarAppDeTeste, errosDoApp, marcaDeErros, SENHA_PADRAO_TESTE } from '../../support/usuarios';
+import {
+  criarAppDeTeste,
+  emitirAccessToken,
+  errosDoApp,
+  marcaDeErros,
+  SENHA_PADRAO_TESTE,
+} from '../../support/usuarios';
 
 let ipSeq = 0;
 const ipNovo = () => `203.0.114.${(ipSeq++ % 250) + 1}`;
@@ -213,13 +219,15 @@ describe('sessões ativas (RF-AUT-08)', () => {
     const res = await pedir(app, 'POST', '/auth/sessoes/encerrar-outras', a.token, c1);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ encerradas: 2 });
-    const restantes = await listar(app, a.token, c1);
+    // M-07: encerrar sessões corta os access tokens já emitidos; o cliente renova e segue com um novo.
+    const tokenNovo = await emitirAccessToken(a.usuario);
+    const restantes = await listar(app, tokenNovo, c1);
     expect(restantes).toHaveLength(1);
     expect(restantes[0]?.atual).toBe(true);
 
-    const todas = await pedir(app, 'POST', '/auth/sessoes/encerrar-outras', a.token);
+    const todas = await pedir(app, 'POST', '/auth/sessoes/encerrar-outras', tokenNovo);
     expect(await todas.json()).toEqual({ encerradas: 1 });
-    expect(await listar(app, a.token)).toEqual([]);
+    expect(await listar(app, await emitirAccessToken(a.usuario))).toEqual([]);
   });
 
   test('RN-ISO-03: B e ADMIN C recebem o mesmo 404 de um UUID inexistente; a sessão de A continua viva', async () => {

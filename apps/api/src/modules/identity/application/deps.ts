@@ -6,7 +6,7 @@ import type { DadosDoUsuarioDoModulo } from '../../../application/dados-do-usuar
 import type { MailSender } from '../../../application/mail';
 import type { OnboardingFinanceiro } from '../../../application/onboarding';
 import type { Relogio, Result } from '../../../shared-kernel';
-import type { EmissorDeAccessToken, GeradorDeTokens, HasherDeSenha } from '../domain/portas';
+import type { EmissorDeAccessToken, FalhasDeLogin, GeradorDeTokens, HasherDeSenha } from '../domain/portas';
 import type { RepositoriosIdentity } from '../domain/repositorios';
 
 export interface DepsIdentity<Cx> {
@@ -15,6 +15,7 @@ export interface DepsIdentity<Cx> {
   hasher: HasherDeSenha;
   tokens: GeradorDeTokens;
   jwt: EmissorDeAccessToken;
+  falhasDeLogin: FalhasDeLogin;
   mail: MailSender;
   onboarding: OnboardingFinanceiro<Cx>;
   /** Portas dos módulos financeiros, na ordem de remoção (filhos antes dos pais). */

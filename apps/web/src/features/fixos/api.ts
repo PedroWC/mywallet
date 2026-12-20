@@ -3,6 +3,7 @@ import type {
   PreviaGeracaoDto,
   RecorrenciaDto,
   ResultadoGeracaoDto,
+  SugestoesDeFixoDto,
   TipoRecorrencia,
 } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -98,4 +99,13 @@ export function useGerarFixos() {
   return useMutacao((competencia: string) =>
     api.requisitar<ResultadoGeracaoDto>('/recorrencias/geracao', { metodo: 'POST', corpo: { competencia } }),
   );
+}
+
+/** #5: sob `lancamentos` para ser invalidada por quem grava lançamento ou fixo. */
+export function useSugestoesDeFixo() {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['lancamentos', 'sugestoes-fixo'],
+    queryFn: () => api.requisitar<SugestoesDeFixoDto>('/recorrencias/sugestoes'),
+  });
 }

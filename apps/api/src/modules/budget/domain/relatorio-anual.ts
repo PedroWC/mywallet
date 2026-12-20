@@ -1,4 +1,5 @@
 import { type Centavos, Competencia } from '../../../shared-kernel';
+import type { LinhaCategoriaMes } from './categorias-do-ano';
 import { metaDoMes, metaVigenteEm, type RegistroMeta } from './reserva';
 import { despesasESaldo } from './resumo';
 
@@ -81,4 +82,6 @@ export interface ConsultaAnual {
   iniciarRetrato(): Promise<void>;
   /** Um `GROUP BY competencia` de `ano-01` a `ano-12`; `incluirTerceiros` como no resumo do mês (RN-ARE-04). */
   agregarAno(ano: number, o: { incluirTerceiros: boolean }): Promise<LinhaMensal[]>;
+  /** Consumo por categoria e mês, com a semântica do resumo do mês (#3, RN-RES-03). */
+  categoriasDoAno(ano: number): Promise<LinhaCategoriaMes[]>;
 }

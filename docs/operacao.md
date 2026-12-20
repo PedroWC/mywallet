@@ -51,6 +51,26 @@ Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token
 - Limites: 20 requisições por minuto e 300 por dia por token. Ficam em memória e zeram a cada deploy.
 - Mensagens de log `token de API recusado` trazem só o motivo (`desconhecido`, `expirado`, `revogado`, `usuario_inativo`, `formato`), nunca o token.
 
+## Proteção da branch main (Q1, T2-O1)
+
+A CI só barra o merge se o GitHub exigir os checks. Isto é configuração do repositório, feita uma vez por quem é administrador (não vai no código):
+
+```bash
+gh api -X PUT repos/PedroWC/mywallet/branches/main/protection --input - <<'JSON'
+{
+  "required_status_checks": {
+    "strict": true,
+    "contexts": ["verificar", "cobertura", "scripts", "e2e", "segredos"]
+  },
+  "enforce_admins": false,
+  "required_pull_request_reviews": null,
+  "restrictions": null
+}
+JSON
+```
+
+Confira os nomes em Settings > Branches depois do primeiro push (cada job da `ci.yml` vira um check). `gh api repos/PedroWC/mywallet/branches/main/protection` mostra o estado atual.
+
 ## Backup e restauração (RNF-23)
 
 O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, mantém 30 dias de dumps e, se `BACKUP_COPIA_CMD` estiver definida (ex.: `rclone copy "$1" remoto:extrato`), executa o comando com o caminho do dump para guardar uma cópia fora do servidor. O dump é escrito como `.parcial` e renomeado só quando termina.

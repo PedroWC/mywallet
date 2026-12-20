@@ -249,7 +249,12 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'GET /mes/resumo': { resumo: 'Resumo do mês: receitas, despesas, saldo, categorias e comparação' },
   'GET /reserva': { resumo: 'Saldo da reserva, meta e evolução de 12 meses' },
   'PUT /reserva/meta': { resumo: 'Define a meta da reserva (valor ou percentual da receita)' },
+  'GET /recorrencias/sugestoes': {
+    resumo: 'Despesas que se repetem (sugestão de fixo) e fixos que subiram de valor',
+  },
+  'GET /projecao': { resumo: 'Projeção dos próximos meses: parcelas, fixos e sobra (estimativa)' },
   'GET /relatorios/anual': { resumo: 'Relatório anual mês a mês' },
+  'GET /relatorios/anual/categorias': { resumo: 'Consumo por categoria em cada mês do ano, com variação' },
 
   // Importação de planilha
   'POST /importacoes/planilha/previa': {

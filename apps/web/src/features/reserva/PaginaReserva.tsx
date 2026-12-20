@@ -1,4 +1,4 @@
-import { formatarBRL, type MesReservaDto, type MetaReservaDto } from '@extrato/shared';
+import type { MesReservaDto, MetaReservaDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
 import { useFolhaLancamento } from '../../app/provedores';
 import { BarraProporcao } from '../../components/BarraProporcao';
@@ -7,13 +7,14 @@ import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { Icone } from '../../components/Icone';
 import { Valor } from '../../components/Valor';
 import { formatarCompetencia, formatarCompetenciaPorExtenso } from '../../lib/formatadores';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useReserva } from './api';
 import { FormMetaReserva } from './FormMetaReserva';
 
 const T = textos.reserva;
 
-function textoMeta(m: MetaReservaDto | null): string {
+function textoMeta(m: MetaReservaDto | null, formatarBRL: (c: number) => string): string {
   if (!m) return T.semMeta;
   const desde = formatarCompetenciaPorExtenso(m.desde);
   return m.tipo === 'VALOR'
@@ -39,6 +40,7 @@ function situacao(m: MesReservaDto) {
 
 /** S-17: saldo, meta e evolução dos últimos 12 meses (HU-24). */
 export function PaginaReserva() {
+  const formatarBRL = useFormatarBRL();
   const consulta = useReserva();
   const { abrir } = useFolhaLancamento();
   const [editando, setEditando] = useState(false);
@@ -85,7 +87,7 @@ export function PaginaReserva() {
               {notaFutura && <p className="text-sm">{T.notaFutura}</p>}
             </div>
             <div className="flex flex-col items-start gap-2">
-              <p>{textoMeta(r.metaVigente)}</p>
+              <p>{textoMeta(r.metaVigente, formatarBRL)}</p>
               {r.metaVigente?.tipo === 'PERCENTUAL' && semReceita(atual) && (
                 <p className="text-sm">{T.metaSemReceita(r.metaVigente.percentual)}</p>
               )}

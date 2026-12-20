@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { TokenApiCriadoDto } from '@extrato/shared';
+import type { AppComRotas } from '../../../src/infra/http/openapi/gerar';
+import { acessoDe } from '../../../src/infra/http/validacao';
 import { criarLogger } from '../../../src/infra/logger';
 import { corpoDoProblema, pedirComo } from '../../support/isolamento';
 import { montarLedger } from '../../support/ledger-http';
@@ -309,6 +311,113 @@ describe('credencial e escopo', () => {
   });
 });
 
+describe('pendências do token de API (T2-O1, ADR-15)', () => {
+  test('T2-O1 CA-11: sem ajuste, o 301º pedido do dia recebe 429 mesmo com a cota por minuto sobrando', async () => {
+    const m = await montarLedger();
+    const a = await m.novoUsuario('Ana');
+    await m.pool.query('UPDATE usuario SET limite_token_minuto = 1000 WHERE id = $1', [a.u.id]);
+    const t = await criarToken(a, ['cadastros:ler']);
+    for (let i = 0; i < 300; i++) {
+      const r = await comToken(m, t.token, 'GET', '/agente/cadastros');
+      if (r.status !== 200) throw new Error(`pedido ${i + 1} respondeu ${r.status}`);
+    }
+    const estourou = await comToken(m, t.token, 'GET', '/agente/cadastros');
+    expect(estourou.status).toBe(429);
+    expect(estourou.headers.get('retry-after')).not.toBeNull();
+  });
+
+  test('T2-O1 CA-11: o 301º token desconhecido do mesmo IP em 15 min recebe 429, antes de tocar o banco', async () => {
+    const m = await montarLedger({ comCredito: false });
+    const falso = (i: number) => `ext_${String(i).padStart(40, '0')}`;
+    for (let i = 0; i < 300; i++) {
+      const r = await comToken(m, falso(i), 'GET', '/agente/cadastros');
+      if (r.status !== 401) throw new Error(`tentativa ${i + 1} respondeu ${r.status}`);
+    }
+    expect((await comToken(m, falso(301), 'GET', '/agente/cadastros')).status).toBe(429);
+  });
+
+  test('T2-O1 CA-07 (varredura): o token de API é recusado com 401 em TODA rota de sessão ou de admin do app', async () => {
+    const m = await montarLedger({ comCredito: false });
+    const a = await m.novoUsuario('Ana');
+    const t = await criarToken(a);
+    const rotas = (m.app as unknown as AppComRotas).routes;
+    const guardas = rotas
+      .filter((r) => r.path.endsWith('/*') && acessoDe(r.handler))
+      .map((r) => ({ prefixo: r.path.slice(0, -1), nivel: acessoDe(r.handler) }));
+    const exigeSessao = new Map<string, string>();
+    for (const r of rotas) {
+      if (r.method === 'ALL' || r.path.endsWith('/*')) continue;
+      const chave = `${r.method} ${r.path}`;
+      const nivel = acessoDe(r.handler) ?? guardas.find((g) => r.path.startsWith(g.prefixo))?.nivel;
+      if (nivel === 'usuario' || nivel === 'admin') exigeSessao.set(chave, nivel);
+    }
+    expect(exigeSessao.size).toBeGreaterThan(40);
+    for (const chave of exigeSessao.keys()) {
+      const [metodo, caminho] = chave.split(' ') as [string, string];
+      const res = await m.app.request(caminho.replace(/:[A-Za-z]+/g, '1'), {
+        method: metodo,
+        headers: { Authorization: `Bearer ${t.token}`, 'X-Real-IP': '198.51.100.201' },
+      });
+      expect(res.status, `${chave} aceitou o token de API`).toBe(401);
+    }
+  });
+
+  test.each([
+    ['FIM_CICLO', '2026-12-12', '2027-01'],
+    ['INICIO_CICLO', '2026-12-12', '2026-12'],
+    ['INICIO_CICLO', '2026-12-10', '2026-11'],
+  ])(
+    'T2-O1 CA-12: com a convenção %s, a compra de %s cai na mesma competência (%s) no app e no agente',
+    async (convencao, data, esperada) => {
+      const m = await montarLedger();
+      const a = m; // o usuário-base é dono do cartão `m.credito`
+      const prefs = (await (await a.pedir('GET', '/preferencias')).json()) as Record<string, unknown>;
+      expect(
+        (await a.pedir('PUT', '/preferencias', { ...prefs, convencaoCompetencia: convencao })).status,
+      ).toBe(200);
+      const t = await criarToken(a);
+      const base = lancamento(a, { meioPagamentoId: m.credito, data });
+      const doApp = (await (
+        await a.pedir('POST', '/lancamentos', { ...base, estabelecimento: 'Via app' })
+      ).json()) as {
+        competencia: string;
+      };
+      const res = await comToken(m, t.token, 'POST', '/agente/lancamentos', {
+        ...base,
+        estabelecimento: 'Via agente',
+      });
+      expect(res.status).toBe(201);
+      const doAgente = (await res.json()) as { competencia: string };
+      expect(doApp.competencia).toBe(esperada);
+      expect(doAgente.competencia).toBe(doApp.competencia);
+    },
+  );
+
+  test('T2-O1 CA-13: meio ou responsável inativo é recusado no agente como no app, sem gravar', async () => {
+    const m = await montarLedger();
+    const a = m; // o usuário-base é dono do cartão `m.credito`
+    const t = await criarToken(a);
+    const outro = (await (await a.pedir('POST', '/responsaveis', { nome: 'Sem uso' })).json()) as {
+      id: number;
+    };
+    expect((await a.pedir('POST', `/responsaveis/${outro.id}/inativar`)).status).toBe(200);
+    expect((await a.pedir('POST', `/meios-pagamento/${m.credito}/inativar`)).status).toBe(200);
+    const antes = await m.contar('SELECT COUNT(*) AS n FROM lancamento WHERE usuario_id = :u', { u: a.u.id });
+    for (const extra of [{ responsavelId: outro.id }, { meioPagamentoId: m.credito }]) {
+      const corpo = lancamento(a, extra);
+      const app = await a.pedir('POST', '/lancamentos', corpo);
+      const agente = await comToken(m, t.token, 'POST', '/agente/lancamentos', corpo);
+      expect(app.status).toBe(422);
+      expect(agente.status).toBe(app.status);
+      expect((await corpoDoProblema(agente)).code).toBe((await corpoDoProblema(app)).code);
+    }
+    const depois = await m.contar('SELECT COUNT(*) AS n FROM lancamento WHERE usuario_id = :u', {
+      u: a.u.id,
+    });
+    expect(depois).toBe(antes);
+  });
+});
+
 describe('GET /agente/cadastros', () => {
   test('CA-13: devolve só os cadastros ativos do dono e os padrões', async () => {
     const m = await montarLedger({ comCredito: false });
@@ -404,5 +513,17 @@ describe('agente e abastecimento (funcionalidade 8, F5)', () => {
       }),
     );
     expect(res.status).toBe(404);
+  });
+});
+
+describe('T2-O2 CA-17: token de API não serve nas rotas de leitura novas', () => {
+  test('categorias do ano, projeção e sugestões respondem 401 ao token de API e ao pedido sem credencial', async () => {
+    const m = await montarLedger();
+    const a = await m.novoUsuario('Ana Leitura');
+    const t = await criarToken(a);
+    for (const caminho of ['/relatorios/anual/categorias?ano=2026', '/projecao', '/recorrencias/sugestoes']) {
+      expect((await comToken(m, t.token, 'GET', caminho)).status, caminho).toBe(401);
+      expect((await m.app.request(`/api/v1${caminho}`)).status, caminho).toBe(401);
+    }
   });
 });

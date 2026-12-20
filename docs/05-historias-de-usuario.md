@@ -21,7 +21,7 @@ Fase 1 · 3 pontos · RF-AUT-01 a 04 · UC-01
 
 1. **Dado** uma conta ativa, **quando** informo e-mail e senha corretos, **então** abro a tela inicial e a sessão se mantém por 30 dias de uso.
 2. **Dado** senha incorreta, **quando** tento entrar, **então** vejo a mensagem "E-mail ou senha inválidos", sem indicar qual dos dois falhou.
-3. **Dado** 5 falhas seguidas, **quando** tento a sexta vez, **então** o login fica bloqueado por 15 minutos e a tela mostra o tempo restante.
+3. **Dado** 3 falhas seguidas do mesmo e-mail no mesmo IP, **quando** erro a quarta vez, **então** o login responde com espera de 1 s, depois 2, 4, 8… (teto de 15 min) e a tela mostra o tempo restante (RN-USR-14); a conta não é bloqueada.
 4. **Dado** conta bloqueada pelo administrador, **quando** tento entrar, **então** vejo "Acesso suspenso. Fale com o administrador."
 5. **Dado** access token expirado, **quando** abro qualquer tela, **então** o app renova a sessão sem pedir login.
 

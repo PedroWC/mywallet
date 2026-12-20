@@ -8,6 +8,31 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Adicionado
 
+- **Categorias ao longo do ano** (#3): matriz categoria × mês na tela Anual, com variação e exportação em CSV (`GET /relatorios/anual/categorias`).
+- **Projeção dos próximos meses** (#2): na tela Parcelas, quanto já está comprometido por parcelas e fixos e quanto sobra da receita fixa, marcado como estimativa (`GET /projecao`).
+- **Sugestão de virar fixo e aviso de aumento** (#5): despesas que se repetem 3 meses seguidos viram sugestão de fixo; fixo que subiu 5% ou mais gera aviso. A dispensa fica no aparelho (`GET /recorrencias/sugestoes`).
+
+## [2.0.0] - 2026-12-19
+
+### Adicionado
+
+- **Modo discreto** (#4): botão que troca os valores por "R$ •••", guardado no aparelho; leitor de tela anuncia "valor oculto".
+- **Atraso progressivo no login** (M-06, D-10, RN-USR-14): falhas de senha contam por par (e-mail, IP), com espera de 1, 2, 4, 8… s (teto de 15 min) a partir da 4ª, sem travar a conta de ninguém e sem revelar se o e-mail existe.
+- Tokens de API (sem segredo) na exportação dos dados da conta.
+- **Gates de CI** (Q1): cobertura ≥ 80% em `domain/` e `application/`, contrato OpenAPI em dia, varredura de isolamento em todas as rotas e teste de migração sobre dados. Proteção da branch `main` documentada em `docs/operacao.md`.
+- Migração 007 (`usuario.tokens_validos_apos` e `ix_auditoria_alvo`), só aditiva.
+- Specs da divisão de lançamento (#10) e de planos e cotas (B1, B2).
+
+### Alterado
+
+- **Access token deixa de valer** após logout, troca ou redefinição de senha, encerramento de outras sessões e bloqueio do usuário (M-07).
+- O bloqueio de 15 min por 5 falhas deixa de valer no login e fica só na troca de senha e na exclusão da conta (RN-USR-10).
+- Excluir fatura, reabrir fatura e inativar item de cadastro em uso passam a usar a confirmação padrão `ConfirmarAcao` (C-03).
+
+**Também na 2.0.0, entregue na Temporada 1:**
+
+### Adicionado
+
 - **Token de API para um agente externo** (RF-AUT-09, RN-USR-13, ADR-15): em Ajustes > Acesso para agentes o usuário cria, lista e revoga tokens `ext_...` de poder mínimo (validade de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`). O token vale só em `POST /agente/lancamentos` e `GET /agente/cadastros`, com limite de 20 por minuto e 300 por dia, e nunca nas demais rotas.
 - Lançamentos ganham `origem` (`APP` ou `AGENTE`), exposta no DTO e filtrável em `GET /lancamentos?origem=`.
 - Migração 002 (`token_api` e `lancamento.origem`), só aditiva.
@@ -75,5 +100,6 @@ Primeira versão: o MVP completo (fases 0 a 5) e o endurecimento feito na audito
 - Leitura de fatura com IA e login em duas etapas (TOTP) não foram implementados.
 - Sem modo offline e sem demonstração publicada.
 
-[Não lançado]: https://github.com/PedroWC/mywallet/compare/v1.0.0...HEAD
+[Não lançado]: https://github.com/PedroWC/mywallet/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/PedroWC/mywallet/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/PedroWC/mywallet/releases/tag/v1.0.0

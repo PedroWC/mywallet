@@ -39,6 +39,29 @@ function detalhe(extra: Partial<ParcelamentoDto> = {}): ParcelamentoDetalheDto {
   };
 }
 
+const mesProj = (competencia: string, o: Record<string, number>) => ({
+  competencia,
+  parcelas: 0,
+  fixosDespesa: 0,
+  fixosReceita: 0,
+  comprometido: 0,
+  sobra: 0,
+  ...o,
+});
+const PROJECAO = {
+  estimativa: true,
+  meses: [
+    mesProj('2026-12', {
+      parcelas: 11247,
+      fixosDespesa: 100000,
+      fixosReceita: 500000,
+      comprometido: 111247,
+      sobra: 388753,
+    }),
+    mesProj('2027-01', { parcelas: 11247, fixosDespesa: 600000, comprometido: 611247, sobra: -611247 }),
+  ],
+};
+
 const AVENCER = { itens: [{ competencia: '2027-01', quantidade: 2, total: 22494 }] };
 
 async function abrir(
@@ -49,6 +72,7 @@ async function abrir(
   const f = abrirApp(rota, {
     'GET /api/v1/parcelamentos': () => respostaJson(200, { itens }),
     'GET /api/v1/parcelamentos/a-vencer': () => respostaJson(200, AVENCER),
+    'GET /api/v1/projecao': () => respostaJson(200, PROJECAO),
     'GET /api/v1/parcelamentos/9': () => respostaJson(200, detalhe()),
     ...extra,
   });
@@ -58,6 +82,33 @@ async function abrir(
 }
 
 const escritas = (f: { chamadas: Request[] }) => f.chamadas.filter((c) => c.method !== 'GET');
+
+describe('T2-O2 CA-12: projeção na tela Parcelas (S-09)', () => {
+  test('mostra a estimativa com Sobra e Falta com texto, não só cor', async () => {
+    await abrir();
+    const t = await screen.findByRole('table', { name: 'Quanto já está comprometido' });
+    expect(screen.getByText(/Estimativa:/)).toBeTruthy();
+    expect(t.textContent).toContain('Sobra R$ 3.887,53');
+    expect(t.textContent).toContain('Falta R$ 6.112,47');
+    await ocioso();
+  });
+
+  test('vazio: sem nada comprometido mostra a mensagem', async () => {
+    await abrir('/mais/parcelas', [parcelamento()], {
+      'GET /api/v1/projecao': () => respostaJson(200, { estimativa: true, meses: [mesProj('2026-12', {})] }),
+    });
+    expect(await screen.findByText('Nada comprometido nos próximos meses.')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('erro: mostra "Tentar de novo" só na projeção', async () => {
+    await abrir('/mais/parcelas', [parcelamento()], {
+      'GET /api/v1/projecao': () => respostaProblema(500, 'ERRO_INTERNO', 'falhou'),
+    });
+    expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
+    await ocioso();
+  });
+});
 
 describe('PaginaParcelas (S-09)', () => {
   test('RF-PAR: a vencer por mês e lista com restantes', async () => {
@@ -155,6 +206,7 @@ describe('PaginaParcelas (S-09)', () => {
     abrirApp('/mais/parcelas', {
       'GET /api/v1/parcelamentos': () => respostaProblema(500, 'ERRO_INTERNO', 'falhou'),
       'GET /api/v1/parcelamentos/a-vencer': () => respostaJson(200, AVENCER),
+      'GET /api/v1/projecao': () => respostaJson(200, PROJECAO),
     });
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
     await ocioso();
@@ -164,6 +216,7 @@ describe('PaginaParcelas (S-09)', () => {
     abrirApp('/mais/parcelas', {
       'GET /api/v1/parcelamentos': () => respostaJson(200, { itens: [parcelamento()] }),
       'GET /api/v1/parcelamentos/a-vencer': () => respostaProblema(500, 'ERRO_INTERNO', 'falhou'),
+      'GET /api/v1/projecao': () => respostaJson(200, PROJECAO),
     });
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
     await ocioso();
