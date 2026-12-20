@@ -8,6 +8,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Adicionado
 
+- **Lançamentos por tipo** (T2-O3, funcionalidade 7): o aporte à reserva pede só o valor (sem meio, categoria nem responsável), a receita não tem categoria nem cartão de crédito, e campo que não se aplica ao tipo é recusado com `LANCAMENTO_CAMPO_NAO_APLICAVEL`. Atalho "Estornar" na despesa, "Completar meta" no aporte e "Pendentes de classificação" só com despesa e estorno. O agente registra só despesas e estornos. Migração 008 (meio nulo no aporte e `CHECK` por tipo).
 - **Categorias ao longo do ano** (#3): matriz categoria × mês na tela Anual, com variação e exportação em CSV (`GET /relatorios/anual/categorias`).
 - **Projeção dos próximos meses** (#2): na tela Parcelas, quanto já está comprometido por parcelas e fixos e quanto sobra da receita fixa, marcado como estimativa (`GET /projecao`).
 - **Sugestão de virar fixo e aviso de aumento** (#5): despesas que se repetem 3 meses seguidos viram sugestão de fixo; fixo que subiu 5% ou mais gera aviso. A dispensa fica no aparelho (`GET /recorrencias/sugestoes`).

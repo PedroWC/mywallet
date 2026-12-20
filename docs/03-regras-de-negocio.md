@@ -45,11 +45,12 @@
 - **RN-LAN-03** **Competência.** Para meio de pagamento de crédito com dia de fechamento, a competência depende da convenção escolhida pelo usuário em Configurações (`convencaoCompetencia`, D-09). `INICIO_CICLO` (padrão): a fatura é do mês em que o ciclo começa; com fechamento no dia 2, de 03/12 a 02/01 a competência é dezembro (dia ≤ fechamento cai no mês anterior, salvo fechamento no último dia do mês anterior, quando o ciclo começa no dia 1). `FIM_CICLO`: a fatura é do mês em que fecha; dia ≤ fechamento é o mês da data, e depois, o mês seguinte. Fechamento maior que o último dia do mês vale o último dia. Para os demais meios, é o mês da data. Mudar a convenção vale para os próximos cálculos; lançamentos gravados não são recalculados.
 - **RN-LAN-04** O usuário pode forçar outra competência. O lançamento fica marcado `competencia_manual` e a regra automática não o recalcula.
 - **RN-LAN-05** Alterar a data ou o meio de pagamento recalcula a competência, exceto se for manual.
-- **RN-LAN-06** Lançamento sem categoria é válido e aparece em "Pendentes de classificação".
+- **RN-LAN-06** Despesa ou estorno sem categoria é válido e aparece em "Pendentes de classificação". Receita e aporte à reserva não têm categoria (RN-LAN-12) e nunca aparecem ali (T2-O3).
 - **RN-LAN-07** Possível duplicidade: mesmo usuário, mesma data, mesmo valor e mesmo estabelecimento normalizado. O app alerta e o usuário decide.
 - **RN-LAN-08** Lançamento conferido exige confirmação extra para alterar valor, data, meio, competência ou tipo, e exclusão; confirmada a alteração, o vínculo com o item da fatura é desfeito (decisão da Fase 4).
 - **RN-LAN-09** Lançamento de fatura fechada não aceita alteração de valor, data, meio, competência ou tipo, nem exclusão, até a reabertura da fatura (decisão da Fase 4).
 - **RN-LAN-10** A data não pode estar mais de 366 dias à frente de hoje. Parcelas futuras geradas pelo sistema ficam isentas.
+- **RN-LAN-12** Cada tipo aceita só os campos que fazem sentido; campo que não se aplica ao tipo é recusado com `422 LANCAMENTO_CAMPO_NAO_APLICAVEL`, nunca ignorado. Receita: sem categoria e sem cartão de crédito. Aporte à reserva: sem categoria e sem meio de pagamento; a descrição é "Reserva" e o responsável é o titular. Trocar o tipo de um lançamento existente exige limpar o que deixa de se aplicar (a interface limpa e avisa). O agente (token de API) registra só `DESPESA` e `ESTORNO` (`422 LANCAMENTO_TIPO_NAO_PERMITIDO`). Decisões Q-2 a Q-4 da T2-O3.
 - **RN-LAN-11** O estabelecimento é normalizado para busca e sugestão: minúsculas, sem acento, sem pontuação, sem espaços duplicados.
 
 ## Reserva (RN-RES)
@@ -59,6 +60,7 @@
 - **RN-RES-03** Despesa paga com a reserva entra nos totais por categoria e por responsável, e sai do saldo do mês, pois não consome a renda do mês.
 - **RN-RES-04** Aporte é saída de caixa do mês, mas não entra como despesa nos totais de consumo. No 50/30/20 o aporte conta em Poupança/Dívidas, conforme RN-ORC-04.
 - **RN-RES-05** Saldo da reserva = soma dos aportes − soma das despesas pagas com a reserva, até a data de consulta. O saldo é por data do lançamento; a evolução mensal é por competência (decisão da Fase 5).
+- **RN-RES-07** O aporte à reserva não tem meio de pagamento: a reserva é única do usuário e não é separada por conta. A competência do aporte é o mês da data, sem deslocamento de fatura. O fixo do tipo aporte também não tem meio (T2-O3).
 - **RN-RES-06** A meta da reserva vale a partir da competência em que é definida (valor ou percentual inteiro da receita do mês) até a próxima definição; "sem meta" também é uma definição. Realizado do mês = aportes da competência (decisão da Fase 5).
 
 ## Fixos e parcelas (RN-REC, RN-PAR)
