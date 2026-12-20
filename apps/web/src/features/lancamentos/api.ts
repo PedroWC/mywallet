@@ -23,7 +23,8 @@ export interface CorpoLancamento {
   valor: number;
   estabelecimento: string;
   data: string;
-  meioPagamentoId: number;
+  /** Nulo só no aporte à reserva (RN-RES-07). */
+  meioPagamentoId: number | null;
   responsavelId: number;
   categoriaId: number | null;
   observacao: string | null;

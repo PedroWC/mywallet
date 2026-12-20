@@ -109,6 +109,7 @@ function CorpoForm({
     setError,
     getValues,
     setValue,
+    watch,
     formState: { errors },
   } = useForm<Campos>({
     defaultValues: {
@@ -121,7 +122,11 @@ function CorpoForm({
           : '',
       valorVariavel: item?.valorVariavel ?? false,
       diaMes: item ? String(item.diaMes) : inicial ? String(inicial.diaMes) : '',
-      meioPagamentoId: item ? String(item.meioPagamento.id) : inicial ? String(inicial.meioPagamentoId) : '',
+      meioPagamentoId: item?.meioPagamento
+        ? String(item.meioPagamento.id)
+        : inicial
+          ? String(inicial.meioPagamentoId)
+          : '',
       responsavelId: item ? String(item.responsavel.id) : inicial ? String(inicial.responsavelId) : '',
       categoriaId: item?.categoria
         ? String(item.categoria.id)
@@ -137,7 +142,7 @@ function CorpoForm({
   // biome-ignore lint/correctness/useExhaustiveDependencies: só na montagem
   useEffect(() => {
     if (item) {
-      setValue('meioPagamentoId', String(item.meioPagamento.id));
+      setValue('meioPagamentoId', item.meioPagamento ? String(item.meioPagamento.id) : '');
       setValue('responsavelId', String(item.responsavel.id));
       setValue('categoriaId', item.categoria ? String(item.categoria.id) : '');
     } else if (inicial) {
@@ -166,6 +171,11 @@ function CorpoForm({
     );
   }, [meios, responsaveis, padroes, getValues, setValue]);
 
+  // RN-LAN-12: o aporte não tem meio; aporte e receita não têm categoria.
+  const tipoEscolhido = watch('tipo');
+  const semMeio = tipoEscolhido === 'APORTE_RESERVA';
+  const comCategoria = tipoEscolhido === 'DESPESA';
+
   async function enviar(d: Campos) {
     setMensagem(null);
     const dados = {
@@ -174,9 +184,9 @@ function CorpoForm({
       valorPadrao: parseValorBRL(d.valor) ?? 0,
       valorVariavel: d.valorVariavel,
       diaMes: d.diaMes === '' ? Number.NaN : Number(d.diaMes),
-      meioPagamentoId: Number(d.meioPagamentoId),
+      meioPagamentoId: d.tipo === 'APORTE_RESERVA' ? null : Number(d.meioPagamentoId),
       responsavelId: Number(d.responsavelId),
-      categoriaId: d.categoriaId === '' ? null : Number(d.categoriaId),
+      categoriaId: d.tipo !== 'DESPESA' || d.categoriaId === '' ? null : Number(d.categoriaId),
       inicioCompetencia: d.inicioCompetencia,
     };
     const validado = recorrenciaEntradaSchema.safeParse(dados);
@@ -264,18 +274,20 @@ function CorpoForm({
         erro={errors.inicioCompetencia?.message}
         {...register('inicioCompetencia')}
       />
-      <div className="flex flex-col gap-1">
-        <label htmlFor="fixo-meio" className="text-sm font-medium">
-          {textos.lancamento.meio}
-        </label>
-        <select id="fixo-meio" className={CLASSE_SELECT} {...register('meioPagamentoId')}>
-          {opcoesMeio.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.ativo ? m.nome : textos.lista.opcaoInativa(m.nome)}
-            </option>
-          ))}
-        </select>
-      </div>
+      {!semMeio && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="fixo-meio" className="text-sm font-medium">
+            {textos.lancamento.meio}
+          </label>
+          <select id="fixo-meio" className={CLASSE_SELECT} {...register('meioPagamentoId')}>
+            {opcoesMeio.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.ativo ? m.nome : textos.lista.opcaoInativa(m.nome)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="flex flex-col gap-1">
         <label htmlFor="fixo-quem" className="text-sm font-medium">
           {textos.lancamento.quem}
@@ -288,23 +300,25 @@ function CorpoForm({
           ))}
         </select>
       </div>
-      <div className="flex flex-col gap-1">
-        <label htmlFor="fixo-categoria" className="text-sm font-medium">
-          {textos.lancamento.categoria}
-        </label>
-        <select id="fixo-categoria" className={CLASSE_SELECT} {...register('categoriaId')}>
-          <option value="">{textos.lancamento.semCategoria}</option>
-          {opcoesCategoria.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.ativo
-                ? modoOrcamento && c.grupoOrcamento
-                  ? `${c.nome} · ${textos.cadastros.grupos[c.grupoOrcamento]}`
-                  : c.nome
-                : textos.lista.opcaoInativa(c.nome)}
-            </option>
-          ))}
-        </select>
-      </div>
+      {comCategoria && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="fixo-categoria" className="text-sm font-medium">
+            {textos.lancamento.categoria}
+          </label>
+          <select id="fixo-categoria" className={CLASSE_SELECT} {...register('categoriaId')}>
+            <option value="">{textos.lancamento.semCategoria}</option>
+            {opcoesCategoria.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.ativo
+                  ? modoOrcamento && c.grupoOrcamento
+                    ? `${c.nome} · ${textos.cadastros.grupos[c.grupoOrcamento]}`
+                    : c.nome
+                  : textos.lista.opcaoInativa(c.nome)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div className="flex gap-2">
         <button type="submit" className={BOTAO_PRIMARIO} disabled={ocupado}>
           {textos.cadastros.salvar}

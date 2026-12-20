@@ -19,7 +19,7 @@ export interface CorpoRecorrencia {
   valorPadrao: number;
   valorVariavel: boolean;
   diaMes: number;
-  meioPagamentoId: number;
+  meioPagamentoId: number | null;
   responsavelId: number;
   categoriaId: number | null;
   inicioCompetencia: string;

@@ -274,6 +274,9 @@ export const textos = {
     tipos: { DESPESA: 'Despesa', RECEITA: 'Receita', ESTORNO: 'Estorno', APORTE_RESERVA: 'Reserva' },
     valor: 'Valor',
     estabelecimento: 'Estabelecimento',
+    /** Na receita o campo é uma descrição livre ("Freelancer João"); a coluna é a mesma. */
+    descricaoDaReceita: 'Descrição',
+    camposLimpos: (campos: string) => `Limpamos ${campos}: não se aplica a este tipo.`,
     meio: 'Meio',
     quem: 'Quem',
     data: 'Data',

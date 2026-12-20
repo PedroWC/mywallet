@@ -28,7 +28,7 @@ export function corpoDeEdicao(l: LancamentoDto, campo: Campo, texto: string): Co
     valor: l.valor,
     estabelecimento: l.estabelecimento,
     data: l.data,
-    meioPagamentoId: l.meioPagamento.id,
+    meioPagamentoId: l.meioPagamento?.id ?? null,
     responsavelId: l.responsavel.id,
     categoriaId: l.categoria?.id ?? null,
     observacao: l.observacao,
@@ -122,7 +122,7 @@ function Detalhe({
             <dt className="text-texto-2">{TT.colunas.categoria}</dt>
             <dd>{l.categoria?.nome ?? TT.semCategoria}</dd>
             <dt className="text-texto-2">{TT.colunas.meio}</dt>
-            <dd>{l.meioPagamento.nome}</dd>
+            <dd>{l.meioPagamento?.nome ?? '—'}</dd>
             <dt className="text-texto-2">{TT.colunas.responsavel}</dt>
             <dd>{l.responsavel.nome}</dd>
             {l.observacao && (
@@ -318,10 +318,12 @@ export function TabelaLancamentos({ itens }: { itens: LancamentoDto[] }) {
                   </td>
                   {!detalhe && (
                     <td className="px-3 py-1">
-                      {celula('meio', l.meioPagamento.nome, String(l.meioPagamento.id), 'selecao', {
-                        opcoes: opcoes(meios, l.meioPagamento),
-                        editavel: simples,
-                      })}
+                      {l.meioPagamento
+                        ? celula('meio', l.meioPagamento.nome, String(l.meioPagamento.id), 'selecao', {
+                            opcoes: opcoes(meios, l.meioPagamento),
+                            editavel: simples,
+                          })
+                        : '—'}
                     </td>
                   )}
                   {!detalhe && (

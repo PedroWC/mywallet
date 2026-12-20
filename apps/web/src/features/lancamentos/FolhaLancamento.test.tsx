@@ -397,6 +397,9 @@ describe('FolhaLancamento (S-05)', () => {
     expect(screen.getByLabelText('Pago com a reserva')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Receita' }));
     expect(screen.queryByLabelText('Pago com a reserva')).toBeNull();
+    // T2-O3 F7 (RN-LAN-12): receita não tem categoria.
+    expect(screen.queryByLabelText('Categoria')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Despesa' }));
     const opcoes = [...(screen.getByLabelText('Categoria') as HTMLSelectElement).options].map(
       (o) => o.textContent ?? '',
     );
@@ -756,5 +759,26 @@ describe('FolhaLancamento: fundo inerte e foco (resíduos da Fase 2)', () => {
         screen.getAllByRole('button', { name: 'Novo lançamento' }).find((b) => b.closest('nav')) ?? null,
       ),
     );
+  });
+});
+
+describe('T2-O3 F7: formulário por tipo (RN-LAN-12, RN-RES-07)', () => {
+  test('T2-O3 F7 CA-10: aporte pede só o valor (sem descrição, meio, quem nem categoria)', async () => {
+    abrirApp();
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Reserva' }));
+    expect(screen.queryByLabelText('Estabelecimento')).toBeNull();
+    expect(screen.queryByLabelText('Meio')).toBeNull();
+    expect(screen.queryByLabelText('Quem')).toBeNull();
+    expect(screen.queryByLabelText('Categoria')).toBeNull();
+    expect(screen.getByLabelText('Valor')).toBeTruthy();
+  });
+
+  test('T2-O3 F7: receita troca o rótulo para "Descrição" e não oferece cartão de crédito', async () => {
+    abrirApp();
+    await abrirFolha();
+    fireEvent.click(screen.getByRole('radio', { name: 'Receita' }));
+    expect(screen.getByLabelText('Descrição')).toBeTruthy();
+    expect(screen.queryByLabelText('Estabelecimento')).toBeNull();
   });
 });
