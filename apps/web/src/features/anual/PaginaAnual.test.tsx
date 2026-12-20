@@ -3,12 +3,13 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson } from '../../../test/utilitarios';
 import { abrirApp, ocioso } from '../lancamentos/testes-lancamentos';
 import { montarCsvAnual } from './csv-anual';
-import { relatorio } from './testes-anual';
+import { categoriasDoAno, relatorio } from './testes-anual';
 
 const salvar = mock((_c: Blob, _n: string) => {});
 mock.module('../../lib/salvar-arquivo', () => ({ salvarArquivo: salvar }));
 
 const ROTA = (r = relatorio()) => ({
+  'GET /api/v1/relatorios/anual/categorias': () => respostaJson(200, categoriasDoAno()),
   'GET /api/v1/relatorios/anual': (req: Request) =>
     respostaJson(200, { ...r, ano: Number(new URL(req.url).searchParams.get('ano')) }),
 });
@@ -36,7 +37,7 @@ describe('PaginaAnual (S-18)', () => {
 
   test('HU-26 #1: setas trocam o ano e a URL; ano inválido vale o de hoje', async () => {
     const f = abrirApp('/mais/anual?ano=abc', ROTA());
-    await screen.findByRole('table');
+    await screen.findByRole('table', { name: /Relatório anual/ });
     const ant = screen.getByRole('button', { name: 'Ano anterior' });
     fireEvent.click(ant);
     await screen.findByRole('table', { name: 'Relatório anual 2025' });
@@ -51,7 +52,7 @@ describe('PaginaAnual (S-18)', () => {
     const r = relatorio();
     r.meses = r.meses.map((m) => (m.competencia === '2026-12' ? { ...m, metaReserva: 5000 } : m));
     abrirApp('/mais/anual', ROTA(r));
-    const tabela = await screen.findByRole('table');
+    const tabela = await screen.findByRole('table', { name: /Relatório anual/ });
     const cab = within(tabela)
       .getAllByRole('columnheader')
       .map((c) => c.textContent);
@@ -65,7 +66,7 @@ describe('PaginaAnual (S-18)', () => {
   test('HU-26 #2: Exportar CSV chama salvarArquivo com nome e conteúdo', async () => {
     const r = relatorio();
     abrirApp('/mais/anual', ROTA(r));
-    await screen.findByRole('table');
+    await screen.findByRole('table', { name: /Relatório anual/ });
     fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
     await waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
     const [blob, nome] = salvar.mock.calls[0] as [Blob, string];
@@ -88,9 +89,10 @@ describe('PaginaAnual (S-18)', () => {
     abrirApp('/mais/anual', {
       'GET /api/v1/relatorios/anual': () =>
         n++ === 0 ? respostaJson(500, {}) : respostaJson(200, relatorio()),
+      'GET /api/v1/relatorios/anual/categorias': () => respostaJson(200, categoriasDoAno()),
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
-    expect(await screen.findByRole('table')).toBeTruthy();
+    expect(await screen.findByRole('table', { name: 'Relatório anual 2026' })).toBeTruthy();
     await ocioso();
   });
 

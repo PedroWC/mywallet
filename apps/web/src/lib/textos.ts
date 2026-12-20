@@ -428,6 +428,25 @@ export const textos = {
     total: 'Total',
     vazio: 'Nenhum lançamento neste ano.',
     regiao: 'Tabela do relatório anual por mês',
+    categorias: {
+      titulo: 'Categorias ao longo do ano',
+      regiao: 'Tabela de gastos por categoria e mês',
+      exportar: 'Exportar categorias (CSV)',
+      vazio: 'Nenhuma despesa neste ano.',
+      categoria: 'Categoria',
+      total: 'Total do ano',
+      variacao: 'Variação',
+      semBase: '—',
+      semBaseRotulo: 'Sem base de comparação',
+      variacaoTexto: (p: number) => (p > 0 ? `+${p}%` : `${p}%`),
+      variacaoRotulo: (p: number) =>
+        p > 0
+          ? `Subiu ${p}% sobre o mês anterior`
+          : p < 0
+            ? `Caiu ${-p}% sobre o mês anterior`
+            : 'Sem variação',
+      arquivo: (ano: number) => `categorias-${ano}.csv`,
+    },
     colunas: {
       mes: 'Mês',
       receitas: 'Receitas',
