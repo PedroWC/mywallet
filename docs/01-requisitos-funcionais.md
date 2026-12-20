@@ -9,7 +9,7 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-AUT-01 | Login por e-mail e senha. | M | 1 |
 | RF-AUT-02 | Logout com revogação da sessão. | M | 1 |
 | RF-AUT-03 | Renovação de sessão por refresh token rotativo. | M | 1 |
-| RF-AUT-04 | Bloqueio temporário após 5 falhas seguidas de senha. | M | 1 |
+| RF-AUT-04 | Atraso progressivo por (e-mail, IP) após 3 falhas seguidas de senha no login (RN-USR-14); bloqueio de 15 min após 5 falhas na troca de senha (RN-USR-10). | M | 1 |
 | RF-AUT-05 | Recuperação de senha por link de uso único. | S | 1 |
 | RF-AUT-06 | Troca de senha com sessão ativa. | M | 1 |
 | RF-AUT-07 | Segundo fator TOTP opcional. | C | 5 |

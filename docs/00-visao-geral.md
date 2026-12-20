@@ -116,7 +116,7 @@ Metas mensuráveis:
 - **D-07** Documentação em `.md` na pasta `` do repositório.
 - **D-08** A interface segue o design system Pulso (`docs/10-design-system.md`): fontes Bricolage Grotesque e JetBrains Mono hospedadas no app, tema claro creme/violeta e escuro grafite/lima.
 - **D-09** A competência da fatura de cartão segue a convenção do usuário: `INICIO_CICLO` (padrão; a fatura é do mês em que o ciclo começa) ou `FIM_CICLO` (do mês em que fecha). Antes só existia `FIM_CICLO`, que o uso real contradizia (fecha dia 2: 03/12 a 02/01 é "dezembro"). Migração 006.
-- **D-10** O bloqueio de login deixa de travar a conta da vítima: as falhas de senha contam por par (e-mail, IP) com atraso progressivo, e e-mail inexistente recebe a mesma resposta (M-06, T2-O1). Revoga a parte de bloqueio automático de RN-USR-10; a RN-USR-14 será escrita na tarefa T4 da onda. O bloqueio manual do administrador continua.
+- **D-10** O bloqueio de login deixa de travar a conta da vítima: as falhas de senha contam por par (e-mail, IP) com atraso progressivo, e e-mail inexistente recebe a mesma resposta (M-06, T2-O1). Revoga o bloqueio automático **no login** da RN-USR-10 (regra nova: RN-USR-14 em `03`). Continuam o bloqueio de 15 min após 5 falhas na troca de senha e na exclusão da conta e o bloqueio manual do administrador.
 
 ## 9. Questões em aberto
 

@@ -5,7 +5,7 @@ const t0 = new Date('2026-12-07T12:00:00Z');
 const depois = (s: number) => new Date(t0.getTime() + s * 1000);
 
 describe('FalhasDeLoginEmMemoria (RN-USR-14)', () => {
-  test('CA-07: o atraso cresce com as falhas seguidas e zera com o login correto', () => {
+  test('T2-O1 CA-07: o atraso cresce com as falhas seguidas e zera com o login correto', () => {
     const f = new FalhasDeLoginEmMemoria();
     for (let i = 0; i < 3; i++) f.registrarFalha('a|1', t0);
     expect(f.segundosRestantes('a|1', t0)).toBe(0);

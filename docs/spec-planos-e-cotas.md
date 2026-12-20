@@ -83,3 +83,10 @@ assinatura  id, usuario_id (FK, único ativo por usuário), plano_id, status (TE
 - Cobrança, gateway e Pix manual (T2-O6).
 - Cadastro público, verificação de e-mail e proteção contra abuso (T2-O5).
 - Faturamento fiscal (C5).
+
+## Achados da revisão (T2-O1), a resolver ao abrir a T2-O4
+
+- Decisão 4 e CA-P09 dão ao admin contagens de uso e plano, o que excede a RN-USR-08 e o D-04: emendar a RN-USR-08 (plano, status da assinatura e contagens; nunca valores) ou registrar D- novo antes dos CA-P08 e CA-P09.
+- RN-PLA-04 ("recusa qualquer criação ou edição") precisa listar exceções em `SOMENTE_LEITURA` (trocar senha, excluir conta, revogar token, sair), com CA.
+- Faltam CA para RN-PLA-01 (exatamente uma assinatura), RN-PLA-05 na troca de limites, exportação e exclusão de conta com `plano` e `assinatura`; `PUT /admin/planos/:id` precisa de `motivo` no contrato (CA-P08).
+- Na RN-PLA-05, trocar "(D4)" por "item D4 do backlog" para não confundir com D-04.

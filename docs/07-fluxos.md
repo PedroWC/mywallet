@@ -16,7 +16,7 @@ sequenceDiagram
     A-->>W: access token + cookie refresh
     W-->>U: tela inicial
   else inválidas
-    A->>D: incrementa falhas (bloqueia na quinta)
+    A->>D: registra falha do par e-mail/IP (atraso a partir da 4ª, RN-USR-14)
     A-->>W: 401 problem+json
   end
   Note over W,A: access token expira em 15 min

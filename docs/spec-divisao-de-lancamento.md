@@ -92,3 +92,11 @@ lancamento_divisao
 - Divisão de `ESTORNO`, `RECEITA` e `APORTE_RESERVA` (RN-DIV-06).
 - Divisão automática por regra ("sempre metade com fulano").
 - Divisão retroativa em lote.
+
+## Achados da revisão (T2-O1), a resolver ao abrir a T2-O3
+
+- CA-D03 (diferença máxima de 1 centavo) contradiz a RN-DIV-02 (resto inteiro ao principal): decidir na Q-1 e alinhar os dois; dizer se o servidor ou o cliente calcula a divisão igual.
+- Estorno de lançamento dividido (RN-ARE-02, RN-DIV-06, Q-5): sem regra proporcional o terceiro continua devendo a parte; bloquear o estorno ou definir a regra, com CA.
+- Faltam CA para `DIVISAO_MINIMO_DOIS`, responsável inativo (Q-7), RN-DIV-04 e para o responsável principal estar ou não entre as partes.
+- Q-3 pede confirmação que a RN-LAN-08 não cobre (responsável): emendar a RN-LAN-08 ou descartar a confirmação.
+- RN-ISO-02: avaliar FK composta ou `CHECK` em `lancamento_divisao` e testar na migração 009.

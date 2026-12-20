@@ -14,7 +14,7 @@ type Entrada = { senha: string };
 /**
  * HU-27 #2 / RF-CFG-03: exclusão definitiva da própria conta, confirmada pela senha, numa única
  * transação. Só o `usuarioId` do token.
- * - RN-USR-10: senha errada conta no mesmo contador do login (5 falhas → 15 min); a recusa é um
+ * - RN-USR-10: senha errada conta no contador próprio da conta, que já não é o do login (5 falhas → 15 min); a recusa é um
  *   desfecho RECUSADO para o contador ser gravado (commit).
  * - RN-USR-07: o último ADMIN ativo não se exclui; sendo ADMIN, os admins ativos são travados
  *   (FOR UPDATE) antes do alvo, como em `AlterarPapel`/`BloquearUsuario`, para duas exclusões
