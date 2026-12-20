@@ -3,7 +3,9 @@ import type { SugestoesDeFixoDto } from '@extrato/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { respostaJson } from '../../../test/utilitarios';
 import { abrirApp, corpoDe, ocioso } from '../lancamentos/testes-lancamentos';
-import { CHAVE_DISPENSADAS } from './dispensadas';
+import { chaveDoUsuario } from './dispensadas';
+
+const CHAVE_DISPENSADAS = chaveDoUsuario('1');
 
 const SUGESTOES: SugestoesDeFixoDto = {
   sugestoes: [

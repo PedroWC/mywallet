@@ -1,7 +1,6 @@
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { ok, type Result } from '../../../shared-kernel';
-import { situacao } from '../domain/recorrencia';
 import {
   type AumentoDeFixo,
   detectarAumentos,
@@ -32,7 +31,9 @@ export class SugerirFixos<Cx> extends CasoDeUsoFinanceiro<Record<string, never>,
   ): Promise<Result<SaidaSugestoes>> {
     const atual = await competenciaAtual(this.deps, cx, usuarioId);
     const repos = this.deps.repos(cx, usuarioId);
-    const fixos = (await repos.recorrencias.listar()).filter((r) => situacao(r) === 'ATIVA');
+    const fixos = (await repos.recorrencias.listar()).filter(
+      (r) => r.ativa && (r.fimCompetencia === null || r.fimCompetencia.compare(atual) >= 0),
+    );
     const candidatos = await repos.recorrencias.candidatosASugestao(
       atual.adicionarMeses(-MESES_DE_HISTORICO),
     );

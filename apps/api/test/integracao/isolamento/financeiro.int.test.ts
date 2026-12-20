@@ -397,6 +397,33 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     expect(depois).toMatchObject({ saldo: 7000, metaVigente: { valor: 50000 } });
   });
 
+  test('T2-O2 CA-04/CA-11/CA-16: categorias do ano, projeção e sugestões de A não aparecem para B nem para o ADMIN C', async () => {
+    const { app, a, b, adminC } = await montar();
+    await pedirComo(
+      app,
+      a.token,
+      lancamento(a, { data: '2026-03-05', competencia: '2026-03', valor: 12345 }),
+    );
+    const deA = await json<{ totaisPorMes: number[] }>(
+      await pedirComo(app, a.token, { metodo: 'GET', caminho: '/relatorios/anual/categorias?ano=2026' }),
+    );
+    expect(deA.totaisPorMes[2]).toBe(12345);
+    for (const u of [b, adminC]) {
+      const cat = await json<{ totaisPorMes: number[]; categorias: unknown[] }>(
+        await pedirComo(app, u.token, { metodo: 'GET', caminho: '/relatorios/anual/categorias?ano=2026' }),
+      );
+      expect(cat.totaisPorMes.every((v) => v === 0)).toBe(true);
+      expect(cat.categorias).toEqual([]);
+      const proj = await json<{ meses: { comprometido: number; fixosReceita: number }[] }>(
+        await pedirComo(app, u.token, { metodo: 'GET', caminho: '/projecao' }),
+      );
+      expect(proj.meses.every((m) => m.comprometido === 0 && m.fixosReceita === 0)).toBe(true);
+      expect(
+        await json(await pedirComo(app, u.token, { metodo: 'GET', caminho: '/recorrencias/sugestoes' })),
+      ).toEqual({ sugestoes: [], aumentos: [] });
+    }
+  });
+
   test('relatório anual (HU-26): B e ADMIN C veem todos os meses zerados; o de A não (RN-ISO-01)', async () => {
     const { app, a, b, adminC } = await montar();
     await pedirComo(

@@ -515,3 +515,15 @@ describe('agente e abastecimento (funcionalidade 8, F5)', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('T2-O2 CA-17: token de API não serve nas rotas de leitura novas', () => {
+  test('categorias do ano, projeção e sugestões respondem 401 ao token de API e ao pedido sem credencial', async () => {
+    const m = await montarLedger();
+    const a = await m.novoUsuario('Ana Leitura');
+    const t = await criarToken(a);
+    for (const caminho of ['/relatorios/anual/categorias?ano=2026', '/projecao', '/recorrencias/sugestoes']) {
+      expect((await comToken(m, t.token, 'GET', caminho)).status, caminho).toBe(401);
+      expect((await m.app.request(`/api/v1${caminho}`)).status, caminho).toBe(401);
+    }
+  });
+});
