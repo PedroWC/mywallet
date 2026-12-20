@@ -250,6 +250,7 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'GET /reserva': { resumo: 'Saldo da reserva, meta e evolução de 12 meses' },
   'PUT /reserva/meta': { resumo: 'Define a meta da reserva (valor ou percentual da receita)' },
   'GET /relatorios/anual': { resumo: 'Relatório anual mês a mês' },
+  'GET /relatorios/anual/categorias': { resumo: 'Consumo por categoria em cada mês do ano, com variação' },
 
   // Importação de planilha
   'POST /importacoes/planilha/previa': {

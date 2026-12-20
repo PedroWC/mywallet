@@ -84,3 +84,22 @@ export interface RelatorioAnualDto {
   meses: MesRelatorioDto[];
   totais: Omit<MesRelatorioDto, 'competencia'>;
 }
+
+/** #3: consumo por categoria em cada mês do ano (DESPESA − ESTORNO, como no resumo do mês). */
+export interface CategoriaAnualDto {
+  /** `null` na linha "Sem categoria". */
+  id: number | null;
+  nome: string;
+  /** 12 posições, janeiro a dezembro, em centavos. */
+  meses: Centavos[];
+  total: Centavos;
+  /** Último mês com valor contra o anterior, em %; `null` sem base de comparação. */
+  variacaoPercentual: number | null;
+}
+
+export interface CategoriasAnuaisDto {
+  ano: number;
+  categorias: CategoriaAnualDto[];
+  semCategoria: CategoriaAnualDto;
+  totaisPorMes: Centavos[];
+}

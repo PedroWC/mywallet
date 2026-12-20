@@ -1,4 +1,5 @@
 import {
+  type CategoriasAnuaisDto,
   type MetaReservaEntrada,
   metaReservaSchema,
   relatorioAnualQuerySchema,
@@ -13,7 +14,7 @@ import type { Result } from '../../../shared-kernel';
 import { contextoDaRequisicao, responderResultado } from '../../identity/http/contexto-http';
 import type { SaidaReserva } from '../application/consultar-reserva';
 import type { EntradaResumoMes, SaidaResumoMes } from '../application/consultar-resumo-mes';
-import type { RelatorioAnual } from '../domain';
+import type { CategoriasDoAno, RelatorioAnual } from '../domain';
 import { paraRelatorioAnualDto, paraReservaDto, paraResumoMesDto } from './mapeadores';
 
 type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>> };
@@ -24,6 +25,7 @@ export type DepsRotasBudget = {
   reserva: Caso<undefined, SaidaReserva>;
   definirMeta: Caso<MetaReservaEntrada, SaidaReserva>;
   relatorioAnual: Caso<{ ano: number }, RelatorioAnual>;
+  categoriasDoAno: Caso<{ ano: number }, CategoriasDoAno>;
 };
 
 export function rotasBudget(v1: RotasV1, d: DepsRotasBudget): void {
@@ -50,6 +52,16 @@ export function rotasBudget(v1: RotasV1, d: DepsRotasBudget): void {
     async (c) => {
       const r = await d.relatorioAnual.rodar(c.req.valid('query'), contextoDaRequisicao(c));
       return responderResultado(c, r, (s) => c.json(paraRelatorioAnualDto(s)));
+    },
+  );
+
+  v1.get(
+    '/relatorios/anual/categorias',
+    d.autenticado,
+    validar('query', relatorioAnualQuerySchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.categoriasDoAno.rodar(c.req.valid('query'), contextoDaRequisicao(c));
+      return responderResultado(c, r, (s) => c.json(s satisfies CategoriasAnuaisDto));
     },
   );
 }
