@@ -47,7 +47,6 @@ test('HU-24 #1/#3/#4, HU-26 #1/#2: aporte, meta, relatório anual e CSV', async 
     await page.getByRole('button', { name: tecla, exact: true }).click();
   }
   await expect(valor).toHaveValue('R$ 12,34');
-  await page.getByLabel('Estabelecimento').fill('Aporte E2E');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Lançamento salvo.' })).toBeVisible();
 
