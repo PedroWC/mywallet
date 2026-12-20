@@ -87,6 +87,17 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     expect(texto).not.toContain('Agente do Bruno');
   });
 
+  test('T2-O4 CA-P14: a exportação traz a assinatura do próprio usuário, e só dele', async () => {
+    const { app, pool, a, b } = await montar();
+    await pool.query(`UPDATE assinatura SET limites_extra = '{"etiquetas":7}'::jsonb WHERE usuario_id = $1`, [
+      b.usuario.id,
+    ]);
+    const dto = (await (await exportar(app, a.token)).json()) as ExportacaoDadosDto;
+    const itens = dto.dados.assinatura as unknown as { limitesExtra?: Record<string, number> }[];
+    expect(itens).toHaveLength(1);
+    expect(JSON.stringify(itens)).not.toContain('"etiquetas":7');
+  });
+
   test('HU-27 #1: o JSON traz a conta e as 18 seções do próprio usuário, em centavos e sem segredos', async () => {
     const { app, a } = await montar();
     const p = await povoar(app, a);

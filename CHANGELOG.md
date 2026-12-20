@@ -6,9 +6,11 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
+## [2.2.0] - 2026-12-20
+
 ### Adicionado
 
-- **Planos e cotas** (T2-O4, B1 e B2, ADR-18): cada conta tem um plano (`FUNDADOR` sem limite para as contas existentes, `GRATUITO`, `PESSOAL`) e o servidor aplica os limites em lançamentos por mês, faturas por mês, meses de histórico, meios, responsáveis, veículos, fixos, etiquetas e tokens de API. Estouro responde `422 COTA_EXCEDIDA`; conta somente leitura responde `422 CONTA_SOMENTE_LEITURA`. O admin edita planos e assinaturas com motivo e auditoria (`/admin/planos`, `/admin/usuarios/:id/assinatura`) e vê plano e contagens de uso, nunca valores (D-11). Mais → Meu plano mostra o uso e avisa aos 80% e 100% (`GET /eu/plano`); Admin → Planos edita o catálogo e cada usuário tem "Plano e cota", busca e resumo de uso. Cortesia de até 1 ano. "Pedir ampliação" registra o pedido para o admin (`POST /eu/plano/ampliacao`), e mudança de plano avisa o usuário por e-mail. As contas passam a ter o estado de e-mail verificado (`email_verificado_em`), visível ao admin. Migração 011.
+- **Planos e cotas** (T2-O4, B1, B2, D2, D4 e B4, ADR-18): cada conta tem um plano (`FUNDADOR` sem limite para as contas existentes, `GRATUITO`, `PESSOAL`) e o servidor aplica os limites em lançamentos por mês, faturas por mês, meses de histórico, meios, responsáveis, veículos, fixos, etiquetas e tokens de API. Estouro responde `422 COTA_EXCEDIDA`; conta somente leitura responde `422 CONTA_SOMENTE_LEITURA`. O admin edita planos e assinaturas com motivo e auditoria (`/admin/planos`, `/admin/usuarios/:id/assinatura`) e vê plano e contagens de uso, nunca valores (D-11). Mais → Meu plano mostra o uso e avisa aos 80% e 100% (`GET /eu/plano`); Admin → Planos edita o catálogo e cada usuário tem "Plano e cota", busca e resumo de uso. Cortesia de até 1 ano. "Pedir ampliação" registra o pedido para o admin (`POST /eu/plano/ampliacao`), e mudança de plano avisa o usuário por e-mail. As contas passam a ter o estado de e-mail verificado (`email_verificado_em`), visível ao admin. Migração 011.
 - **E-mail com registro e alerta** (T2-O4, E1): envio com 3 tentativas, registro em `envio_email` sem endereço nem conteúdo, alerta no painel do admin para falhas e para SMTP ausente.
 
 ### Alterado
@@ -123,7 +125,8 @@ Primeira versão: o MVP completo (fases 0 a 5) e o endurecimento feito na audito
 - Leitura de fatura com IA e login em duas etapas (TOTP) não foram implementados.
 - Sem modo offline e sem demonstração publicada.
 
-[Não lançado]: https://github.com/PedroWC/mywallet/compare/v2.1.0...HEAD
+[Não lançado]: https://github.com/PedroWC/mywallet/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/PedroWC/mywallet/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/PedroWC/mywallet/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/PedroWC/mywallet/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/PedroWC/mywallet/releases/tag/v1.0.0
