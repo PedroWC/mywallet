@@ -261,8 +261,10 @@ export const textos = {
       'Sua conta está em modo somente leitura: você consulta e exporta seus dados, mas não cria nem altera lançamentos.',
     cortesiaAte: (data: string) => `Cortesia até ${data}`,
     semLimite: 'Sem limite',
+    pedirAmpliacao: 'Pedir ampliação',
+    ampliacaoPedida: 'Pedido enviado. O administrador vai analisar.',
     limiteAtingido: (itens: string) =>
-      `Você atingiu o limite de: ${itens}. Para ampliar, fale com o administrador.`,
+      `Você atingiu o limite de: ${itens}. Você pode pedir ampliação ao administrador.`,
     pertoDoLimite: (itens: string) => `Você já usou 80% ou mais de: ${itens}.`,
     usoDe: (uso: number, limite: number) => `${uso} de ${limite}`,
     recursos: {
@@ -1024,6 +1026,9 @@ export const textos = {
       ADMIN_BOOTSTRAP: 'Administrador inicial criado',
       USUARIO_EXCLUIDO: 'Usuário excluído',
       CONTA_EXCLUIDA: 'Conta excluída',
+      PLANO_ALTERADO: 'Plano alterado',
+      ASSINATURA_ALTERADA: 'Assinatura alterada',
+      AMPLIACAO_SOLICITADA: 'Ampliação de plano solicitada',
     } as Record<string, string>,
   },
 } as const;

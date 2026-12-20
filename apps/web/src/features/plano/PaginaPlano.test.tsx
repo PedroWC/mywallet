@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
 import { abrirApp, ocioso } from '../lancamentos/testes-lancamentos';
 
@@ -13,7 +13,10 @@ const plano = (extra: Record<string, unknown> = {}) => ({
 });
 
 async function abrir(resposta: () => Response) {
-  const f = abrirApp('/mais/plano', { 'GET /api/v1/eu/plano': resposta });
+  const f = abrirApp('/mais/plano', {
+    'GET /api/v1/eu/plano': resposta,
+    'POST /api/v1/eu/plano/ampliacao': () => new Response(null, { status: 204 }),
+  });
   await screen.findByRole('heading', { name: 'Meu plano' });
   await ocioso();
   return f;
@@ -64,5 +67,16 @@ describe('T2-O4 CA-P12: tela Meu plano (RN-PLA-05)', () => {
     await screen.findByText('Gratuito');
     expect(screen.queryByText(/80% ou mais/)).toBeNull();
     expect(screen.queryByText(/atingiu o limite/)).toBeNull();
+  });
+
+  test('T2-O4 CA-P20: com limite atingido, "Pedir ampliação" envia o pedido do recurso e confirma', async () => {
+    const f = await abrir(() =>
+      respostaJson(200, plano({ limites: { etiquetas: 3 }, uso: { etiquetas: 3 } })),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Pedir ampliação' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'POST')).toBe(true));
+    const post = f.chamadas.find((c) => c.method === 'POST') as Request;
+    expect(post.url.endsWith('/eu/plano/ampliacao')).toBe(true);
+    expect(await post.json()).toEqual({ recurso: 'etiquetas' });
   });
 });

@@ -1,10 +1,13 @@
 import type { MeuPlanoDto, RecursoLimitadoDto } from '@extrato/shared';
+import { useState } from 'react';
 import { Aviso } from '../../components/Aviso';
-import { SUPERFICIE } from '../../components/classes';
+import { useAvisos } from '../../components/Avisos';
+import { BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
-import { useMeuPlano } from './api';
+import { useMeuPlano, usePedirAmpliacao } from './api';
 
 const T = textos.plano;
 
@@ -53,11 +56,34 @@ function Linha({ recurso, plano }: { recurso: RecursoLimitadoDto; plano: MeuPlan
 
 function AvisosDeLimite({ plano }: { plano: MeuPlanoDto }) {
   const { cheios, perto } = recursosNoLimite(plano);
+  const pedir = usePedirAmpliacao();
+  const { anunciar } = useAvisos();
+  const [erro, setErro] = useState<string | null>(null);
+  async function pedirAmpliacao() {
+    setErro(null);
+    try {
+      await pedir.mutateAsync(cheios[0] ? { recurso: cheios[0] } : {});
+      anunciar(T.ampliacaoPedida);
+    } catch (x) {
+      setErro(mensagemDoErro(x));
+    }
+  }
   const nomes = (l: RecursoLimitadoDto[]) => l.map((r) => T.recursos[r]).join(', ');
   return (
     <>
       {cheios.length > 0 && <Aviso tom="erro">{T.limiteAtingido(nomes(cheios))}</Aviso>}
       {perto.length > 0 && <Aviso tom="info">{T.pertoDoLimite(nomes(perto))}</Aviso>}
+      {cheios.length > 0 && (
+        <button
+          type="button"
+          className={BOTAO_SECUNDARIO}
+          disabled={pedir.isPending}
+          onClick={() => void pedirAmpliacao()}
+        >
+          {T.pedirAmpliacao}
+        </button>
+      )}
+      {erro && <Aviso tom="erro">{erro}</Aviso>}
     </>
   );
 }
