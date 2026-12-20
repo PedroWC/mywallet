@@ -51,6 +51,7 @@ import { RenovarSessao } from './application/renovar-sessao';
 import { RevogarConvite } from './application/revogar-convite';
 import { RevogarTokenApi } from './application/revogar-token-api';
 import { Sair } from './application/sair';
+import { SolicitarAmpliacao } from './application/solicitar-ampliacao';
 import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
 import { TrocarSenha } from './application/trocar-senha';
 import { LIMITES_PADRAO_TOKEN } from './domain/limites-token';
@@ -242,7 +243,11 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         autenticado,
         agora: () => d.relogio.agora(),
       });
-      rotasPlano(v1, { consultar: new ConsultarMeuPlano(uow, auditor, deps), autenticado });
+      rotasPlano(v1, {
+        consultar: new ConsultarMeuPlano(uow, auditor, deps),
+        ampliacao: new SolicitarAmpliacao(uow, auditor, deps),
+        autenticado,
+      });
       rotasConvites(v1, {
         consultarConvite: new ConsultarConvite(uow, auditor, deps),
         aceitarConvite: new AceitarConvite(uow, auditor, deps),

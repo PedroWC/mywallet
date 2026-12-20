@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { AssinaturaAdminDto, ListaDto, MeuPlanoDto, PlanoDto, UsuarioAdminDto } from '@extrato/shared';
+import { MailFalso } from '../../support/identity';
 import { atribuirPlano } from '../../support/planos';
 import { consultar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
@@ -7,10 +8,10 @@ import { criarAppDeTeste, criarUsuarioDeTeste, emitirAccessToken } from '../../s
 
 const json = async <T>(res: Response) => (await res.json()) as T;
 
-async function montar() {
+async function montar(mail: MailFalso = new MailFalso()) {
   const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
-  const app = await criarAppDeTeste({ relogio });
+  const app = await criarAppDeTeste({ relogio, mail });
   const admin = await criarUsuarioDeTeste(pool, { papel: 'ADMIN' });
   const alvo = await criarUsuarioDeTeste(pool, {});
   const tokenAdmin = await emitirAccessToken(admin, relogio);
@@ -27,7 +28,7 @@ async function montar() {
     });
   const planos = async () =>
     (await json<ListaDto<PlanoDto>>(await pedir(tokenAdmin, 'GET', '/admin/planos'))).itens;
-  return { pool, relogio, admin, alvo, tokenAdmin, tokenAlvo, pedir, planos };
+  return { pool, relogio, mail, admin, alvo, tokenAdmin, tokenAlvo, pedir, planos };
 }
 
 describe('T2-O4 planos: administração (ADR-18, D-11)', () => {
@@ -208,5 +209,46 @@ describe('T2-O4 planos: administração (ADR-18, D-11)', () => {
     });
     expect(proprio.status).toBe(422);
     expect((await json<{ code: string }>(proprio)).code).toBe('ASSINATURA_PROPRIA_BLOQUEADA');
+  });
+
+  test('T2-O4 CA-M08: ao mudar o plano, o usuário recebe um aviso por e-mail sem dados financeiros', async () => {
+    const mail = new MailFalso();
+    const m = await montar(mail);
+    const pessoal = (await m.planos()).find((p) => p.codigo === 'PESSOAL') as PlanoDto;
+    const res = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: Number(pessoal.id),
+      status: 'ATIVA',
+      limitesExtra: {},
+      motivo: 'upgrade',
+    });
+    expect(res.status).toBe(204);
+    await new Promise((r) => setTimeout(r, 50));
+    const aviso = mail.enviados.find((e) => e.para === m.alvo.email);
+    expect(aviso?.assunto).toBe('Seu plano no Extrato mudou');
+    expect(aviso?.texto).toContain('Pessoal');
+    expect(aviso?.texto).not.toMatch(/R\$|valor/i);
+  });
+
+  test('T2-O4 CA-P20: o usuário pede ampliação (204), o pedido entra na auditoria no nome dele; sem token → 401; recurso inválido → 400', async () => {
+    const m = await montar();
+    const ok = await m.pedir(m.tokenAlvo, 'POST', '/eu/plano/ampliacao', {
+      recurso: 'etiquetas',
+      mensagem: 'preciso de mais',
+    });
+    expect(ok.status).toBe(204);
+    const aud = await consultar<{ N: number }>(
+      m.pool,
+      "SELECT count(*)::int AS n FROM auditoria WHERE acao = 'AMPLIACAO_SOLICITADA' AND ator_id = :u AND alvo_id = :u",
+      { u: m.alvo.id },
+    );
+    expect(aud[0]?.N).toBe(1);
+    const ruim = await m.pedir(m.tokenAlvo, 'POST', '/eu/plano/ampliacao', { recurso: 'outra-coisa' });
+    expect(ruim.status).toBe(400);
+    const semToken = await (await criarAppDeTeste()).request('/api/v1/eu/plano/ampliacao', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Real-IP': '198.51.100.55' },
+      body: '{}',
+    });
+    expect(semToken.status).toBe(401);
   });
 });

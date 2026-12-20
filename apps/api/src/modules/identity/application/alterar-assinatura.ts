@@ -18,6 +18,14 @@ import {
   rebaixamentoProprio,
 } from '../domain/plano';
 import { CasoDeUsoIdentity } from './deps';
+import { emailAssinaturaAlterada } from './mensagens-email';
+
+const ROTULO_DE_SITUACAO: Record<StatusAssinatura, string> = {
+  TESTE: 'em teste',
+  ATIVA: 'ativa',
+  SOMENTE_LEITURA: 'somente leitura',
+  CANCELADA: 'cancelada',
+};
 
 export type EntradaAlterarAssinatura = {
   usuarioId: number;
@@ -101,6 +109,14 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
         cortesiaAte: fimEm?.toISOString() ?? null,
       },
     });
+    if (this.deps.mail.disponivel) {
+      const mensagem = emailAssinaturaAlterada(plano.nome, ROTULO_DE_SITUACAO[entrada.status]);
+      const para = alvo.email;
+      this.aposCommit(() => this.deps.mail.enviar({ para, ...mensagem, tipo: 'AVISO', usuarioId: alvo.id }), {
+        mensagem: 'Falha ao enviar o aviso de mudança de plano',
+        extra: { usuarioId: alvo.id },
+      });
+    }
     return ok({ usuarioId: entrada.usuarioId });
   }
 }

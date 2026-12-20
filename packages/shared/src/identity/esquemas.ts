@@ -193,3 +193,21 @@ export const alterarAssinaturaSchema = z.object({
     .optional(),
   motivo: motivoSchema,
 });
+
+/** B4: o usuário pede ao admin mais cota; o pedido vira evento de auditoria (sem cobrança até a T2-O6). */
+export const solicitarAmpliacaoSchema = z.object({
+  recurso: z
+    .enum([
+      'lancamentosPorMes',
+      'faturasPorMes',
+      'mesesDeHistorico',
+      'meiosPagamento',
+      'responsaveis',
+      'veiculos',
+      'recorrencias',
+      'etiquetas',
+      'tokensApi',
+    ])
+    .optional(),
+  mensagem: z.string().trim().max(200, 'A mensagem pode ter no máximo 200 caracteres.').optional(),
+});

@@ -67,6 +67,12 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     resumo: 'Plano, status, limites e uso do próprio usuário',
     descricao: 'Só as contagens e limites do dono do token (D-11); nunca valores financeiros.',
   },
+  'POST /eu/plano/ampliacao': {
+    resumo: 'Pede ao admin mais cota',
+    descricao:
+      'Registra o pedido na auditoria (recurso e mensagem opcionais); o admin atende em Plano e cota.',
+    status: 204,
+  },
   'GET /eu/exportacao': {
     resumo: 'Exporta todos os dados do usuário em JSON',
     descricao: 'Limitado a 5 por hora.',
