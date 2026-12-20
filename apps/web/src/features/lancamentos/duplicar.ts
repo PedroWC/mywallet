@@ -19,6 +19,14 @@ export function paraDuplicar(l: LancamentoDto, hoje: string): LancamentoDto {
 }
 
 /**
+ * T2-O3 F7 (CA-11): "Estornar" abre o estorno com valor, meio, categoria e responsável da despesa de
+ * origem; nada é gravado antes de o usuário confirmar. Sem vínculo permanente com a origem.
+ */
+export function paraEstornar(l: LancamentoDto, hoje: string): LancamentoDto {
+  return { ...paraDuplicar(l, hoje), tipo: 'ESTORNO', pagoComReserva: false, abastecimento: null };
+}
+
+/**
  * RF-LAN-13: base do formulário ao editar um item da fila. Os nomes dos cadastros ficam vazios porque
  * o modo `novo` só usa os ids (o formulário lê os nomes das listas de ativos).
  */

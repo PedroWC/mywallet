@@ -139,6 +139,11 @@ function Detalhe({
             <button type="button" className={BOTAO_SECUNDARIO} onClick={() => abrir({ duplicarDe: l })}>
               {T.duplicar}
             </button>
+            {l.tipo === 'DESPESA' && (
+              <button type="button" className={BOTAO_SECUNDARIO} onClick={() => abrir({ estornarDe: l })}>
+                {T.estornar}
+              </button>
+            )}
             {!l.emFaturaFechada && !excluindo && (
               <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setExcluindo(true)}>
                 {T.excluir}

@@ -72,6 +72,15 @@ export function PaginaDetalheLancamento() {
             >
               {T.duplicar}
             </button>
+            {consulta.data.tipo === 'DESPESA' && (
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                onClick={() => consulta.data && abrir({ estornarDe: consulta.data })}
+              >
+                {T.estornar}
+              </button>
+            )}
             {consulta.data.emFaturaFechada ? null : excluindo ? (
               <ConfirmarExclusao
                 id={consulta.data.id}
