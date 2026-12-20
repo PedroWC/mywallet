@@ -81,3 +81,29 @@ export function descricaoComParcela(
 ): string {
   return parcela ? `${estabelecimento} ${parcela.numero}/${parcela.total}` : estabelecimento;
 }
+
+/** #2: projeção dos próximos meses; de 3 a 12 (padrão 6). */
+export const projecaoQuerySchema = z.object({
+  meses: z.coerce
+    .number({ error: 'Informe de 3 a 12 meses.' })
+    .int('Informe de 3 a 12 meses.')
+    .min(3, 'Informe de 3 a 12 meses.')
+    .max(12, 'Informe de 3 a 12 meses.')
+    .default(6),
+});
+
+export interface MesProjetadoDto {
+  competencia: string;
+  parcelas: Centavos;
+  fixosDespesa: Centavos;
+  fixosReceita: Centavos;
+  comprometido: Centavos;
+  /** Receita fixa − comprometido; pode ser negativa. */
+  sobra: Centavos;
+}
+
+export interface ProjecaoDto {
+  meses: MesProjetadoDto[];
+  /** Sempre `true`: é uma estimativa (fixo variável usa o último valor). */
+  estimativa: true;
+}

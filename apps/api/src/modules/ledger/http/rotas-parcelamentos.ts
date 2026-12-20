@@ -1,4 +1,10 @@
-import { idDeTextoSchema, parcelamentoAtualizacaoSchema, parcelamentoEntradaSchema } from '@extrato/shared';
+import {
+  idDeTextoSchema,
+  type ProjecaoDto,
+  parcelamentoAtualizacaoSchema,
+  parcelamentoEntradaSchema,
+  projecaoQuerySchema,
+} from '@extrato/shared';
 import type { MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { ContextoExecucao } from '../../../application/contexto';
@@ -13,6 +19,7 @@ import type { EntradaCriarParcelamento, SaidaCriarParcelamento } from '../applic
 import type { ParcelasPorCompetencia } from '../application/parcelas-a-vencer';
 import type { PlanoParcelamento } from '../application/previa-parcelamento';
 import type { ParcelamentoVisao } from '../domain/parcelamento';
+import type { MesProjetado } from '../domain/projecao';
 import {
   paraAVencerDto,
   paraParcelamentoDetalheDto,
@@ -29,6 +36,7 @@ export type DepsRotasParcelamentos = {
   criar: Caso<EntradaCriarParcelamento, SaidaCriarParcelamento>;
   listar: Caso<Record<string, never>, ParcelamentoVisao[]>;
   aVencer: Caso<Record<string, never>, ParcelasPorCompetencia>;
+  projecao: Caso<{ meses: number }, MesProjetado[]>;
   consultar: Caso<{ id: number }, DetalheParcelamento>;
   atualizar: Caso<EntradaAtualizarParcelamento, DetalheParcelamento>;
   cancelar: Caso<{ id: number }, DetalheParcelamento>;
@@ -46,6 +54,11 @@ export function rotasParcelamentos(v1: RotasV1, d: DepsRotasParcelamentos): void
   v1.get('/parcelamentos', autenticado, async (c) => {
     const r = await d.listar.rodar({}, contextoDaRequisicao(c));
     return responderResultado(c, r, (itens) => c.json({ itens: itens.map(paraParcelamentoDto) }));
+  });
+
+  v1.get('/projecao', autenticado, validar('query', projecaoQuerySchema, ganchoValidacao), async (c) => {
+    const r = await d.projecao.rodar(c.req.valid('query'), contextoDaRequisicao(c));
+    return responderResultado(c, r, (meses) => c.json({ meses, estimativa: true } satisfies ProjecaoDto));
   });
 
   v1.get('/parcelamentos/a-vencer', autenticado, async (c) => {
