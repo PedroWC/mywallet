@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 1 (T2-O1) · status: em andamento
+**Estado atual:** Temporada 2 · Onda 2 (T2-O2) · status: planejada, não iniciada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -9,7 +9,7 @@ Este arquivo contém **só** o que está planejado na temporada atual (T2) e o q
 - **Temporada** (T1, T2…): ciclo com tema próprio. **Onda** (`T2-O3`): grupo de itens entregue junto, com spec, plano e fechamento.
 - **Confirmado**: li o código e o caminho de execução está descrito. **A verificar**: depende de dado, volume ou ambiente que não medi.
 - **Esforço**: P (até meio dia), M (1 a 3 dias), G (mais de 3 dias). Estimativas com a premissa de uma pessoa desenvolvendo.
-- Migrações: a 006 é a última aplicada. A numeração abaixo (007 em diante) é provisória e segue a ordem de execução.
+- Migrações: a 007 é a última aplicada. A numeração abaixo (008 em diante) é provisória e segue a ordem de execução.
 
 ---
 
@@ -30,7 +30,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 
 | Onda | Tema | Itens | Esforço | Migração |
 |---|---|---|---|---|
-| **T2-O1** | Fechamento e segurança | M-07, M-10, M-06, M-13 (premissa), restante do C-03, pendências do token de API, #4 modo discreto, Q1 gates de CI, specs da #10 e de planos, limpeza documental | 4 a 7 dias | 007 |
+| ~~**T2-O1**~~ | Fechamento e segurança — encerrada (2026-12-19) | M-07, M-10, M-06, M-13 (premissa), restante do C-03, pendências do token de API, #4 modo discreto, Q1 gates de CI, specs da #10 e de planos, limpeza documental | 4 a 7 dias | 007 |
 | **T2-O2** | Visão do dinheiro, sem migração | #2 projeção, #3 categorias ao longo do ano, #5 sugestão de "virar fixo"; M-09, M-11, M-12 só se o O-03 mostrar número ruim | 5 a 9 dias | não |
 | **T2-O3** | Núcleo do lançamento | Funcionalidade 7 F2 a F5, depois #10 divisão, depois #8 etiquetas | 3 a 5 semanas | 008, 009, 010 |
 | **T2-O4** | Fundação de plataforma | E1 e-mail obrigatório, B1 planos, B2 cotas, D2 lista de usuários com plano, D4 auditoria ampliada | 2 a 3 semanas | 011 |
@@ -43,7 +43,7 @@ Alternativa a considerar: se a #10 for mais urgente que a visão do dinheiro, a 
 ## Pré-requisitos e relações
 
 ```
-T2-O1 (M-06, M-07, gates de CI, specs) ─────────────────────┐
+T2-O1 (encerrada) ──────────────────────────────────────────┐
 T2-O2 independente                                           │
 T2-O3: F7 → #10 → #8        (F7 antes: aporte sem meio e validação por tipo)
 T2-O3 ──► T2-O4: cota vale para os casos de uso novos
@@ -91,55 +91,9 @@ Executar a skill `abrir-onda`. Em resumo: conferir a onda anterior (CI verde, de
 
 ## Cobertura mínima de testes e CI
 
-Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por onda"). Estado do CI em 2026-12-19: `bun audit`, lint, typecheck, testes de unidade e integração, build e bundle do web, Lighthouse e e2e. Não há limiar de cobertura imposto, embora o RNF-25 peça 80% em domínio e aplicação. O item **Q1** da T2-O1 fecha essa lacuna.
+Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por onda"). Desde a T2-O1 a CI impõe também cobertura ≥ 80% em `domain/` e `application/` da API, contrato OpenAPI em dia, varredura de isolamento por rota, teste de migração sobre dados e gitleaks. Pendente: o mínimo de 90% no código novo (verificação manual) e a proteção da branch `main` no GitHub (`docs/operacao.md`).
 
 ---
-
-## T2-O1: fechamento e segurança — em andamento
-
-Spec: `docs/superpowers/specs/2026-12-19-t2-o1-fechamento-e-seguranca-design.md`. Plano: `docs/superpowers/plans/2026-12-19-t2-o1.md`. Decisões da abertura: M-06 por atraso progressivo (D-10), versão v2.0.0 no fecho da T1, todos os gates de Q1.
-
-Reúne as pendências da T1 que precisam estar prontas antes da abertura, mais a spec dos dois maiores itens seguintes. Pré-requisito de tudo que vem depois: **M-06 e M-07** (E3 da abertura).
-
-| Item | Descrição | Esforço |
-|---|---|---|
-| M-07 | `tokens_validos_apos` em `usuario` | P a M |
-| M-10 | Índices de auditoria | P |
-| M-06 | Decisão e código do bloqueio de conta | M |
-| M-13 | Registrar a premissa em `docs/06-arquitetura.md` | P |
-| C-03 | Migrar as telas restantes para `ConfirmarAcao` | M |
-| Token de API | Exportação dos tokens e testes extras | P a M |
-| #4 | Modo discreto | P |
-| Q1 | Gates de CI: limiar de cobertura, varredura de segredos, checagem do OpenAPI, teste de migração, varredura de isolamento em todas as rotas, proteção de branch | M |
-| Specs | Spec da #10 (divisão) e spec de planos (B1 e B2), com critérios de aceitação | M |
-| Limpeza | Reescrever ou arquivar a seção 5 e os CA-12 a CA-15 de `spec-lancamentos-por-tipo.md`; promover o CHANGELOG `[Não lançado]` a versão (fecho da T1) | P |
-
-**M-07. Access token vale até 15 min após logout, troca de senha ou encerramento de sessão** (confirmado, prioridade baixa)
-- Onde: `identity/http/autenticar.ts:29-32`, `identity/infra/jwt-jose.ts:6`. O `jti` é emitido e verificado, mas não é consultado.
-- Solução: coluna `tokens_validos_apos timestamptz` em `usuario`, atualizada nessas operações. `consultar-acesso.ts` já faz um `SELECT` por requisição, então basta comparar o campo com o `iat`.
-- Migração 007, junto com M-10.
-
-**M-10. Consultas de auditoria sem índice adequado** (confirmado, prioridade baixa)
-- Onde: `auditoria-consulta-postgres.ts:30-50` (filtra por `acao`, ordena por `criado_em`) e `auditoria-expurgo-postgres.ts:26-31` (filtra por `alvo_id`).
-- Solução: índice parcial `(criado_em DESC) WHERE acao IN (...)` para as ações de conta e `ix_auditoria_alvo (alvo_id)`.
-
-**M-06. Bloqueio por tentativas permite travar a conta de outra pessoa e revela e-mails existentes** (confirmado, prioridade média)
-- Onde: `politica-de-login.ts:16-25`, `entrar.ts:48-52` contra `:42-46`, limite por IP em `identity/composicao.ts:70`.
-- Problema: 5 senhas erradas bloqueiam a conta por 15 min (RN-USR-10), e o bloqueio responde `LOGIN_BLOQUEADO` antes de checar a senha. Quem conhece o e-mail mantém a vítima bloqueada, e a diferença de resposta confirma que o e-mail tem conta.
-- Solução: contar falhas por par (e-mail, IP) com atraso progressivo, ou aceitar o risco e registrar a decisão em `docs/`. Se mantiver o bloqueio, responder igual para e-mail inexistente. Decisão de produto antes do código.
-- Teste a prever: resposta para e-mail inexistente contra e-mail bloqueado.
-
-**M-13. Limite de taxa em memória** (`infra/http/limite-de-taxa.ts:14`): reiniciar a API zera os contadores e duas instâncias duplicam o limite. Agora, só registrar a premissa em `docs/06-arquitetura.md`. A migração do contador entra como E2 na T2-O5.
-
-**C-03. Padronizar a confirmação de ações**: faltam migrar para `ConfirmarAcao` `admin/DialogoExcluirUsuario.tsx`, `faturas/ExcluirFatura.tsx`, `faturas/FecharFatura.tsx` (reabrir) e `cadastros/ListaCadastro.tsx`, uma tela por PR.
-
-**Pendências do token de API (ADR-15)**
-- Incluir os tokens (sem o segredo) na exportação dos dados da conta (RF-CFG-02).
-- Testes: limite diário de 300 e limite por IP; paridade de competência por cartão entre app e agente; CA-13 com meio e responsável inativos; varredura de todas as rotas no CA-07.
-
-**#4. Modo discreto (ocultar valores)**
-- Um toque troca os valores por "R$ •••" para abrir o app em público. Envoltório sobre `formatarBRL` no web, escolha guardada no aparelho (localStorage), sem migração.
-- Riscos: cobrir toda tela que mostra valor, inclusive gráficos e calendário; leitor de tela não pode anunciar o valor escondido.
 
 ## T2-O2: visão do dinheiro, sem migração
 

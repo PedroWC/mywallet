@@ -18,7 +18,7 @@ Ao concluir um item, **mova** o texto de `melhorias.md` para cá (não copie), s
 | Temporada | Tema | Período | Situação |
 |---|---|---|---|
 | T1 | Robustez, operação e produto pessoal | 2026-12-17 a 2026-12-19 | Encerrada, com pendências transferidas para a T2 |
-| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Planejada (ver `melhorias.md`) |
+| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Em andamento: T2-O1 encerrada; demais ondas em `melhorias.md` |
 
 ---
 
@@ -64,4 +64,28 @@ Continha só a funcionalidade 7 F1 (rótulo "Fatura de novembro"). **Não foi fe
 
 ## Pendências transferidas da T1 para a T2
 
-Itens da T1 que não foram feitos e seguem em [`melhorias.md`](melhorias.md): M-06, M-07, M-10, M-13 (só registrar a premissa), restante do C-03, pendências do token de API, funcionalidade 7 F2 a F5, e, condicionais a medida, M-09, M-11 e M-12. Sem onda definida: C-01, C-02, funcionalidades 3 e 4, F4 da funcionalidade 8 além do consumo e a verificação de UX de `decisoes.md:117`.
+Itens da T1 que não foram feitos e seguem em [`melhorias.md`](melhorias.md) (M-06, M-07, M-10, M-13, C-03 e as pendências do token de API foram entregues na T2-O1): funcionalidade 7 F2 a F5, e, condicionais a medida, M-09, M-11 e M-12. Sem onda definida: C-01, C-02, funcionalidades 3 e 4, F4 da funcionalidade 8 além do consumo e a verificação de UX de `decisoes.md:117`.
+
+---
+
+# Temporada 2: aprofundar o produto e abrir para o público
+
+## T2-O1: fechamento e segurança (2026-12-19) — encerrada (2026-12-19)
+
+Spec: `docs/superpowers/specs/2026-12-19-t2-o1-fechamento-e-seguranca-design.md`. Plano: `docs/superpowers/plans/2026-12-19-t2-o1.md`. Migração 007. Branch `feat/t2-o1-migracao-007` (PR ainda não aberto).
+
+- **M-07, corte do access token** (RN-USR; CA-01 a CA-03): a coluna `usuario.tokens_validos_apos` faz o `autenticar` recusar access token com `iat` anterior ao corte. O corte é aplicado em logout, troca e redefinição de senha, encerrar outras sessões e bloqueio de usuário; o token de API não é afetado. O corte é truncado ao segundo (token emitido no mesmo segundo do corte também vale, custo aceito). O cliente renova pelo cookie num 401. Testes: `sessao.int.test.ts`, `http.int.test.ts`, `token-api-revogacao.int.test.ts`, `autenticar.test.ts`.
+- **M-10, índice de auditoria** (CA-08): `ix_auditoria_alvo (alvo_id)`. O índice `(criado_em DESC, id DESC)` foi descartado: o planejador prefere `ix_auditoria_criado_em` com ordenação incremental (justificado no cabeçalho da 007). Teste: `migrador.int.test.ts` (EXPLAIN).
+- **M-06, atraso progressivo no login** (D-10, RN-USR-14; CA-05 a CA-07): as falhas contam por par (e-mail, IP), exista a conta ou não; sem atraso até a 3ª, depois 1, 2, 4, 8… s, teto de 15 min, com `423 LOGIN_BLOQUEADO_TEMPORARIAMENTE` e `segundosRestantes`. A conta de ninguém é travada por terceiros e e-mail inexistente recebe a mesma resposta. RN-USR-10 passa a valer só na troca de senha e na exclusão da conta; RF-AUT-04, HU-01 #3, UC-01, fluxos (`07`) e `06` alinhados. Testes: `atraso-de-login.test.ts`, `falhas-de-login-memoria.test.ts`, `sessao.int.test.ts`, `http.int.test.ts`, `senha.int.test.ts`.
+- **M-13, premissa registrada** em `docs/06-arquitetura.md`: limite de taxa e atraso de login em memória, por processo. A migração do contador fica como E2 na T2-O5.
+- **C-03, `ConfirmarAcao`** (CA-09): migrados `ExcluirFatura`, reabrir fatura (`FecharFatura`) e o segundo passo "Inativar" de `ListaCadastro` (409 `CADASTRO_EM_USO`). **Descartado:** `DialogoExcluirUsuario` fica como está, porque exige digitar o e-mail do usuário (RF-USR-07), confirmação mais forte que o `ConfirmarAcao`. Testes: `PaginaConferencia.test.tsx`, `PaginaCadastros.test.tsx`.
+- **Pendências do token de API (ADR-15)** (CA-10 a CA-12): os tokens (sem segredo nem hash) entram na exportação da conta (RF-CFG-02, seção `tokensApi`); testes do limite diário de 300 e por IP, da paridade de competência entre app e agente (D-09), de meio e responsável inativos e da varredura de rotas (token de API recebe 401 nas rotas de sessão e admin). Testes: `exportacao.int.test.ts`, `agente.int.test.ts`.
+- **#4, modo discreto** (CA-13, CA-14): botão no topo troca todos os valores por "R$ •••", escolha guardada no aparelho (`localStorage`, só `0` ou `1`); leitor de tela anuncia "valor oculto". O texto de compartilhar a conta a receber continua com valores reais, por ser ação explícita. Testes: `modo-discreto.test.tsx`, `e2e/modo-discreto.spec.ts`.
+- **Q1, gates de CI** (CA-15 a CA-17): job `cobertura` (≥ 80% em `domain/` e `application/` da API, medido em 92,6%, `scripts/verificar-cobertura.ts`), `openapi:verificar`, varredura de isolamento em todas as rotas (`isolamento/varredura.int.test.ts`, que achou `DELETE /faturas/:id` e `GET /veiculos/:id/estatisticas` sem teste, agora cobertos), teste de migração sobre dados (`migracao-com-dados.int.test.ts`); gitleaks já existia. CA-17 tem como evidência o passo de CI `openapi:verificar`, sem teste próprio. Proteção da branch `main` documentada em `docs/operacao.md`, **não aplicada**.
+- **Migração 007** (CA-04): `usuario.tokens_validos_apos` e `ix_auditoria_alvo`, só aditiva, caminho de volta no cabeçalho, `schema_version` 7. `docs/09-modelo-de-dados.md` atualizado.
+- **Specs** (CA-18): `docs/spec-divisao-de-lancamento.md` (#10) e `docs/spec-planos-e-cotas.md` (B1, B2), cada uma com critérios e perguntas em aberto; achados da revisão registrados no fim de cada uma. Seção 5 (rótulo da fatura) de `spec-lancamentos-por-tipo.md` retirada. CHANGELOG promovido a 2.0.0 (CA-19).
+- **Revisões:** `revisor-seguranca-isolamento` (sem achado alto; risco residual de chute distribuído de senha, aceito e documentado na RN-USR-14), `revisor-regras-de-negocio` (documentos alinhados ao D-10 e à RN-USR-10) e `revisor-fechamento-de-onda`.
+
+**Pendências manuais:** triagem de produção (tabela `erro_cliente` e logs de consulta lenta) não foi possível a partir daqui; aplicar a proteção de branch no GitHub; conferir os 90% de código novo no PR; tag `v2.0.0` a criar quando o usuário pedir; 2 avisos de `!important` em `styles.css` (preexistentes).
+
+**Retrospectiva.** Funcionou: spec e plano aprovados antes do código, e a varredura de isolamento achando lacunas reais. Atrasou: testes de integração instáveis por causa do `iat` em segundos (resolvido emitindo token novo após o corte) e vários passes de revisão de documentação depois do código. Para a T2-O2: atualizar a documentação de produto no mesmo commit da mudança de regra, e prefixar os IDs de critério com a onda nos testes (`T2-O1 CA-07`) para não colidir com os de outras specs.
