@@ -3,8 +3,11 @@ import type { Auditor, EventoAuditoria } from './auditoria';
 import type { ContextoExecucao } from './contexto';
 import { executarComObservacao, observacaoAtual } from './contexto-observacao';
 
+/** Quem está executando: a unidade de trabalho pode decidir antes de abrir o caso de uso (RN-PLA-04). */
+export type MetaDeExecucao = { casoDeUso: string; usuarioId: number | null };
+
 export interface UnidadeDeTrabalho<Cx> {
-  executar<T, E>(fn: (cx: Cx) => Promise<Result<T, E>>): Promise<Result<T, E>>;
+  executar<T, E>(fn: (cx: Cx) => Promise<Result<T, E>>, meta?: MetaDeExecucao): Promise<Result<T, E>>;
 }
 
 /** Evento devolvido pelo caso de uso; `atorId` omitido vem de `ctx.usuarioId`. */
@@ -71,6 +74,7 @@ export abstract class BaseUseCase<Entrada, Saida, Cx> {
   }
 
   private rodarEmTransacao(entrada: Entrada, ctx: ContextoExecucao): Promise<Result<Saida>> {
+    const meta: MetaDeExecucao = { casoDeUso: this.constructor.name, usuarioId: ctx.usuarioId };
     return this.uow.executar<Saida, ErroDeNegocio>(async (cx) => {
       const resultado = await this.executar(entrada, ctx, cx);
       if (!resultado.ok) return resultado;
@@ -85,6 +89,6 @@ export abstract class BaseUseCase<Entrada, Saida, Cx> {
         await this.criarAuditor(cx).registrar(completo);
       }
       return resultado;
-    });
+    }, meta);
   }
 }

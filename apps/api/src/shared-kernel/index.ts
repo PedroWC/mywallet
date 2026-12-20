@@ -2,6 +2,7 @@ export * from './data-civil';
 export * from './erros';
 export * from './idempotencia';
 export * from './money';
+export * from './plano';
 export * from './relogio';
 export * from './result';
 export * from './texto';

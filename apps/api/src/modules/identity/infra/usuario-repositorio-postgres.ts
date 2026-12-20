@@ -7,7 +7,7 @@ import type { AjusteDeLimitesToken, RepositorioUsuarios } from '../domain/reposi
 import type { Papel, StatusUsuario, Usuario } from '../domain/usuario';
 
 const COLUNAS = `id, email, nome, senha_hash, papel, status, falhas_login,
-  bloqueado_ate, ultimo_login_em, criado_em`;
+  bloqueado_ate, ultimo_login_em, email_verificado_em, criado_em`;
 
 type Linha = {
   id: number;
@@ -19,6 +19,7 @@ type Linha = {
   falhas_login: number;
   bloqueado_ate: Date | null;
   ultimo_login_em: Date | null;
+  email_verificado_em: Date | null;
   criado_em: Date;
 };
 
@@ -33,6 +34,7 @@ function paraUsuario(l: Linha): Usuario {
     falhasLogin: l.falhas_login,
     bloqueadoAte: l.bloqueado_ate,
     ultimoLoginEm: l.ultimo_login_em,
+    emailVerificadoEm: l.email_verificado_em,
     criadoEm: l.criado_em,
   };
 }
@@ -80,8 +82,9 @@ export class UsuarioRepositorioPostgres implements RepositorioUsuarios {
       const [linha] = await comPontoDeSalvamento(this.cx, () =>
         consultar<{ id: number }>(
           this.cx,
-          `INSERT INTO usuario (email, nome, senha_hash, papel)
-           VALUES ($1, $2, $3, $4)
+          // Convite ou operador: o e-mail já foi provado pelo link (E1). O cadastro público grava nulo.
+          `INSERT INTO usuario (email, nome, senha_hash, papel, email_verificado_em)
+           VALUES ($1, $2, $3, $4, now())
            RETURNING id`,
           [d.email.toLowerCase(), d.nome, d.senhaHash, d.papel],
         ),
@@ -94,6 +97,13 @@ export class UsuarioRepositorioPostgres implements RepositorioUsuarios {
     await executar(this.cx, 'INSERT INTO parametro_usuario (usuario_id, modo_orcamento) VALUES ($1, false)', [
       id,
     ]);
+    // RN-PLA-01: toda conta nasce com exatamente uma assinatura, no plano padrão.
+    await executar(
+      this.cx,
+      `INSERT INTO assinatura (usuario_id, plano_id, status)
+       SELECT $1, id, 'ATIVA' FROM plano WHERE padrao`,
+      [id],
+    );
     return ok(id);
   }
 

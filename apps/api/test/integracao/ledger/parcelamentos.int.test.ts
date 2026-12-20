@@ -19,6 +19,7 @@ import {
 import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { criarConsultaCadastros } from '../../../src/modules/registry/application/consulta-cadastros';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
+import { guardaDeTeste } from '../../support/guarda';
 import { inserirLancamentoDireto } from '../../support/lancamentos';
 import { montarLedger } from '../../support/ledger-http';
 import { consultar } from '../../support/postgres';
@@ -59,6 +60,7 @@ function depsCom(
   ajustar: (repos: Repos) => void,
 ): DepsLedger<Parameters<typeof criarRepositoriosLedger>[0]> {
   return {
+    guarda: guardaDeTeste,
     repos: (cx, usuarioId) => {
       const repos = criarRepositoriosLedger(cx, usuarioId);
       ajustar(repos);
@@ -263,6 +265,7 @@ describe('HTTP de parcelamentos (HU-15, UC-08)', () => {
     const l = await montar();
     const uow = new UnitOfWorkPostgres(l.pool);
     const deps: DepsLedger<Parameters<typeof criarRepositoriosLedger>[0]> = {
+      guarda: guardaDeTeste,
       repos: (cx, usuarioId) => {
         const repos = criarRepositoriosLedger(cx, usuarioId);
         let chamadas = 0;

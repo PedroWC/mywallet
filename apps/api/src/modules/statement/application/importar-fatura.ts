@@ -66,6 +66,9 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
     const hash = this.deps.sha256(e.bytes);
 
     const pre = await this.uowDeLeitura.executar(async (cx) => {
+      // Recusa antes de gastar CPU no PDF; a guarda definitiva roda na gravação (RN-PLA-04).
+      const escrita = await this.deps.guarda.garantirEscrita(cx, usuarioId);
+      if (!escrita.ok) return escrita;
       const meio = await this.validarMeio(cx, usuarioId, e.meioPagamentoId);
       if (!meio.ok) return meio;
       const repetida = await this.jaImportada(cx, usuarioId, hash);
@@ -201,6 +204,11 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
       if (!substituido.ok) return this.comDataDaCorrida(cx, usuarioId, e.hash, substituido.erro);
       return ok(existente.id);
     }
+    // ADR-18: só a fatura nova consome cota; substituir uma existente não aumenta o uso do mês.
+    const cota = await this.deps.guarda.garantir(cx, usuarioId, 'faturasPorMes', 1);
+    if (!cota.ok) return cota;
+    const historico = await this.deps.guarda.garantirHistorico(cx, usuarioId, e.competencia.toString());
+    if (!historico.ok) return historico;
     const criada = await faturas.criar({
       meioPagamentoId: e.meioPagamentoId,
       competencia: e.competencia,

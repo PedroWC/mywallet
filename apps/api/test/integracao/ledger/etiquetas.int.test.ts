@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { EtiquetaResumoDto, LancamentoDto, TokenApiCriadoDto } from '@extrato/shared';
 import { pedirComo } from '../../support/isolamento';
 import { montarLedger } from '../../support/ledger-http';
+import { atribuirPlano } from '../../support/planos';
 
 const corpo = async <T>(res: Response) => (await res.json()) as T;
 type Problema = { code: string };
@@ -43,16 +44,14 @@ describe('T2-O3 #8: cadastro de etiquetas', () => {
     }
   });
 
-  test('T2-O3 #8 CA-E03: a 201ª etiqueta → 422 ETIQUETA_LIMITE', async () => {
+  test('T2-O4 CA-P17: a etiqueta além do limite do plano → 422 COTA_EXCEDIDA (o teto fixo de 200 virou limite do plano)', async () => {
     const c = await cenario();
-    await c.pool.query(
-      `INSERT INTO etiqueta (usuario_id, nome, nome_normalizado)
-       SELECT $1, 'e' || g, 'e' || g FROM generate_series(1, 200) g`,
-      [c.u.id],
-    );
-    const res = await c.pedir('POST', '/etiquetas', { nome: 'Uma a mais' });
+    await atribuirPlano(c.pool, c.u.id, { etiquetas: 2 });
+    expect((await c.pedir('POST', '/etiquetas', { nome: 'Um' })).status).toBe(201);
+    expect((await c.pedir('POST', '/etiquetas', { nome: 'Dois' })).status).toBe(201);
+    const res = await c.pedir('POST', '/etiquetas', { nome: 'Tres' });
     expect(res.status).toBe(422);
-    expect((await corpo<Problema>(res)).code).toBe('ETIQUETA_LIMITE');
+    expect((await corpo<Problema>(res)).code).toBe('COTA_EXCEDIDA');
   });
 
   test('T2-O3 #8: renomear (e para o nome de outra → 409) e nome inválido → 400', async () => {

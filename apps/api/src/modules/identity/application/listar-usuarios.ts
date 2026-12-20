@@ -17,7 +17,14 @@ export class ListarUsuarios<Cx> extends CasoDeUsoIdentity<undefined, UsuarioResu
     cx: Cx,
   ): Promise<Result<UsuarioResumoAdmin[]>> {
     const repo = this.deps.repos(cx).usuarios;
-    const [usuarios, ajustes] = await Promise.all([repo.listar(), repo.listarAjustesDeLimitesToken()]);
+    const planos = this.deps.repos(cx).planos;
+    // Sequencial: todas as leituras usam a mesma conexão da transação.
+    const usuarios = await repo.listar();
+    const ajustes = await repo.listarAjustesDeLimitesToken();
+    const assinaturas = await planos.assinaturasDeTodos();
+    const usos = await planos.usoDeTodos();
+    const padrao = (await planos.listar()).find((p) => p.padrao);
+    const agora = this.deps.relogio.agora();
     return ok(
       usuarios.map((u) => {
         const ajuste = ajustes.get(u.id) ?? { porMinuto: null, porDia: null };
@@ -26,7 +33,35 @@ export class ListarUsuarios<Cx> extends CasoDeUsoIdentity<undefined, UsuarioResu
           limiteTokenMinuto: ajuste.porMinuto,
           limiteTokenDia: ajuste.porDia,
         });
-        return { ...resumoDoUsuario(u), limitesToken: { efetivo, ajuste } };
+        const a = assinaturas.get(u.id);
+        const uso = usos.get(u.id) ?? {
+          lancamentosPorMes: 0,
+          faturasPorMes: 0,
+          meiosPagamento: 0,
+          responsaveis: 0,
+          veiculos: 0,
+          recorrencias: 0,
+          etiquetas: 0,
+          tokensApi: 0,
+        };
+        const cortesiaVigente = a?.fimEm && a.fimEm.getTime() > agora.getTime() ? a.fimEm : null;
+        return {
+          ...resumoDoUsuario(u),
+          limitesToken: { efetivo, ajuste },
+          assinatura: {
+            plano: a
+              ? { id: a.planoId, codigo: a.planoCodigo, nome: a.planoNome }
+              : {
+                  id: padrao?.id ?? 0,
+                  codigo: padrao?.codigo ?? 'FUNDADOR',
+                  nome: padrao?.nome ?? 'Fundador',
+                },
+            status: a?.status ?? 'ATIVA',
+            limitesExtra: a?.limitesExtra ?? {},
+            cortesiaAte: cortesiaVigente,
+            uso,
+          },
+        };
       }),
     );
   }

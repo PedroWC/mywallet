@@ -4,9 +4,8 @@ import type { Centavos } from '../dinheiro';
 /** Mesmo teto de `idSchema` (int4): id maior viraria erro do banco em vez de 404. */
 const ID_MAXIMO = 2_147_483_647;
 
-/** Limites provisórios do código até o `GuardaDeCota` da T2-O4 (decisão 15 da T2-O3). */
+/** Etiquetas por lançamento; o total por usuário é o limite `etiquetas` do plano (ADR-18). */
 export const MAX_ETIQUETAS_POR_LANCAMENTO = 10;
-export const MAX_ETIQUETAS_POR_USUARIO = 200;
 export const TAMANHO_MAXIMO_ETIQUETA = 40;
 
 export const etiquetaEntradaSchema = z.object({

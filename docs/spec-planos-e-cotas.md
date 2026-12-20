@@ -1,6 +1,6 @@
 # Spec: planos e cotas (B1 e B2)
 
-Status: **proposta, nada implementado** (2026-12-19). Escrita na T2-O1; implementada na T2-O4 (migração 011). Pré-requisito da abertura para o público (T2-O5). As perguntas da seção 7 se respondem ao abrir a T2-O4, junto com a decisão 2 de `melhorias.md` ("o que cada plano limita").
+Status: **proposta, nada implementado** (2026-12-19); decisões fechadas e achados da revisão resolvidos em `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md` (T2-O4, aberta em 2026-12-20), que prevalece onde divergir. Escrita na T2-O1; implementada na T2-O4 (migração 011). Pré-requisito da abertura para o público (T2-O5). As perguntas da seção 7 se respondem ao abrir a T2-O4, junto com a decisão 2 de `melhorias.md` ("o que cada plano limita").
 
 ## 1. Problema
 

@@ -63,6 +63,16 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     status: 204,
   },
   'GET /eu': { resumo: 'Dados da sessão atual (usuário e papel)' },
+  'GET /eu/plano': {
+    resumo: 'Plano, status, limites e uso do próprio usuário',
+    descricao: 'Só as contagens e limites do dono do token (D-11); nunca valores financeiros.',
+  },
+  'POST /eu/plano/ampliacao': {
+    resumo: 'Pede ao admin mais cota',
+    descricao:
+      'Registra o pedido na auditoria (recurso e mensagem opcionais); o admin atende em Plano e cota.',
+    status: 204,
+  },
   'GET /eu/exportacao': {
     resumo: 'Exporta todos os dados do usuário em JSON',
     descricao: 'Limitado a 5 por hora.',
@@ -116,6 +126,18 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     resumo: 'Ajusta os limites do token de API do usuário',
     descricao:
       'Padrão por papel: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. `null` num campo volta ao padrão do papel.',
+  },
+  'GET /admin/planos': { resumo: 'Lista o catálogo de planos e seus limites' },
+  'PUT /admin/planos/:id': {
+    resumo: 'Edita nome, situação e limites de um plano (com motivo)',
+    descricao:
+      'Vale na próxima requisição, sem deploy. `motivo` é obrigatório (`MOTIVO_OBRIGATORIO`) e a mudança fica na auditoria. O plano padrão não pode ser desativado nem desmarcado sem outro assumir.',
+  },
+  'PUT /admin/usuarios/:id/assinatura': {
+    resumo: 'Altera plano, cota extra, cortesia e status da assinatura de um usuário',
+    descricao:
+      'Exige `motivo`. Cortesia exige `cortesia.ate` no futuro (`CORTESIA_SEM_FIM`) e volta ao plano de antes depois da data. Não expõe dado financeiro (D-11).',
+    status: 204,
   },
   'POST /admin/usuarios/:id/excluir': {
     resumo: 'Exclui um usuário e os dados dele',

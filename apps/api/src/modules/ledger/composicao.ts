@@ -1,10 +1,13 @@
 import type { MiddlewareHandler } from 'hono';
+import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import type { AutenticadoPorToken } from '../../infra/http/token-api';
 import type { Conexao } from '../../infra/postgres/conexao';
+import { GuardaDeCotaPostgres } from '../../infra/postgres/guarda-de-cota-postgres';
 import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
+import { UnitOfWorkComCota } from '../../infra/postgres/unit-of-work-com-cota';
 import { sha256Hex } from '../../infra/sha256';
 import type { Relogio } from '../../shared-kernel';
 import type { ConsultaCadastros } from '../registry/application/consulta-cadastros';
@@ -83,9 +86,12 @@ export function criarModuloLedger(d: {
   /** Implementações do `statement` ligadas pela raiz; sem elas, nenhuma fatura (testes isolados). */
   faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
   vinculoFatura?: (cx: Conexao, usuarioId: number) => VinculoFaturaGateway;
+  guarda?: GuardaDeCota<Conexao>;
 }): ModuloLedger {
-  const uow = new UnitOfWorkPostgres(d.pool);
+  const guarda = d.guarda ?? new GuardaDeCotaPostgres(d.relogio);
+  const uow = new UnitOfWorkComCota(new UnitOfWorkPostgres(d.pool), guarda);
   const deps: DepsLedger<Conexao> = {
+    guarda,
     repos: criarRepositoriosLedger,
     cadastros: d.consultaCadastros,
     faturaFechada: d.faturaFechada ?? (() => sempreAberta),

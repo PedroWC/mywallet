@@ -166,4 +166,15 @@ export const ROTAS_ADMIN: ReadonlyArray<{
   { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/reemitir`, corpo: { validadeDias: 7 } },
   { metodo: 'GET', caminho: () => '/admin/auditoria' },
   { metodo: 'GET', caminho: () => '/admin/painel' },
+  { metodo: 'GET', caminho: () => '/admin/planos' },
+  {
+    metodo: 'PUT',
+    caminho: () => '/admin/planos/1',
+    corpo: { nome: 'X', ativo: true, padrao: false, limites: {}, motivo: 'teste' },
+  },
+  {
+    metodo: 'PUT',
+    caminho: (id) => `/admin/usuarios/${id}/assinatura`,
+    corpo: { planoId: 1, status: 'ATIVA', limitesExtra: {}, motivo: 'teste' },
+  },
 ];

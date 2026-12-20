@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Auditor, EventoAuditoria } from '../../../application/auditoria';
 import { BaseUseCase, type UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { ContextoExecucao } from '../../../application/contexto';
+import type { GuardaDeCota } from '../../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../../application/dados-do-usuario';
 import type { MailSender } from '../../../application/mail';
 import type { OnboardingFinanceiro } from '../../../application/onboarding';
@@ -17,6 +18,8 @@ export interface DepsIdentity<Cx> {
   jwt: EmissorDeAccessToken;
   falhasDeLogin: FalhasDeLogin;
   mail: MailSender;
+  /** ADR-18: cota de tokens de API. */
+  guarda: GuardaDeCota<Cx>;
   onboarding: OnboardingFinanceiro<Cx>;
   /** Portas dos módulos financeiros, na ordem de remoção (filhos antes dos pais). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Cx>[];

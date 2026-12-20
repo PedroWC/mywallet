@@ -7,6 +7,7 @@ import type { Pool } from '../../../src/infra/postgres/pool';
 import { criarModuloIdentity } from '../../../src/modules/identity/composicao';
 import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
 import { criarModuloTelemetria } from '../../../src/modules/telemetria/composicao';
+import { guardaDeTeste } from '../../support/guarda';
 import { MailFalso, SEGREDO_JWT_TESTE } from '../../support/identity';
 import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
@@ -33,6 +34,7 @@ async function montar(opcoes: { pool?: Pool } = {}) {
     ambiente,
     relogio,
     mail: new MailFalso(),
+    guarda: guardaDeTeste,
     onboarding: new OnboardingPostgres(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),
     logger,

@@ -9,7 +9,7 @@
 - **RN-USR-05** Não há e-mail duplicado entre contas. Convite para e-mail já cadastrado é recusado.
 - **RN-USR-06** Usuário bloqueado perde acesso de imediato. As sessões dele são revogadas.
 - **RN-USR-07** O sistema mantém ao menos um administrador ativo. Bloquear, rebaixar ou excluir o último é recusado.
-- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso).
+- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso) e, desde a T2-O4 (D-11), plano, status da assinatura e contagens de uso, nunca valores.
 - **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail.
 - **RN-USR-10** *(login: substituída pela RN-USR-14, D-10)* Cinco falhas de senha seguidas na **troca de senha** e na **exclusão da própria conta** (usuário já autenticado) bloqueiam a troca e o login da conta por 15 minutos; o login correto zera o contador. Falhas no próprio login já não travam a conta.
 - **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão, **salvo** se o mesmo token for reapresentado em até 20 s do consumo (`JANELA_REUSO_REFRESH_MS`): é retentativa legítima (resposta de renovação perdida, abas renovando juntas) e emite um token novo na mesma família, sem revogar e sem auditar reuso. Token revogado (logout) continua recusado.
@@ -65,11 +65,24 @@
 
 ## Etiquetas (RN-ETQ)
 
-- **RN-ETQ-01** O usuário cria, renomeia e exclui etiquetas próprias. O nome é único por usuário, comparado normalizado (RN-LAN-11: sem caixa, acento nem espaço repetido), tem até 40 caracteres e cada usuário tem até 200 etiquetas (`ETIQUETA_NOME_REPETIDO` 409, `ETIQUETA_LIMITE` 422). Limites do código, provisórios até o `GuardaDeCota` da T2-O4.
+- **RN-ETQ-01** O usuário cria, renomeia e exclui etiquetas próprias. O nome é único por usuário, comparado normalizado (RN-LAN-11: sem caixa, acento nem espaço repetido), tem até 40 caracteres e a quantidade de etiquetas por usuário é o limite `etiquetas` do plano (RN-PLA-02; o teto fixo de 200 saiu na T2-O4). Nome repetido responde `ETIQUETA_NOME_REPETIDO` 409; o estouro, `COTA_EXCEDIDA` 422.
 - **RN-ETQ-02** Um lançamento tem de 0 a 10 etiquetas, de qualquer tipo. Na edição, `etiquetaIds` ausente mantém e `[]` limpa. Etiqueta de outro usuário responde 404, igual à inexistente. O agente (token de API) não etiqueta.
 - **RN-ETQ-03** O total de uma etiqueta é a soma de DESPESA menos ESTORNO dos lançamentos etiquetados, pelo valor inteiro, sem olhar a divisão. A etiqueta marca o evento, não a pessoa.
 - **RN-ETQ-04** Excluir a etiqueta remove só os vínculos. Excluir o lançamento ou a conta remove os vínculos em cascata. A exportação inclui `etiquetas` e `vinculosEtiqueta`.
 - **RN-ETQ-05** Etiquetar (no formulário ou em lote) não altera competência, fatura, conferência nem os totais do mês. Fixo e parcelamento não herdam etiqueta nesta versão.
+
+## Planos, assinatura e cota (RN-PLA)
+
+- **RN-PLA-01** Todo usuário tem exatamente uma assinatura (plano, status, limites extras, cortesia). Sem assinatura vale o plano padrão. Os planos de origem são `FUNDADOR` (sem limite, padrão, para as contas existentes), `GRATUITO` e `PESSOAL`; o admin edita nome, limites, ativo e padrão sem deploy, e há sempre um único plano padrão ativo (`PLANO_PADRAO_INVALIDO`).
+- **RN-PLA-02** Limites por recurso: `lancamentosPorMes`, `faturasPorMes`, `mesesDeHistorico`, `meiosPagamento`, `responsaveis`, `veiculos`, `recorrencias`, `etiquetas`, `tokensApi`. Recurso ausente = sem limite. O limite efetivo é o do plano com `limites_extra` por cima. "Por mês" conta pela data de criação, no mês civil de `America/Campo_Grande`; parcelamento conta as N parcelas; lançamentos gerados automaticamente (fixos) contam, mas nunca são recusados. A janela de histórico vale só ao criar ou importar (mês atual menos N é aceito, N+1 é recusado).
+- **RN-PLA-03** O estouro responde `422 COTA_EXCEDIDA` com `recurso`, `limite` e `uso` no problema e não grava nada. Toda classe de caso de uso financeiro declara a sua relação com a cota (`application/declaracoes-de-cota.ts`); uma varredura de teste quebra a CI se uma classe nova ficar sem declaração.
+- **RN-PLA-04** Assinatura `SOMENTE_LEITURA` ou `CANCELADA` recusa toda escrita financeira (`422 CONTA_SOMENTE_LEITURA`). Consulta, exportação e ações de conta (trocar senha, sair, revogar token, excluir a conta) continuam.
+- **RN-PLA-05** O usuário vê o próprio plano, status, limites e uso em `GET /eu/plano` (Mais → Meu plano). O usuário pode pedir ampliação (`POST /eu/plano/ampliacao`): o pedido fica na auditoria (`AMPLIACAO_SOLICITADA`) para o admin atender; não há cobrança até a T2-O6. O admin vê plano, status e **contagens** de uso na lista de usuários, nunca valores, descrições nem categorias (D-11).
+- **RN-PLA-06** Mudança de plano, de limites ou de assinatura exige motivo (`MOTIVO_OBRIGATORIO`) e é auditada (`PLANO_ALTERADO`, `ASSINATURA_ALTERADA`). Cortesia exige fim futuro de até 1 ano (`CORTESIA_SEM_FIM`); o admin não coloca a própria conta em somente leitura ou cancelada (`ASSINATURA_PROPRIA_BLOQUEADA`); ao vencer, a conta volta ao plano de antes, calculado na leitura, sem rotina agendada.
+
+## E-mail transacional (RN-EML)
+
+- **RN-EML-01** O envio de convite e de redefinição tenta até 3 vezes (0, 2 s e 10 s) e registra o desfecho em `envio_email` (tipo, status, tentativas, código do erro), sem endereço, assunto nem corpo. Sem SMTP o app sobe com aviso no log e alerta `EMAIL_NAO_CONFIGURADO` no painel do admin; falhas das últimas 24 h viram `EMAIL_FALHAS_24H`. Mudança de plano ou situação feita pelo admin avisa o usuário por e-mail (tipo `AVISO`, sem valores). O estado de verificação existe desde já (`usuario.email_verificado_em`, visível ao admin): conta criada por convite ou pelo operador nasce verificada, porque o link chegou ao próprio e-mail. A confirmação por link para cadastro público entra na T2-O5 (A1), que grava nulo até confirmar. A resposta de `/auth/senha/esqueci` não muda com o desfecho do envio (anti-enumeração).
 
 ## Reserva (RN-RES)
 

@@ -3,6 +3,7 @@ import { ACOES_AUDITORIA } from '../../../src/application/auditoria';
 import {
   expurgarAuditoriaLoginFalha,
   expurgarConvitesNaoAceitos,
+  expurgarEnviosDeEmail,
   expurgarErrosCliente,
   expurgarIdempotencia,
   expurgarRefreshTokens,
@@ -207,6 +208,27 @@ describe('expurgo de sessões, redefinições, convites e auditoria (M-01)', () 
       {},
     );
     expect(sobra.map((r) => r.ID)).toEqual(['00000000-0000-4000-8000-0000000000a2']);
+  });
+
+  test('T2-O4 CA-M07: envio_email com mais de 90 dias some; o recente fica', async () => {
+    const { pool } = await comUsuarios();
+    await executar(pool, 'DELETE FROM envio_email', {});
+    for (const dias of [91, 89]) {
+      await executar(
+        pool,
+        `INSERT INTO envio_email (tipo, status, tentativas, criado_em)
+         VALUES ('CONVITE', 'ENVIADO', 1, now() - make_interval(days => :d))`,
+        { d: dias },
+      );
+    }
+    const cx = await pool.connect();
+    try {
+      expect(await expurgarEnviosDeEmail(cx, new Date())).toBe(1);
+    } finally {
+      cx.release();
+    }
+    const restam = await consultar<{ N: number }>(pool, 'SELECT count(*)::int AS n FROM envio_email', {});
+    expect(restam[0]?.N).toBe(1);
   });
 
   test('CA-11: apaga em lotes até esgotar e devolve o total', async () => {

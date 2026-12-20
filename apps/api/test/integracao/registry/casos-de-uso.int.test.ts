@@ -10,6 +10,7 @@ import type { Responsavel } from '../../../src/modules/registry/domain/responsav
 import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
 import { criarRepositoriosRegistry } from '../../../src/modules/registry/infra/repositorios-postgres';
 import { ok } from '../../../src/shared-kernel';
+import { guardaDeTeste } from '../../support/guarda';
 import { executar, obterBancoDeTeste } from '../../support/postgres';
 import { criarDoisUsuarios, type UsuarioDeTeste } from '../../support/usuarios';
 
@@ -23,7 +24,7 @@ describe('Casos de uso do registry: isolamento (RN-ISO-03)', () => {
     for (const u of [a, b]) {
       await uow.executar(async (cx) => ok(await new OnboardingPostgres().garantir(cx, u.id, u.nome)));
     }
-    const deps = { repos: criarRepositoriosRegistry };
+    const deps = { repos: criarRepositoriosRegistry, guarda: guardaDeTeste };
     const doB = await uow.executar(async (cx) => {
       const r = criarRepositoriosRegistry(cx, b.id);
       return ok({
@@ -69,7 +70,7 @@ describe('Preferências e migração 005', () => {
     const uow = new UnitOfWorkPostgres(pool);
     const { a } = await criarDoisUsuarios(pool);
     await uow.executar(async (cx) => ok(await new OnboardingPostgres().garantir(cx, a.id, a.nome)));
-    const deps = { repos: criarRepositoriosRegistry };
+    const deps = { repos: criarRepositoriosRegistry, guarda: guardaDeTeste };
     const base = {
       toleranciaDias: 2,
       fuso: 'America/Campo_Grande',
@@ -105,7 +106,7 @@ describe('Preferências e migração 005', () => {
     const uow = new UnitOfWorkPostgres(pool);
     const { a } = await criarDoisUsuarios(pool);
     await uow.executar(async (cx) => ok(await new OnboardingPostgres().garantir(cx, a.id, a.nome)));
-    const deps = { repos: criarRepositoriosRegistry };
+    const deps = { repos: criarRepositoriosRegistry, guarda: guardaDeTeste };
     const grupos = () =>
       uow.executar(async (cx) =>
         ok(

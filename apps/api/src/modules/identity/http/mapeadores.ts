@@ -2,12 +2,16 @@ import type {
   ConviteCriadoDto,
   ConviteDto,
   EventoAuditoriaDto,
+  MeuPlanoDto,
+  PlanoDto,
   SessaoDto,
   UsuarioAdminDto,
 } from '@extrato/shared';
+import type { MeuPlano } from '../application/consultar-meu-plano';
 import type { ConviteEmitido, ConviteResumo } from '../application/emissao-convite';
 import type { UsuarioResumoAdmin } from '../application/resumo-usuario';
 import type { SessaoEmitida } from '../application/sessao';
+import type { Plano } from '../domain/plano';
 import type { RegistroAuditoria } from '../domain/repositorios';
 
 /** O refresh token nunca entra no corpo: vai só no cookie. */
@@ -47,7 +51,41 @@ export function paraUsuarioAdminDto(u: UsuarioResumoAdmin): UsuarioAdminDto {
     papel: u.papel,
     status: u.status,
     ultimoAcessoEm: u.ultimoAcessoEm?.toISOString() ?? null,
+    emailVerificado: u.emailVerificado,
     ...(u.limitesToken === undefined ? {} : { limitesToken: u.limitesToken }),
+    ...(u.assinatura === undefined
+      ? {}
+      : {
+          assinatura: {
+            plano: { ...u.assinatura.plano, id: String(u.assinatura.plano.id) },
+            status: u.assinatura.status,
+            limitesExtra: u.assinatura.limitesExtra,
+            cortesiaAte: u.assinatura.cortesiaAte?.toISOString() ?? null,
+            uso: u.assinatura.uso,
+          },
+        }),
+  };
+}
+
+export function paraPlanoDto(p: Plano): PlanoDto {
+  return {
+    id: String(p.id),
+    codigo: p.codigo,
+    nome: p.nome,
+    ativo: p.ativo,
+    padrao: p.padrao,
+    limites: p.limites,
+    atualizadoEm: p.atualizadoEm.toISOString(),
+  };
+}
+
+export function paraMeuPlanoDto(p: MeuPlano): MeuPlanoDto {
+  return {
+    plano: p.plano,
+    status: p.status,
+    cortesiaAte: p.cortesiaAte?.toISOString() ?? null,
+    limites: p.limites,
+    uso: p.uso,
   };
 }
 

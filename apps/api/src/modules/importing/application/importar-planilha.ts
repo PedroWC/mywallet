@@ -78,7 +78,16 @@ export class ImportarPlanilha<Cx> extends CasoDeUsoFinanceiro<
       mapeamento: JSON.stringify(e.mapeamento),
       relatorio: relatorio(0, 0),
     });
+    // ADR-18: a janela de histórico vale para a competência mais antiga da planilha.
+    const maisAntiga = linhas.map((l) => l.competencia).sort()[0];
+    if (maisAntiga !== undefined) {
+      const historico = await this.deps.guarda.garantirHistorico(cx, usuarioId, `${maisAntiga}-01`);
+      if (!historico.ok) return historico;
+    }
     const { gravados, jaExistentes } = await this.deps.gravador(cx, usuarioId).gravar(linhas, importacaoId);
+    // Só as linhas novas contam: reimportar a mesma planilha não consome cota (RN-IMP-06).
+    const cota = await this.deps.guarda.garantirDepois(cx, usuarioId, 'lancamentosPorMes', gravados);
+    if (!cota.ok) return cota;
     await importacoes.concluir(importacaoId, {
       linhasImportadas: gravados,
       relatorio: relatorio(gravados, jaExistentes),

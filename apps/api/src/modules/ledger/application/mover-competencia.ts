@@ -51,6 +51,9 @@ export class MoverCompetencia<Cx> extends CasoDeUsoFinanceiro<
         : await this.deps.cadastros(cx, usuarioId).meioParaCompetencia(atual.meioPagamentoId);
     if (!meio) return falha(naoEncontrado());
     const comp = CompetenciaCalculator.forcada(atual.data, meio, alvo.valor);
+    // ADR-18: mover para antes da janela de histórico do plano é como criar nela.
+    const historico = await this.deps.guarda.garantirHistorico(cx, usuarioId, comp.competencia.toString());
+    if (!historico.ok) return historico;
     if (comp.competencia.equals(atual.competencia) && comp.competenciaManual === atual.competenciaManual) {
       const igual = await repos.lancamentos.buscar(id);
       return igual ? ok(await detalhar(this.deps, cx, usuarioId, igual)) : falha(naoEncontrado());

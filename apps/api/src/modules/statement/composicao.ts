@@ -1,10 +1,13 @@
 import type { MiddlewareHandler } from 'hono';
+import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
 import type { Conexao } from '../../infra/postgres/conexao';
+import { GuardaDeCotaPostgres } from '../../infra/postgres/guarda-de-cota-postgres';
 import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
+import { UnitOfWorkComCota } from '../../infra/postgres/unit-of-work-com-cota';
 import { sha256Hex } from '../../infra/sha256';
 import type { Relogio } from '../../shared-kernel';
 import type { FaturaFechadaGateway, VinculoFaturaGateway } from '../ledger/application/fatura-gateways';
@@ -38,6 +41,7 @@ type DepsExternas = {
   lancamentoGateway: (cx: Conexao, usuarioId: number) => LancamentoGateway;
   /** Substituível em teste. */
   extrator?: ExtratorTextoPdf;
+  guarda?: GuardaDeCota<Conexao>;
 };
 
 /**
@@ -56,6 +60,7 @@ export function criarGatewaysFatura(): {
 
 export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
   return {
+    guarda: d.guarda ?? new GuardaDeCotaPostgres(d.relogio),
     // RNF-08: no máximo 2 extrações simultâneas no processo; a próxima espera até 10 s (senão 429).
     extrator: d.extrator ?? new ExtratorComFila(new ExtratorUnpdf()),
     // Q-01: sem parsers específicos ainda; o genérico é o fallback de todos os emissores.
@@ -69,8 +74,8 @@ export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
 }
 
 export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloStatement {
-  const uow = new UnitOfWorkPostgres(d.pool);
   const deps = criarDepsStatement(d);
+  const uow = new UnitOfWorkComCota(new UnitOfWorkPostgres(d.pool), deps.guarda);
   // RNF-08: 6 importações por minuto por usuário (o PDF custa CPU), além dos 100/min gerais.
   const limiteImportacao = limitarTaxa({
     janelaMs: 60_000,

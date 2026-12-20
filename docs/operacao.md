@@ -140,6 +140,7 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `convite` | nunca aceito (`usado_em` nulo) e `expira_em` há mais de 30 dias | convite aceito (histórico de quem entrou) |
 | `auditoria` | só `AUTH_LOGIN_FALHA`, com mais de 90 dias | as demais ações (conta e segurança) |
 | `erro_cliente` | `criado_em` há mais de 30 dias | |
+| `envio_email` | `criado_em` há mais de 90 dias | Registro de envio de e-mail, sem endereço nem conteúdo |
 
 Cada limpeza apaga em lotes de 1.000 e roda em sequência; se uma tabela falhar, a API registra um aviso com o nome da tabela e segue com as outras (o comando sai com código 1). **Pendência:** as demais ações de auditoria ainda não expiram; definir o prazo (LGPD, mínimo necessário).
 
@@ -166,6 +167,11 @@ docker compose logs api | grep '"consulta lenta"'
 ### Registro de caso de uso (O-02)
 
 Cada caso de uso executado grava uma linha `info` `caso_de_uso` com `caso_de_uso` (nome da classe), `usuario_id`, `resultado` (`ok`, o `code` do erro de negócio ou `excecao`) e `duracao_ms`, junto do mesmo `request_id` da linha `requisicao`. Nunca entra valor, descrição, nome ou conteúdo de PDF. Fora de requisição (CLI, teste) nada é registrado.
+
+## E-mail e planos (T2-O4)
+
+- **SMTP:** convite e redefinição de senha dependem dele. Sem as variáveis `SMTP_*` a API sobe com um aviso no log e o painel do admin mostra o alerta "e-mail não configurado"; o link continua disponível para o admin copiar. Cada envio tenta 3 vezes e deixa um registro em `envio_email` (sem endereço nem conteúdo). Falhas das últimas 24 h aparecem no painel; o registro é apagado após 90 dias.
+- **Planos:** contas existentes entram no plano `FUNDADOR` (sem limite). O admin ajusta planos em `PUT /admin/planos/:id` e a assinatura de um usuário em `PUT /admin/usuarios/:id/assinatura`, sempre com motivo; as ações ficam na auditoria. Para folgar um usuário sem mudar de plano, use `limitesExtra`.
 
 ## Importar a planilha antiga
 

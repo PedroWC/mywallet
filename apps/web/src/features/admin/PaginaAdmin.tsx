@@ -15,6 +15,11 @@ export function PaginaAdmin() {
           </Link>
         </li>
         <li>
+          <Link to="/mais/admin/planos" className={LINK}>
+            {textos.adminPlanos.titulo}
+          </Link>
+        </li>
+        <li>
           <Link to="/mais/admin/convites" className={LINK}>
             {textos.admin.convites}
           </Link>

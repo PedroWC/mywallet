@@ -1,6 +1,8 @@
 import {
   ajustarLimitesTokenSchema,
+  alterarAssinaturaSchema,
   alterarPapelSchema,
+  atualizarPlanoSchema,
   type ConviteDto,
   criarConviteSchema,
   type EventoAuditoriaDto,
@@ -10,6 +12,7 @@ import {
   type ListaDto,
   type PaginaDto,
   type PainelAdminDto,
+  type PlanoDto,
   paginacaoSchema,
   painelAdminQuerySchema,
   reemitirConviteSchema,
@@ -21,7 +24,9 @@ import type { RotasV1 } from '../../../infra/http/app';
 import { ganchoValidacao } from '../../../infra/http/problema';
 import { validar } from '../../../infra/http/validacao';
 import type { AjustarLimitesToken } from '../application/ajustar-limites-token';
+import type { AlterarAssinatura } from '../application/alterar-assinatura';
 import type { AlterarPapel } from '../application/alterar-papel';
+import type { AtualizarPlano } from '../application/atualizar-plano';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
 import type { ConsultarPainelAdmin } from '../application/consultar-painel-admin';
 import type { CriarConvite } from '../application/criar-convite';
@@ -30,6 +35,7 @@ import type { ExcluirUsuario } from '../application/excluir-usuario';
 import type { GerarLinkRedefinicao } from '../application/gerar-link-redefinicao';
 import type { ListarAuditoria } from '../application/listar-auditoria';
 import type { ListarConvites } from '../application/listar-convites';
+import type { ListarPlanos } from '../application/listar-planos';
 import type { ListarUsuarios } from '../application/listar-usuarios';
 import type { ReemitirConvite } from '../application/reemitir-convite';
 import type { RevogarConvite } from '../application/revogar-convite';
@@ -39,6 +45,7 @@ import {
   paraConviteCriadoDto,
   paraConviteDto,
   paraEventoAuditoriaDto,
+  paraPlanoDto,
   paraUsuarioAdminDto,
 } from './mapeadores';
 
@@ -58,6 +65,9 @@ export type DepsRotasAdmin = {
   reemitirConvite: Caso<ReemitirConvite<unknown>>;
   listarAuditoria: Caso<ListarAuditoria<unknown>>;
   consultarPainel: Caso<ConsultarPainelAdmin<unknown>>;
+  listarPlanos: Caso<ListarPlanos<unknown>>;
+  atualizarPlano: Caso<AtualizarPlano<unknown>>;
+  alterarAssinatura: Caso<AlterarAssinatura<unknown>>;
   /** `autenticar` + limite por usuário + `exigirPapel('ADMIN')`. */
   admin: MiddlewareHandler;
 };
@@ -108,6 +118,41 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
         contextoDaRequisicao(c),
       );
       return responderResultado(c, r, (s) => c.json(s));
+    },
+  );
+
+  // ADR-18: catálogo e assinatura. Só plano, status e limites; nunca dado financeiro (D-11).
+  v1.get('/admin/planos', async (c) => {
+    const r = await d.listarPlanos.rodar(undefined, contextoDaRequisicao(c));
+    return responderResultado(c, r, (ps) => {
+      const dto: ListaDto<PlanoDto> = { itens: ps.map(paraPlanoDto) };
+      return c.json(dto);
+    });
+  });
+
+  v1.put('/admin/planos/:id', idParam, validar('json', atualizarPlanoSchema, ganchoValidacao), async (c) => {
+    const r = await d.atualizarPlano.rodar(
+      { id: c.req.valid('param').id, ...c.req.valid('json') },
+      contextoDaRequisicao(c),
+    );
+    return responderResultado(c, r, (p) => c.json(paraPlanoDto(p)));
+  });
+
+  v1.put(
+    '/admin/usuarios/:id/assinatura',
+    idParam,
+    validar('json', alterarAssinaturaSchema, ganchoValidacao),
+    async (c) => {
+      const { cortesia, ...resto } = c.req.valid('json');
+      const r = await d.alterarAssinatura.rodar(
+        {
+          usuarioId: c.req.valid('param').id,
+          ...resto,
+          cortesia: cortesia ? { ...(cortesia.ate ? { ate: new Date(cortesia.ate) } : {}) } : null,
+        },
+        contextoDaRequisicao(c),
+      );
+      return responderResultado(c, r, () => c.body(null, 204));
     },
   );
 
@@ -188,6 +233,7 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
         erros: p.erros,
         grupos: p.grupos.map((g) => ({ ...g, ultimoEm: g.ultimoEm.toISOString() })),
         atencao: p.atencao,
+        email: p.email,
       };
       return c.json(dto);
     });

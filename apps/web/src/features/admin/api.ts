@@ -2,12 +2,15 @@ import type {
   ConviteCriadoDto,
   ConviteDto,
   EventoAuditoriaDto,
+  LimitesDto,
   LimitesTokenDto,
   LinkRedefinicaoDto,
   ListaDto,
   PaginaDto,
   PainelAdminDto,
   Papel,
+  PlanoDto,
+  StatusAssinaturaDto,
   UsuarioAdminDto,
 } from '@extrato/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +22,7 @@ const CHAVES = {
   usuarios: ['admin', 'usuarios'],
   convites: ['admin', 'convites'],
   auditoria: ['admin', 'auditoria'],
+  planos: ['admin', 'planos'],
 } as const;
 
 export function useUsuarios() {
@@ -157,4 +161,49 @@ export function usePainelAdmin(dia: string | null) {
     queryKey: ['admin', 'painel', dia],
     queryFn: () => api.requisitar<PainelAdminDto>(`/admin/painel${dia ? `?dia=${dia}` : ''}`),
   });
+}
+
+export function usePlanos() {
+  const api = useApi();
+  return useQuery({
+    queryKey: CHAVES.planos,
+    queryFn: () => api.requisitar<ListaDto<PlanoDto>>('/admin/planos'),
+  });
+}
+
+export function useAtualizarPlano() {
+  const api = useApi();
+  return useAcaoUsuario(
+    CHAVES.planos,
+    (v: { id: string; nome: string; ativo: boolean; padrao: boolean; limites: LimitesDto; motivo: string }) =>
+      api.requisitar<PlanoDto>(`/admin/planos/${v.id}`, {
+        metodo: 'PUT',
+        corpo: { nome: v.nome, ativo: v.ativo, padrao: v.padrao, limites: v.limites, motivo: v.motivo },
+      }),
+  );
+}
+
+export function useAlterarAssinatura() {
+  const api = useApi();
+  return useAcaoUsuario(
+    CHAVES.usuarios,
+    (v: {
+      id: string;
+      planoId: number;
+      status: StatusAssinaturaDto;
+      limitesExtra: LimitesDto;
+      cortesiaAte: string | null;
+      motivo: string;
+    }) =>
+      api.requisitar<void>(`/admin/usuarios/${v.id}/assinatura`, {
+        metodo: 'PUT',
+        corpo: {
+          planoId: v.planoId,
+          status: v.status,
+          limitesExtra: v.limitesExtra,
+          cortesia: v.cortesiaAte ? { ate: v.cortesiaAte } : null,
+          motivo: v.motivo,
+        },
+      }),
+  );
 }

@@ -44,3 +44,16 @@ export function emailRedefinicao(link: string): MensagemEmail {
     ].join('\n'),
   };
 }
+
+/** E1: aviso ao usuário quando o admin muda o plano ou a situação da conta. Sem valores nem dados financeiros. */
+export function emailAssinaturaAlterada(plano: string, situacao: string): MensagemEmail {
+  return {
+    assunto: 'Seu plano no Extrato mudou',
+    texto: [
+      'Olá!',
+      '',
+      `O plano da sua conta no Extrato agora é ${plano} (${situacao}).`,
+      'Os detalhes e os limites estão em Mais → Meu plano.',
+    ].join('\n'),
+  };
+}

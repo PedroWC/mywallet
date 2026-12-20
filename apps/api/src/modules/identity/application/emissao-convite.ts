@@ -57,7 +57,7 @@ export abstract class EmissorDeConvite<Entrada, Cx> extends CasoDeUsoIdentity<En
       this.aposCommit(
         async () => {
           try {
-            await this.deps.mail.enviar({ para, ...mensagem });
+            await this.deps.mail.enviar({ para, ...mensagem, tipo: 'CONVITE' });
             resolver(true);
           } catch (erro) {
             resolver(false);

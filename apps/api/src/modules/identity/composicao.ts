@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
+import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo, RemovedorDeDados } from '../../application/dados-do-usuario';
 import type { MailSender } from '../../application/mail';
 import type { OnboardingFinanceiro } from '../../application/onboarding';
@@ -17,10 +18,13 @@ import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { ok, type Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
 import { AjustarLimitesToken } from './application/ajustar-limites-token';
+import { AlterarAssinatura } from './application/alterar-assinatura';
 import { AlterarPapel } from './application/alterar-papel';
+import { AtualizarPlano } from './application/atualizar-plano';
 import { BloquearUsuario } from './application/bloquear-usuario';
 import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
+import { ConsultarMeuPlano } from './application/consultar-meu-plano';
 import { ConsultarPainelAdmin } from './application/consultar-painel-admin';
 import { ConsultarRedefinicao } from './application/consultar-redefinicao';
 import { CriarConvite } from './application/criar-convite';
@@ -36,6 +40,7 @@ import { ExportarMeusDados } from './application/exportar-meus-dados';
 import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
 import { ListarAuditoria } from './application/listar-auditoria';
 import { ListarConvites } from './application/listar-convites';
+import { ListarPlanos } from './application/listar-planos';
 import { ListarSessoes } from './application/listar-sessoes';
 import { ListarTokensApi } from './application/listar-tokens-api';
 import { ListarUsuarios } from './application/listar-usuarios';
@@ -46,6 +51,7 @@ import { RenovarSessao } from './application/renovar-sessao';
 import { RevogarConvite } from './application/revogar-convite';
 import { RevogarTokenApi } from './application/revogar-token-api';
 import { Sair } from './application/sair';
+import { SolicitarAmpliacao } from './application/solicitar-ampliacao';
 import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
 import { TrocarSenha } from './application/trocar-senha';
 import { LIMITES_PADRAO_TOKEN } from './domain/limites-token';
@@ -54,6 +60,7 @@ import { autenticarToken } from './http/autenticar-token';
 import { rotasAdmin } from './http/rotas-admin';
 import { rotasAuth } from './http/rotas-auth';
 import { rotasConvites } from './http/rotas-convites';
+import { rotasPlano } from './http/rotas-plano';
 import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
 import { FalhasDeLoginEmMemoria } from './infra/falhas-de-login-memoria';
@@ -68,6 +75,7 @@ export type DepsModuloIdentity = {
   ambiente: Ambiente;
   relogio: Relogio;
   mail: MailSender;
+  guarda: GuardaDeCota<Conexao>;
   onboarding: OnboardingFinanceiro<Conexao>;
   /** Portas dos módulos financeiros na ordem de remoção (montadas pela raiz de composição). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Conexao>[];
@@ -125,6 +133,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     jwt,
     falhasDeLogin: new FalhasDeLoginEmMemoria(),
     mail: d.mail,
+    guarda: d.guarda,
     onboarding: d.onboarding,
     dadosDoUsuario: d.dadosDoUsuario,
     appUrl: d.ambiente.APP_URL,
@@ -234,6 +243,11 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         autenticado,
         agora: () => d.relogio.agora(),
       });
+      rotasPlano(v1, {
+        consultar: new ConsultarMeuPlano(uow, auditor, deps),
+        ampliacao: new SolicitarAmpliacao(uow, auditor, deps),
+        autenticado,
+      });
       rotasConvites(v1, {
         consultarConvite: new ConsultarConvite(uow, auditor, deps),
         aceitarConvite: new AceitarConvite(uow, auditor, deps),
@@ -253,6 +267,9 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         reemitirConvite: new ReemitirConvite(uow, auditor, deps),
         listarAuditoria: new ListarAuditoria(uow, auditor, deps),
         consultarPainel: new ConsultarPainelAdmin(uow, auditor, deps),
+        listarPlanos: new ListarPlanos(uow, auditor, deps),
+        atualizarPlano: new AtualizarPlano(uow, auditor, deps),
+        alterarAssinatura: new AlterarAssinatura(uow, auditor, deps),
         admin: marcarAcesso(every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')), 'admin'),
       });
     },

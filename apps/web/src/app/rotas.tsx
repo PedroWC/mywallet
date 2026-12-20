@@ -23,6 +23,10 @@ const PaginaUsuarios = lazy(() =>
 const PaginaConvites = lazy(() =>
   import('../features/admin/PaginaConvites').then((m) => ({ default: m.PaginaConvites })),
 );
+const PaginaPlanos = lazy(() =>
+  import('../features/admin/PaginaPlanos').then((m) => ({ default: m.PaginaPlanos })),
+);
+
 const PaginaAuditoria = lazy(() =>
   import('../features/admin/PaginaAuditoria').then((m) => ({ default: m.PaginaAuditoria })),
 );
@@ -39,6 +43,10 @@ const PaginaPendentes = lazy(() =>
 
 const PaginaCadastros = lazy(() =>
   import('../features/cadastros/PaginaCadastros').then((m) => ({ default: m.PaginaCadastros })),
+);
+
+const PaginaPlano = lazy(() =>
+  import('../features/plano/PaginaPlano').then((m) => ({ default: m.PaginaPlano })),
 );
 
 const PaginaEtiquetas = lazy(() =>
@@ -186,6 +194,14 @@ export function Rotas() {
           }
         />
         <Route
+          path="mais/plano"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaPlano />
+            </Suspense>
+          }
+        />
+        <Route
           path="mais/etiquetas"
           element={
             <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
@@ -279,6 +295,14 @@ export function Rotas() {
           element={
             <Admin>
               <PaginaConvites />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/planos"
+          element={
+            <Admin>
+              <PaginaPlanos />
             </Admin>
           }
         />

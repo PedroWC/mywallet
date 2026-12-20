@@ -11,5 +11,7 @@ export interface Usuario {
   readonly falhasLogin: number;
   readonly bloqueadoAte: Date | null;
   readonly ultimoLoginEm: Date | null;
+  /** E1: quando o e-mail foi provado (convite ou confirmação); nulo = ainda não verificado. */
+  readonly emailVerificadoEm: Date | null;
   readonly criadoEm: Date;
 }

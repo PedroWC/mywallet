@@ -10,6 +10,7 @@ import { JANELA_REUSO_REFRESH_MS } from '../../../src/modules/identity/applicati
 import { criarModuloIdentity } from '../../../src/modules/identity/composicao';
 import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboarding-postgres';
 import { aguardarAte } from '../../support/esperar';
+import { guardaDeTeste } from '../../support/guarda';
 import { MailFalso, SEGREDO_JWT_TESTE } from '../../support/identity';
 import { executar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
@@ -36,6 +37,7 @@ async function montar(opcoes: { mail?: MailSender; ambiente?: typeof ambiente } 
     ambiente: opcoes.ambiente ?? ambiente,
     relogio,
     mail,
+    guarda: guardaDeTeste,
     onboarding: new OnboardingPostgres(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),
     logger,
@@ -472,7 +474,9 @@ describe('HTTP de administração', () => {
     expect(itens.length).toBeGreaterThan(0);
     for (const item of itens) {
       expect(Object.keys(item).sort()).toEqual([
+        'assinatura',
         'email',
+        'emailVerificado',
         'id',
         'limitesToken',
         'nome',

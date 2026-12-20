@@ -123,6 +123,11 @@ async function povoarTudo(
     { 'Idempotency-Key': `exclusao-${crypto.randomUUID()}` },
   );
   expect(comChave.status).toBe(201);
+  // T2-O4: o desfecho de envio de e-mail guarda só o id (sem endereço); na exclusão a linha fica anônima.
+  await pool.query(
+    `INSERT INTO envio_email (usuario_id, tipo, status, tentativas) VALUES ($1, 'REDEFINICAO', 'ENVIADO', 1)`,
+    [a.usuario.id],
+  );
   // CA-17: o token de API do usuário também some com a conta.
   const comToken = await pedirComo(app, a.token, {
     metodo: 'POST',

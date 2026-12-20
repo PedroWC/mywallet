@@ -3,6 +3,8 @@ import { carregarAmbiente } from './config/ambiente';
 import { criarApp } from './infra/http/app';
 import { criarLogger } from './infra/logger';
 import { criarMailSender } from './infra/mail/criar-mail-sender';
+import { MailSenderComRegistro } from './infra/mail/mail-com-registro';
+import { RegistroDeEnviosPostgres } from './infra/mail/registro-de-envios-postgres';
 import { agendarExpurgo } from './infra/postgres/expurgo';
 import { criarPool } from './infra/postgres/pool';
 import { instalarTratadoresDeProcesso } from './infra/processo';
@@ -18,11 +20,18 @@ async function prontidao(): Promise<boolean> {
 }
 
 const relogio = relogioDoSistema(ambiente.TZ);
+// E1: cada envio grava o desfecho em `envio_email`; falha final vira alerta no painel do admin.
+const mail = new MailSenderComRegistro(criarMailSender(ambiente), new RegistroDeEnviosPostgres(pool), {
+  aoFalharRegistro: (err) => logger.warn({ err }, 'falha ao registrar o desfecho do envio de e-mail'),
+});
+if (!mail.disponivel) {
+  logger.warn('e-mail não configurado (SMTP_HOST ausente): convites e redefinições dependem do link manual');
+}
 const modulos = criarModulos({
   pool,
   ambiente,
   relogio,
-  mail: criarMailSender(ambiente),
+  mail,
   logger,
 });
 const app = criarApp({ logger, prontidao, relogio, montarRotasV1: modulos.montarRotasV1 });
