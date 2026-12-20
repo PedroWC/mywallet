@@ -53,6 +53,16 @@
 - **RN-LAN-12** Cada tipo aceita só os campos que fazem sentido; campo que não se aplica ao tipo é recusado com `422 LANCAMENTO_CAMPO_NAO_APLICAVEL`, nunca ignorado. Receita: sem categoria e sem cartão de crédito. Aporte à reserva: sem categoria e sem meio de pagamento; a descrição é "Reserva" e o responsável é o titular. Trocar o tipo de um lançamento existente exige limpar o que deixa de se aplicar (a interface limpa e avisa). O agente (token de API) registra só `DESPESA` e `ESTORNO` (`422 LANCAMENTO_TIPO_NAO_PERMITIDO`). Decisões Q-2 a Q-4 da T2-O3.
 - **RN-LAN-11** O estabelecimento é normalizado para busca e sugestão: minúsculas, sem acento, sem pontuação, sem espaços duplicados.
 
+## Divisão de lançamento (RN-DIV)
+
+- **RN-DIV-01** Uma `DESPESA` ou um `ESTORNO` pode ser dividido entre 2 a 10 responsáveis ativos do próprio usuário, sem repetir responsável; a soma das partes é exatamente o valor do lançamento, em centavos. O responsável principal precisa estar entre as partes. Violações: `DIVISAO_MINIMO_DOIS`, `DIVISAO_RESPONSAVEL_REPETIDO`, `DIVISAO_SOMA_INVALIDA`, `DIVISAO_PRINCIPAL_AUSENTE` (422).
+- **RN-DIV-02** Na divisão em partes iguais, o resto de centavos vai de 1 em 1, começando pelo principal (R$ 100,01 em duas partes: 50,01 e 50,00). O cliente calcula; o servidor só valida a soma.
+- **RN-DIV-03** Totais por responsável (RF-MES-04), saldo a receber (RN-ARE-02), `incluir_terceiros_no_saldo` (RN-ARE-04) e o extrato por responsável usam a parte de cada um (visão `lancamento_parte`), não o valor inteiro.
+- **RN-DIV-04** A divisão não altera competência, fatura, conferência, parcelas nem o total do mês. Quando o valor do lançamento muda (edição ou ajuste à fatura), as partes são reescaladas na mesma proporção, pelo maior resto, e a soma continua exata.
+- **RN-DIV-05** Desfazer a divisão (`divisao: []`) devolve o lançamento inteiro ao responsável principal. Editar um lançamento dividido sem enviar `divisao` mantém a divisão e a revalida.
+- **RN-DIV-06** `RECEITA` e `APORTE_RESERVA` não se dividem. Mudar o responsável em lote de um lançamento dividido é recusado (`LANCAMENTO_DIVIDIDO`). Parcelas e fixos não herdam divisão; reescrever um parcelamento limpa a divisão das parcelas. O agente não divide.
+- **RN-DIV-07** Excluir o lançamento ou a conta remove a divisão em cascata; a exportação dos dados inclui a seção `divisoes` (RF-CFG-02). Responsável inativo não entra numa divisão nova.
+
 ## Reserva (RN-RES)
 
 - **RN-RES-01** `APORTE_RESERVA` aumenta o saldo da reserva.

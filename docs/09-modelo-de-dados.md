@@ -161,6 +161,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | Tabela | Para quê | Pontos de atenção |
 |---|---|---|
 | `lancamento` | Despesa, receita, estorno ou aporte na reserva | `origem` `APP` ou `AGENTE` (migração 002, `ck_lanc_origem`); `valor` > 0; `pago_com_reserva` só em despesa; `meio_pagamento_id` nulo só em `APORTE_RESERVA` (008, `ck_lanc_meio_por_tipo`); parcela só em `DESPESA` e `conferido` só em `DESPESA` ou `ESTORNO` (008); parcela exige `parcelamento_id` e `parcela_numero` juntos; índices únicos impedem fixo repetido na mesma competência (`ux_lanc_recorrencia_comp`), parcela repetida (`ux_lanc_parcela`) e linha de planilha reimportada (`ux_lanc_chave_importacao`) |
+| `lancamento_divisao` | Parte de cada responsável num lançamento dividido (009) | FK composta `(lancamento_id, usuario_id)` e `(responsavel_id, usuario_id)` (RN-ISO-02); `ck_ldiv_valor` > 0; `uq_ldiv_lancamento_responsavel`; a visão `lancamento_parte` entrega uma linha por parte (ou o lançamento inteiro se não dividido) |
 | `recorrencia` | Lançamento fixo mensal | `fim_competencia` define o encerramento; pausar ou encerrar não altera o que já foi gerado (RN-REC-04) |
 | `parcelamento` | Compra parcelada | Guarda o valor da parcela; 2 a 120 parcelas; cancelar preenche `cancelado_em` (ADR-04) |
 | `importacao` | Registro de cada importação de planilha | `hash_arquivo` e `mapeamento`/`relatorio` em JSON; o arquivo em si não é guardado |
@@ -203,5 +204,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 006 | Convenção de competência do cartão em `parametro_usuario` (D-09) |
 | 007 | `usuario.tokens_validos_apos` e `ix_auditoria_alvo` |
 | 008 | `meio_pagamento_id` nulo em `lancamento` e `recorrencia` só para aporte à reserva; `CHECK` por tipo (parcela, conferido). Compatível com a versão anterior; caminho de volta no cabeçalho |
+| 009 | Tabela `lancamento_divisao` (FKs compostas `(lancamento_id, usuario_id)` e `(responsavel_id, usuario_id)`, `valor` > 0, única por lançamento e responsável) e visão `lancamento_parte` (uma linha por parte, ou o próprio lançamento se não dividido). Só aditiva; caminho de volta no cabeçalho |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.
