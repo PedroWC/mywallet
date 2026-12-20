@@ -1,4 +1,4 @@
-import { formatarCompetenciaCurta, type RecorrenciaDto } from '@extrato/shared';
+import { formatarCompetenciaCurta, type RecorrenciaDto, type SugestaoDeFixoDto } from '@extrato/shared';
 import { useEffect, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
@@ -19,6 +19,7 @@ import {
 } from './api';
 import { FormRecorrencia } from './FormRecorrencia';
 import { GerarFixos } from './GerarFixos';
+import { SugestoesDeFixo } from './SugestoesDeFixo';
 
 const T = textos.fixos;
 const ID_ADICIONAR = 'fixos-adicionar';
@@ -261,6 +262,7 @@ export function PaginaFixos() {
   const hoje = usePadroes().data?.hoje;
   const mesAtual = hoje?.slice(0, 7);
   const [adicionando, setAdicionando] = useState(false);
+  const [sugestao, setSugestao] = useState<SugestaoDeFixoDto | undefined>();
   const [gerando, setGerando] = useState(false);
   const { anunciar } = useAvisos();
   const [foco, setFoco] = useState<string | null>(null);
@@ -295,12 +297,22 @@ export function PaginaFixos() {
         </ul>
         {!adicionando && <div>{botaoAdicionar}</div>}
       </EstadoConsulta>
+      {!adicionando && (
+        <SugestoesDeFixo
+          aoCriar={(s) => {
+            setSugestao(s);
+            setAdicionando(true);
+          }}
+        />
+      )}
       {adicionando && (
         <FormRecorrencia
           item={null}
+          inicial={sugestao}
           mesAtual={mesAtual}
           aoConcluir={() => {
             setAdicionando(false);
+            setSugestao(undefined);
             setFoco(ID_ADICIONAR);
           }}
         />

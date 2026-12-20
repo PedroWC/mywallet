@@ -7,6 +7,7 @@ import {
   type RecorrenciaDto,
   type ResponsavelDto,
   recorrenciaEntradaSchema,
+  type SugestaoDeFixoDto,
   type TipoRecorrencia,
 } from '@extrato/shared';
 import { useEffect, useState } from 'react';
@@ -48,6 +49,8 @@ const DO_ESQUEMA: Record<string, CampoComErro> = {
 
 export interface FormRecorrenciaProps {
   item: RecorrenciaDto | null;
+  /** #5: fixo novo já preenchido a partir de uma sugestão. */
+  inicial?: SugestaoDeFixoDto | undefined;
   /** Mês atual (`AAAA-MM`) para sugerir o início de um fixo novo. */
   mesAtual?: string | undefined;
   aoConcluir(): void;
@@ -86,7 +89,16 @@ interface CorpoProps extends FormRecorrenciaProps {
   padroes: PadroesLancamentoDto | undefined;
 }
 
-function CorpoForm({ item, mesAtual, aoConcluir, meios, responsaveis, categorias, padroes }: CorpoProps) {
+function CorpoForm({
+  item,
+  inicial,
+  mesAtual,
+  aoConcluir,
+  meios,
+  responsaveis,
+  categorias,
+  padroes,
+}: CorpoProps) {
   const modoOrcamento = usePreferencias().data?.modoOrcamento === true;
   const criar = useCriarRecorrencia();
   const atualizar = useAtualizarRecorrencia();
@@ -100,14 +112,22 @@ function CorpoForm({ item, mesAtual, aoConcluir, meios, responsaveis, categorias
     formState: { errors },
   } = useForm<Campos>({
     defaultValues: {
-      descricao: item?.descricao ?? '',
+      descricao: item?.descricao ?? inicial?.estabelecimento ?? '',
       tipo: item?.tipo ?? 'DESPESA',
-      valor: item ? bufferDeCentavos(item.valorPadrao) : '',
+      valor: item
+        ? bufferDeCentavos(item.valorPadrao)
+        : inicial
+          ? bufferDeCentavos(inicial.valorMediano)
+          : '',
       valorVariavel: item?.valorVariavel ?? false,
-      diaMes: item ? String(item.diaMes) : '',
-      meioPagamentoId: item ? String(item.meioPagamento.id) : '',
-      responsavelId: item ? String(item.responsavel.id) : '',
-      categoriaId: item?.categoria ? String(item.categoria.id) : '',
+      diaMes: item ? String(item.diaMes) : inicial ? String(inicial.diaMes) : '',
+      meioPagamentoId: item ? String(item.meioPagamento.id) : inicial ? String(inicial.meioPagamentoId) : '',
+      responsavelId: item ? String(item.responsavel.id) : inicial ? String(inicial.responsavelId) : '',
+      categoriaId: item?.categoria
+        ? String(item.categoria.id)
+        : inicial?.categoriaId
+          ? String(inicial.categoriaId)
+          : '',
       inicioCompetencia: item?.inicioCompetencia ?? mesAtual ?? '',
     },
   });
@@ -116,10 +136,15 @@ function CorpoForm({ item, mesAtual, aoConcluir, meios, responsaveis, categorias
   // item que o formulário vai enviar.
   // biome-ignore lint/correctness/useExhaustiveDependencies: só na montagem
   useEffect(() => {
-    if (!item) return;
-    setValue('meioPagamentoId', String(item.meioPagamento.id));
-    setValue('responsavelId', String(item.responsavel.id));
-    setValue('categoriaId', item.categoria ? String(item.categoria.id) : '');
+    if (item) {
+      setValue('meioPagamentoId', String(item.meioPagamento.id));
+      setValue('responsavelId', String(item.responsavel.id));
+      setValue('categoriaId', item.categoria ? String(item.categoria.id) : '');
+    } else if (inicial) {
+      setValue('meioPagamentoId', String(inicial.meioPagamentoId));
+      setValue('responsavelId', String(inicial.responsavelId));
+      setValue('categoriaId', inicial.categoriaId ? String(inicial.categoriaId) : '');
+    }
   }, []);
 
   // Selects só têm itens ativos; sem escolha prévia, usa o padrão do usuário (ou o primeiro).
