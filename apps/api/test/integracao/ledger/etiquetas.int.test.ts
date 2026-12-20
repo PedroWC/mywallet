@@ -278,3 +278,16 @@ describe('T2-O3 #8: isolamento, agente e banco', () => {
     expect(await c.resumo()).toEqual([{ id: e, nome: 'Fica', quantidade: 0, total: 0 }]);
   });
 });
+
+describe('T2-O3 #8 RN-ETQ-05: etiquetar não altera os totais do mês', () => {
+  test('T2-O3 #8 CA-E10: o resumo do mês é o mesmo antes e depois de etiquetar', async () => {
+    const c = await cenario();
+    const a = await corpo<LancamentoDto>(await c.criar({ valor: 4590 }));
+    await c.criar({ valor: 1000, tipo: 'ESTORNO' });
+    const resumo = async () => c.pedir('GET', '/mes/resumo?competencia=2026-12').then((r) => r.json());
+    const antes = await resumo();
+    const e = await c.etiqueta('Sem efeito');
+    await c.pedir('PUT', '/lancamentos/lote', { ids: [a.id], etiquetarComId: e });
+    expect(await resumo()).toEqual(antes);
+  });
+});

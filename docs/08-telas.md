@@ -67,6 +67,7 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-23 | Usuários | Bloquear, desbloquear, excluir | RF-USR-04 a 09 | HU-05 |
 | S-24 | Convites | Criar, revogar, reemitir | RF-USR-01, 03 | HU-03 |
 | S-25 | Auditoria | Eventos administrativos | RF-USR-08 | HU-05 |
+| S-26 | Etiquetas (Mais → Etiquetas) | Cadastro, quantidade e total de cada evento; o nome leva à lista filtrada | RF-LAN-16 | HU-33 |
 | S-26 | Falha inesperada | Tela de último recurso do `ErrorBoundary`: mensagem em pt-BR, código da ocorrência e botão "Recarregar" (sem texto técnico) | RNF-31 | — |
 
 ## 3. Wireframes das telas principais

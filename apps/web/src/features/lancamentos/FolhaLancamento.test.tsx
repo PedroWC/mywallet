@@ -309,6 +309,31 @@ describe('FolhaLancamento (S-05)', () => {
     expect(screen.queryByRole('group', { name: 'Sugestões' })).toBeNull();
   });
 
+  test('T2-O3 F7 CA-09: sugestão registrada como receita seleciona Receita, preenche meio e responsável e esconde a categoria', async () => {
+    abrirApp({
+      'GET /api/v1/lancamentos/sugestoes': () =>
+        respostaJson(200, {
+          itens: [
+            {
+              estabelecimento: 'Freelancer João',
+              tipo: 'RECEITA',
+              meioPagamentoId: 2,
+              responsavelId: 4,
+              categoriaId: null,
+            },
+          ],
+        }),
+    });
+    await abrirFolha();
+    fireEvent.change(screen.getByLabelText('Estabelecimento'), { target: { value: 'free' } });
+    const grupo = await screen.findByRole('group', { name: 'Sugestões' });
+    fireEvent.click(within(grupo).getByRole('button', { name: 'Freelancer João' }));
+    expect((screen.getByRole('radio', { name: 'Receita' }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Meio') as HTMLSelectElement).value).toBe('2');
+    expect((screen.getByLabelText('Quem') as HTMLSelectElement).value).toBe('4');
+    expect(screen.queryByLabelText('Categoria')).toBeNull();
+  });
+
   test('HU-10 #2/#3: 409 de duplicidade mostra o parecido e "Salvar mesmo assim" confirma com a mesma chave', async () => {
     let tentativas = 0;
     const f = abrirApp({
