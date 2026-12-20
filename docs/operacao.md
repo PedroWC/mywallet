@@ -51,6 +51,15 @@ Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token
 - Limites: 20 requisições por minuto e 300 por dia por token. Ficam em memória e zeram a cada deploy.
 - Mensagens de log `token de API recusado` trazem só o motivo (`desconhecido`, `expirado`, `revogado`, `usuario_inativo`, `formato`), nunca o token.
 
+## CI em pull request só de documentação
+
+O job `mudancas` de `.github/workflows/ci.yml` compara o PR com a base. Se todos os arquivos alterados forem `.md` em `docs/`, `.md` na raiz ou `.claude/**`, os jobs `verificar`, `cobertura`, `scripts`, `imagens` e `e2e` são pulados. Job pulado por `if:` conta como sucesso na proteção de branch, então os checks podem ser obrigatórios sem travar um PR de documentação.
+
+- O job `segredos` (gitleaks) roda sempre, porque segredo pode vir num `.md`.
+- Todo `push` roda a CI inteira: a `main` precisa publicar a imagem do SHA (M-05).
+- `docs/api/openapi.json`, qualquer imagem em `docs/` e qualquer outro arquivo contam como código e disparam tudo.
+- Não use `paths-ignore` no gatilho: o workflow não rodaria e o check obrigatório ficaria pendente para sempre.
+
 ## Proteção da branch main (Q1, T2-O1)
 
 A CI só barra o merge se o GitHub exigir os checks. Isto é configuração do repositório, feita uma vez por quem é administrador (não vai no código):
