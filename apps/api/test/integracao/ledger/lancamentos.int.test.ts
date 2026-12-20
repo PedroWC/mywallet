@@ -87,7 +87,7 @@ describe('Lançamentos: criação, edição, exclusão e listagem (Fase 2)', () 
         tipo,
         valor: 1000,
         estabelecimento: `Item ${tipo}`,
-        meioPagamentoId: contaPropria,
+        meioPagamentoId: tipo === 'APORTE_RESERVA' ? null : contaPropria,
         responsavelId: titular,
       });
       expect(res.status).toBe(201);

@@ -93,7 +93,7 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
     await preferencias(l, { modoOrcamento: true });
     await lancar(l, { tipo: 'RECEITA', valor: 100000 });
     await lancar(l, { valor: 3000, categoriaId: l.restaurantes, pagoComReserva: true });
-    await lancar(l, { tipo: 'APORTE_RESERVA', valor: 20000 });
+    await lancar(l, { tipo: 'APORTE_RESERVA', valor: 20000, meioPagamentoId: null });
 
     const r = await resumo(l);
     expect(r).toMatchObject({ receitas: 100000, despesas: 0, aportes: 20000, saldo: 80000 });

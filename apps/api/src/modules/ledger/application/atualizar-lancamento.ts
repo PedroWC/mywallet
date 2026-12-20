@@ -45,7 +45,11 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     // `FOR UPDATE OF l`) já comitou ou espera por nós; vale este resultado.
     const fechada = (await faturas.travarEVerificar([id])).has(id);
 
-    const { confirmarDuplicidade, confirmarConferido, abastecimento: pedido, ...entrada } = dados;
+    const { confirmarDuplicidade, confirmarConferido, abastecimento: pedido, ...restante } = dados;
+    // RN-RES-07: o aporte não pede responsável; vale o titular.
+    const responsavelId = restante.responsavelId ?? (await cadastros.titular())?.id;
+    if (responsavelId === undefined) return falha(naoEncontrado());
+    const entrada = { ...restante, responsavelId };
     // Antes das referências quando o que muda já se vê na entrada; a competência recalculada
     // (omitida ou null) só se conhece depois de resolver o meio.
     const informouOutraCompetencia =
@@ -60,11 +64,11 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     ) {
       return falha(faturaFechada());
     }
-    const refs = await resolverReferencias(cadastros, dados, {
+    const refs = await resolverReferencias(cadastros, entrada, {
       exigirAtivos: {
-        meio: dados.meioPagamentoId !== atual.meioPagamentoId,
-        responsavel: dados.responsavelId !== atual.responsavelId,
-        categoria: dados.categoriaId !== atual.categoriaId,
+        meio: entrada.meioPagamentoId !== atual.meioPagamentoId,
+        responsavel: entrada.responsavelId !== atual.responsavelId,
+        categoria: entrada.categoriaId !== atual.categoriaId,
       },
     });
     if (!refs.ok) return refs;

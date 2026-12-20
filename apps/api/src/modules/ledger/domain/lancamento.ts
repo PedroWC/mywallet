@@ -19,7 +19,8 @@ export interface DadosLancamento {
   estabelecimentoNormalizado: string;
   observacao: string | null;
   valor: Centavos;
-  meioPagamentoId: number;
+  /** Nulo só em `APORTE_RESERVA` (RN-RES-07). */
+  meioPagamentoId: number | null;
   responsavelId: number;
   categoriaId: number | null;
   pagoComReserva: boolean;
@@ -40,7 +41,7 @@ export interface Lancamento extends DadosLancamento {
 }
 
 export type LancamentoVisao = Lancamento & {
-  meioNome: string;
+  meioNome: string | null;
   responsavelNome: string;
   responsavelTitular: boolean;
   categoriaNome: string | null;
@@ -54,7 +55,7 @@ export interface EntradaLancamento {
   data: DataCivil;
   estabelecimento: string;
   observacao: string | null;
-  meioPagamentoId: number;
+  meioPagamentoId: number | null;
   responsavelId: number;
   categoriaId: number | null;
   pagoComReserva: boolean;

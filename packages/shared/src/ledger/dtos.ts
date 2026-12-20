@@ -62,7 +62,8 @@ export interface LancamentoDto {
   estabelecimento: string;
   observacao: string | null;
   valor: Centavos;
-  meioPagamento: { id: number; nome: string };
+  /** Nulo só no aporte à reserva (RN-RES-07). */
+  meioPagamento: { id: number; nome: string } | null;
   responsavel: { id: number; nome: string; titular: boolean };
   categoria: { id: number; nome: string; grupoOrcamento: GrupoOrcamento | null } | null;
   pagoComReserva: boolean;

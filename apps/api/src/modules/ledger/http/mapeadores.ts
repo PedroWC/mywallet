@@ -44,7 +44,7 @@ export const paraLancamentoDto = (l: LancamentoDetalhado): LancamentoDto => ({
   estabelecimento: l.estabelecimento,
   observacao: l.observacao,
   valor: l.valor,
-  meioPagamento: { id: l.meioPagamentoId, nome: l.meioNome },
+  meioPagamento: l.meioPagamentoId === null ? null : { id: l.meioPagamentoId, nome: l.meioNome ?? '' },
   responsavel: { id: l.responsavelId, nome: l.responsavelNome, titular: l.responsavelTitular },
   categoria:
     l.categoriaId === null
@@ -120,7 +120,7 @@ export const paraRecorrenciaDto = (r: RecorrenciaVisao): RecorrenciaDto => ({
   valorPadrao: r.valorPadrao,
   valorVariavel: r.valorVariavel,
   diaMes: r.diaMes,
-  meioPagamento: { id: r.meioPagamentoId, nome: r.meioNome },
+  meioPagamento: r.meioPagamentoId === null ? null : { id: r.meioPagamentoId, nome: r.meioNome ?? '' },
   responsavel: { id: r.responsavelId, nome: r.responsavelNome },
   categoria:
     r.categoriaId === null

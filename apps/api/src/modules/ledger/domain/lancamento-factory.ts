@@ -10,7 +10,14 @@ import {
   VALOR_MAXIMO_CENTAVOS,
 } from '../../../shared-kernel';
 import { CompetenciaCalculator } from './competencia-calculator';
-import { dataMuitoFutura, estabelecimentoVazio, reservaSoDespesa, valorInvalido } from './erros';
+import {
+  campoNaoAplicavel,
+  dataMuitoFutura,
+  entradaInvalida,
+  estabelecimentoVazio,
+  reservaSoDespesa,
+  valorInvalido,
+} from './erros';
 import type { DadosLancamento, EntradaLancamento, MeioParaCompetencia } from './lancamento';
 
 export const LIMITE_DIAS_FUTURO = 366;
@@ -41,6 +48,39 @@ export function validarEntrada(e: EntradaLancamento, hoje: DataCivil, validarDat
   return ok(undefined);
 }
 
+/** Meio "virtual" do aporte à reserva: sem fechamento, a competência é o mês da data (RN-RES-07). */
+export const MEIO_SEM_FECHAMENTO: MeioParaCompetencia = {
+  tipo: 'CONTA',
+  diaFechamento: null,
+  convencao: 'FIM_CICLO',
+};
+
+/**
+ * RN-LAN-12: cada tipo aceita só os campos que fazem sentido. `meio` é o meio resolvido (nulo no aporte).
+ * Aporte: sem meio nem categoria. Receita: sem categoria e sem cartão de crédito (a competência de
+ * fatura não se aplica a entrada de dinheiro). Demais tipos exigem meio.
+ */
+export function validarCamposPorTipo(
+  e: Pick<EntradaLancamento, 'tipo' | 'meioPagamentoId' | 'categoriaId'>,
+  meio: MeioParaCompetencia | null,
+): Result<void> {
+  if (e.tipo === 'APORTE_RESERVA') {
+    if (e.meioPagamentoId !== null) {
+      return falha(campoNaoAplicavel('meioPagamentoId', 'O aporte à reserva não tem meio de pagamento.'));
+    }
+  } else if (e.meioPagamentoId === null) {
+    return falha(entradaInvalida('meioPagamentoId', 'Escolha o meio de pagamento.'));
+  }
+  if ((e.tipo === 'APORTE_RESERVA' || e.tipo === 'RECEITA') && e.categoriaId !== null) {
+    const quem = e.tipo === 'RECEITA' ? 'A receita' : 'O aporte à reserva';
+    return falha(campoNaoAplicavel('categoriaId', `${quem} não tem categoria.`));
+  }
+  if (e.tipo === 'RECEITA' && meio?.tipo === 'CREDITO') {
+    return falha(campoNaoAplicavel('meioPagamentoId', 'A receita não pode entrar em cartão de crédito.'));
+  }
+  return ok(undefined);
+}
+
 /** Resolve a competência: informada = manual (RN-LAN-04); senão calculada (RN-LAN-03). */
 export function resolverCompetencia(
   e: EntradaLancamento,
@@ -62,6 +102,8 @@ export class LancamentoFactory {
   ): Result<DadosLancamento> {
     const v = validarEntrada(e, c.hoje, true);
     if (!v.ok) return falha(v.erro);
+    const t = validarCamposPorTipo(e, e.meioPagamentoId === null ? null : c.meio);
+    if (!t.ok) return falha(t.erro);
     const comp = resolverCompetencia(e, c.meio);
     if (!comp.ok) return falha(comp.erro);
     return ok({

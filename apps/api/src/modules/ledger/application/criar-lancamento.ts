@@ -3,7 +3,12 @@ import type { z } from 'zod';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { dataNoFuso, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
-import { chaveIdempotenciaInvalida, idempotenciaConflito, possivelDuplicidade } from '../domain/erros';
+import {
+  chaveIdempotenciaInvalida,
+  idempotenciaConflito,
+  possivelDuplicidade,
+  tipoNaoPermitidoAoAgente,
+} from '../domain/erros';
 import { FORMATO_CHAVE_IDEMPOTENCIA, serializarCanonico } from '../domain/idempotencia';
 import type { OrigemLancamento } from '../domain/lancamento';
 import { LancamentoFactory } from '../domain/lancamento-factory';
@@ -39,6 +44,10 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
   ): Promise<Result<SaidaCriarLancamento>> {
     const { dados, chaveIdempotencia: chave } = entrada;
     if (chave !== null && !FORMATO_CHAVE_IDEMPOTENCIA.test(chave)) return falha(chaveIdempotenciaInvalida());
+    // T2-O3 Q-4: o agente registra só despesas e estornos.
+    if (entrada.origem === 'AGENTE' && dados.tipo !== 'DESPESA' && dados.tipo !== 'ESTORNO') {
+      return falha(tipoNaoPermitidoAoAgente());
+    }
 
     const cadastros = this.deps.cadastros(cx, usuarioId);
     const repos = this.deps.repos(cx, usuarioId);
@@ -59,13 +68,17 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
 
     // Daqui em diante, qualquer falha faz rollback na UoW e libera a chave reservada.
     const hoje = dataNoFuso(this.deps.relogio.agora(), await cadastros.fuso());
-    const refs = await resolverReferencias(cadastros, dados, {
+    // RN-RES-07: o aporte não pede responsável; vale o titular.
+    const responsavelId = dados.responsavelId ?? (await cadastros.titular())?.id;
+    if (responsavelId === undefined) return falha(naoEncontrado());
+    const completos = { ...semConfirmacao, responsavelId };
+    const refs = await resolverReferencias(cadastros, completos, {
       exigirAtivos: { meio: true, responsavel: true, categoria: true },
     });
     if (!refs.ok) return refs;
 
     const novo = LancamentoFactory.criar(
-      { ...semConfirmacao, data: dados.data ?? hoje },
+      { ...completos, estabelecimento: dados.estabelecimento, data: dados.data ?? hoje },
       { hoje, meio: refs.valor.meio },
     );
     if (!novo.ok) return novo;

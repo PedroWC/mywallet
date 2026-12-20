@@ -1477,9 +1477,17 @@
                     ]
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -1565,10 +1573,7 @@
                   }
                 },
                 "required": [
-                  "valor",
-                  "estabelecimento",
-                  "meioPagamentoId",
-                  "responsavelId"
+                  "valor"
                 ]
               }
             }
@@ -4048,9 +4053,17 @@
                     ]
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -4136,10 +4149,7 @@
                   }
                 },
                 "required": [
-                  "valor",
-                  "estabelecimento",
-                  "meioPagamentoId",
-                  "responsavelId"
+                  "valor"
                 ]
               }
             }
@@ -4469,9 +4479,17 @@
                     ]
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -4568,10 +4586,7 @@
                 },
                 "required": [
                   "valor",
-                  "data",
-                  "estabelecimento",
-                  "meioPagamentoId",
-                  "responsavelId"
+                  "data"
                 ]
               }
             }
@@ -6497,9 +6512,17 @@
                     "maximum": 31
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -6528,7 +6551,6 @@
                   "descricao",
                   "valorPadrao",
                   "diaMes",
-                  "meioPagamentoId",
                   "responsavelId",
                   "inicioCompetencia"
                 ]
@@ -6637,9 +6659,17 @@
                     "maximum": 31
                   },
                   "meioPagamentoId": {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "maximum": 2147483647
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "responsavelId": {
                     "type": "integer",
@@ -6668,7 +6698,6 @@
                   "descricao",
                   "valorPadrao",
                   "diaMes",
-                  "meioPagamentoId",
                   "responsavelId",
                   "inicioCompetencia"
                 ]
@@ -8602,6 +8631,8 @@
               "DATA_INVALIDA",
               "DATA_MUITO_FUTURA",
               "RESERVA_SO_DESPESA",
+              "LANCAMENTO_CAMPO_NAO_APLICAVEL",
+              "LANCAMENTO_TIPO_NAO_PERMITIDO",
               "ABASTECIMENTO_NAO_APLICAVEL",
               "VEICULO_INATIVO",
               "ODOMETRO_INCOERENTE",

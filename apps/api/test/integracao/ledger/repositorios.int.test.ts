@@ -114,7 +114,8 @@ describe('repositório de lançamentos (RF-LAN-01..05)', () => {
       (await uow(u.id, (r) => r.lancamentos.listar({ ...dez, tipo: 'DESPESA' }, pg))).itens,
     ).toHaveLength(1);
     const sem = await uow(u.id, (r) => r.lancamentos.listar({ ...dez, semCategoria: true }, pg));
-    expect(sem.total).toBe(3);
+    // RN-LAN-06: receita e aporte não entram em "sem categoria".
+    expect(sem.total).toBe(2);
     expect(sem.itens.every((i) => i.categoriaId === null)).toBe(true);
     const txt = await uow(u.id, (r) => r.lancamentos.listar({ texto: 'pizza' }, pg));
     expect(txt.itens.map((i) => i.estabelecimento)).toEqual(['Pizza com Ana']);

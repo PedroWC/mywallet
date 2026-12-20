@@ -338,7 +338,7 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     await fixo.criar(app, a.token);
     const ler = { metodo: 'GET' as const, caminho: '/mes/resumo?competencia=2026-12' };
     const deA = await json<Record<string, unknown>>(await pedirComo(app, a.token, ler));
-    expect(deA).toMatchObject({ receitas: 100, despesas: 100, fixosPendentes: 1, pendentesClassificacao: 2 });
+    expect(deA).toMatchObject({ receitas: 100, despesas: 100, fixosPendentes: 1, pendentesClassificacao: 1 });
     for (const u of [b, adminC]) {
       const r = await pedirComo(app, u.token, ler);
       expect(r.status).toBe(200);
@@ -364,7 +364,13 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     await pedirComo(
       app,
       a.token,
-      lancamento(a, { tipo: 'APORTE_RESERVA', valor: 7000, data: '2026-01-05', competencia: '2026-01' }),
+      lancamento(a, {
+        tipo: 'APORTE_RESERVA',
+        valor: 7000,
+        data: '2026-01-05',
+        competencia: '2026-01',
+        meioPagamentoId: null,
+      }),
     );
     const meta = (valor: number): RequisicaoDeTeste => ({
       metodo: 'PUT',
@@ -440,7 +446,13 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     await pedirComo(
       app,
       a.token,
-      lancamento(a, { tipo: 'APORTE_RESERVA', valor: 7000, data: '2026-05-05', competencia: '2026-05' }),
+      lancamento(a, {
+        tipo: 'APORTE_RESERVA',
+        valor: 7000,
+        data: '2026-05-05',
+        competencia: '2026-05',
+        meioPagamentoId: null,
+      }),
     );
     type Anual = { meses: Record<string, number | null>[]; totais: Record<string, number | null> };
     const ler = { metodo: 'GET' as const, caminho: '/relatorios/anual?ano=2026' };

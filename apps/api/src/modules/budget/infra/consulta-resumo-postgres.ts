@@ -180,7 +180,8 @@ const SQL_PENDENCIAS = `
                          WHERE l.usuario_id = $1 AND l.recorrencia_id = rc.id
                            AND l.competencia = to_date($2, 'YYYY-MM-DD'))) AS fixos_pendentes,
     (SELECT COUNT(*) FROM lancamento l
-      WHERE l.usuario_id = $1 AND l.categoria_id IS NULL) AS pendentes_classificacao`;
+      WHERE l.usuario_id = $1 AND l.categoria_id IS NULL
+        AND l.tipo IN ('DESPESA', 'ESTORNO')) AS pendentes_classificacao`;
 
 /** Leitura agregada do `budget` (RNF-12): `usuario_id` em toda tabela (RN-ISO-01). */
 export class ConsultaResumoPostgres implements ConsultaResumoMes {

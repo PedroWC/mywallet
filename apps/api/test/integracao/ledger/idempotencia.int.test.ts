@@ -76,7 +76,7 @@ describe('Idempotency-Key e alerta de duplicidade (HU-09 #6, HU-10, RNF-21, RN-L
     expect(p.code).toBe('POSSIVEL_DUPLICIDADE');
     expect(p.detail).toBe('Já existe um lançamento igual em 07/12/2026. Salvar mesmo assim?');
     expect(p.duplicados[0]?.id).toBe(primeiro.id);
-    expect(p.duplicados[0]?.meioPagamento.id).toBe(contaPropria);
+    expect(p.duplicados[0]?.meioPagamento?.id).toBe(contaPropria);
 
     const confirmado = await pedir(
       'POST',

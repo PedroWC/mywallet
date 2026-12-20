@@ -12,7 +12,8 @@ export interface Recorrencia {
   valorPadrao: Centavos;
   valorVariavel: boolean;
   diaMes: number;
-  meioPagamentoId: number;
+  /** Nulo só no fixo de `APORTE_RESERVA` (RN-RES-07). */
+  meioPagamentoId: number | null;
   responsavelId: number;
   categoriaId: number | null;
   ativa: boolean;
@@ -23,7 +24,7 @@ export interface Recorrencia {
 export type DadosRecorrencia = Omit<Recorrencia, 'id' | 'ativa' | 'fimCompetencia'>;
 
 export type RecorrenciaVisao = Recorrencia & {
-  meioNome: string;
+  meioNome: string | null;
   responsavelNome: string;
   categoriaNome: string | null;
   categoriaGrupo: string | null;

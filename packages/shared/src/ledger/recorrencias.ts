@@ -25,12 +25,15 @@ export const recorrenciaEntradaSchema = z
     valorPadrao: valorCentavosSchema,
     valorVariavel: z.boolean().default(false),
     diaMes: diaSchema,
-    meioPagamentoId: idSchema,
+    meioPagamentoId: idSchema.nullable().default(null),
     responsavelId: idSchema,
     categoriaId: idSchema.nullable().default(null),
     inicioCompetencia: competenciaSchema,
   })
   .superRefine((v, ctx) => {
+    if (v.tipo !== 'APORTE_RESERVA' && v.meioPagamentoId === null) {
+      ctx.addIssue({ code: 'custom', path: ['meioPagamentoId'], message: 'Escolha o meio de pagamento.' });
+    }
     // Sem estabelecimento, a descrição vira o estabelecimento: precisa identificar algo também.
     if (v.estabelecimento === undefined && !temEstabelecimento(v.descricao)) {
       ctx.addIssue({ code: 'custom', path: ['estabelecimento'], message: MENSAGEM_ESTABELECIMENTO });
@@ -53,7 +56,8 @@ export interface RecorrenciaDto {
   valorPadrao: Centavos;
   valorVariavel: boolean;
   diaMes: number;
-  meioPagamento: { id: number; nome: string };
+  /** Nulo só no fixo de aporte à reserva. */
+  meioPagamento: { id: number; nome: string } | null;
   responsavel: { id: number; nome: string };
   categoria: { id: number; nome: string; grupoOrcamento: GrupoOrcamento | null } | null;
   ativa: boolean;

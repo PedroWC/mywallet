@@ -88,7 +88,7 @@ describe('GET /relatorios/anual (HU-26, RF-REL-01, S-18 x S-04)', () => {
       await lancar(l, comp, { tipo: 'RECEITA', valor: 500000 });
       await lancar(l, comp, { valor: 12345, categoriaId: l.mercado });
       await lancar(l, comp, { tipo: 'ESTORNO', valor: 2000, categoriaId: l.mercado });
-      await lancar(l, comp, { tipo: 'APORTE_RESERVA', valor: 30000 });
+      await lancar(l, comp, { tipo: 'APORTE_RESERVA', valor: 30000, meioPagamentoId: null });
       await lancar(l, comp, { valor: 7000, pagoComReserva: true, categoriaId: l.mercado });
       await lancar(l, comp, {
         valor: 9999,

@@ -39,7 +39,9 @@ export const porCategoria =
   (p) =>
     `l.categoria_id = ${p(id)}`;
 
-export const semCategoria = (): Especificacao => () => 'l.categoria_id IS NULL';
+/** RN-LAN-06: só despesa e estorno precisam de categoria; receita e aporte nunca a têm (RN-LAN-12). */
+export const semCategoria = (): Especificacao => () =>
+  "l.categoria_id IS NULL AND l.tipo IN ('DESPESA', 'ESTORNO')";
 
 export const porTipo =
   (t: TipoLancamento): Especificacao =>

@@ -12,7 +12,7 @@ type LinhaLancamento = {
   estabelecimento: string;
   observacao: string | null;
   valor: string;
-  meio_pagamento_id: number;
+  meio_pagamento_id: number | null;
   responsavel_id: number;
   categoria_id: number | null;
   pago_com_reserva: boolean;
@@ -33,7 +33,7 @@ type LinhaRecorrencia = {
   valor_padrao: string;
   valor_variavel: boolean;
   dia_mes: number;
-  meio_pagamento_id: number;
+  meio_pagamento_id: number | null;
   responsavel_id: number;
   categoria_id: number | null;
   ativa: boolean;

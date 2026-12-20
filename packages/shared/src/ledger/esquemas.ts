@@ -73,10 +73,11 @@ const baseLancamento = z.object({
   tipo: tipoLancamentoSchema.default('DESPESA'),
   valor: valorCentavosSchema,
   data: dataCivilSchema.optional(),
-  estabelecimento: estabelecimentoSchema,
+  // Só o aporte à reserva dispensa a descrição ("Reserva"), o meio e o responsável (RN-RES-07).
+  estabelecimento: estabelecimentoSchema.optional(),
   observacao: observacaoSchema,
-  meioPagamentoId: idSchema,
-  responsavelId: idSchema,
+  meioPagamentoId: idSchema.nullable().default(null),
+  responsavelId: idSchema.optional(),
   categoriaId: idSchema.nullable().default(null),
   pagoComReserva: z.boolean().default(false),
   competencia: competenciaSchema.nullable().default(null),
@@ -84,7 +85,18 @@ const baseLancamento = z.object({
   abastecimento: abastecimentoEntradaSchema.optional(),
 });
 
-function reservaSoDespesa(v: { pagoComReserva: boolean; tipo: string }, ctx: z.RefinementCtx): void {
+export const DESCRICAO_APORTE = 'Reserva';
+
+type CamposPorTipo = {
+  pagoComReserva: boolean;
+  tipo: string;
+  meioPagamentoId: number | null;
+  responsavelId?: number | undefined;
+  estabelecimento?: string | undefined;
+};
+
+/** Obrigatórios fora do aporte à reserva: o aporte não tem meio, e descrição e responsável são automáticos. */
+function regrasPorTipo(v: CamposPorTipo, ctx: z.RefinementCtx): void {
   if (v.pagoComReserva && v.tipo !== 'DESPESA') {
     ctx.addIssue({
       code: 'custom',
@@ -92,9 +104,26 @@ function reservaSoDespesa(v: { pagoComReserva: boolean; tipo: string }, ctx: z.R
       message: 'Só despesas podem ser pagas com a reserva.',
     });
   }
+  if (v.tipo === 'APORTE_RESERVA') return;
+  if (v.meioPagamentoId === null) {
+    ctx.addIssue({ code: 'custom', path: ['meioPagamentoId'], message: 'Escolha o meio de pagamento.' });
+  }
+  if (v.responsavelId === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['responsavelId'], message: 'Escolha o responsável.' });
+  }
+  if (v.estabelecimento === undefined) {
+    ctx.addIssue({ code: 'custom', path: ['estabelecimento'], message: MENSAGEM_ESTABELECIMENTO });
+  }
 }
 
-export const lancamentoEntradaSchema = baseLancamento.superRefine(reservaSoDespesa);
+const aplicarDescricaoDoAporte = <T extends { estabelecimento?: string | undefined }>(v: T) => ({
+  ...v,
+  estabelecimento: v.estabelecimento ?? DESCRICAO_APORTE,
+});
+
+export const lancamentoEntradaSchema = baseLancamento
+  .superRefine(regrasPorTipo)
+  .transform(aplicarDescricaoDoAporte);
 
 export const lancamentoAtualizacaoSchema = baseLancamento
   .extend({
@@ -105,7 +134,8 @@ export const lancamentoAtualizacaoSchema = baseLancamento
     // Omitido = mantém o gravado; null = remove (ex.: a categoria deixou de ser de combustível, Q-2).
     abastecimento: abastecimentoEntradaSchema.nullable().optional(),
   })
-  .superRefine(reservaSoDespesa);
+  .superRefine(regrasPorTipo)
+  .transform(aplicarDescricaoDoAporte);
 
 const booleanoTexto = z.enum(['true', 'false']).transform((v) => v === 'true');
 

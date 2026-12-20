@@ -11,6 +11,7 @@ import {
 import { CompetenciaCalculator } from './competencia-calculator';
 import { competenciaMuitoFutura } from './erros';
 import type { DadosLancamento, MeioParaCompetencia } from './lancamento';
+import { MEIO_SEM_FECHAMENTO } from './lancamento-factory';
 import { cobre, type Recorrencia } from './recorrencia';
 
 /** RN-REC-02: dia limitado ao último do mês. */
@@ -38,7 +39,7 @@ export function planejarGeracao(
       jaExistentes++;
       continue;
     }
-    const meio = c.meios.get(r.meioPagamentoId);
+    const meio = r.meioPagamentoId === null ? MEIO_SEM_FECHAMENTO : c.meios.get(r.meioPagamentoId);
     if (!meio) continue;
     const data = diaNaCompetencia(c.competencia, r.diaMes);
     const comp = CompetenciaCalculator.forcada(data, meio, c.competencia);

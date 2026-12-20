@@ -32,7 +32,7 @@ type Linha = {
   estabelecimento_normalizado: string;
   observacao: string | null;
   valor: string;
-  meio_pagamento_id: number;
+  meio_pagamento_id: number | null;
   responsavel_id: number;
   categoria_id: number | null;
   pago_com_reserva: boolean;
@@ -49,7 +49,7 @@ type Linha = {
 };
 
 type LinhaVisao = Linha & {
-  meio_nome: string;
+  meio_nome: string | null;
   responsavel_nome: string;
   responsavel_titular: boolean;
   categoria_nome: string | null;
@@ -68,7 +68,7 @@ const COLUNAS_VISAO = `${COLUNAS}, m.nome AS meio_nome, r.nome AS responsavel_no
   pc.total_parcelas AS parcela_total`;
 
 const JUNCOES = `FROM lancamento l
-  JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = l.usuario_id
+  LEFT JOIN meio_pagamento m ON m.id = l.meio_pagamento_id AND m.usuario_id = l.usuario_id
   JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = l.usuario_id
   LEFT JOIN categoria c ON c.id = l.categoria_id AND c.usuario_id = l.usuario_id
   LEFT JOIN parcelamento pc ON pc.id = l.parcelamento_id AND pc.usuario_id = l.usuario_id`;
