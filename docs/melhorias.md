@@ -108,7 +108,7 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 
 Aberta em 2026-12-20 e implementada; o registro está em `melhorias-implementadas.md` (B1, B2, B4, D2, D4, E1). Fecha com a skill `fechar-onda` (revisão, tag) depois do merge do PR. Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`. Decisões: ADR-18 e D-11.
 
-Fica para as ondas seguintes o que só existe com elas: verificação de e-mail separada do convite (cadastro público, T2-O5 A1), avisos de cobrança e upgrade por checkout (T2-O6, C1).
+Fica para as ondas seguintes só a parte que depende delas: o link de confirmação de e-mail do cadastro público (T2-O5, A1; o estado `email_verificado_em` já existe) e os avisos de cobrança e o upgrade por checkout (T2-O6, C1).
 
 ## T2-O5: abertura controlada (migração 012)
 

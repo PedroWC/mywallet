@@ -82,7 +82,7 @@
 
 ## E-mail transacional (RN-EML)
 
-- **RN-EML-01** O envio de convite e de redefinição tenta até 3 vezes (0, 2 s e 10 s) e registra o desfecho em `envio_email` (tipo, status, tentativas, código do erro), sem endereço, assunto nem corpo. Sem SMTP o app sobe com aviso no log e alerta `EMAIL_NAO_CONFIGURADO` no painel do admin; falhas das últimas 24 h viram `EMAIL_FALHAS_24H`. Mudança de plano ou situação feita pelo admin avisa o usuário por e-mail (tipo `AVISO`, sem valores). Enquanto o cadastro for só por convite, o e-mail da conta já está verificado: o convite chega a ele e a conta só nasce ao abrir o link; a verificação separada entra com o cadastro público (T2-O5, A1). A resposta de `/auth/senha/esqueci` não muda com o desfecho do envio (anti-enumeração).
+- **RN-EML-01** O envio de convite e de redefinição tenta até 3 vezes (0, 2 s e 10 s) e registra o desfecho em `envio_email` (tipo, status, tentativas, código do erro), sem endereço, assunto nem corpo. Sem SMTP o app sobe com aviso no log e alerta `EMAIL_NAO_CONFIGURADO` no painel do admin; falhas das últimas 24 h viram `EMAIL_FALHAS_24H`. Mudança de plano ou situação feita pelo admin avisa o usuário por e-mail (tipo `AVISO`, sem valores). O estado de verificação existe desde já (`usuario.email_verificado_em`, visível ao admin): conta criada por convite ou pelo operador nasce verificada, porque o link chegou ao próprio e-mail. A confirmação por link para cadastro público entra na T2-O5 (A1), que grava nulo até confirmar. A resposta de `/auth/senha/esqueci` não muda com o desfecho do envio (anti-enumeração).
 
 ## Reserva (RN-RES)
 

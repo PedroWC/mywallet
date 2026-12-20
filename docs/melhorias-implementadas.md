@@ -133,8 +133,9 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`
 - **D2, telas do admin** (D-11, `T2-O4 CA-P10, CA-P19`): Admin → Planos edita nome, situação e limites do catálogo com motivo; na lista de usuários, cada conta mostra plano, situação e contagens de uso (nunca valores), há busca por nome, e-mail ou plano, e "Plano e cota" altera plano, situação, cota extra e cortesia com motivo. e2e em 390×844 com axe.
 - **B4, avisos de limite e pedido de ampliação** (`T2-O4 CA-P20`): Meu plano avisa ao chegar a 80% e ao atingir 100% de qualquer limite, e "Pedir ampliação" (`POST /eu/plano/ampliacao`) registra o pedido na auditoria para o admin atender. O upgrade por checkout fica para a T2-O6.
 - **Achados da revisão tratados** (`T2-O4 CA-P18, CA-M07`): cortesia de no máximo 1 ano (`CORTESIA_SEM_FIM`); o admin não rebaixa a própria conta (`ASSINATURA_PROPRIA_BLOQUEADA`); troca do plano padrão serializada por advisory lock; `envio_email` expurgado após 90 dias.
+- **E1, estado de e-mail verificado** (`T2-O4 CA-M09`): `usuario.email_verificado_em` (migração 011, preenchido nas contas existentes), gravado na criação por convite ou operador e mostrado ao admin na lista de usuários; o cadastro público (T2-O5) grava nulo até a confirmação por link.
 - **E1, aviso de mudança de plano** (`T2-O4 CA-M08`): quando o admin muda plano ou situação, o usuário recebe e-mail `AVISO` sem valores.
 - **E1, e-mail com registro e alerta** (RN-EML-01, `T2-O4 CA-M01..M06`): 3 tentativas, tabela `envio_email` sem endereço nem conteúdo, painel com `EMAIL_FALHAS_24H` e `EMAIL_NAO_CONFIGURADO`, aviso na subida sem SMTP.
 - **Achado na integração:** o driver devolve `jsonb` como texto; a leitura de limites passou a converter (`lerLimites`), com teste (a cota de etiquetas só valia depois disso).
-- **Pendências:** verificação de e-mail separada do convite (T2-O5 A1) e avisos de cobrança e upgrade por checkout (T2-O6); ver `melhorias.md`.
+- **Pendências:** link de confirmação de e-mail do cadastro público (T2-O5 A1) e avisos de cobrança e upgrade por checkout (T2-O6); ver `melhorias.md`.
 

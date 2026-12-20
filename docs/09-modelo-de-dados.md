@@ -191,6 +191,8 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `assinatura` | Plano, status (`TESTE`, `ATIVA`, `SOMENTE_LEITURA`, `CANCELADA`), `limites_extra`, cortesia (`fim_em`, `plano_apos_fim_id`) e `motivo` | `UNIQUE (usuario_id)`; cascata com o usuário; `CHECK` exige `fim_em` e plano de volta na cortesia |
 | `envio_email` | Desfecho de cada envio (convite, redefinição, aviso) | `usuario_id` com `ON DELETE SET NULL`; sem endereço, assunto nem corpo (RNF-09, RNF-11) |
 
+`usuario.email_verificado_em` (E1): quando o e-mail foi provado; as contas existentes e as criadas por convite ou pelo operador ficam preenchidas, o cadastro público (T2-O5) gravará nulo até a confirmação.
+
 Índices novos para a contagem de uso: `ix_lanc_usuario_criado (usuario_id, criado_em)` e `ix_fatura_usuario_importada (usuario_id, importada_em)`.
 
 ## Colunas reservadas (sem uso no código hoje)
@@ -218,6 +220,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 008 | `meio_pagamento_id` nulo em `lancamento` e `recorrencia` só para aporte à reserva; `CHECK` por tipo (parcela, conferido). Compatível com a versão anterior; caminho de volta no cabeçalho |
 | 009 | Tabela `lancamento_divisao` (FKs compostas `(lancamento_id, usuario_id)` e `(responsavel_id, usuario_id)`, `valor` > 0, única por lançamento e responsável) e visão `lancamento_parte` (uma linha por parte, ou o próprio lançamento se não dividido). Só aditiva; caminho de volta no cabeçalho |
 | 010 | Tabelas `etiqueta` e `lancamento_etiqueta` (FKs compostas com `usuario_id`, cascata). Só aditiva; caminho de volta no cabeçalho |
-| 011 | `plano`, `assinatura` e `envio_email`, índices de contagem de uso e plano `FUNDADOR` para todos os usuários existentes. Só aditiva; caminho de volta no cabeçalho |
+| 011 | `plano`, `assinatura`, `envio_email`, `usuario.email_verificado_em`, índices de contagem de uso e plano `FUNDADOR` para todos os usuários existentes. Só aditiva; caminho de volta no cabeçalho |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.
