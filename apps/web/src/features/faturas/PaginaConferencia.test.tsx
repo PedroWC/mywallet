@@ -344,7 +344,8 @@ describe('PaginaConferencia (S-12)', () => {
     expect(
       screen.getByText('Excluir esta fatura? Os itens importados serão apagados; os lançamentos continuam.'),
     ).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Excluir' }));
+    // T2-O1 CA-09 (C-03): ConfirmarAcao abre com o foco no Cancelar, o botão seguro.
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
     // Cancelar devolve o foco ao botão, sem DELETE.
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
@@ -531,6 +532,38 @@ describe('PaginaConferencia (S-12)', () => {
       await waitFor(() =>
         expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reabrir fatura' })),
       );
+    });
+
+    test('T2-O1 CA-09: reabrir pede confirmação (foco no Cancelar); cancelar não reabre, confirmar reabre', async () => {
+      const fechada = conferenciaComItens(
+        [itemFatura()],
+        {},
+        { totalFatura: 4590, totalLancado: 4590, diferenca: 0, status: 'FECHADA', fechadaEm: FECHADA_EM },
+      );
+      const aberta = conferenciaComItens(
+        [itemFatura()],
+        {},
+        { totalFatura: 4590, totalLancado: 4590, diferenca: 0 },
+      );
+      const f = abrirApp('/faturas/9', {
+        ...rotaGet(() => fechada),
+        'POST /api/v1/faturas/9/reabrir': () => respostaJson(200, aberta),
+      });
+      await screen.findByText('COMPER');
+      fireEvent.click(screen.getByRole('button', { name: 'Reabrir fatura' }));
+      expect(screen.getByText('Reabrir esta fatura?')).toBeTruthy();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      expect(posts(f)).toHaveLength(0);
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Reabrir fatura' })),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Reabrir fatura' }));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
+      });
+      await waitFor(() => expect(posts(f)).toHaveLength(1));
+      await ocioso();
     });
 
     test('HU-22 #2: diferença sem nota mostra o erro no campo e não envia; com nota envia', async () => {

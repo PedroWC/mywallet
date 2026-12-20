@@ -1,7 +1,8 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
-import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
+import { ConfirmarAcao } from '../../components/ConfirmarAcao';
+import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
@@ -34,9 +35,7 @@ export function ListaCadastro<T extends ItemBase>({
   Formulario,
 }: Props<T>) {
   const [edicao, setEdicao] = useState<Edicao>(null);
-  const [excluindo, setExcluindo] = useState<{ id: number; mensagem: string | null; emUso: boolean } | null>(
-    null,
-  );
+  const [excluindo, setExcluindo] = useState<number | null>(null);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const excluir = useExcluir(recurso);
   const alterarAtivo = useAlterarAtivo(recurso);
@@ -44,24 +43,10 @@ export function ListaCadastro<T extends ItemBase>({
   const ativos = itens.filter((i) => i.ativo);
   const inativos = itens.filter((i) => !i.ativo);
 
-  async function confirmarExclusao(id: number) {
-    try {
-      await excluir.mutateAsync(id);
-      setExcluindo(null);
-    } catch (e) {
-      setExcluindo({
-        id,
-        mensagem: mensagemDoErro(e),
-        emUso: e instanceof ErroApi && e.code === 'CADASTRO_EM_USO',
-      });
-    }
-  }
-
   async function mudarAtivo(id: number, ativo: boolean) {
     setMensagem(null);
     try {
       await alterarAtivo.mutateAsync({ id, ativo });
-      setExcluindo(null);
     } catch (e) {
       setMensagem(mensagemDoErro(e));
     }
@@ -79,7 +64,7 @@ export function ListaCadastro<T extends ItemBase>({
     }
     const idNome = `${recurso}-${item.id}-nome`;
     const detalhe = resumo?.(item);
-    const emConfirmacao = excluindo?.id === item.id ? excluindo : null;
+    const emConfirmacao = excluindo === item.id;
     return (
       <>
         <div className="flex min-h-11 flex-wrap items-center gap-2">
@@ -99,39 +84,32 @@ export function ListaCadastro<T extends ItemBase>({
           {detalhe && <span className="text-sm text-texto-2">{detalhe}</span>}
         </div>
         {emConfirmacao ? (
-          <div className="flex flex-col gap-2 pb-2">
-            <p>{textos.cadastros.confirmarExclusao(item.nome)}</p>
-            {emConfirmacao.mensagem && (
-              <div className="flex flex-col items-start gap-2">
-                <Aviso tom="erro">{emConfirmacao.mensagem}</Aviso>
-                {emConfirmacao.emUso && item.ativo && (
-                  <button
-                    type="button"
-                    className={BOTAO_PRIMARIO}
-                    disabled={alterarAtivo.isPending}
-                    onClick={() => void mudarAtivo(item.id, false)}
-                  >
-                    {textos.cadastros.inativar}
-                  </button>
-                )}
-              </div>
-            )}
-            <div className="flex gap-2">
-              {!emConfirmacao.emUso && (
-                <button
-                  type="button"
-                  className={BOTAO_PERIGO}
-                  disabled={excluir.isPending}
-                  onClick={() => void confirmarExclusao(item.id)}
-                >
-                  {textos.cadastros.confirmar}
-                </button>
-              )}
-              <button type="button" className={BOTAO_SECUNDARIO} onClick={() => setExcluindo(null)}>
-                {textos.cadastros.cancelar}
-              </button>
-            </div>
-          </div>
+          <ConfirmarAcao
+            texto={textos.cadastros.confirmarExclusao(item.nome)}
+            rotuloConfirmar={textos.cadastros.confirmar}
+            rotuloCancelar={textos.cadastros.cancelar}
+            onCancelar={() => setExcluindo(null)}
+            onConfirmar={async (inativar) => {
+              // Segundo passo: o cadastro está em uso e não pode ser excluído; o usuário escolheu inativar.
+              if (inativar) {
+                await alterarAtivo.mutateAsync({ id: item.id, ativo: false });
+                setExcluindo(null);
+                return undefined;
+              }
+              try {
+                await excluir.mutateAsync(item.id);
+                setExcluindo(null);
+                return undefined;
+              } catch (e) {
+                if (e instanceof ErroApi && e.code === 'CADASTRO_EM_USO' && item.ativo) {
+                  return {
+                    segundoPasso: { texto: mensagemDoErro(e), rotuloConfirmar: textos.cadastros.inativar },
+                  };
+                }
+                throw e;
+              }
+            }}
+          />
         ) : item.titular ? (
           // S-19: o titular só pode ser renomeado (sem Excluir nem Inativar).
           <div className="flex flex-wrap gap-2 pb-2">
@@ -179,7 +157,7 @@ export function ListaCadastro<T extends ItemBase>({
               type="button"
               className={BOTAO_SECUNDARIO}
               aria-describedby={idNome}
-              onClick={() => setExcluindo({ id: item.id, mensagem: null, emUso: false })}
+              onClick={() => setExcluindo(item.id)}
             >
               {textos.cadastros.excluir}
             </button>

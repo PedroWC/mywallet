@@ -594,6 +594,7 @@ export const textos = {
     lancamentoVinculado: 'Lançamento vinculado',
     fechar: 'Fechar fatura',
     reabrir: 'Reabrir fatura',
+    confirmarReabrir: 'Reabrir esta fatura?',
     fechada: 'Fechada',
     notaFechamento: 'Nota de fechamento',
     notaObrigatoria: 'Explique a diferença na nota de fechamento.',

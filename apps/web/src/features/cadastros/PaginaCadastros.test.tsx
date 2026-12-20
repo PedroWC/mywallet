@@ -83,9 +83,11 @@ describe('PaginaCadastros', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Excluir' }));
     expect(screen.getByText('Excluir C6 crédito?')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }));
-    const alerta = await screen.findByRole('alert');
-    expect(alerta.textContent).toContain('Este item tem lançamentos vinculados. Inative em vez de excluir.');
-    fireEvent.click(within(alerta.parentElement as HTMLElement).getByRole('button', { name: 'Inativar' }));
+    // T2-O1 CA-09 (C-03): o 409 vira o segundo passo do ConfirmarAcao, que oferece Inativar.
+    expect(
+      await screen.findByText('Este item tem lançamentos vinculados. Inative em vez de excluir.'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Inativar' }));
     await waitFor(() =>
       expect(f.chamadas.some((c) => c.url.endsWith('/api/v1/meios-pagamento/2/inativar'))).toBe(true),
     );
