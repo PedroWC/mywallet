@@ -9,7 +9,14 @@ import {
   type Result,
   type StatusAssinatura,
 } from '../../../shared-kernel';
-import { cortesiaSemFim, motivoObrigatorio, motivoValido, planoInexistente } from '../domain/plano';
+import {
+  CORTESIA_MAXIMA_MS,
+  cortesiaSemFim,
+  motivoObrigatorio,
+  motivoValido,
+  planoInexistente,
+  rebaixamentoProprio,
+} from '../domain/plano';
 import { CasoDeUsoIdentity } from './deps';
 
 export type EntradaAlterarAssinatura = {
@@ -42,6 +49,13 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
   ): Promise<Result<{ usuarioId: number }>> {
     const motivo = motivoValido(entrada.motivo);
     if (motivo === null) return falha(motivoObrigatorio());
+    // O admin não se tranca para fora de ações de conta financeira por engano (revisão T2-O4).
+    if (
+      entrada.usuarioId === ctx.usuarioId &&
+      (entrada.status === 'SOMENTE_LEITURA' || entrada.status === 'CANCELADA')
+    ) {
+      return falha(rebaixamentoProprio());
+    }
     const repos = this.deps.repos(cx);
     const alvo = await repos.usuarios.buscarPorId(entrada.usuarioId);
     if (!alvo) return falha(naoEncontrado());
@@ -54,7 +68,9 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
     let planoAposFimId: number | null = null;
     if (entrada.cortesia) {
       const ate = entrada.cortesia.ate;
-      if (!ate || ate.getTime() <= agora.getTime()) return falha(cortesiaSemFim());
+      if (!ate || ate.getTime() <= agora.getTime() || ate.getTime() > agora.getTime() + CORTESIA_MAXIMA_MS) {
+        return falha(cortesiaSemFim());
+      }
       fimEm = ate;
       // Volta ao plano de antes; numa cortesia já em curso, ao plano que valia antes dela.
       planoAposFimId = atual?.planoAposFimId ?? atual?.planoId ?? plano.id;

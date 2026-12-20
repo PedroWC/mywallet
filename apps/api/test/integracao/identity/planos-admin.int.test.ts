@@ -187,4 +187,26 @@ describe('T2-O4 planos: administração (ADR-18, D-11)', () => {
     const meu = await json<MeuPlanoDto>(await m.pedir(m.tokenAlvo, 'GET', '/eu/plano'));
     expect(meu.limites.etiquetas).not.toBe(1);
   });
+
+  test('T2-O4 CA-P18: cortesia além de 1 ano → 422 CORTESIA_SEM_FIM; o admin não rebaixa a própria conta → 422 ASSINATURA_PROPRIA_BLOQUEADA', async () => {
+    const m = await montar();
+    const pessoal = (await m.planos()).find((p) => p.codigo === 'PESSOAL') as PlanoDto;
+    const longa = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.alvo.id}/assinatura`, {
+      planoId: Number(pessoal.id),
+      status: 'ATIVA',
+      limitesExtra: {},
+      cortesia: { ate: '2030-01-01T00:00:00Z' },
+      motivo: 'longa demais',
+    });
+    expect(longa.status).toBe(422);
+    expect((await json<{ code: string }>(longa)).code).toBe('CORTESIA_SEM_FIM');
+    const proprio = await m.pedir(m.tokenAdmin, 'PUT', `/admin/usuarios/${m.admin.id}/assinatura`, {
+      planoId: Number(pessoal.id),
+      status: 'SOMENTE_LEITURA',
+      limitesExtra: {},
+      motivo: 'teste',
+    });
+    expect(proprio.status).toBe(422);
+    expect((await json<{ code: string }>(proprio)).code).toBe('ASSINATURA_PROPRIA_BLOQUEADA');
+  });
 });

@@ -14,6 +14,8 @@ export const RETENCAO_DIAS = {
   auditoriaLoginFalha: 90,
   /** Relatos de falha do navegador (M-14): servem para triagem, não para histórico. */
   erroCliente: 30,
+  /** Registro de envio de e-mail (ADR-18): só diagnóstico; sem endereço nem conteúdo. */
+  envioEmail: 90,
 } as const;
 /** Mantido por compatibilidade com quem já importava a constante. */
 export const DIAS_RETENCAO_IDEMPOTENCIA = RETENCAO_DIAS.idempotencia;
@@ -27,7 +29,8 @@ type TabelaExpurgavel =
   | 'reset_senha_token'
   | 'convite'
   | 'auditoria'
-  | 'erro_cliente';
+  | 'erro_cliente'
+  | 'envio_email';
 
 const antesDe = (agora: Date, dias: number): Date => new Date(agora.getTime() - dias * DIA_MS);
 
@@ -119,6 +122,11 @@ export function expurgarErrosCliente(cx: Conexao, agora: Date, lote = LOTE): Pro
   return apagarEmLotes(cx, 'erro_cliente', 'criado_em < $1', antesDe(agora, RETENCAO_DIAS.erroCliente), lote);
 }
 
+/** Registro de envio de e-mail com mais de 90 dias. */
+export function expurgarEnviosDeEmail(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(cx, 'envio_email', 'criado_em < $1', antesDe(agora, RETENCAO_DIAS.envioEmail), lote);
+}
+
 const TAREFAS: ReadonlyArray<{
   tabela: TabelaExpurgavel;
   rodar: (cx: Conexao, agora: Date) => Promise<number>;
@@ -129,6 +137,7 @@ const TAREFAS: ReadonlyArray<{
   { tabela: 'convite', rodar: expurgarConvitesNaoAceitos },
   { tabela: 'auditoria', rodar: expurgarAuditoriaLoginFalha },
   { tabela: 'erro_cliente', rodar: expurgarErrosCliente },
+  { tabela: 'envio_email', rodar: expurgarEnviosDeEmail },
 ];
 
 type LogExpurgo = {
@@ -137,7 +146,7 @@ type LogExpurgo = {
 };
 
 /**
- * Roda as seis limpezas em sequência. Falha em uma tabela vira aviso (só o nome da tabela e do erro) e
+ * Roda as limpezas em sequência. Falha em uma tabela vira aviso (só o nome da tabela e do erro) e
  * não impede as outras.
  */
 export async function expurgarTudo(

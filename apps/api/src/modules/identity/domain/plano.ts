@@ -44,9 +44,24 @@ export const motivoObrigatorio = () =>
   });
 
 export const cortesiaSemFim = () =>
-  new ErroDeNegocio('REGRA', 'CORTESIA_SEM_FIM', 'A cortesia precisa de uma data de fim futura.', {
-    erros: [{ campo: 'cortesia', mensagem: 'Informe até quando vale a cortesia.' }],
-  });
+  new ErroDeNegocio(
+    'REGRA',
+    'CORTESIA_SEM_FIM',
+    'A cortesia precisa de uma data de fim futura, de até 1 ano.',
+    {
+      erros: [{ campo: 'cortesia', mensagem: 'Informe até quando vale a cortesia.' }],
+    },
+  );
+
+/** Cortesia sem prazo vira plano permanente sem rastro: no máximo 1 ano. */
+export const CORTESIA_MAXIMA_MS = 366 * 86_400_000;
+
+export const rebaixamentoProprio = () =>
+  new ErroDeNegocio(
+    'REGRA',
+    'ASSINATURA_PROPRIA_BLOQUEADA',
+    'Você não pode colocar a própria conta em somente leitura ou cancelada.',
+  );
 
 export const planoPadraoInvalido = () =>
   new ErroDeNegocio('REGRA', 'PLANO_PADRAO_INVALIDO', 'O plano padrão precisa estar ativo.');

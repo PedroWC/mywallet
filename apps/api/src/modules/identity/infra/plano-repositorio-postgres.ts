@@ -89,6 +89,9 @@ const USO_DE_TODOS: readonly { recurso: keyof UsoDeCota; sql: string }[] = [
   },
 ];
 
+/** Chave do advisory lock do catálogo de planos (a da guarda de cota é outra: 7219002). */
+const TRAVA_DO_CATALOGO = 7_219_003;
+
 const COLUNAS_ASSINATURA = 'usuario_id, plano_id, status, limites_extra, fim_em, plano_apos_fim_id, motivo';
 
 export class PlanoRepositorioPostgres implements RepositorioPlanos {
@@ -116,6 +119,8 @@ export class PlanoRepositorioPostgres implements RepositorioPlanos {
     d: { nome: string; ativo: boolean; padrao: boolean; limites: Limites },
     agora: Date,
   ): Promise<void> {
+    // Serializa a troca do plano padrão entre admins (ux_plano_padrao viraria 500 na corrida).
+    await executar(this.cx, 'SELECT pg_advisory_xact_lock($1)', [TRAVA_DO_CATALOGO]);
     if (d.padrao) await executar(this.cx, 'UPDATE plano SET padrao = false WHERE padrao AND id <> $1', [id]);
     await executar(
       this.cx,
