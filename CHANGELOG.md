@@ -6,6 +6,8 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
+## [2.1.0] - 2026-12-20
+
 ### Adicionado
 
 - **Lançamentos por tipo** (T2-O3, funcionalidade 7): o aporte à reserva pede só o valor (sem meio, categoria nem responsável), a receita não tem categoria nem cartão de crédito, e campo que não se aplica ao tipo é recusado com `LANCAMENTO_CAMPO_NAO_APLICAVEL`. Atalho "Estornar" na despesa, "Completar meta" no aporte e "Pendentes de classificação" só com despesa e estorno. O agente registra só despesas e estornos. Migração 008 (meio nulo no aporte e `CHECK` por tipo).
@@ -112,6 +114,7 @@ Primeira versão: o MVP completo (fases 0 a 5) e o endurecimento feito na audito
 - Leitura de fatura com IA e login em duas etapas (TOTP) não foram implementados.
 - Sem modo offline e sem demonstração publicada.
 
-[Não lançado]: https://github.com/PedroWC/mywallet/compare/v2.0.0...HEAD
+[Não lançado]: https://github.com/PedroWC/mywallet/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/PedroWC/mywallet/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/PedroWC/mywallet/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/PedroWC/mywallet/releases/tag/v1.0.0
