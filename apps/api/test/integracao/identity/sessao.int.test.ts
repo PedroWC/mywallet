@@ -17,7 +17,6 @@ import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste, type UsuarioDeTeste } from '../../support/usuarios';
 
-const MIN = 60_000;
 const DIA = 86_400_000;
 
 type LinhaAuditoria = {
