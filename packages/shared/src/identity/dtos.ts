@@ -133,6 +133,8 @@ export type SecaoExportacao =
   | 'abastecimentos'
   | 'lancamentos'
   | 'divisoes'
+  | 'etiquetas'
+  | 'vinculosEtiqueta'
   | 'recorrencias'
   | 'parcelamentos'
   | 'faturas'

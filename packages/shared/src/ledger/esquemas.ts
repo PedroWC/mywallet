@@ -3,6 +3,7 @@ import { ehDataCivil } from '../competencia';
 import { VALOR_MAXIMO_CENTAVOS } from '../dinheiro';
 import { combustivelSchema } from '../registry/esquemas';
 import { normalizarEstabelecimento } from '../texto';
+import { etiquetaIdsSchema } from './etiquetas';
 
 export const tipoLancamentoSchema = z.enum(['DESPESA', 'RECEITA', 'ESTORNO', 'APORTE_RESERVA']);
 
@@ -90,6 +91,8 @@ const baseLancamento = z.object({
   abastecimento: abastecimentoEntradaSchema.optional(),
   // #10: ausente = não mexe (na edição, mantém a divisão gravada); `[]` = desfaz; 2+ partes = divide (RN-DIV-01).
   divisao: z.array(divisaoParteSchema).max(MAX_PARTES_DA_DIVISAO, 'Divisão com partes demais.').optional(),
+  // #8: ausente = não mexe (na edição); `[]` = limpa as etiquetas.
+  etiquetaIds: etiquetaIdsSchema.optional(),
 });
 
 export const DESCRICAO_APORTE = 'Reserva';
@@ -164,6 +167,7 @@ export const filtroLancamentosSchema = z
       .optional(),
     conferido: booleanoTexto.optional(),
     origem: z.enum(['APP', 'AGENTE']).optional(),
+    etiquetaId: idDeTextoSchema.optional(),
     pagina: z.coerce.number().int().min(1).max(ID_MAXIMO).default(1),
     tamanho: z.coerce.number().int().min(1).max(100).default(50),
   })
@@ -221,10 +225,18 @@ export const edicaoEmLoteSchema = z
       .refine((a) => new Set(a).size === a.length, 'Lançamentos repetidos.'),
     categoriaId: idSchema.optional(),
     responsavelId: idSchema.optional(),
+    /** #8: acrescenta esta etiqueta a todos (RN-ETQ-05: nada mais muda). */
+    etiquetarComId: idSchema.optional(),
+    /** #8: tira esta etiqueta de todos. */
+    removerEtiquetaId: idSchema.optional(),
   })
   .refine(
-    (v) => v.categoriaId !== undefined || v.responsavelId !== undefined,
-    'Escolha a categoria ou o responsável.',
+    (v) =>
+      v.categoriaId !== undefined ||
+      v.responsavelId !== undefined ||
+      v.etiquetarComId !== undefined ||
+      v.removerEtiquetaId !== undefined,
+    'Escolha a categoria, o responsável ou uma etiqueta.',
   );
 
 export const exportarMesQuerySchema = z.object({ competencia: competenciaSchema });

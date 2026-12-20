@@ -186,6 +186,16 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
     ],
   },
   {
+    nome: 'etiqueta',
+    criar: (app, token) =>
+      criarVia(app, token, { metodo: 'POST', caminho: '/etiquetas', corpo: { nome: `Etq ${sufixo()}` } }),
+    ler: () => ({ metodo: 'GET', caminho: '/etiquetas' }),
+    rotas: (id) => [
+      { metodo: 'PATCH', caminho: `/etiquetas/${id}`, corpo: { nome: 'Invasora' } },
+      { metodo: 'DELETE', caminho: `/etiquetas/${id}` },
+    ],
+  },
+  {
     nome: 'parcelamento',
     async criar(app, token) {
       const meio = await primeiroId(app, token, '/meios-pagamento');

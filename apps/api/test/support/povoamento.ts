@@ -34,6 +34,7 @@ export type Povoado = {
   veiculo: number;
   simples: number;
   comReserva: number;
+  etiqueta: number;
   recorrencia: number;
   parcelamento: number;
   fatura: number;
@@ -84,7 +85,17 @@ export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
      VALUES (:lanc, :u, :v, 45000, 5.899, 33.904, 'GASOLINA')`,
     { lanc: simples, u: u.usuario.id, v: veiculo },
   );
-  const comReserva = await lancar({ estabelecimento: `Reserva ${sufixo}`, pagoComReserva: true });
+  // #8: uma etiqueta ligada a um lançamento.
+  const etiqueta = await criado(app, token, {
+    metodo: 'POST',
+    caminho: '/etiquetas',
+    corpo: { nome: `Viagem ${sufixo}` },
+  });
+  const comReserva = await lancar({
+    estabelecimento: `Reserva ${sufixo}`,
+    pagoComReserva: true,
+    etiquetaIds: [etiqueta],
+  });
   // #10: um lançamento dividido entre o responsável criado e o titular.
   await lancar({
     estabelecimento: `Dividido ${sufixo}`,
@@ -134,6 +145,7 @@ export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
     veiculo,
     simples,
     comReserva,
+    etiqueta,
     recorrencia,
     parcelamento,
     fatura,

@@ -205,6 +205,15 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'PUT /lancamentos/:id/competencia': { resumo: 'Move um lançamento para outra competência' },
   'DELETE /lancamentos/:id': { resumo: 'Exclui um lançamento', status: 204 },
 
+  // Etiquetas (#8)
+  'GET /etiquetas': { resumo: 'Lista as etiquetas com quantidade de lançamentos e total do evento' },
+  'POST /etiquetas': { resumo: 'Cria uma etiqueta', status: 201 },
+  'PATCH /etiquetas/:id': { resumo: 'Renomeia uma etiqueta' },
+  'DELETE /etiquetas/:id': {
+    resumo: 'Exclui uma etiqueta (só os vínculos; os lançamentos ficam)',
+    status: 204,
+  },
+
   // Fixos (recorrências)
   'GET /recorrencias': { resumo: 'Lista os lançamentos fixos' },
   'POST /recorrencias': { resumo: 'Cria um lançamento fixo', status: 201 },

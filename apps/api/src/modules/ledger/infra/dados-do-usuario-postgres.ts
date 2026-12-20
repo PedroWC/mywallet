@@ -79,6 +79,16 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
       'SELECT lancamento_id, responsavel_id, valor FROM lancamento_divisao WHERE usuario_id = $1 ORDER BY id',
       b,
     );
+    const etiquetas = await consultar<{ id: number; nome: string; criado_em: Date }>(
+      cx,
+      'SELECT id, nome, criado_em FROM etiqueta WHERE usuario_id = $1 ORDER BY id',
+      b,
+    );
+    const vinculos = await consultar<{ lancamento_id: number; etiqueta_id: number }>(
+      cx,
+      'SELECT lancamento_id, etiqueta_id FROM lancamento_etiqueta WHERE usuario_id = $1 ORDER BY lancamento_id, etiqueta_id',
+      b,
+    );
     const recorrencias = await consultar<LinhaRecorrencia>(
       cx,
       `SELECT id, descricao, estabelecimento, tipo, valor_padrao, valor_variavel, dia_mes,
@@ -124,6 +134,8 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
         responsavelId: d.responsavel_id,
         valor: deDecimal(d.valor),
       })),
+      etiquetas: etiquetas.map((e) => ({ id: e.id, nome: e.nome, criadoEm: e.criado_em.toISOString() })),
+      vinculosEtiqueta: vinculos.map((v) => ({ lancamentoId: v.lancamento_id, etiquetaId: v.etiqueta_id })),
       recorrencias: recorrencias.map((l) => ({
         id: l.id,
         descricao: l.descricao,

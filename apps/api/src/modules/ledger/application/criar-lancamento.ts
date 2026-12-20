@@ -17,6 +17,7 @@ import { LancamentoFactory } from '../domain/lancamento-factory';
 import { prepararAbastecimento } from './abastecimento';
 import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
 import { conferirResponsaveisDaDivisao } from './divisao';
+import { conferirEtiquetas } from './etiquetas';
 import { resolverReferencias } from './referencias';
 
 export type EntradaCriarLancamento = {
@@ -54,6 +55,11 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
     // #10 Q-4: o agente não divide.
     if (entrada.origem === 'AGENTE' && dados.divisao !== undefined) {
       return falha(campoNaoAplicavel('divisao', 'O agente não divide lançamentos.'));
+    }
+
+    // #8 decisão 18: o agente não etiqueta.
+    if (entrada.origem === 'AGENTE' && dados.etiquetaIds !== undefined) {
+      return falha(campoNaoAplicavel('etiquetaIds', 'O agente não etiqueta lançamentos.'));
     }
 
     const cadastros = this.deps.cadastros(cx, usuarioId);
@@ -99,6 +105,10 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
       if (!responsaveis.ok) return responsaveis;
     }
 
+    const etiquetaIds = dados.etiquetaIds ?? [];
+    const etiquetas = await conferirEtiquetas(repos.etiquetas, etiquetaIds);
+    if (!etiquetas.ok) return etiquetas;
+
     if (!confirmarDuplicidade) {
       const duplicados = await repos.lancamentos.buscarDuplicados({
         data: novo.valor.data,
@@ -120,6 +130,7 @@ export class CriarLancamento<Cx> extends CasoDeUsoFinanceiro<
     const id = await repos.lancamentos.inserir(novo.valor, entrada.origem ?? 'APP');
     if (abastecimento) await repos.abastecimentos.gravar(id, abastecimento.valor);
     if (partes.length > 0) await repos.divisoes.substituir(id, partes);
+    if (etiquetaIds.length > 0) await repos.etiquetas.substituir(id, etiquetaIds);
     if (chave !== null) await repos.idempotencia.vincular(chave, id);
     const criado = await repos.lancamentos.buscar(id);
     if (!criado) return falha(naoEncontrado());

@@ -9,6 +9,7 @@ import { abastecimentoNaoAplicavel, faturaFechada, possivelDuplicidade } from '.
 import { comoEntrada, iguais, prepararAbastecimento } from './abastecimento';
 import { type DepsLedger, detalhar, detalharVarios, type LancamentoDetalhado } from './deps';
 import { conferirResponsaveisDaDivisao } from './divisao';
+import { conferirEtiquetas } from './etiquetas';
 import { resolverReferencias } from './referencias';
 
 export type EntradaAtualizarLancamento = {
@@ -102,6 +103,12 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
       if (!responsaveis.ok) return responsaveis;
     }
 
+    // #8: `etiquetaIds` ausente mantém as etiquetas; `[]` limpa. Etiquetar não mexe em nada que a fatura vincula.
+    if (entrada.etiquetaIds !== undefined) {
+      const etiquetas = await conferirEtiquetas(repos.etiquetas, entrada.etiquetaIds);
+      if (!etiquetas.ok) return etiquetas;
+    }
+
     if (mudouChaveDuplicidade && !confirmarDuplicidade) {
       const duplicados = await repos.lancamentos.buscarDuplicados({
         data: novos.data,
@@ -117,6 +124,7 @@ export class AtualizarLancamento<Cx> extends CasoDeUsoFinanceiro<
     const gravado = await repos.lancamentos.atualizar(id, novos);
     if (!gravado.ok) return gravado;
     if (entrada.divisao !== undefined) await repos.divisoes.substituir(id, entrada.divisao);
+    if (entrada.etiquetaIds !== undefined) await repos.etiquetas.substituir(id, entrada.etiquetaIds);
     const abastecimento = await this.atualizarAbastecimento(repos, id, novos, atual.data, pedido, fechada);
     if (!abastecimento.ok) return abastecimento;
     // RN-LAN-08: o item da fatura em conferência volta a SO_NA_FATURA, na mesma transação.

@@ -14,4 +14,6 @@ export interface FiltroLancamentos {
   texto?: string;
   conferido?: boolean;
   origem?: OrigemLancamento;
+  /** #8: só os lançamentos com esta etiqueta. */
+  etiquetaId?: number;
 }

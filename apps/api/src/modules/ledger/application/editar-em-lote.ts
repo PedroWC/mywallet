@@ -1,12 +1,22 @@
+import { MAX_ETIQUETAS_POR_LANCAMENTO } from '@extrato/shared';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { cadastroInativo } from '../../registry/application/consulta-cadastros';
 import { lancamentoDividido } from '../domain/divisao';
 import { campoNaoAplicavel } from '../domain/erros';
+import { etiquetaLimite } from '../domain/etiqueta';
 import type { DepsLedger } from './deps';
 
-export type EntradaEditarEmLote = { ids: number[]; categoriaId?: number; responsavelId?: number };
+export type EntradaEditarEmLote = {
+  ids: number[];
+  categoriaId?: number;
+  responsavelId?: number;
+  /** #8: acrescenta a etiqueta a todos os selecionados. */
+  etiquetarComId?: number;
+  /** #8: tira a etiqueta de todos os selecionados. */
+  removerEtiquetaId?: number;
+};
 
 /**
  * RF-LAN-11: categoria e/ou responsável de até 100 lançamentos, tudo ou nada. Esses campos não são
@@ -27,7 +37,7 @@ export class EditarEmLote<Cx> extends CasoDeUsoFinanceiro<EntradaEditarEmLote, {
   }
 
   protected async executarPara(
-    { ids, categoriaId, responsavelId }: EntradaEditarEmLote,
+    { ids, categoriaId, responsavelId, etiquetarComId, removerEtiquetaId }: EntradaEditarEmLote,
     usuarioId: number,
     cx: Cx,
   ): Promise<Result<{ atualizados: number }>> {
@@ -62,10 +72,32 @@ export class EditarEmLote<Cx> extends CasoDeUsoFinanceiro<EntradaEditarEmLote, {
       if (!responsavel) return falha(naoEncontrado());
       if (!responsavel.ativo) return falha(cadastroInativo());
     }
-    const atualizados = await repos.lancamentos.atualizarEmLote(unicos, {
-      ...(categoriaId !== undefined ? { categoriaId } : {}),
-      ...(responsavelId !== undefined ? { responsavelId } : {}),
-    });
+    // #8: a etiqueta tem de ser do usuário (404 igual à inexistente) e nenhum lançamento passa de 10 (RN-ETQ-02).
+    for (const etiquetaId of [etiquetarComId, removerEtiquetaId]) {
+      if (etiquetaId !== undefined && !(await repos.etiquetas.buscar(etiquetaId)))
+        return falha(naoEncontrado());
+    }
+    if (etiquetarComId !== undefined) {
+      const cheios = await repos.etiquetas.lancamentosNoLimite(unicos, etiquetarComId);
+      if (cheios.length > 0) {
+        return falha(
+          etiquetaLimite(
+            `Há lançamentos com ${MAX_ETIQUETAS_POR_LANCAMENTO} etiquetas. Tire-os da seleção.`,
+            'etiquetarComId',
+          ),
+        );
+      }
+    }
+    // RN-ETQ-05: etiquetar não toca em valor, competência nem conferência; só categoria e responsável vão ao UPDATE.
+    const atualizados =
+      categoriaId !== undefined || responsavelId !== undefined
+        ? await repos.lancamentos.atualizarEmLote(unicos, {
+            ...(categoriaId !== undefined ? { categoriaId } : {}),
+            ...(responsavelId !== undefined ? { responsavelId } : {}),
+          })
+        : unicos.length;
+    if (etiquetarComId !== undefined) await repos.etiquetas.adicionarEmLote(unicos, etiquetarComId);
+    if (removerEtiquetaId !== undefined) await repos.etiquetas.removerEmLote(unicos, removerEtiquetaId);
     return ok({ atualizados });
   }
 }

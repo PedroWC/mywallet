@@ -66,6 +66,12 @@ export const porOrigem =
   (p) =>
     `l.origem = ${p(o)}`;
 
+/** #8: filtra por etiqueta; a etiqueta alheia não casa ninguém porque o vínculo repete `usuario_id`. */
+export const porEtiqueta =
+  (id: number): Especificacao =>
+  (p) =>
+    `EXISTS (SELECT 1 FROM lancamento_etiqueta le WHERE le.lancamento_id = l.id AND le.usuario_id = l.usuario_id AND le.etiqueta_id = ${p(id)})`;
+
 /** Junta com `AND`. */
 export const e =
   (...specs: Especificacao[]): Especificacao =>
@@ -91,5 +97,6 @@ export function deFiltro(usuarioId: number, f: FiltroLancamentos): Especificacao
   if (f.texto) s.push(porTexto(f.texto));
   if (f.conferido !== undefined) s.push(porConferido(f.conferido));
   if (f.origem) s.push(porOrigem(f.origem));
+  if (f.etiquetaId !== undefined) s.push(porEtiqueta(f.etiquetaId));
   return e(...s);
 }

@@ -49,6 +49,7 @@ export function paraEdicaoDaFila(item: ItemFila): LancamentoDto {
     conferido: false,
     emFaturaFechada: false,
     divisao: [],
+    etiquetas: [],
     criadoEm: item.criadoEm,
   } as unknown as LancamentoDto;
 }

@@ -19,12 +19,14 @@ import { ConsultarEstatisticasVeiculo } from './application/consultar-estatistic
 import { ConsultarLancamento } from './application/consultar-lancamento';
 import { ConsultarPadroes } from './application/consultar-padroes';
 import { ConsultarParcelamento } from './application/consultar-parcelamento';
+import { CriarEtiqueta } from './application/criar-etiqueta';
 import { CriarLancamento } from './application/criar-lancamento';
 import { CriarParcelamento } from './application/criar-parcelamento';
 import { CriarRecorrencia } from './application/criar-recorrencia';
 import type { DepsLedger } from './application/deps';
 import { EditarEmLote } from './application/editar-em-lote';
 import { EncerrarRecorrencia } from './application/encerrar-recorrencia';
+import { ExcluirEtiqueta } from './application/excluir-etiqueta';
 import { ExcluirLancamento } from './application/excluir-lancamento';
 import { ExcluirRecorrencia } from './application/excluir-recorrencia';
 import { ExportarMes } from './application/exportar-mes';
@@ -38,6 +40,7 @@ import { GerarFixos } from './application/gerar-fixos';
 import type { GravadorDeImportados } from './application/importacao-lancamentos';
 import type { LancamentoGateway } from './application/lancamento-gateway';
 import { ListarCadastrosAgente } from './application/listar-cadastros-agente';
+import { ListarEtiquetas } from './application/listar-etiquetas';
 import { ListarLancamentos } from './application/listar-lancamentos';
 import { ListarParcelamentos } from './application/listar-parcelamentos';
 import { ListarRecorrencias } from './application/listar-recorrencias';
@@ -46,10 +49,12 @@ import { ParcelasAVencer } from './application/parcelas-a-vencer';
 import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
 import { PreviaParcelamento } from './application/previa-parcelamento';
 import { ProjetarProximosMeses } from './application/projetar-proximos-meses';
+import { RenomearEtiqueta } from './application/renomear-etiqueta';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
 import { SugerirFixos } from './application/sugerir-fixos';
 import { rotasLedger } from './http/rotas';
 import { rotasAgente } from './http/rotas-agente';
+import { rotasEtiquetas } from './http/rotas-etiquetas';
 import { rotasParcelamentos } from './http/rotas-parcelamentos';
 import { rotasRecorrencias } from './http/rotas-recorrencias';
 import { ConsultaPorResponsavelPostgres } from './infra/consulta-por-responsavel-postgres';
@@ -120,6 +125,13 @@ export function criarModuloLedger(d: {
         moverCompetencia: new MoverCompetencia(uow, deps),
         exportar: new ExportarMes(uow, deps),
         estatisticasVeiculo: new ConsultarEstatisticasVeiculo(uow, deps),
+      });
+      rotasEtiquetas(v1, {
+        autenticado,
+        listar: new ListarEtiquetas(uow, deps),
+        criar: new CriarEtiqueta(uow, deps),
+        renomear: new RenomearEtiqueta(uow, deps),
+        excluir: new ExcluirEtiqueta(uow, deps),
       });
       rotasRecorrencias(v1, {
         autenticado,

@@ -107,8 +107,8 @@ describe('edicaoEmLoteSchema (Fase 5)', () => {
   test('ids repetidos', () => {
     expect(msg({ ids: [1, 1], categoriaId: 3 })).toBe('Lançamentos repetidos.');
   });
-  test('exige categoria ou responsável', () => {
-    expect(msg({ ids: [1] })).toBe('Escolha a categoria ou o responsável.');
+  test('exige categoria, responsável ou etiqueta', () => {
+    expect(msg({ ids: [1] })).toBe('Escolha a categoria, o responsável ou uma etiqueta.');
   });
   test('limites de quantidade', () => {
     const muitos = Array.from({ length: 101 }, (_, i) => i + 1);
