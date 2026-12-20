@@ -11,9 +11,11 @@ import {
   type LancamentoDto,
   lancamentoEntradaSchema,
   type ParcelamentoForm,
+  type ParteDaDivisao,
   type PreviaParcelamentoDto,
   parcelamentoEntradaSchema,
   parseValorBRL,
+  redistribuirProporcional,
   type SugestaoEstabelecimentoDto,
   type TeclaValor,
   type TipoLancamento,
@@ -52,6 +54,7 @@ import {
   type EstadoAbastecimento,
   estadoDoAbastecimento,
 } from './BlocoAbastecimento';
+import { BlocoDivisao, erroDaDivisao } from './BlocoDivisao';
 import { ChipsSugestao } from './ChipsSugestao';
 import { useFilaOffline } from './ProvedorFilaOffline';
 import { TecladoValor } from './TecladoValor';
@@ -194,6 +197,10 @@ export function FormLancamento({
   const [abast, setAbast] = useState<EstadoAbastecimento>(() =>
     estadoDoAbastecimento(inicial?.abastecimento),
   );
+  const [partes, setPartes] = useState<ParteDaDivisao[]>(() =>
+    (inicial?.divisao ?? []).map((d) => ({ responsavelId: d.responsavelId, valor: d.valor })),
+  );
+  const [dividindo, setDividindo] = useState(partes.length > 0);
   const [errosAbast, setErrosAbast] = useState<ErrosAbastecimento>({});
   const refValor = useRef<HTMLInputElement>(null);
 
@@ -299,6 +306,36 @@ export function FormLancamento({
   const enviando = criar.isPending || atualizar.isPending || previaParcelas.isPending;
   // Parcelar só vale para despesa nova (HU-15).
   const parcelando = modo === 'novo' && campos.tipo === 'DESPESA' && campos.parcelar;
+  // T2-O3 #10: só despesa e estorno se dividem; a fila offline e o parcelamento não carregam divisão.
+  const podeDividir =
+    (campos.tipo === 'DESPESA' || campos.tipo === 'ESTORNO') &&
+    !parcelando &&
+    online &&
+    responsaveis.length >= 2 &&
+    inicial?.parcela == null;
+  const divisaoAtiva = podeDividir && dividindo;
+  const principalId = campos.responsavelId === '' ? null : Number(campos.responsavelId);
+
+  // O valor mudou: a divisão acompanha na mesma proporção (RN-DIV-04).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reage só ao valor do lançamento
+  useEffect(() => {
+    setPartes((atual) => {
+      const total = atual.reduce((s, p) => s + p.valor, 0);
+      return atual.length === 0 || valor === null || valor === total
+        ? atual
+        : redistribuirProporcional(atual, valor);
+    });
+  }, [valor]);
+
+  function alternarDivisao() {
+    if (dividindo) {
+      setDividindo(false);
+      setPartes([]);
+    } else {
+      setDividindo(true);
+      if (principalId !== null) setPartes([{ responsavelId: principalId, valor: valor ?? 0 }]);
+    }
+  }
 
   // Abastecimento (F2): despesa à vista numa categoria de combustível, com algum veículo cadastrado.
   const ehCombustivel = categorias.some((c) => String(c.id) === campos.categoriaId && c.combustivel);
@@ -392,6 +429,8 @@ export function FormLancamento({
       confirmarDuplicidade: false,
     };
     if (modo === 'novo' || competenciaTocada) corpo.competencia = competencia;
+    if (divisaoAtiva && partes.length >= 2) corpo.divisao = partes;
+    else if (modo === 'edicao' && (inicial?.divisao ?? []).length > 0) corpo.divisao = [];
     const a = montarAbastecimento();
     if (a) corpo.abastecimento = a;
     else if (vaiRemoverAbastecimento) corpo.abastecimento = null;
@@ -550,6 +589,11 @@ export function FormLancamento({
     if (enviandoRef.current) return;
     const campos = getValues();
     const corpo = montarCorpo(campos);
+    const erroDivisao = divisaoAtiva ? erroDaDivisao(partes, valor ?? 0, principalId) : null;
+    if (erroDivisao) {
+      setMensagem(erroDivisao);
+      return;
+    }
     const valido = validar(corpo);
     if (parcelando) {
       void pedirPrevia(campos, valido);
@@ -825,6 +869,27 @@ export function FormLancamento({
             </CampoSelect>
           )}
         />
+      )}
+      {podeDividir && (
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={dividindo}
+            onClick={alternarDivisao}
+            className="min-h-11 self-start text-sm font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            {dividindo ? textos.lancamento.divisao.desfazer : textos.lancamento.divisao.abrir}
+          </button>
+          {divisaoAtiva && (
+            <BlocoDivisao
+              total={valor ?? 0}
+              principalId={principalId}
+              responsaveis={responsaveis}
+              partes={partes}
+              onChange={setPartes}
+            />
+          )}
+        </div>
       )}
       <div className="flex flex-col gap-1">
         <CampoTexto

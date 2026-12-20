@@ -249,6 +249,19 @@ export const textos = {
     sairEPerder: 'Sair e perder os lançamentos',
   },
   lancamento: {
+    divisao: {
+      titulo: 'Dividir entre responsáveis',
+      ajuda: 'Marque quem divide esta despesa. O responsável principal precisa estar na divisão.',
+      partesIguais: 'Dividir igualmente',
+      valorDe: (nome: string) => `Valor de ${nome}`,
+      soma: (soma: string, total: string) => `Soma ${soma} de ${total}`,
+      minimoDois: 'Marque pelo menos dois responsáveis.',
+      principalAusente: 'O responsável principal precisa estar na divisão.',
+      somaDiferente: 'A soma das partes precisa ser igual ao valor do lançamento.',
+      indicador: (n: number) => `Dividido em ${n}`,
+      desfazer: 'Desfazer divisão',
+      abrir: 'Dividir',
+    },
     abastecimento: {
       titulo: 'Abastecimento',
       veiculo: 'Veículo',

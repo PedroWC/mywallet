@@ -35,6 +35,8 @@ export interface CorpoLancamento {
   confirmarConferido?: boolean;
   /** Abastecimento (F2): omitido = nada (POST) ou mantém (PUT); `null` = remove (PUT). */
   abastecimento?: AbastecimentoEntrada | null;
+  /** T2-O3 #10: omitida = mantém a divisão (PUT) ou não divide (POST); `[]` = desfaz; 2+ partes = divide. */
+  divisao?: { responsavelId: number; valor: number }[];
 }
 
 export function usePadroes() {

@@ -1,4 +1,9 @@
-import { descricaoComParcela, type LancamentoDto, parseValorBRL } from '@extrato/shared';
+import {
+  descricaoComParcela,
+  type LancamentoDto,
+  parseValorBRL,
+  redistribuirProporcional,
+} from '@extrato/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
@@ -42,6 +47,12 @@ export function corpoDeEdicao(l: LancamentoDto, campo: Campo, texto: string): Co
     const c = parseValorBRL(texto);
     if (c === null || c <= 0) return textos.lancamento.valorObrigatorio;
     corpo.valor = c;
+    // T2-O3 #10: lançamento dividido acompanha o novo valor na mesma proporção (RN-DIV-04).
+    if ((l.divisao ?? []).length > 0)
+      corpo.divisao = redistribuirProporcional(
+        l.divisao.map((d) => ({ responsavelId: d.responsavelId, valor: d.valor })),
+        c,
+      );
   } else if (campo === 'data') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) return textos.lancamento.dataObrigatoria;
     corpo.data = texto;
