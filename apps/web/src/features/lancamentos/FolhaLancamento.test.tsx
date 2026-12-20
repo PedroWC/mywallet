@@ -786,7 +786,7 @@ describe('T2-O3 F7: formulário por tipo (RN-LAN-12, RN-RES-07)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Reserva' }));
     const botao = await screen.findByRole('button', { name: /Completar meta/ });
     fireEvent.click(botao);
-    expect((screen.getByLabelText('Valor') as HTMLInputElement).value).toBe('650,00');
+    expect((screen.getByLabelText('Valor') as HTMLInputElement).value).toBe('R$ 650,00');
   });
 
   test('T2-O3 F7 CA-19: sem meta no mês, o aporte não oferece "Completar meta"', async () => {
