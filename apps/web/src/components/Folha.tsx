@@ -4,6 +4,7 @@ import {
   type RefObject,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -80,13 +81,15 @@ export function Folha({
   // Quem tinha o foco ao montar é quem abriu a folha.
   const origem = useRef<Element | null>(typeof document === 'undefined' ? null : document.activeElement);
   const [portal] = useState(() => {
-    const el = document.createElement('div');
-    document.body.appendChild(el);
-    return el;
+    return document.createElement('div');
   });
   const area = useAreaVisivel();
 
-  useEffect(() => {
+  // Layout effect: o portal entra no documento antes dos efeitos dos filhos (que focam campos).
+  useLayoutEffect(() => {
+    // Acrescenta no efeito (não no estado inicial): no StrictMode o efeito monta, desmonta e monta de novo,
+    // e o portal removido na limpeza precisa voltar ao `body`.
+    document.body.appendChild(portal);
     const desfazer = inertizarFundo(portal);
     const rolagem = document.body.style.overflow;
     document.body.style.overflow = 'hidden';

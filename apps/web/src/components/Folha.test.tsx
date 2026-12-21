@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 import { Folha } from './Folha';
 
 function Exemplo({ onFechar = () => {} }: { onFechar?(): void }) {
@@ -109,5 +109,17 @@ describe('Folha (T2-O5 UX-02)', () => {
     expect(dialogo.className).toContain('lg:max-w-lg');
     expect(dialogo.className).toContain('lg:rounded-3xl');
     cleanup();
+  });
+
+  test('T2-O5: no StrictMode (monta, desmonta e monta) o diálogo continua no documento', () => {
+    render(
+      <StrictMode>
+        <Folha titulo="Teste" onFechar={() => {}}>
+          <input aria-label="Nome" />
+        </Folha>
+      </StrictMode>,
+    );
+    expect(screen.getByRole('dialog', { name: 'Teste' }).isConnected).toBe(true);
+    expect(document.body.contains(screen.getByLabelText('Nome'))).toBe(true);
   });
 });
