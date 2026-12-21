@@ -1,4 +1,5 @@
 import type { SugestaoDeFixoDto } from '@extrato/shared';
+import { useState } from 'react';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
@@ -21,14 +22,47 @@ export function useNovidadesDeFixo() {
 }
 
 /** #5: despesas que se repetem (criar fixo) e fixos que subiram de valor (aviso). Some sem novidade. */
-export function SugestoesDeFixo({ aoCriar }: { aoCriar(s: SugestaoDeFixoDto): void }) {
+export function SugestoesDeFixo({
+  aoCriar,
+  recolhivel = false,
+}: {
+  aoCriar(s: SugestaoDeFixoDto): void;
+  /** UX-04 (CA-F03): na tela de fixos, tudo fica atrás de uma linha "N sugestões". */
+  recolhivel?: boolean;
+}) {
   const formatarBRL = useFormatarBRL();
   const { sugestoes, aumentos, dispensar } = useNovidadesDeFixo();
+  const [aberto, setAberto] = useState(!recolhivel);
   if (sugestoes.length === 0 && aumentos.length === 0) return null;
+  if (!aberto) {
+    return (
+      <button
+        type="button"
+        aria-expanded={false}
+        onClick={() => setAberto(true)}
+        className="flex min-h-11 items-center justify-between rounded-2xl bg-superficie px-4 text-left font-medium"
+      >
+        {textos.fixos.sugestoesContagem(sugestoes.length + aumentos.length)}
+        <span aria-hidden="true">+</span>
+      </button>
+    );
+  }
   return (
     <section aria-labelledby="sugestoes-fixo" className="flex flex-col gap-3 rounded-2xl bg-superficie p-4">
       <h2 id="sugestoes-fixo" className="text-xl font-bold">
-        {T.titulo}
+        {recolhivel ? (
+          <button
+            type="button"
+            aria-expanded
+            onClick={() => setAberto(false)}
+            className="flex min-h-11 w-full items-center justify-between text-left"
+          >
+            {T.titulo}
+            <span aria-hidden="true">−</span>
+          </button>
+        ) : (
+          T.titulo
+        )}
       </h2>
       <ul className="flex flex-col gap-3">
         {sugestoes.map((s) => (

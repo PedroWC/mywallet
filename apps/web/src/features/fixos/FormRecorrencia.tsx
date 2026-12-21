@@ -14,7 +14,9 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
+import { CLASSE_SELECT } from '../../components/classes';
+import { SeletorDeMes } from '../../components/SeletorDeMes';
+import { SeletorDeOpcoes } from '../../components/SeletorDeOpcoes';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { useCategorias, useMeios, useResponsaveis } from '../cadastros/api';
@@ -54,6 +56,9 @@ export interface FormRecorrenciaProps {
   /** Mês atual (`AAAA-MM`) para sugerir o início de um fixo novo. */
   mesAtual?: string | undefined;
   aoConcluir(): void;
+  /** `id` do `<form>`: o botão Salvar fica no rodapé da folha e aponta para ele. */
+  idForm: string;
+  aoPendente?(pendente: boolean): void;
 }
 
 /** S-08: formulário inline de fixo (HU-13). */
@@ -94,6 +99,8 @@ function CorpoForm({
   inicial,
   mesAtual,
   aoConcluir,
+  idForm,
+  aoPendente,
   meios,
   responsaveis,
   categorias,
@@ -234,22 +241,21 @@ function CorpoForm({
   }));
 
   const ocupado = criar.isPending || atualizar.isPending;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: avisa só quando o estado muda
+  useEffect(() => {
+    aoPendente?.(ocupado);
+  }, [ocupado]);
+  const inicio = watch('inicioCompetencia');
   return (
-    <form noValidate onSubmit={handleSubmit(enviar)} className="flex flex-col gap-3 py-2">
+    <form id={idForm} noValidate onSubmit={handleSubmit(enviar)} className="flex min-w-0 flex-col gap-3">
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       <CampoTexto rotulo={T.descricao} erro={errors.descricao?.message} {...register('descricao')} />
-      <div className="flex flex-col gap-1">
-        <label htmlFor="fixo-tipo" className="text-sm font-medium">
-          {T.tipo}
-        </label>
-        <select id="fixo-tipo" className={CLASSE_SELECT} {...register('tipo')}>
-          {TIPOS.map((t) => (
-            <option key={t} value={t}>
-              {T.tipos[t]}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SeletorDeOpcoes
+        rotulo={T.tipo}
+        opcoes={TIPOS.map((t) => ({ id: t, rotulo: T.tipos[t] }))}
+        valor={tipoEscolhido}
+        onChange={(t) => setValue('tipo', t)}
+      />
       <CampoTexto
         rotulo={T.valor}
         inputMode="decimal"
@@ -268,12 +274,15 @@ function CorpoForm({
         erro={errors.diaMes?.message}
         {...register('diaMes')}
       />
-      <CampoTexto
-        rotulo={T.inicio}
-        type="month"
-        erro={errors.inicioCompetencia?.message}
-        {...register('inicioCompetencia')}
-      />
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">{T.inicio}</span>
+        <SeletorDeMes rotulo={T.inicio} valor={inicio} onChange={(v) => setValue('inicioCompetencia', v)} />
+        {errors.inicioCompetencia?.message && (
+          <p role="alert" className="text-sm text-perigo">
+            {errors.inicioCompetencia.message}
+          </p>
+        )}
+      </div>
       {!semMeio && (
         <div className="flex flex-col gap-1">
           <label htmlFor="fixo-meio" className="text-sm font-medium">
@@ -319,14 +328,6 @@ function CorpoForm({
           </select>
         </div>
       )}
-      <div className="flex gap-2">
-        <button type="submit" className={BOTAO_PRIMARIO} disabled={ocupado}>
-          {textos.cadastros.salvar}
-        </button>
-        <button type="button" className={BOTAO_SECUNDARIO} onClick={aoConcluir}>
-          {textos.cadastros.cancelar}
-        </button>
-      </div>
     </form>
   );
 }

@@ -164,6 +164,17 @@ export const textos = {
     },
     titulo: 'Fixos',
     adicionar: 'Adicionar fixo',
+    tituloNovo: 'Novo fixo',
+    tituloEditar: (descricao: string) => `Editar ${descricao}`,
+    resumo: {
+      regiao: 'Resumo dos fixos',
+      saem: 'Saem por mês',
+      entram: 'Entram por mês',
+      semReferencia: (n: number) =>
+        `${n} ${n === 1 ? 'fixo sem valor de referência ficou' : 'fixos sem valor de referência ficaram'} fora da soma.`,
+    },
+    sugestoesContagem: (n: number) => `${n} ${n === 1 ? 'sugestão' : 'sugestões'}`,
+    acoes: 'Ações',
     descricao: 'Descrição',
     tipo: 'Tipo',
     tipos: { DESPESA: 'Despesa', RECEITA: 'Receita', APORTE_RESERVA: 'Reserva' },
