@@ -22,6 +22,7 @@ Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decis
 | [ADR-16](ADR-16-telemetria-operacional.md) | Telemetria operacional e imagens publicadas | Aceito |
 | [ADR-17](ADR-17-layout-de-computador.md) | Layout de computador com trilho lateral a partir de 1024 px | Aceito |
 | [ADR-18](ADR-18-planos-assinatura-e-guarda-de-cota.md) | Planos, assinatura e `GuardaDeCota` como ponto único de limite | Aceito |
+| [ADR-19](ADR-19-cadastro-publico-controlado.md) | Cadastro público controlado por modo, com CAPTCHA, aceite versionado e contador de taxa em banco | Aceito |
 
 ## Como registrar uma nova decisão
 

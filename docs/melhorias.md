@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 5 (T2-O5) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 5 (T2-O5) · status: em andamento
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -104,7 +104,7 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
 
-## T2-O5: abertura controlada (migração 012)
+## T2-O5: abertura controlada (migração 012) — em andamento
 
 | # | Item | Esforço |
 |---|---|---|
@@ -116,7 +116,7 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 | E2 | Limite de taxa compartilhado em banco ou Redis (M-13), para valer com mais de uma instância e sobreviver a deploy | M |
 | E4 | Backup externo obrigatório e monitoramento com alerta (disponibilidade, fila de e-mail, webhook de pagamento falhando) | M |
 
-Ordem interna: A2, A3, A4, A5, A1. O modo `fechado` é o padrão até tudo estar pronto. Antes de abrir: teste de carga leve com `autocannon` (login simultâneo, p95 de leitura, RNF-12) e um beta fechado com poucos convidados. Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
+Ordem interna (revista na abertura: E2 antes de A4, que usa o contador compartilhado): E2, A2, A3, A5, A4, A1, E4. Decisões em ADR-19 e D-12; spec e plano em `docs/superpowers/`. O modo `fechado` é o padrão até tudo estar pronto. Antes de abrir: teste de carga leve com `autocannon` (login simultâneo, p95 de leitura, RNF-12) e um beta fechado com poucos convidados. Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
 
 ## T2-O6: cobrança (migração 013)
 
