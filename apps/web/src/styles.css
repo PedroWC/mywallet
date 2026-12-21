@@ -23,8 +23,9 @@
   --destaque: #f5c451;
 }
 
+/* Tema: sem `data-tema` segue o sistema; `claro` e `escuro` forçam a escolha do usuário. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-tema="claro"]) {
     --fundo: #111214;
     --superficie: #1b1d21;
     --linha: #2a2d33;
@@ -45,6 +46,33 @@
     --sobre-perigo: #111214;
     --destaque: #f2f2ee;
   }
+}
+
+:root[data-tema="escuro"] {
+  color-scheme: dark;
+  --fundo: #111214;
+  --superficie: #1b1d21;
+  --linha: #2a2d33;
+  --campo: #6b6f77;
+  --texto: #f2f2ee;
+  --texto-2: #9a9da3;
+  --marca: #c8f55a;
+  --sobre-marca: #111214;
+  --link: #7cb7ff;
+  --heroi: #c8f55a;
+  --ok: #c8f55a;
+  --ok-texto: #c8f55a;
+  --ok-suave: rgba(200, 245, 90, 0.12);
+  --alerta: #ff8a3d;
+  --alerta-texto: #ff8a3d;
+  --alerta-suave: rgba(255, 138, 61, 0.14);
+  --perigo: #ff7a6e;
+  --sobre-perigo: #111214;
+  --destaque: #f2f2ee;
+}
+
+:root[data-tema="claro"] {
+  color-scheme: light;
 }
 
 @theme inline {

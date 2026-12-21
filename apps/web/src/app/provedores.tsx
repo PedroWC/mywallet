@@ -20,6 +20,7 @@ import { criarClienteApi } from '../lib/api';
 import type { Fetcher } from '../lib/fetcher';
 import type { ItemFila } from '../lib/fila-offline/tipos';
 import { ProvedorModoDiscreto } from '../lib/modo-discreto';
+import { ProvedorTema } from '../lib/tema';
 import { criarQueryClient } from './cliente-query';
 
 export function Provedores({ children }: { children: ReactNode }) {
@@ -32,11 +33,13 @@ export function Provedores({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <ProvedorSessao sessao={sessao} cliente={cliente}>
-        <ProvedorModoDiscreto>
-          <ProvedorFilaOffline>
-            <BrowserRouter>{children}</BrowserRouter>
-          </ProvedorFilaOffline>
-        </ProvedorModoDiscreto>
+        <ProvedorTema>
+          <ProvedorModoDiscreto>
+            <ProvedorFilaOffline>
+              <BrowserRouter>{children}</BrowserRouter>
+            </ProvedorFilaOffline>
+          </ProvedorModoDiscreto>
+        </ProvedorTema>
       </ProvedorSessao>
     </QueryClientProvider>
   );

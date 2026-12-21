@@ -162,3 +162,7 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o5-redesign-das-telas-design.md`. Pl
 
 **Retrospectiva.** Funcionou: componentes base antes das telas e migrar os testes antigos no mesmo commit. Atrasou: testes que dependiam da estrutura antiga das telas e a tabela atrás de "Ver em tabela", que quebrou e2e. Para a próxima onda: listar no plano os e2e que tocam cada tela.
 
+## Hotfix: tema claro/escuro no PWA (2026-12-21)
+
+Fora de onda (a T2-O6 segue planejada). O app seguia só `prefers-color-scheme`, sem controle na interface. **Entregue:** `BotaoTema` (Automático → Claro → Escuro) ao lado do modo discreto, em `AppShell` e `CabecalhoSubpagina`; `ProvedorTema` (`apps/web/src/lib/tema.tsx`, chave `extrato.tema` no `localStorage`, `data-tema` no `<html>`, `theme-color` da barra acompanha); tokens em `styles.css` por `data-tema`; `public/tema-inicial.js` aplica o tema salvo antes da pintura (a CSP do nginx tem `script-src 'self'`, então não pode ser inline). Testes: `apps/web/src/lib/tema.test.tsx`. Sem migração e sem endpoint novo. **Fora do escopo:** campo de tema em Configurações (preferência é só do aparelho, não sincroniza entre aparelhos).
+

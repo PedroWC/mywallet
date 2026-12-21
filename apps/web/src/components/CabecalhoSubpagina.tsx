@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { textos } from '../lib/textos';
 import { BotaoModoDiscreto } from './BotaoModoDiscreto';
+import { BotaoTema } from './BotaoTema';
 import { Icone } from './Icone';
 
 /**
@@ -33,7 +34,10 @@ export function CabecalhoSubpagina({
           <Icone nome="voltar" className="size-5" />
           {rotuloVoltar}
         </Link>
-        <BotaoModoDiscreto />
+        <div className="flex gap-1">
+          <BotaoTema />
+          <BotaoModoDiscreto />
+        </div>
       </div>
       <h1>{titulo}</h1>
     </header>

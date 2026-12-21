@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CHAVE_MODO_DISCRETO, ProvedorModoDiscreto } from '../lib/modo-discreto';
+import { ProvedorTema } from '../lib/tema';
 import { CabecalhoSubpagina } from './CabecalhoSubpagina';
 import { CampoTexto } from './CampoTexto';
 import { CLASSE_CAMPO } from './classes';
@@ -12,15 +13,18 @@ describe('CabecalhoSubpagina', () => {
     localStorage.removeItem(CHAVE_MODO_DISCRETO);
     render(
       <MemoryRouter>
-        <ProvedorModoDiscreto>
-          <CabecalhoSubpagina titulo="Cadastros" voltarPara="/mais" rotuloVoltar="Mais" />
-        </ProvedorModoDiscreto>
+        <ProvedorTema>
+          <ProvedorModoDiscreto>
+            <CabecalhoSubpagina titulo="Cadastros" voltarPara="/mais" rotuloVoltar="Mais" />
+          </ProvedorModoDiscreto>
+        </ProvedorTema>
       </MemoryRouter>,
     );
     const voltar = screen.getByRole('link', { name: 'Voltar para Mais' });
     expect(voltar.getAttribute('href')).toBe('/mais');
     const ocultar = screen.getByRole('button', { name: /Ocultar valores/ });
-    expect(voltar.parentElement).toBe(ocultar.parentElement);
+    // A mesma linha: o botão do tema e o do modo discreto ficam juntos, à direita do link de voltar.
+    expect(voltar.parentElement?.contains(ocultar)).toBe(true);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Cadastros');
     cleanup();

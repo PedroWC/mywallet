@@ -12,6 +12,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Corrigido
 
+- **Tema claro/escuro no PWA** (hotfix): o app só seguia o sistema, sem opção na interface. Agora um botão (acima do conteúdo e no cabeçalho das subpáginas) alterna Automático → Claro → Escuro; a escolha fica no aparelho e é aplicada antes da primeira pintura (`/tema-inicial.js`, sem script inline por causa da CSP). Sem migração e sem endpoint novo.
 - Rolagem lateral da página em 390 px (Anual, Reserva, Parcelas, Conferência, Lançamentos).
 - Povoamento de `apps/web/telas/capturar.spec.ts` respeita as regras de lançamento por tipo.
 
