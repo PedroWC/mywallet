@@ -47,8 +47,8 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-03 | Recuperar senha | Pedir e concluir a redefinição | RF-AUT-05 | HU-02 |
 | S-04 | Mês | Resumo, indicadores, barras 50/30/20 (opcional), atalhos | RF-MES-01 a 09, RF-ORC | HU-16, HU-17 |
 | S-05 | Novo lançamento | Folha de entrada rápida | RF-LAN-01 a 08 | HU-09, HU-10 |
-| S-06 | Lançamentos | Lista com filtros e total | RF-LAN-09, 14 | HU-12 |
-| S-07 | Detalhe do lançamento | Editar, duplicar, excluir | RF-LAN-03 | HU-11 |
+| S-06 | Lançamentos | Lista por dia com "Total do dia", filtros e total | RF-LAN-09, 14 | HU-12 |
+| S-07 | Detalhe do lançamento | Leitura; Editar e Mais ações (duplicar, estornar, excluir) em folha | RF-LAN-03 | HU-11 |
 | S-08 | Fixos | Cadastrar e gerar fixos | RF-REC | HU-13, HU-14 |
 | S-09 | Parcelas | Parcelamentos e parcelas a vencer | RF-PAR | HU-15 |
 | S-10 | Faturas | Lista por cartão e mês, com status | RF-FAT-01, 11 | HU-18, HU-22 |
@@ -61,7 +61,7 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-17 | Reserva | Saldo, meta e evolução | RF-RES | HU-24 |
 | S-18 | Anual | Relatório por mês | RF-REL | HU-26 |
 | S-19 | Cadastros | Meios, responsáveis, categorias | RF-CAD | HU-06 a 08 |
-| S-20 | Configurações | Orçamento, segurança, dados, preferências | RF-CFG, RF-AUT-06 | HU-17, HU-27 |
+| S-20 | Configurações | Índice com subpáginas: preferências, meus dados, senha, sessões, agentes, importar | RF-CFG, RF-AUT-06 | HU-17, HU-27 |
 | S-21 | Importar planilha | Mapear e importar | RF-IMP | HU-25 |
 | S-22 | Admin | Atalhos de administração | RF-USR | — |
 | S-23 | Usuários | Bloquear, desbloquear, excluir | RF-USR-04 a 09 | HU-05 |

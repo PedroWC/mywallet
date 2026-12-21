@@ -142,3 +142,23 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md`
 
 **Retrospectiva.** Funcionou: registrar a relação de cada caso de uso com a cota num mapa verificado por varredura (evitou editar 76 construtores) e os revisores, que acharam lacunas de teste reais. Atrasou: o driver devolve `jsonb` como texto, o que deixou a cota de etiquetas sem efeito até um teste real pegar, e o escopo de E1 e B4, que dependiam de ondas futuras. Para a próxima onda: separar no plano o que depende de outra onda antes de listar como item, e escrever os testes com os IDs da spec desde o início.
 
+## T2-O5: redesign das telas (UX), sem migração (2026-12-21) — encerrada (2026-12-21)
+
+Spec: `docs/superpowers/specs/2026-12-20-t2-o5-redesign-das-telas-design.md`. Plano: `docs/superpowers/plans/2026-12-20-t2-o5.md`. Origem: revisão de 28 telas (`docs/propostas-ux/`). Opção A (a recomendada) em todas as telas. Sem migração e sem endpoint novo. Branch `feat/t2-o5-redesign-das-telas`.
+
+- **UX-11, povoamento das capturas** (`T2-O5 CA-Z01`): `capturar.spec.ts` respeita lançamento por tipo (receita sem categoria, aporte sem meio); payloads validados contra os schemas de `packages/shared`.
+- **UX-01, rolagem lateral** (`T2-O5 CA-G01, CA-G02`): `min-w-0` nos pais flex e `overflow-x-auto` só no embrulho da tabela; e2e `sem-rolagem-lateral.spec.ts` confere `scrollWidth ≤ 390` nas telas principais.
+- **UX-02, componentes base** (`T2-O5 CA-B01..B11`): `Folha` genérica (portal, foco preso, fundo inerte, rodapé fixo, devolução de foco; `FolhaLancamento` passou a usá-la), `SeletorDeOpcoes`, `Interruptor`, `SeletorDeMes`, `CampoArquivo`, `Segmentado` com ícone, `LinhaDeLista`/`GrupoDeLista`, `CabecalhoSubpagina`, `Avisos.anunciar(texto, {acao})` (desfazer), ícones novos e raios unificados em `rounded-xl`.
+- **UX-03, Cadastros** (`T2-O5 CA-C01..C09`): abas com ícone, lista agrupada, formulário e ações em folha, inativos recolhidos e desfazer.
+- **UX-04, Fixos** (`T2-O5 CA-F01..F06`): resumo saem/entram, lista por dia do mês, sugestões recolhidas, folha de ações e exclusão com segundo passo. Propriedade com `fast-check` no resumo.
+- **UX-05, Configurações** (`T2-O5 CA-K01..K05`): índice com subpáginas (`preferencias`, `meus-dados`, `senha`, `sessoes`, `agentes`, `importar`), aparelho descrito em palavras (`descreverAparelho`) e "Sair" extraído.
+- **UX-06, importação** (`T2-O5 CA-I01..I04`): cartão em opções, seletor de mês, campo de arquivo em pt-BR, etapas da planilha, estados de leitura e erro.
+- **UX-07, Anual, Reserva e Parcelas** (`T2-O5 CA-A01..A05`): destaque do ano, meses com barra e link para o Mês (`/mes?competencia=`), progresso da meta e das parcelas, tabela sob demanda abaixo de 1024 px.
+- **UX-08, Lançamentos** (`T2-O5 CA-D01..D05`): lista agrupada por dia com "Total do dia", detalhe em leitura com "Editar" e "Mais ações" em folha, e Pendentes com categorias rápidas (um toque classifica) e vazio com ação. **Decisão:** o total do dia usa a mesma regra do "Total do filtro" da API (saídas = despesa e aporte; entradas = receita e estorno), com teste de propriedade (soma dos dias = total).
+- **UX-09, telas menores** (`T2-O5 CA-M01..M05`): Mais com ícone único por entrada, A receber com total em destaque e inicial, Faturas agrupadas por mês, Item da fatura "Na fatura × No app", Etiquetas e Veículo com vazio e ação.
+- **UX-10, Admin** (`T2-O5 CA-X01, CA-X02`): hub em lista e `CabecalhoSubpagina` nas subpáginas; nenhuma requisição nova (D-04) e bloqueio de quem não é ADMIN inalterado.
+- **Pendências de UX que dependem de API ou migração** (ficam no backlog): ícone e cor por categoria, "usada em N lançamentos", contagem por status na listagem de faturas, "último acerto" no A receber, folha de acerto e criação de etiqueta em folha, "mais usadas" real nos Pendentes (hoje as primeiras categorias ativas).
+- **Verificação:** 774 testes web, lint e typecheck sem erro, 28 e2e em 390×844 verdes, `bun run telas` sem falha. Revisores `revisor-*` não foram acionados nesta sessão (subagentes não autorizados); ficam como pendência do PR.
+
+**Retrospectiva.** Funcionou: componentes base antes das telas e migrar os testes antigos no mesmo commit. Atrasou: testes que dependiam da estrutura antiga das telas e a tabela atrás de "Ver em tabela", que quebrou e2e. Para a próxima onda: listar no plano os e2e que tocam cada tela.
+

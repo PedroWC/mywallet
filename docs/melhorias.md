@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 5 (T2-O5) · status: em andamento
+**Estado atual:** Temporada 2 · Onda 6 (T2-O6) · status: planejada, não iniciada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -34,7 +34,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | ~~**T2-O2**~~ | Visão do dinheiro — encerrada (2026-12-19) | #2, #3 e #5 entregues; M-09, M-11, M-12 seguem condicionais ao O-03 | — | não |
 | ~~**T2-O3**~~ | Núcleo do lançamento — encerrada (2026-12-20) | Funcionalidade 7 F2 a F5, #10 divisão e #8 etiquetas entregues | — | 008, 009, 010 |
 | ~~**T2-O4**~~ | Fundação de plataforma — encerrada (2026-12-20) | B1, B2, D2, D4 entregues; E1 e B4 parciais (o restante vai à T2-O6 A1 e à T2-O7) | — | 011 |
-| **T2-O5** | Redesign das telas (UX) — em andamento | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
+| **T2-O5** | Redesign das telas (UX) — encerrada (2026-12-21) | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
 | **T2-O6** | Abertura controlada — planejada (aguarda a T2-O5) | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
 | **T2-O7** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
 | **T2-O8** | Administração madura | D1, D3, D5 (se decidido), C5 (se houver decisão fiscal) | 1 a 3 semanas | 014 |
@@ -106,26 +106,6 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 - **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medir com `autocannon`, 50 logins simultâneos no mesmo e-mail. Se ruim, verificar a senha fora da transação.
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
-
-## T2-O5: redesign das telas (UX), sem migração — em andamento
-
-Origem: revisão de 28 telas com o app rodando (`docs/propostas-ux/`, 2026-12-20). Spec: `docs/superpowers/specs/2026-12-20-t2-o5-redesign-das-telas-design.md`; plano com modelo sugerido por tarefa: `docs/superpowers/plans/2026-12-20-t2-o5.md`. Só apresentação e fluxo: nenhuma migração e nenhum endpoint novo. Decisão: opção A (a recomendada) em todas as telas com alternativas.
-
-| # | Item | Esforço |
-|---|---|---|
-| UX-01 | Corrigir a rolagem lateral da página em 390 px (Anual, Reserva, Parcelas, Conferência, Lançamentos), com e2e que confere `scrollWidth ≤ largura` | P |
-| UX-02 | Componentes base: `Folha` (extraída da `FolhaLancamento`), `LinhaDeLista`, `CabecalhoSubpagina`, `SeletorDeOpcoes`, `Interruptor`, `SeletorDeMes`, `CampoArquivo`, `AvisoComDesfazer`, ícones novos; consistência de raios (`CampoTexto` × `CLASSE_CAMPO`) | M |
-| UX-03 | Cadastros (S-19): abas com ícone, lista em grupo, formulários e ações em folha, exclusão em uso com "Inativar" | M |
-| UX-04 | Fixos (S-08): resumo, "Gerar fixos", lista ordenada pelo dia, sugestões recolhidas, formulário em folha | M |
-| UX-05 | Configurações (S-20): índice com subpáginas, sessões com nome legível, "Sair" separado | M |
-| UX-06 | Importar fatura e planilha (S-11, S-21): cartão e mês como opções de um toque, área de arquivo em pt-BR, estados de leitura e erro | P a M |
-| UX-07 | Anual, Reserva e Parcelas (S-18, S-17, S-09): destaque do ano, meses com barra, progresso | M |
-| UX-08 | Detalhe do lançamento em modo leitura e lista agrupada por dia (S-07, S-06) | M |
-| UX-09 | Telas menores: Mais, A receber, Faturas, Item da fatura, Etiquetas, Veículo, Pendentes | M |
-| UX-10 | Admin: Usuários, Convites, Auditoria, Planos | P a M |
-| UX-11 | Reparar o povoamento de `apps/web/telas/capturar.spec.ts` (`LANCAMENTO_CAMPO_NAO_APLICAVEL`) e refazer as capturas | P |
-
-Fora da onda, porque exigem API ou migração: ícone e cor por categoria, "usada em N lançamentos" nos cadastros, contagem por status na listagem de faturas e "último acerto" no A receber (ficam em "Backlog sem onda").
 
 ## T2-O6: abertura controlada (migração 012) — planejada, aguarda a T2-O5
 
