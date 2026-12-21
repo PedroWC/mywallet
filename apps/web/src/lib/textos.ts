@@ -794,6 +794,10 @@ export const textos = {
   },
   importacao: {
     titulo: 'Importar planilha',
+    etapas: {
+      titulo: 'Etapas da importação',
+      nomes: ['Arquivo', 'Mapeamento', 'Prévia', 'Resultado'] as const,
+    },
     dados: 'Dados',
     arquivo: 'Planilha (.xlsx)',
     ler: 'Ler planilha',

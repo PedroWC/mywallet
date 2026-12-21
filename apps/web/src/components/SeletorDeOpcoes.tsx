@@ -51,6 +51,8 @@ export function SeletorDeOpcoes<T extends string>({
     ir(i);
   }
 
+  // Sem nenhuma escolhida, a primeira opção é a parada de Tab (senão o grupo ficaria fora do teclado).
+  const algumaAtiva = opcoes.some((o) => o.id === valor);
   return (
     <div
       role="radiogroup"
@@ -70,7 +72,7 @@ export function SeletorDeOpcoes<T extends string>({
             type="button"
             role="radio"
             aria-checked={ativa}
-            tabIndex={ativa ? 0 : -1}
+            tabIndex={ativa || (!algumaAtiva && i === 0) ? 0 : -1}
             onClick={() => onChange(o.id)}
             onKeyDown={(e) => aoTeclar(e, i)}
             className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
