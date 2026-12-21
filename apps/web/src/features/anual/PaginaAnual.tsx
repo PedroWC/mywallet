@@ -1,9 +1,11 @@
-import type { MesRelatorioDto } from '@extrato/shared';
+import type { MesRelatorioDto, RelatorioAnualDto } from '@extrato/shared';
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useFolhaLancamento } from '../../app/provedores';
 import { BarraProporcao } from '../../components/BarraProporcao';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { GrupoDeLista, LinhaDeLista } from '../../components/LinhaDeLista';
 import { Valor } from '../../components/Valor';
 import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
@@ -20,6 +22,75 @@ const BOTAO_ANO =
   'flex min-h-11 min-w-11 items-center justify-center rounded-full border border-campo focus-visible:outline-2 focus-visible:outline-offset-2';
 
 const rotuloMes = (c: string) => `${c.slice(5)}/${c.slice(0, 4)}`;
+
+function nomeDoMes(c: string): string {
+  const nome = new Date(Date.UTC(Number(c.slice(0, 4)), Number(c.slice(5)) - 1, 1)).toLocaleDateString(
+    'pt-BR',
+    { month: 'long', timeZone: 'UTC' },
+  );
+  return nome.charAt(0).toUpperCase() + nome.slice(1);
+}
+
+/** Despesas ÷ receitas em %, arredondado só para exibir; sem receita, não há proporção. */
+function usoDaRenda(m: Pick<MesRelatorioDto, 'receitas' | 'despesas'>): number | null {
+  return m.receitas > 0 ? Math.round((m.despesas * 100) / m.receitas) : null;
+}
+
+function Destaque({ r }: { r: RelatorioAnualDto }) {
+  const sobrou = r.totais.saldo >= 0;
+  return (
+    <section aria-label={T.totaisRegiao} className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1 rounded-2xl bg-superficie p-4">
+        <p className="text-sm text-texto-2">{sobrou ? T.destaqueSobrou(r.ano) : T.destaqueFaltou(r.ano)}</p>
+        <Valor centavos={Math.abs(r.totais.saldo)} tamanho="heroi" tom={sobrou ? 'ok' : 'alerta'} />
+      </div>
+      <dl className="grid grid-cols-3 gap-2">
+        {(
+          [
+            [T.colunas.receitas, r.totais.receitas],
+            [T.colunas.despesas, r.totais.despesas],
+            [T.colunas.aportes, r.totais.aportes],
+          ] as const
+        ).map(([rotulo, valor]) => (
+          <div key={rotulo} className="flex min-w-0 flex-col gap-1 rounded-2xl bg-superficie p-3">
+            <dt className="text-sm text-texto-2">{rotulo}</dt>
+            <dd className="m-0">
+              <Valor centavos={valor} tamanho="pequeno" />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function MesesDoAno({ r }: { r: RelatorioAnualDto }) {
+  return (
+    <GrupoDeLista titulo={T.mesesTitulo}>
+      {r.meses.map((m) => {
+        const uso = usoDaRenda(m);
+        return (
+          <LinhaDeLista
+            key={m.competencia}
+            para={`/mes?competencia=${m.competencia}`}
+            titulo={nomeDoMes(m.competencia)}
+            subtitulo={uso === null ? T.semRenda : T.usoDaRenda(uso)}
+            extra={
+              uso === null ? undefined : (
+                <BarraProporcao
+                  className="mt-1"
+                  total={m.receitas}
+                  partes={[{ valor: m.despesas, tom: m.despesas > m.receitas ? 'alerta' : 'marca' }]}
+                />
+              )
+            }
+            direita={<Valor centavos={m.saldo} tamanho="pequeno" tom={m.saldo < 0 ? 'alerta' : 'neutro'} />}
+          />
+        );
+      })}
+    </GrupoDeLista>
+  );
+}
 
 function Celulas({ m }: { m: Omit<MesRelatorioDto, 'competencia'> }) {
   return (
@@ -49,6 +120,7 @@ function Celulas({ m }: { m: Omit<MesRelatorioDto, 'competencia'> }) {
 /** S-18: relatório anual com exportação em CSV (HU-26, HU-24 #4). */
 export function PaginaAnual() {
   const { abrir } = useFolhaLancamento();
+  const [tabelaAberta, setTabelaAberta] = useState(false);
   const padroes = usePadroes();
   const [params, setParams] = useSearchParams();
   const anoDeHoje = padroes.data ? Number(padroes.data.hoje.slice(0, 4)) : undefined;
@@ -61,8 +133,6 @@ export function PaginaAnual() {
   const vazio = r?.meses.every(
     (m) => m.receitas === 0 && m.despesas === 0 && m.aportes === 0 && m.retiradasReserva === 0,
   );
-
-  const maiorDespesa = Math.max(0, ...(r?.meses.map((m) => m.despesas) ?? []));
 
   const irPara = (delta: number) => {
     if (ano !== undefined) setParams({ ano: String(ano + delta) });
@@ -106,16 +176,28 @@ export function PaginaAnual() {
             </div>
           ) : (
             <>
-              <div>
+              <Destaque r={r} />
+              <MesesDoAno r={r} />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={`${BOTAO_SECUNDARIO} lg:hidden`}
+                  aria-expanded={tabelaAberta}
+                  aria-controls="tabela-anual"
+                  onClick={() => setTabelaAberta((v) => !v)}
+                >
+                  {tabelaAberta ? T.ocultarTabela : T.verTabela}
+                </button>
                 <button type="button" className={BOTAO_SECUNDARIO} onClick={exportar}>
                   {T.exportar}
                 </button>
               </div>
               <section
+                id="tabela-anual"
                 aria-label={T.regiao}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
                 tabIndex={0}
-                className="relative min-w-0 overflow-x-auto focus-visible:outline-2"
+                className={`relative min-w-0 overflow-x-auto focus-visible:outline-2 ${tabelaAberta ? '' : 'hidden'} lg:block`}
               >
                 <table className="w-full text-sm">
                   <caption className="pb-2 text-left text-base font-semibold">
@@ -137,11 +219,6 @@ export function PaginaAnual() {
                       <tr key={m.competencia} className="border-t border-linha">
                         <th scope="row" className="whitespace-nowrap py-2 pr-3 text-left font-normal">
                           {rotuloMes(m.competencia)}
-                          <BarraProporcao
-                            className="mt-1"
-                            total={maiorDespesa}
-                            partes={[{ valor: m.despesas, tom: 'marca' }]}
-                          />
                         </th>
                         <Celulas m={m} />
                       </tr>

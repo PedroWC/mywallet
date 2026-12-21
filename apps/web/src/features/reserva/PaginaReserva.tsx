@@ -88,6 +88,23 @@ export function PaginaReserva() {
             </div>
             <div className="flex flex-col items-start gap-2">
               <p>{textoMeta(r.metaVigente, formatarBRL)}</p>
+              {atual?.meta != null && atual.meta > 0 && (
+                <div className="flex w-full flex-col gap-1 rounded-2xl bg-superficie p-4">
+                  <p className="text-sm text-texto-2">{T.progressoMes}</p>
+                  <p className="flex flex-wrap items-baseline gap-x-1">
+                    <Valor centavos={atual.aportes} tamanho="grande" />
+                    <span className="text-sm text-texto-2">{T.progressoDe}</span>
+                    <Valor centavos={atual.meta} tamanho="normal" />
+                  </p>
+                  <BarraProporcao
+                    total={atual.meta}
+                    partes={[{ valor: atual.aportes, tom: atual.aportes >= atual.meta ? 'ok' : 'marca' }]}
+                  />
+                  <p className="text-sm">
+                    {T.progressoPct(Math.min(100, Math.floor((atual.aportes * 100) / atual.meta)))}
+                  </p>
+                </div>
+              )}
               {r.metaVigente?.tipo === 'PERCENTUAL' && semReceita(atual) && (
                 <p className="text-sm">{T.metaSemReceita(r.metaVigente.percentual)}</p>
               )}

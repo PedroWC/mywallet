@@ -622,7 +622,7 @@ test('capturas de tela do README', async ({ page }) => {
   await capturar(page, 'reserva.png');
 
   await abrir(page, '/mais/anual');
-  await expect(page.getByRole('table', { name: /^Relatório anual \d{4}$/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Totais do ano' })).toBeVisible();
   await capturar(page, 'anual.png');
 
   await fixosEParcelas(page);

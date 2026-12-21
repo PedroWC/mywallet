@@ -1,6 +1,11 @@
 import { formatarCompetenciaCurta } from '@extrato/shared';
+import { useState } from 'react';
+import { BarraProporcao } from '../../components/BarraProporcao';
+import { BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { GrupoDeLista, LinhaDeLista } from '../../components/LinhaDeLista';
 import { Valor } from '../../components/Valor';
+import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useProjecao } from './api';
 
@@ -9,7 +14,10 @@ const T = textos.parcelas.projecao;
 /** #2: quanto de cada mês já está tomado por parcelas e fixos, e quanto sobra da receita fixa. */
 export function ProjecaoDosMeses() {
   const consulta = useProjecao(6);
+  const formatarBRL = useFormatarBRL();
+  const [tabelaAberta, setTabelaAberta] = useState(false);
   const meses = consulta.data?.meses ?? [];
+  const maior = Math.max(0, ...meses.map((m) => m.comprometido));
   const semNada = meses.every((m) => m.comprometido === 0 && m.fixosReceita === 0);
   return (
     <section aria-labelledby="projecao-meses" className="flex flex-col gap-2">
@@ -22,11 +30,46 @@ export function ProjecaoDosMeses() {
         ) : (
           <>
             <p className="text-sm">{T.aviso}</p>
+            <GrupoDeLista>
+              {meses.map((m) => (
+                <LinhaDeLista
+                  key={m.competencia}
+                  titulo={formatarCompetenciaCurta(m.competencia)}
+                  subtitulo={textos.parcelas.barraLegenda(
+                    formatarBRL(m.parcelas),
+                    formatarBRL(m.fixosDespesa),
+                  )}
+                  extra={
+                    <BarraProporcao
+                      className="mt-1"
+                      total={maior}
+                      partes={[
+                        { valor: m.parcelas, tom: 'marca' },
+                        { valor: m.fixosDespesa, tom: 'alerta' },
+                      ]}
+                    />
+                  }
+                  direita={<Valor centavos={m.comprometido} tamanho="pequeno" />}
+                />
+              ))}
+            </GrupoDeLista>
+            <div>
+              <button
+                type="button"
+                className={`${BOTAO_SECUNDARIO} lg:hidden`}
+                aria-expanded={tabelaAberta}
+                aria-controls="tabela-projecao"
+                onClick={() => setTabelaAberta((v) => !v)}
+              >
+                {tabelaAberta ? textos.anual.ocultarTabela : textos.anual.verTabela}
+              </button>
+            </div>
             <section
+              id="tabela-projecao"
               aria-label={T.regiao}
               // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
               tabIndex={0}
-              className="relative min-w-0 overflow-x-auto focus-visible:outline-2"
+              className={`relative min-w-0 overflow-x-auto focus-visible:outline-2 ${tabelaAberta ? '' : 'hidden'} lg:block`}
             >
               <table className="w-full text-sm">
                 <caption className="sr-only">{T.titulo}</caption>

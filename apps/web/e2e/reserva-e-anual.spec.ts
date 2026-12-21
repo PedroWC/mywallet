@@ -71,6 +71,8 @@ test('HU-24 #1/#3/#4, HU-26 #1/#2: aporte, meta, relatório anual e CSV', async 
   // S-18: a linha do mês corrente mostra a meta.
   await irParaMais(page, 'Relatório anual');
   await expect(page).toHaveURL(/\/mais\/anual$/);
+  // Abaixo de 1024 px a tabela fica atrás de "Ver em tabela" (T2-O5 UX-07).
+  await page.getByRole('button', { name: 'Ver em tabela' }).first().click();
   const tabela = page.getByRole('table', { name: /^Relatório anual \d{4}$/ });
   await expect(tabela).toBeVisible();
   const agora = new Date();

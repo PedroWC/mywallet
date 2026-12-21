@@ -136,4 +136,57 @@ describe('PaginaAnual (S-18)', () => {
     expect(document.activeElement).toBe(ant);
     await ocioso();
   });
+
+  test('T2-O5 CA-A01: destaque e totais batem com a API (mesma fonte do CSV) e cada mês tem saldo e barra', async () => {
+    const r = relatorio();
+    abrirApp('/mais/anual', ROTA(r));
+    const totais = await screen.findByRole('region', { name: 'Totais do ano' });
+    expect(within(totais).getByText('Em 2026 sobraram')).toBeTruthy();
+    expect(within(totais).getByText('R$ 3.679,10')).toBeTruthy(); // totais.saldo = 367910
+    expect(within(totais).getByText('R$ 6.802,50')).toBeTruthy(); // receitas
+    expect(within(totais).getByText('R$ 3.000,00')).toBeTruthy(); // despesas
+    expect(within(totais).getByText('R$ 123,40')).toBeTruthy(); // aportes
+    // A mesma fonte do CSV: os totais exportados são estes números.
+    expect(montarCsvAnual(r)).toContain('3679,10');
+    const dez = screen.getByRole('link', { name: /Dezembro/ });
+    expect(dez.getAttribute('href')).toBe('/mes?competencia=2026-12');
+    expect(dez.textContent).toContain('44% da renda'); // 300000 ÷ 680250
+    expect(dez.textContent).toContain('R$ 3.679,10');
+    expect(dez.querySelector('[aria-hidden="true"].rounded-full')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('T2-O5 CA-A01: saldo negativo vira "faltaram" com o valor absoluto', async () => {
+    const r = relatorio();
+    r.totais = { ...r.totais, saldo: -15000 };
+    abrirApp('/mais/anual', ROTA(r));
+    const totais = await screen.findByRole('region', { name: 'Totais do ano' });
+    expect(within(totais).getByText('Em 2026 faltaram')).toBeTruthy();
+    expect(within(totais).getByText('R$ 150,00')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('T2-O5 CA-A02: mês sem receita não tem barra e diz "sem renda no mês"', async () => {
+    abrirApp('/mais/anual', ROTA());
+    const jan = (await screen.findByRole('link', { name: /Janeiro/ })) as HTMLElement;
+    expect(jan.textContent).toContain('sem renda no mês');
+    expect(jan.querySelector('[aria-hidden="true"].rounded-full')).toBeNull();
+    await ocioso();
+  });
+
+  test('T2-O5 CA-A03: "Ver em tabela" abre e fecha a tabela e o CSV segue o mesmo', async () => {
+    const r = relatorio();
+    abrirApp('/mais/anual', ROTA(r));
+    // há um botão por tabela (relatório e categorias); o primeiro é o do relatório
+    const botao = (await screen.findAllByRole('button', { name: 'Ver em tabela' }))[0] as HTMLButtonElement;
+    expect(botao.getAttribute('aria-expanded')).toBe('false');
+    const regiao = screen.getByRole('region', { name: 'Tabela do relatório anual por mês' });
+    expect(regiao.className).toContain('hidden');
+    fireEvent.click(botao);
+    expect(botao.getAttribute('aria-expanded')).toBe('true');
+    expect(botao.textContent).toBe('Ocultar tabela');
+    expect(regiao.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    expect(regiao.className).toContain('overflow-x-auto');
+    await ocioso();
+  });
 });

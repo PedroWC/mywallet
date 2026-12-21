@@ -24,6 +24,8 @@ interface Props {
   onClick?(): void;
   /** Link: navega para outra rota. Use um dos dois, não os dois. */
   para?: string;
+  /** Conteúdo decorativo logo abaixo do subtítulo (uma barra de progresso, por exemplo). */
+  extra?: ReactNode;
   /** Quando o texto visível não basta para o leitor de tela. */
   rotuloAcessivel?: string;
 }
@@ -40,6 +42,7 @@ export function LinhaDeLista({
   direita,
   onClick,
   para,
+  extra,
   rotuloAcessivel,
 }: Props) {
   const conteudo = (
@@ -60,6 +63,7 @@ export function LinhaDeLista({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{titulo}</span>
         {subtitulo && <span className="truncate text-sm text-texto-2">{subtitulo}</span>}
+        {extra}
       </span>
       {direita !== undefined && <span className="shrink-0 text-sm text-texto-2">{direita}</span>}
       {(onClick || para) && <Icone nome="chevron" className="size-4 shrink-0 text-texto-2" />}

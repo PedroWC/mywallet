@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
+import { BarraProporcao } from '../../components/BarraProporcao';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
@@ -274,9 +275,20 @@ function ItemParcelamento({
           {T.parcelaVezes(formatarBRL(p.valorParcela), p.totalParcelas)}
         </span>
         {!p.cancelado && (
-          <span className="text-sm text-texto-2">
-            {T.restam(p.parcelasRestantes, formatarBRL(p.valorRestante))}
-          </span>
+          <>
+            <span className="text-sm text-texto-2">
+              {T.restam(p.parcelasRestantes, formatarBRL(p.valorRestante))}
+            </span>
+            <span className="flex w-full flex-col gap-1">
+              <span className="text-sm text-texto-2">
+                {T.progresso(p.totalParcelas - p.parcelasRestantes, p.totalParcelas)}
+              </span>
+              <BarraProporcao
+                total={p.totalParcelas}
+                partes={[{ valor: p.totalParcelas - p.parcelasRestantes, tom: 'ok' }]}
+              />
+            </span>
+          </>
         )}
       </button>
       <div id={idDetalhe} hidden={!aberto}>

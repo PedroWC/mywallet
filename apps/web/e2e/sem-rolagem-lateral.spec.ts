@@ -43,7 +43,7 @@ test('T2-O5 CA-G01: nenhuma rota principal estoura a largura da tela', async ({ 
   const { email, senha } = credenciais();
   await entrar(page, email, senha);
   await expect(page).toHaveURL(/\/mes$/);
-  await criarAporte(page, ['1', '2', 'Vírgula', '3', '4']);
+  await criarAporte(page, ['7', 'Vírgula', '3', '1']);
   const nav = page.getByRole('navigation', { name: 'Navegação principal' });
 
   const medidas: Record<string, number> = {};
@@ -81,6 +81,7 @@ test('T2-O5 CA-G02: a tabela do relatório anual rola dentro do próprio embrulh
   await irParaMais(page, 'Relatório anual');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForLoadState('networkidle');
+  await page.getByRole('button', { name: 'Ver em tabela' }).first().click();
   const regiao = page
     .getByRole('table', { name: /^Relatório anual \d{4}$/ })
     .locator('xpath=ancestor::section[1]');
