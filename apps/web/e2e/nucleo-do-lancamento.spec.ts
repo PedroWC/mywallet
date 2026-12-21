@@ -36,7 +36,7 @@ test('T2-O3 #8 CA-E14 e #10 CA-D15: etiqueta, divisão e aporte só com valor, e
   // Etiqueta nova: vazio → cria → aparece com 0 lançamentos.
   await irParaMais(page, 'Etiquetas');
   await page.getByLabel('Nova etiqueta').fill(etiqueta);
-  await page.getByRole('button', { name: 'Criar' }).click();
+  await page.getByRole('button', { name: 'Criar', exact: true }).click();
   await expect(page.getByRole('link', { name: etiqueta })).toBeVisible();
   await verificarAcessibilidade(page);
 
