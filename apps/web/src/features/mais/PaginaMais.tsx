@@ -36,7 +36,7 @@ export function PaginaMais() {
   const admin = sessao.status === 'autenticado' && sessao.usuario.papel === 'ADMIN';
   const conta: Item[] = [
     { para: '/mais/cadastros', icone: 'cadastros', rotulo: textos.cadastros.titulo },
-    { para: '/mais/plano', icone: 'pessoas', rotulo: textos.plano.titulo },
+    { para: '/mais/plano', icone: 'carteira', rotulo: textos.plano.titulo },
     { para: '/mais/configuracoes', icone: 'config', rotulo: textos.paginas.configuracoes },
   ];
   return (
@@ -56,8 +56,8 @@ export function PaginaMais() {
         itens={[
           { para: '/mais/reserva', icone: 'reserva', rotulo: textos.reserva.titulo },
           { para: '/mais/anual', icone: 'anual', rotulo: textos.anual.titulo },
-          { para: '/mais/veiculo', icone: 'parcelas', rotulo: textos.veiculo.titulo },
-          { para: '/mais/etiquetas', icone: 'pendente', rotulo: textos.etiquetas.titulo },
+          { para: '/mais/veiculo', icone: 'carro', rotulo: textos.veiculo.titulo },
+          { para: '/mais/etiquetas', icone: 'etiqueta', rotulo: textos.etiquetas.titulo },
         ]}
       />
       <Grupo titulo="Conta" itens={conta} />

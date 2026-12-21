@@ -21,6 +21,12 @@ describe('T2-O3 #8 CA-E14: tela de etiquetas', () => {
     expect(await screen.findByText(/ainda não tem etiquetas/)).toBeTruthy();
   });
 
+  test('T2-O5 CA-M05: vazio tem a ação Criar etiqueta, que leva o foco ao campo', async () => {
+    await abrir([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Criar etiqueta' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Nova etiqueta'));
+  });
+
   test('lista com quantidade e total do evento, e link para os lançamentos', async () => {
     await abrir([viagem]);
     const link = await screen.findByRole('link', { name: 'Viagem Bonito' });

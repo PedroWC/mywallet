@@ -24,7 +24,12 @@ describe('PaginaItemFatura (S-13)', () => {
   test('mostra o item, o lançamento vinculado e só as ações válidas para o status', async () => {
     abrirApp('/faturas/9/itens/2', ROTA_ITEM(2));
     expect(await screen.findByRole('heading', { name: 'DROGARIA' })).toBeTruthy();
-    expect(screen.getByText('No app: Drogaria R$ 7,50')).toBeTruthy();
+    // T2-O5 CA-M04: "Na fatura" e "No app" lado a lado; o status tem ícone e texto.
+    expect(screen.getByRole('heading', { name: 'Na fatura' })).toBeTruthy();
+    const noApp = screen.getByRole('heading', { name: 'No app' }).parentElement as HTMLElement;
+    expect(noApp.textContent).toContain('Drogaria');
+    expect(noApp.textContent).toContain('R$ 7,50');
+    expect(screen.getByText('Divergente').textContent).toContain('⚠');
     expect(screen.getByRole('button', { name: 'Ajustar lançamento' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Escolher outro lançamento' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Ignorar' })).toBeTruthy();

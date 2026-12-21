@@ -47,4 +47,15 @@ describe('PaginaAReceber (S-15)', () => {
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
     await ocioso();
   });
+
+  test('T2-O5 CA-M02: o total vem em destaque antes da lista e o responsável tem a inicial', async () => {
+    abrirApp('/mais/a-receber', {
+      'GET /api/v1/a-receber': () => respostaJson(200, { itens: [saldo()], totalAReceber: 8290 }),
+    });
+    const link = await screen.findByRole('link', { name: /Mãe deve a você/ });
+    await ocioso();
+    const total = screen.getByText('Total a receber');
+    expect(total.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(link.textContent?.startsWith('M')).toBe(true);
+  });
 });

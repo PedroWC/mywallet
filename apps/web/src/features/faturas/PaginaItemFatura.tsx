@@ -85,20 +85,34 @@ export function PaginaItemFatura() {
         {conferencia && item && (
           <>
             <h1>{descricaoComParcela(item.descricao, item.parcela)}</h1>
-            <p className="flex items-center gap-1 font-medium">
+            <p className="flex w-fit items-center gap-1 rounded-full bg-fundo px-3 py-1 font-medium">
               <span aria-hidden="true">{ICONE_STATUS_ITEM[item.status]}</span>
               {ROTULO_STATUS_ITEM[item.status]}
             </p>
-            <p>
-              {formatarData(item.data)} · {formatarBRL(item.valor)}
-              {item.valor < 0 && ` · ${T.credito}`}
-            </p>
             {item.nota && <p className="text-sm">{`${T.nota}: ${item.nota}`}</p>}
-            {item.lancamento && (
-              <p className="text-sm">
-                {`${T.noApp}: ${descricaoComParcela(item.lancamento.estabelecimento, item.lancamento.parcela)} ${formatarBRL(item.lancamento.valor)}`}
-              </p>
-            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-superficie p-3">
+                <h2 className="text-sm font-semibold text-texto-2">{T.naFatura}</h2>
+                <p className="break-words font-medium">{formatarBRL(item.valor)}</p>
+                <p className="text-sm">
+                  {formatarData(item.data)}
+                  {item.valor < 0 && ` · ${T.credito}`}
+                </p>
+              </div>
+              <div className="flex min-w-0 flex-col gap-1 rounded-2xl bg-superficie p-3">
+                <h2 className="text-sm font-semibold text-texto-2">{T.noApp}</h2>
+                {item.lancamento ? (
+                  <>
+                    <p className="break-words font-medium">{formatarBRL(item.lancamento.valor)}</p>
+                    <p className="break-words text-sm">
+                      {descricaoComParcela(item.lancamento.estabelecimento, item.lancamento.parcela)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-sm">{T.semLancamento}</p>
+                )}
+              </div>
+            </div>
             {item.status === 'DIVERGENTE' && item.diferencaValor !== null && (
               <p className="text-sm">{T.diferencaDe(formatarBRL(Math.abs(item.diferencaValor)))}</p>
             )}

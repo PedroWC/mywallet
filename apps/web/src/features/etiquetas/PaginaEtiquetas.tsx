@@ -1,6 +1,7 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
 import { CampoTexto } from '../../components/CampoTexto';
 import { ConfirmarAcao } from '../../components/ConfirmarAcao';
 import { BOTAO_FANTASMA, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
@@ -18,6 +19,7 @@ export function PaginaEtiquetas() {
   const criar = useCriarEtiqueta();
   const renomear = useRenomearEtiqueta();
   const excluir = useExcluirEtiqueta();
+  const campoNome = useRef<HTMLInputElement>(null);
   const [nome, setNome] = useState('');
   const [erro, setErro] = useState<string | null>(null);
   const [editando, setEditando] = useState<number | null>(null);
@@ -48,11 +50,17 @@ export function PaginaEtiquetas() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1>{T.titulo}</h1>
+      <CabecalhoSubpagina titulo={T.titulo} voltarPara="/mais" rotuloVoltar={textos.paginas.mais} />
       <p className="text-sm text-texto-2">{T.ajuda}</p>
       <form onSubmit={(e) => void enviar(e)} className="flex items-end gap-2">
         <div className="flex-1">
-          <CampoTexto rotulo={T.nova} value={nome} maxLength={40} onChange={(e) => setNome(e.target.value)} />
+          <CampoTexto
+            ref={campoNome}
+            rotulo={T.nova}
+            value={nome}
+            maxLength={40}
+            onChange={(e) => setNome(e.target.value)}
+          />
         </div>
         <button
           type="submit"
@@ -63,7 +71,17 @@ export function PaginaEtiquetas() {
         </button>
       </form>
       {erro && <Aviso tom="erro">{erro}</Aviso>}
-      <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.vazio }}>
+      <EstadoConsulta
+        consulta={consulta}
+        vazio={{
+          mensagem: T.vazio,
+          acao: (
+            <button type="button" className={BOTAO_PRIMARIO} onClick={() => campoNome.current?.focus()}>
+              {T.criarPrimeira}
+            </button>
+          ),
+        }}
+      >
         <ul className="flex flex-col divide-y divide-linha">
           {(consulta.data?.itens ?? []).map((e) => (
             <li key={e.id} className="flex flex-col gap-2 py-3">
