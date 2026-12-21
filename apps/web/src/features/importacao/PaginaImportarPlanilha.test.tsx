@@ -234,8 +234,8 @@ describe('PaginaImportarPlanilha (S-21)', () => {
   });
 
   test('S-20 tem o link para importar planilha', async () => {
-    abrirApp('/mais/configuracoes');
-    await screen.findByLabelText('Tolerância de dias na conferência');
+    abrirApp('/mais/configuracoes/meus-dados');
+    await screen.findByRole('heading', { name: 'Meus dados', level: 2 });
     await ocioso();
     const link = await screen.findByRole('link', { name: 'Importar planilha' });
     expect(link.getAttribute('href')).toBe('/mais/configuracoes/importar');

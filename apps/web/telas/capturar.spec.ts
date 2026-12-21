@@ -627,12 +627,12 @@ test('capturas de tela do README', async ({ page }) => {
 
   await fixosEParcelas(page);
 
-  await abrir(page, '/mais/configuracoes');
-  await expect(page.getByText('(Esta sessão)')).toBeVisible();
-  await page.locator('#titulo-sessoes').evaluate((el) => {
-    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24);
-  });
+  await abrir(page, '/mais/configuracoes', 'Configurações');
   await capturar(page, 'configuracoes.png');
+
+  await abrir(page, '/mais/configuracoes/sessoes', 'Sessões');
+  await expect(page.getByText('(Esta sessão)')).toBeVisible();
+  await capturar(page, 'configuracoes-sessoes.png');
 
   await abrir(page, '/mais/admin/usuarios');
   await capturar(page, 'admin-usuarios.png');

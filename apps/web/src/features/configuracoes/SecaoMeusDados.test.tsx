@@ -36,11 +36,11 @@ const arquivo = (nome: string | null = 'extrato-meus-dados-2026-12-15.json') =>
 async function abrir(rotas: Parameters<typeof criarFetchFalso>[0]) {
   const f = criarFetchFalso({ ...base, ...rotas });
   const r = renderizarComApp(undefined, {
-    rota: '/mais/configuracoes',
+    rota: '/mais/configuracoes/meus-dados',
     fetch: f.fetch,
     sessaoInicial: sessaoDto('USER'),
   });
-  await screen.findByLabelText('Tolerância de dias na conferência');
+  await screen.findByRole('heading', { name: 'Meus dados', level: 2 });
   return { f, ...r };
 }
 
@@ -213,13 +213,10 @@ describe('SecaoMeusDados', () => {
 
   test('sucesso: limpa a sessão, vai a /entrar com o aviso e não refaz consultas (401 em qualquer GET)', async () => {
     let posts = 0;
-    let gets = 0;
     const f = criarFetchFalso({
-      'GET /api/v1/preferencias': () => {
-        gets++;
-        return gets === 1 ? respostaJson(200, PREFS) : respostaProblema(401, 'NAO_AUTENTICADO', 'x');
-      },
-      'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
+      // Qualquer consulta refeita depois da exclusão levaria um 401 e ficaria registrada em `chamadas`.
+      'GET /api/v1/preferencias': () => respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
+      'GET /api/v1/auth/sessoes': () => respostaProblema(401, 'NAO_AUTENTICADO', 'x'),
       'POST /api/v1/auth/conta/excluir': () => {
         posts++;
         return respostaJson(204);
@@ -227,11 +224,11 @@ describe('SecaoMeusDados', () => {
       'POST /api/v1/auth/refresh': () => respostaProblema(401, 'SESSAO_INVALIDA', 'x'),
     });
     const { sessao } = renderizarComApp(undefined, {
-      rota: '/mais/configuracoes',
+      rota: '/mais/configuracoes/meus-dados',
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await screen.findByLabelText('Tolerância de dias na conferência');
+    await screen.findByRole('heading', { name: 'Meus dados', level: 2 });
     abrirExclusao();
     senha('senha-correta');
     confirmar();
@@ -242,11 +239,9 @@ describe('SecaoMeusDados', () => {
       await new Promise((r) => setTimeout(r, 30));
     });
     expect(posts).toBe(1);
-    expect(gets).toBe(1);
     expect(sessao.obter().status).toBe('anonimo');
     expect(screen.queryByText('Sua sessão expirou. Entre novamente.')).toBeNull();
-    // Só a carga inicial: nenhuma consulta é refeita depois da exclusão (a de sessões foi uma só).
-    expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.includes('preferencias')).length).toBe(1);
-    expect(f.chamadas.filter((c) => c.method === 'GET' && c.url.includes('sessoes')).length).toBe(1);
+    // Meus dados não consulta nada, e a exclusão não dispara consulta nenhuma depois.
+    expect(f.chamadas.filter((c) => c.method === 'GET')).toHaveLength(0);
   });
 });

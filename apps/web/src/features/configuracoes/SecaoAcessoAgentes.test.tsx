@@ -54,11 +54,11 @@ async function abrir(rotas: Parameters<typeof criarFetchFalso>[0]) {
     ...rotas,
   });
   renderizarComApp(undefined, {
-    rota: '/mais/configuracoes',
+    rota: '/mais/configuracoes/agentes',
     fetch: f.fetch,
     sessaoInicial: sessaoDto('USER'),
   });
-  await screen.findByLabelText('Tolerância de dias na conferência');
+  await screen.findByRole('heading', { name: 'Acesso para agentes', level: 2 });
   return f;
 }
 

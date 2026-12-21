@@ -6,6 +6,12 @@ import { PaginaEntrar } from '../features/auth/PaginaEntrar';
 import { PaginaEsqueciSenha } from '../features/auth/PaginaEsqueciSenha';
 import { PaginaRedefinirSenha } from '../features/auth/PaginaRedefinirSenha';
 import { PaginaConfiguracoes } from '../features/configuracoes/PaginaConfiguracoes';
+import { SecaoAcessoAgentes } from '../features/configuracoes/SecaoAcessoAgentes';
+import { SecaoMeusDados } from '../features/configuracoes/SecaoMeusDados';
+import { SecaoPreferencias } from '../features/configuracoes/SecaoPreferencias';
+import { SecaoSenha } from '../features/configuracoes/SecaoSenha';
+import { SecaoSessoes } from '../features/configuracoes/SecaoSessoes';
+import { SubpaginaConfiguracao } from '../features/configuracoes/SubpaginaConfiguracao';
 import { PaginaFaturas } from '../features/faturas/PaginaFaturas';
 import { PaginaLancamentos } from '../features/lancamentos/PaginaLancamentos';
 import { PaginaMais } from '../features/mais/PaginaMais';
@@ -102,6 +108,14 @@ const PaginaAnual = lazy(() =>
 const PaginaVeiculo = lazy(() =>
   import('../features/veiculo/PaginaVeiculo').then((m) => ({ default: m.PaginaVeiculo })),
 );
+
+const SUBROTAS_DE_CONFIGURACOES = [
+  { caminho: 'preferencias', titulo: textos.configuracoes.preferencias, Secao: SecaoPreferencias },
+  { caminho: 'meus-dados', titulo: textos.configuracoes.meusDados, Secao: SecaoMeusDados },
+  { caminho: 'senha', titulo: textos.configuracoes.senha, Secao: SecaoSenha },
+  { caminho: 'sessoes', titulo: textos.configuracoes.sessoes, Secao: SecaoSessoes },
+  { caminho: 'agentes', titulo: textos.configuracoes.agentes, Secao: SecaoAcessoAgentes },
+] as const;
 
 function Admin({ children }: { children: React.ReactNode }) {
   return (
@@ -266,6 +280,17 @@ export function Rotas() {
           }
         />
         <Route path="mais/configuracoes" element={<PaginaConfiguracoes />} />
+        {SUBROTAS_DE_CONFIGURACOES.map(({ caminho, titulo, Secao }) => (
+          <Route
+            key={caminho}
+            path={`mais/configuracoes/${caminho}`}
+            element={
+              <SubpaginaConfiguracao titulo={titulo}>
+                <Secao />
+              </SubpaginaConfiguracao>
+            }
+          />
+        ))}
         <Route
           path="mais/configuracoes/importar"
           element={
