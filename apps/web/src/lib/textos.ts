@@ -18,6 +18,9 @@ export const textos = {
     naoVerificada: 'Não foi possível verificar sua sessão.',
     tentarDeNovo: 'Tentar de novo',
   },
+  folha: {
+    fechar: 'Fechar',
+  },
   paginas: {
     entrar: 'Entrar',
     esqueciSenha: 'Esqueci minha senha',
