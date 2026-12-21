@@ -6,7 +6,7 @@
 
 ## Contexto
 
-Hoje todo usuário tem uso ilimitado. Para abrir o app a quem está fora do círculo do autor (T2-O5) e cobrar (T2-O6) é preciso limitar o uso de forma confiável, com limites que o administrador mude sem deploy, sem nunca apagar dado do usuário e sem dar ao administrador acesso a dado financeiro.
+Hoje todo usuário tem uso ilimitado. Para abrir o app a quem está fora do círculo do autor (T2-O6) e cobrar (T2-O7) é preciso limitar o uso de forma confiável, com limites que o administrador mude sem deploy, sem nunca apagar dado do usuário e sem dar ao administrador acesso a dado financeiro.
 
 ## Decisão
 
@@ -22,7 +22,7 @@ Hoje todo usuário tem uso ilimitado. Para abrir o app a quem está fora do cír
 
 - **Limite só na interface:** barra o usuário comum, não barra o token de API nem o agente.
 - **Contador materializado por usuário e mês:** consulta rápida, mas diverge do dado em falha ou exclusão e exige reparo.
-- **Várias linhas de assinatura com vigência:** dá histórico, mas complica "exatamente uma vigente"; a auditoria já registra o histórico. Reavaliar na T2-O6 se a cobrança pedir.
+- **Várias linhas de assinatura com vigência:** dá histórico, mas complica "exatamente uma vigente"; a auditoria já registra o histórico. Reavaliar na T2-O7 se a cobrança pedir.
 - **Limites fixos no código:** exige deploy a cada ajuste de preço ou plano.
 
 ## Consequências
@@ -32,7 +32,7 @@ Hoje todo usuário tem uso ilimitado. Para abrir o app a quem está fora do cír
 
 ## Riscos aceitos (revisão da T2-O4)
 
-- **Uso por contagem de linhas existentes:** excluir um lançamento ou fatura libera cota no mesmo mês (quem cria 30, exclui 30 e cria mais 30 passa do limite "por mês"). Aceito nesta onda: o limite protege custo de armazenamento e abuso grosseiro, não é métrica de cobrança. Se a cobrança (T2-O6) exigir contagem de criações, registrar um contador mensal por usuário.
+- **Uso por contagem de linhas existentes:** excluir um lançamento ou fatura libera cota no mesmo mês (quem cria 30, exclui 30 e cria mais 30 passa do limite "por mês"). Aceito nesta onda: o limite protege custo de armazenamento e abuso grosseiro, não é métrica de cobrança. Se a cobrança (T2-O7) exigir contagem de criações, registrar um contador mensal por usuário.
 - **Nome da classe como chave:** `UnitOfWorkComCota` identifica o caso de uso por `constructor.name`. O build não minifica; classe sem declaração é tratada como escrita (lado seguro). Se um dia houver minificação, trocar por uma propriedade estática.
 - **`ResolverItem` não confere a janela de histórico:** a fatura que originou o item já passou por ela na importação.
 - **Repetição de envio:** se o SMTP expirar depois de entregar a mensagem, a nova tentativa pode duplicar o e-mail.

@@ -2,7 +2,7 @@
 
 - **Status:** Aceito
 - **Data:** 2026-12-20
-- **Relacionados:** `docs/superpowers/specs/2026-12-20-t2-o5-abertura-controlada-design.md`, D-12, RN-USR-01, RN-USR-05, ADR-18, ADR-15
+- **Relacionados:** `docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md`, D-12, RN-USR-01, RN-USR-05, ADR-18, ADR-15
 
 ## Contexto
 

@@ -191,7 +191,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `assinatura` | Plano, status (`TESTE`, `ATIVA`, `SOMENTE_LEITURA`, `CANCELADA`), `limites_extra`, cortesia (`fim_em`, `plano_apos_fim_id`) e `motivo` | `UNIQUE (usuario_id)`; cascata com o usuário; `CHECK` exige `fim_em` e plano de volta na cortesia |
 | `envio_email` | Desfecho de cada envio (convite, redefinição, aviso) | `usuario_id` com `ON DELETE SET NULL`; sem endereço, assunto nem corpo (RNF-09, RNF-11) |
 
-`usuario.email_verificado_em` (E1): quando o e-mail foi provado; as contas existentes e as criadas por convite ou pelo operador ficam preenchidas, o cadastro público (T2-O5) gravará nulo até a confirmação.
+`usuario.email_verificado_em` (E1): quando o e-mail foi provado; as contas existentes e as criadas por convite ou pelo operador ficam preenchidas, o cadastro público (T2-O6) gravará nulo até a confirmação.
 
 Índices novos para a contagem de uso: `ix_lanc_usuario_criado (usuario_id, criado_em)` e `ix_fatura_usuario_importada (usuario_id, importada_em)`.
 

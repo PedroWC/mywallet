@@ -1,10 +1,10 @@
 # Spec: planos e cotas (B1 e B2)
 
-Status: **proposta, nada implementado** (2026-12-19); decisões fechadas e achados da revisão resolvidos em `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md` (T2-O4, aberta em 2026-12-20), que prevalece onde divergir. Escrita na T2-O1; implementada na T2-O4 (migração 011). Pré-requisito da abertura para o público (T2-O5). As perguntas da seção 7 se respondem ao abrir a T2-O4, junto com a decisão 2 de `melhorias.md` ("o que cada plano limita").
+Status: **proposta, nada implementado** (2026-12-19); decisões fechadas e achados da revisão resolvidos em `docs/superpowers/specs/2026-12-20-t2-o4-fundacao-de-plataforma-design.md` (T2-O4, aberta em 2026-12-20), que prevalece onde divergir. Escrita na T2-O1; implementada na T2-O4 (migração 011). Pré-requisito da abertura para o público (T2-O6). As perguntas da seção 7 se respondem ao abrir a T2-O4, junto com a decisão 2 de `melhorias.md` ("o que cada plano limita").
 
 ## 1. Problema
 
-Hoje todo usuário tem uso ilimitado. Para abrir o app a quem está fora do círculo do autor é preciso (B1) um catálogo de planos com limites editáveis sem deploy e (B2) um ponto único no servidor que aplica as cotas. Sem isso não há como limitar abuso nem cobrar (T2-O6).
+Hoje todo usuário tem uso ilimitado. Para abrir o app a quem está fora do círculo do autor é preciso (B1) um catálogo de planos com limites editáveis sem deploy e (B2) um ponto único no servidor que aplica as cotas. Sem isso não há como limitar abuso nem cobrar (T2-O7).
 
 ## 2. Decisões já tomadas
 
@@ -57,7 +57,7 @@ assinatura  id, usuario_id (FK, único ativo por usuário), plano_id, status (TE
 - **Q-1** Existe plano gratuito permanente ou só período de teste? Recomendação: gratuito com limites baixos (acolhe quem só quer experimentar) e teste de 30 dias do plano pago.
 - **Q-2** Quais recursos cada plano limita e em quanto? Recomendação: lançamentos por mês, faturas importadas por mês e meses de histórico como limites principais; cadastros (meios, responsáveis, veículos) com tetos altos só para barrar abuso.
 - **Q-3** Janela de histórico (`mesesDeHistorico`): limita a **criação** ou também a **consulta**? Recomendação: só a criação e a importação; nunca esconder dado já gravado.
-- **Q-4** Ao estourar, a mensagem oferece o caminho de upgrade já na T2-O4 ou só depois da cobrança (T2-O6)? Recomendação: mensagem neutra na T2-O4, com o link de upgrade entrando na T2-O6.
+- **Q-4** Ao estourar, a mensagem oferece o caminho de upgrade já na T2-O4 ou só depois da cobrança (T2-O7)? Recomendação: mensagem neutra na T2-O4, com o link de upgrade entrando na T2-O7.
 - **Q-5** Cota de tokens de API e o limite de taxa por minuto/dia (ADR-15) se somam ou são camadas separadas? Recomendação: camadas separadas: a cota limita quantos tokens existem, o limite de taxa limita o uso.
 - **Q-6** A cortesia do admin é por tempo ou indefinida? Recomendação: por tempo, com data de fim obrigatória e motivo.
 
@@ -80,8 +80,8 @@ assinatura  id, usuario_id (FK, único ativo por usuário), plano_id, status (TE
 
 ## 9. Fora do escopo
 
-- Cobrança, gateway e Pix manual (T2-O6).
-- Cadastro público, verificação de e-mail e proteção contra abuso (T2-O5).
+- Cobrança, gateway e Pix manual (T2-O7).
+- Cadastro público, verificação de e-mail e proteção contra abuso (T2-O6).
 - Faturamento fiscal (C5).
 
 ## Achados da revisão (T2-O1), a resolver ao abrir a T2-O4

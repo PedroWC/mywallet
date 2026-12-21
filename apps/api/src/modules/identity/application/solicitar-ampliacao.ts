@@ -8,7 +8,7 @@ import { CasoDeUsoIdentity } from './deps';
 export type EntradaSolicitarAmpliacao = { recurso?: string; mensagem?: string };
 
 /**
- * B4: o usuário pede mais cota. Sem cobrança (T2-O6), o pedido fica na auditoria para o admin atender em
+ * B4: o usuário pede mais cota. Sem cobrança (T2-O7), o pedido fica na auditoria para o admin atender em
  * Admin → Usuários → Plano e cota. O autor e o alvo são sempre o usuário do contexto (RN-ISO-01).
  */
 export class SolicitarAmpliacao<Cx> extends CasoDeUsoIdentity<EntradaSolicitarAmpliacao, void, Cx> {

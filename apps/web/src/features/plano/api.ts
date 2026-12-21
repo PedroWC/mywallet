@@ -13,7 +13,7 @@ export function useMeuPlano() {
   });
 }
 
-/** B4: pede ao admin mais cota; só registra o pedido (sem cobrança até a T2-O6). */
+/** B4: pede ao admin mais cota; só registra o pedido (sem cobrança até a T2-O7). */
 export function usePedirAmpliacao() {
   const api = useApi();
   return useMutation({
