@@ -21,6 +21,15 @@ export const textos = {
   folha: {
     fechar: 'Fechar',
   },
+  seletorDeMes: {
+    anterior: 'Mês anterior',
+    proximo: 'Próximo mês',
+  },
+  campoArquivo: {
+    escolher: 'Toque para escolher o arquivo',
+    tipoInvalido: (accept: string) =>
+      `Escolha um arquivo do tipo ${accept.split(',')[0]?.trim().replace('.', '').toUpperCase()}.`,
+  },
   paginas: {
     entrar: 'Entrar',
     esqueciSenha: 'Esqueci minha senha',

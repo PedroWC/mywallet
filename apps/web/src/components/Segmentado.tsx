@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useRef } from 'react';
+import { Icone, type NomeIcone } from './Icone';
 
 /** Seletor segmentado no padrão ARIA tabs: a seleção acompanha o foco. O consumidor renderiza o `tabpanel`. */
 export function Segmentado({
@@ -9,7 +10,7 @@ export function Segmentado({
   idPainel,
 }: {
   rotulo: string;
-  opcoes: { id: string; rotulo: string }[];
+  opcoes: { id: string; rotulo: string; icone?: NomeIcone }[];
   valor: string;
   onChange(id: string): void;
   idPainel: string;
@@ -54,10 +55,11 @@ export function Segmentado({
             tabIndex={ativa ? 0 : -1}
             onClick={() => onChange(o.id)}
             onKeyDown={(e) => aoTeclar(e, i)}
-            className={`min-h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors ${
-              ativa ? 'bg-marca text-sobre-marca' : 'text-texto-2'
-            }`}
+            className={`min-h-11 flex-1 rounded-full text-sm font-semibold transition-colors ${
+              o.icone ? 'flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-xs' : 'px-4'
+            } ${ativa ? 'bg-marca text-sobre-marca' : 'text-texto-2'}`}
           >
+            {o.icone && <Icone nome={o.icone} className="size-5" />}
             {o.rotulo}
           </button>
         );
