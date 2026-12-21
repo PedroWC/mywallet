@@ -1,35 +1,23 @@
-import { Link } from 'react-router-dom';
-import { LINK } from '../../components/classes';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
+import { GrupoDeLista, LinhaDeLista } from '../../components/LinhaDeLista';
 import { textos } from '../../lib/textos';
 import { PainelOperacional } from './PainelOperacional';
 
 export function PaginaAdmin() {
   return (
     <section className="flex flex-col gap-4">
-      <h1>{textos.admin.titulo}</h1>
+      <CabecalhoSubpagina
+        titulo={textos.admin.titulo}
+        voltarPara="/mais"
+        rotuloVoltar={textos.paginas.mais}
+      />
       <PainelOperacional />
-      <ul className="flex flex-col">
-        <li>
-          <Link to="/mais/admin/usuarios" className={LINK}>
-            {textos.admin.usuarios}
-          </Link>
-        </li>
-        <li>
-          <Link to="/mais/admin/planos" className={LINK}>
-            {textos.adminPlanos.titulo}
-          </Link>
-        </li>
-        <li>
-          <Link to="/mais/admin/convites" className={LINK}>
-            {textos.admin.convites}
-          </Link>
-        </li>
-        <li>
-          <Link to="/mais/admin/auditoria" className={LINK}>
-            {textos.admin.auditoria}
-          </Link>
-        </li>
-      </ul>
+      <GrupoDeLista>
+        <LinhaDeLista para="/mais/admin/usuarios" icone="pessoas" titulo={textos.admin.usuarios} />
+        <LinhaDeLista para="/mais/admin/planos" icone="carteira" titulo={textos.adminPlanos.titulo} />
+        <LinhaDeLista para="/mais/admin/convites" icone="ingresso" titulo={textos.admin.convites} />
+        <LinhaDeLista para="/mais/admin/auditoria" icone="recibo" titulo={textos.admin.auditoria} />
+      </GrupoDeLista>
     </section>
   );
 }
