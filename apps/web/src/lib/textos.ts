@@ -21,6 +21,9 @@ export const textos = {
   folha: {
     fechar: 'Fechar',
   },
+  subpagina: {
+    voltarPara: (destino: string) => `Voltar para ${destino}`,
+  },
   seletorDeMes: {
     anterior: 'Mês anterior',
     proximo: 'Próximo mês',
