@@ -7,15 +7,8 @@ import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { descreverAparelho } from './aparelho';
 import { useEncerrarOutrasSessoes, useEncerrarSessao, useSessoes } from './api';
-
-const MAX_UA = 60;
-
-/** `userAgent` resumido para caber na linha; o texto completo vai no `title`. */
-function resumir(ua: string | null): string {
-  if (!ua) return textos.sessoes.aparelhoDesconhecido;
-  return ua.length > MAX_UA ? `${ua.slice(0, MAX_UA - 1)}…` : ua;
-}
 
 /** S-20 / RF-AUT-08: sessões ativas, com encerramento individual e das outras. */
 export function SecaoSessoes() {
@@ -86,7 +79,7 @@ export function SecaoSessoes() {
           {itens.map((s) => (
             <li key={s.id} className="flex flex-col gap-2 rounded-2xl border border-linha p-3">
               <p className="font-medium" title={s.userAgent ?? undefined}>
-                {resumir(s.userAgent)}
+                {descreverAparelho(s.userAgent)}
                 {s.atual && <span className="ml-2 text-sm font-normal">({textos.sessoes.atual})</span>}
               </p>
               <p className="text-sm">

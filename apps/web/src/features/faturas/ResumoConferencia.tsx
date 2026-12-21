@@ -44,7 +44,7 @@ export function ResumoConferencia({ conferencia, filtro, onFiltro }: Props) {
       {fatura.diferencaExtracao !== 0 && (
         <Aviso tom="info">{T.somaDiferente(formatarBRL(Math.abs(fatura.diferencaExtracao)))}</Aviso>
       )}
-      <fieldset data-chips-status className="flex flex-nowrap gap-2 overflow-x-auto pb-1">
+      <fieldset data-chips-status className="relative flex min-w-0 flex-nowrap gap-2 overflow-x-auto pb-1">
         <legend className="sr-only">{T.filtros}</legend>
         {(
           [['TODOS', T.todos], ...chips.map((s) => [s, T.chip(ROTULO_STATUS_ITEM[s], contagem[s])])] as const

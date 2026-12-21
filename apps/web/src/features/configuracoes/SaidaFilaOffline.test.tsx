@@ -29,7 +29,11 @@ const ROTAS = {
   'POST /api/v1/lancamentos': () => respostaProblema(503, 'INDISPONIVEL', 'x'),
 };
 
-async function preparar(itens: number, extra: Parameters<typeof criarFetchFalso>[0] = {}) {
+async function preparar(
+  itens: number,
+  extra: Parameters<typeof criarFetchFalso>[0] = {},
+  rota = '/mais/configuracoes',
+) {
   const armazem = criarArmazemMemoria();
   for (let n = 1; n <= itens; n++) await armazem.adicionar(itemDeTeste(n));
   await armazem.gravarCadastro('1', 'padroes', { x: 1 });
@@ -40,9 +44,9 @@ async function preparar(itens: number, extra: Parameters<typeof criarFetchFalso>
     <ProvedorFilaOffline armazem={armazem}>
       <Rotas />
     </ProvedorFilaOffline>,
-    { rota: '/mais/configuracoes', fetch: f.fetch, sessaoInicial: sessaoDto('USER') },
+    { rota, fetch: f.fetch, sessaoInicial: sessaoDto('USER') },
   );
-  await screen.findByLabelText('Tolerância de dias na conferência');
+  await screen.findByRole('heading', { level: 1 });
   return { armazem, f, ...r };
 }
 
@@ -52,7 +56,7 @@ const restos = async (a: ArmazemFila, u: string) => ({
 });
 
 describe('Saída e fila offline (HU-30, RF-LAN-13)', () => {
-  test('CA-11: sair com itens pendentes pede confirmação de perigo antes de apagar fila e cadastros', async () => {
+  test('T2-O5 CA-K04 / CA-11: sair com itens pendentes pede confirmação de perigo antes de apagar fila e cadastros', async () => {
     const { armazem, f } = await preparar(2);
     await screen.findByText('2 lançamentos aguardando envio');
     fireEvent.click(screen.getByRole('button', { name: 'Sair' }));
@@ -87,7 +91,11 @@ describe('Saída e fila offline (HU-30, RF-LAN-13)', () => {
   });
 
   test('excluir a conta apaga fila e cadastros locais', async () => {
-    const { armazem } = await preparar(1, { 'POST /api/v1/auth/conta/excluir': () => respostaJson(204) });
+    const { armazem } = await preparar(
+      1,
+      { 'POST /api/v1/auth/conta/excluir': () => respostaJson(204) },
+      '/mais/configuracoes/meus-dados',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Excluir minha conta' }));
     fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'segredo123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Excluir definitivamente' }));

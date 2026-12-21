@@ -8,6 +8,8 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
+import { CampoArquivo } from '../../components/CampoArquivo';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, LINK } from '../../components/classes';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -27,10 +29,25 @@ function TituloDoPasso({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-function validarArquivo(f: File): string | null {
-  if (!f.name.toLowerCase().endsWith('.xlsx')) return T.extensaoInvalida;
-  if (f.size > TAMANHO_MAXIMO_PLANILHA) return T.grande;
-  return null;
+function validarTamanho(f: File): string | null {
+  return f.size > TAMANHO_MAXIMO_PLANILHA ? T.grande : null;
+}
+
+/** UX-06: onde o usuário está no caminho arquivo → mapeamento → prévia → importação. */
+function Etapas({ atual }: { atual: number }) {
+  return (
+    <ol aria-label={T.etapas.titulo} className="m-0 flex list-none flex-wrap gap-2 p-0 text-sm">
+      {T.etapas.nomes.map((nome, i) => (
+        <li
+          key={nome}
+          {...(i + 1 === atual ? { 'aria-current': 'step' as const } : {})}
+          className={`rounded-full border px-3 py-1 ${i + 1 === atual ? 'border-marca font-semibold' : 'border-linha text-texto-2'}`}
+        >
+          {i + 1}. {nome}
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 export function PaginaImportarPlanilha() {
@@ -58,17 +75,18 @@ export function PaginaImportarPlanilha() {
   }
   useEffect(() => {
     if (!focarArquivo) return;
-    document.getElementById('imp-arquivo')?.focus();
+    document.querySelector<HTMLInputElement>('input[type="file"]')?.focus();
     setFocarArquivo(false);
   }, [focarArquivo]);
   const enviando = useRef(false);
 
-  function escolher(f: File | undefined) {
+  /** O `CampoArquivo` já recusou o que não é .xlsx (e avisou); aqui só falta o limite de tamanho. */
+  function escolher(f: File | null | undefined) {
     setLida(null);
     setPrevia(null);
     setResultado(null);
     setErro(null);
-    const msg = f ? validarArquivo(f) : null;
+    const msg = f ? validarTamanho(f) : null;
     setErroArquivo(msg);
     setArquivo(f && !msg ? f : null);
   }
@@ -118,11 +136,16 @@ export function PaginaImportarPlanilha() {
   }
 
   const ocupado = previaMut.isPending || importarMut.isPending;
-  const idErroArquivo = 'imp-arquivo-erro';
+  const etapa = resultado ? 4 : previa ? 3 : lida ? 2 : 1;
 
   return (
-    <section className="flex flex-col gap-6">
-      <h1>{T.titulo}</h1>
+    <section className="flex flex-col gap-6" aria-busy={ocupado}>
+      <CabecalhoSubpagina
+        titulo={T.titulo}
+        voltarPara="/mais/configuracoes"
+        rotuloVoltar={textos.paginas.configuracoes}
+      />
+      <Etapas atual={etapa} />
       {erro && <Aviso tom="erro">{erro}</Aviso>}
 
       {resultado ? (
@@ -139,23 +162,13 @@ export function PaginaImportarPlanilha() {
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <label htmlFor="imp-arquivo" className="text-sm font-medium">
-              {T.arquivo}
-            </label>
-            <input
-              id="imp-arquivo"
-              type="file"
+            <CampoArquivo
+              rotulo={T.arquivo}
               accept=".xlsx"
-              aria-invalid={erroArquivo ? true : undefined}
-              aria-describedby={erroArquivo ? idErroArquivo : undefined}
-              onChange={(ev) => escolher(ev.target.files?.[0])}
-              className="min-h-11 text-base"
+              mensagemTipoInvalido={T.extensaoInvalida}
+              erro={erroArquivo ?? undefined}
+              onArquivo={escolher}
             />
-            {erroArquivo && (
-              <p id={idErroArquivo} className="text-sm text-perigo">
-                {erroArquivo}
-              </p>
-            )}
             <button type="button" className={BOTAO_PRIMARIO} disabled={ocupado} onClick={() => void ler()}>
               {previaMut.isPending && !lida ? T.lendo : T.ler}
             </button>

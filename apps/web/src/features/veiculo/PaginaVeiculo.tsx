@@ -1,7 +1,8 @@
 import type { EstatisticasVeiculoDto } from '@extrato/shared';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CLASSE_SELECT, LINK, SUPERFICIE } from '../../components/classes';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
+import { BOTAO_PRIMARIO, CLASSE_SELECT, SUPERFICIE } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { Segmentado } from '../../components/Segmentado';
 import { formatarCompetenciaPorExtenso, formatarData, hojeNoFuso } from '../../lib/formatadores';
@@ -167,13 +168,13 @@ export function PaginaVeiculo() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h1>{T.titulo}</h1>
+      <CabecalhoSubpagina titulo={T.titulo} voltarPara="/mais" rotuloVoltar={textos.paginas.mais} />
       <EstadoConsulta
         consulta={veiculos}
         vazio={{
           mensagem: T.semVeiculo,
           acao: (
-            <Link to="/mais/cadastros" className={LINK}>
+            <Link to="/mais/cadastros" className={`${BOTAO_PRIMARIO} inline-flex items-center`}>
               {T.cadastrar}
             </Link>
           ),

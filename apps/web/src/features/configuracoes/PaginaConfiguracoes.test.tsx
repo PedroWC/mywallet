@@ -27,6 +27,8 @@ const prefsFalsas = {
 
 /** Espera o formulário de preferências montar (a consulta resolve dentro do `waitFor`, sem avisos de act). */
 const aguardarPreferencias = () => screen.findByLabelText('Tolerância de dias na conferência');
+const aguardarSenha = () => screen.findByLabelText('Senha atual');
+const aguardarIndice = () => screen.findByRole('button', { name: 'Sair' });
 
 function preencher(atual: string, nova: string, confirmacao = nova) {
   fireEvent.change(screen.getByLabelText('Senha atual'), { target: { value: atual } });
@@ -34,6 +36,36 @@ function preencher(atual: string, nova: string, confirmacao = nova) {
   fireEvent.change(screen.getByLabelText('Confirme a senha'), { target: { value: confirmacao } });
   fireEvent.click(screen.getByRole('button', { name: 'Trocar senha' }));
 }
+
+describe('Configurações: índice e subpáginas (T2-O5 UX-05)', () => {
+  test('T2-O5 CA-K01: o índice lista as seis entradas, cada uma abre a sua subrota e o voltar leva ao índice', async () => {
+    const f = criarFetchFalso(prefsFalsas);
+    renderizarComApp(undefined, {
+      rota: '/mais/configuracoes',
+      fetch: f.fetch,
+      sessaoInicial: sessaoDto('USER'),
+    });
+    await aguardarIndice();
+    const esperado: Record<string, string> = {
+      Preferências: '/mais/configuracoes/preferencias',
+      'Meus dados': '/mais/configuracoes/meus-dados',
+      Senha: '/mais/configuracoes/senha',
+      Sessões: '/mais/configuracoes/sessoes',
+      'Acesso para agentes': '/mais/configuracoes/agentes',
+      'Importar planilha': '/mais/configuracoes/importar',
+    };
+    for (const [nome, href] of Object.entries(esperado)) {
+      const link = screen.getByRole('link', { name: new RegExp(`^${nome}`) });
+      expect(link.getAttribute('href')).toBe(href);
+    }
+    fireEvent.click(screen.getByRole('link', { name: /^Senha/ }));
+    await aguardarSenha();
+    expect(screen.getByRole('heading', { level: 1, name: 'Senha' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: 'Voltar para Configurações' }));
+    await aguardarIndice();
+    expect(screen.getByRole('heading', { level: 1, name: 'Configurações' })).toBeTruthy();
+  });
+});
 
 describe('PaginaConfiguracoes', () => {
   test('HU-02 #4: SENHA_ATUAL_INCORRETA aparece ligada ao campo Senha atual', async () => {
@@ -45,11 +77,11 @@ describe('PaginaConfiguracoes', () => {
         }),
     });
     renderizarComApp(undefined, {
-      rota: '/mais/configuracoes',
+      rota: '/mais/configuracoes/senha',
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await aguardarPreferencias();
+    await aguardarSenha();
     expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('errada-errada', 'senha-bem-longa');
     const campo = screen.getByLabelText('Senha atual');
@@ -62,11 +94,11 @@ describe('PaginaConfiguracoes', () => {
   test('204 mostra a confirmação e limpa o formulário', async () => {
     const f = criarFetchFalso({ ...prefsFalsas, 'PUT /api/v1/auth/senha': () => respostaJson(204) });
     renderizarComApp(undefined, {
-      rota: '/mais/configuracoes',
+      rota: '/mais/configuracoes/senha',
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await aguardarPreferencias();
+    await aguardarSenha();
     expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('atual-atual-1', 'senha-bem-longa');
     expect(await screen.findByText('Senha alterada. As outras sessões foram encerradas.')).toBeTruthy();
@@ -80,11 +112,11 @@ describe('PaginaConfiguracoes', () => {
   test('nova senha curta não chama a API', async () => {
     const f = criarFetchFalso(prefsFalsas);
     renderizarComApp(undefined, {
-      rota: '/mais/configuracoes',
+      rota: '/mais/configuracoes/senha',
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await aguardarPreferencias();
+    await aguardarSenha();
     expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('atual-atual-1', '123456789');
     expect(await screen.findByText('A senha precisa ter ao menos 10 caracteres.')).toBeTruthy();
@@ -98,7 +130,7 @@ describe('PaginaConfiguracoes', () => {
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await aguardarPreferencias();
+    await aguardarIndice();
     fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
     expect(f.chamadas.some((c) => c.method === 'POST' && c.url.endsWith('/api/v1/auth/logout'))).toBe(true);
@@ -117,7 +149,7 @@ describe('PaginaConfiguracoes', () => {
       sessaoInicial: sessaoDto('USER'),
     });
     queryClient.setQueryData(['dado-privado'], { x: 1 });
-    await aguardarPreferencias();
+    await aguardarIndice();
     fireEvent.click(await screen.findByRole('button', { name: 'Sair' }));
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeTruthy();
     expect(queryClient.getQueryData(['dado-privado'])).toBeUndefined();
@@ -130,11 +162,11 @@ describe('PaginaConfiguracoes', () => {
         respostaProblema(423, 'LOGIN_BLOQUEADO_TEMPORARIAMENTE', 'x', { segundosRestantes: 900 }),
     });
     renderizarComApp(undefined, {
-      rota: '/mais/configuracoes',
+      rota: '/mais/configuracoes/senha',
       fetch: f.fetch,
       sessaoInicial: sessaoDto('USER'),
     });
-    await aguardarPreferencias();
+    await aguardarSenha();
     expect(screen.getByRole('heading', { name: 'Segurança' })).toBeTruthy();
     preencher('atual-atual-1', 'senha-bem-longa');
     expect((await screen.findByRole('alert')).textContent).toContain(
@@ -151,7 +183,7 @@ describe('PaginaConfiguracoes', () => {
         'PUT /api/v1/preferencias': () => respostaJson(200, { ...PREFS, toleranciaDias: 5, usarLlm: true }),
       });
       renderizarComApp(undefined, {
-        rota: '/mais/configuracoes',
+        rota: '/mais/configuracoes/preferencias',
         fetch: f.fetch,
         sessaoInicial: sessaoDto('USER'),
       });
@@ -186,7 +218,7 @@ describe('PaginaConfiguracoes', () => {
           respostaJson(200, { ...PREFS, convencaoCompetencia: 'INICIO_CICLO' }),
       });
       renderizarComApp(undefined, {
-        rota: '/mais/configuracoes',
+        rota: '/mais/configuracoes/preferencias',
         fetch: f.fetch,
         sessaoInicial: sessaoDto('USER'),
       });
@@ -208,7 +240,7 @@ describe('PaginaConfiguracoes', () => {
         'PUT /api/v1/preferencias': () => respostaJson(200, { ...PREFS, fuso: 'America/Sao_Paulo' }),
       });
       const { queryClient } = renderizarComApp(undefined, {
-        rota: '/mais/configuracoes',
+        rota: '/mais/configuracoes/preferencias',
         fetch: f.fetch,
         sessaoInicial: sessaoDto('USER'),
       });
@@ -226,7 +258,7 @@ describe('PaginaConfiguracoes', () => {
     test('tolerância 11 mostra erro e não envia', async () => {
       const f = criarFetchFalso(prefsFalsas);
       renderizarComApp(undefined, {
-        rota: '/mais/configuracoes',
+        rota: '/mais/configuracoes/preferencias',
         fetch: f.fetch,
         sessaoInicial: sessaoDto('USER'),
       });
@@ -249,7 +281,7 @@ describe('PaginaConfiguracoes', () => {
     test('tolerância vazia mostra a mensagem em pt-BR e não envia', async () => {
       const f = criarFetchFalso(prefsFalsas);
       renderizarComApp(undefined, {
-        rota: '/mais/configuracoes',
+        rota: '/mais/configuracoes/preferencias',
         fetch: f.fetch,
         sessaoInicial: sessaoDto('USER'),
       });
@@ -270,7 +302,7 @@ describe('PaginaConfiguracoes', () => {
     test('seção Orçamento mostra só o interruptor Modo 50/30/20', async () => {
       const f = criarFetchFalso(prefsFalsas);
       renderizarComApp(undefined, {
-        rota: '/mais/configuracoes',
+        rota: '/mais/configuracoes/preferencias',
         fetch: f.fetch,
         sessaoInicial: sessaoDto('USER'),
       });
@@ -291,7 +323,7 @@ describe('PaginaConfiguracoes', () => {
           'PUT /api/v1/preferencias': () => respostaJson(200, LIGADO),
         });
         renderizarComApp(undefined, {
-          rota: '/mais/configuracoes',
+          rota: '/mais/configuracoes/preferencias',
           fetch: f.fetch,
           sessaoInicial: sessaoDto('USER'),
         });
@@ -339,7 +371,7 @@ describe('PaginaConfiguracoes', () => {
           'PUT /api/v1/preferencias': () => respostaJson(200, PREFS),
         });
         renderizarComApp(undefined, {
-          rota: '/mais/configuracoes',
+          rota: '/mais/configuracoes/preferencias',
           fetch: f.fetch,
           sessaoInicial: sessaoDto('USER'),
         });

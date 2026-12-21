@@ -180,7 +180,9 @@ export async function main({
     await esperarPronto('Vite', URL_WEB, web, 60_000);
     if (interrompido) return 130;
 
-    playwright = Bun.spawn([join(RAIZ, 'node_modules/.bin/playwright'), 'test', '-c', config], {
+    // Argumentos extras vão ao Playwright: `bun run test:e2e sem-rolagem` roda só os specs que casam.
+    const filtros = process.argv.slice(2);
+    playwright = Bun.spawn([join(RAIZ, 'node_modules/.bin/playwright'), 'test', '-c', config, ...filtros], {
       cwd: RAIZ,
       env: { ...process.env, E2E_BASE_URL: URL_WEB, E2E_EMAIL: email, E2E_SENHA: senha },
       stdio: ['inherit', 'inherit', 'inherit'],

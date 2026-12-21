@@ -42,13 +42,13 @@ test('HU-18 #1, HU-19 #1/#3/#4, HU-20 #2/#3, HU-22 #1: importa fatura sintética
   const cartao = `Cartão E2E ${sufixo}`;
   const mercado = `Mercado E2E ${sufixo}`;
   const farmacia = `Farmácia E2E ${sufixo}`;
-  const { ddmm, mes } = hoje();
+  const { ddmm } = hoje();
   await entrar(page, email, senha);
   await expect(page).toHaveURL(/\/mes$/);
 
   // S-19: cartão de crédito próprio (fecha dia 31: a competência é o mês da data).
   await page.goto('/mais/cadastros');
-  await page.getByRole('button', { name: 'Adicionar' }).click();
+  await page.getByRole('button', { name: 'Novo meio de pagamento' }).click();
   await page.getByLabel('Nome').fill(cartao);
   await page.getByLabel('Dia de fechamento').fill('31');
   await page.getByLabel('Dia de vencimento').fill('10');
@@ -82,11 +82,11 @@ test('HU-18 #1, HU-19 #1/#3/#4, HU-20 #2/#3, HU-22 #1: importa fatura sintética
   await expect(page).toHaveURL(/\/faturas$/);
   await page.getByRole('link', { name: 'Importar fatura' }).first().click();
   await expect(page.getByRole('heading', { name: 'Importar fatura', level: 1 })).toBeVisible();
-  await expect(page.getByLabel('Cartão').locator('option', { hasText: cartao })).toHaveCount(1);
+  await expect(page.getByRole('radio', { name: cartao })).toHaveCount(1);
   await verificarAcessibilidade(page);
 
-  await page.getByLabel('Cartão').selectOption({ label: cartao });
-  await page.getByLabel('Mês da fatura').fill(mes);
+  await page.getByRole('radio', { name: cartao }).click();
+  // O mês já vem preenchido com o mês atual, o mesmo das compras acima.
   await page.getByLabel('Arquivo PDF').setInputFiles({
     name: 'fatura.pdf',
     mimeType: 'application/pdf',

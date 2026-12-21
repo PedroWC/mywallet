@@ -20,7 +20,8 @@ const PREFS = {
   pctDesejos: 30,
   pctPoupanca: 20,
 };
-const UA_LONGO = `Mozilla/5.0 ${'X'.repeat(80)}`;
+const UA_IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
 const atual = {
   id: 's1',
   criadaEm: '2026-12-10T12:00:00.000Z',
@@ -32,7 +33,7 @@ const outra = {
   id: 's2',
   criadaEm: '2026-12-01T12:00:00.000Z',
   ultimoUsoEm: '2026-12-12T12:00:00.000Z',
-  userAgent: UA_LONGO,
+  userAgent: UA_IPHONE,
   atual: false,
 };
 
@@ -43,16 +44,16 @@ async function abrir(rotas: Parameters<typeof criarFetchFalso>[0]) {
     ...rotas,
   });
   renderizarComApp(undefined, {
-    rota: '/mais/configuracoes',
+    rota: '/mais/configuracoes/sessoes',
     fetch: f.fetch,
     sessaoInicial: sessaoDto('USER'),
   });
-  await screen.findByLabelText('Tolerância de dias na conferência');
+  await screen.findByRole('heading', { name: 'Sessões ativas' });
   return f;
 }
 
 describe('SecaoSessoes (RF-AUT-08)', () => {
-  test('lista as sessões, marca a atual em texto e resume o user agent', async () => {
+  test('T2-O5 CA-K03: lista as sessões, marca a atual em texto e descreve o aparelho', async () => {
     await abrir({ 'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [atual, outra] }) });
     const itens = await screen.findAllByRole('listitem');
     const lista = itens.filter((i) => i.textContent?.includes('Criada em'));
@@ -61,8 +62,11 @@ describe('SecaoSessoes (RF-AUT-08)', () => {
     expect(within(lista[0] as HTMLElement).queryByRole('button', { name: 'Encerrar' })).toBeNull();
     expect(lista[0]?.textContent).toContain('15/12/2026');
     const segunda = lista[1] as HTMLElement;
-    expect(segunda.textContent).toContain('…');
-    expect(segunda.textContent).not.toContain(UA_LONGO);
+    // T2-O5 CA-K03: o aparelho vem descrito em palavras e o texto cru fica só no `title`.
+    expect(lista[0]?.textContent).toContain('Firefox');
+    expect(segunda.textContent).toContain('iPhone · Safari');
+    expect(segunda.textContent).not.toContain(UA_IPHONE);
+    expect(segunda.querySelector('[title]')?.getAttribute('title')).toBe(UA_IPHONE);
     expect(within(segunda).getByRole('button', { name: 'Encerrar' })).toBeTruthy();
     await ocioso();
   });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
 import { BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { formatarDataHora } from '../../lib/formatadores';
@@ -12,7 +13,11 @@ export function PaginaAuditoria() {
   const ultima = Math.max(1, Math.ceil(total / TAMANHO_PAGINA_AUDITORIA));
   return (
     <section className="flex flex-col gap-4">
-      <h1>{textos.admin.auditoria}</h1>
+      <CabecalhoSubpagina
+        titulo={textos.admin.auditoria}
+        voltarPara="/mais/admin"
+        rotuloVoltar={textos.admin.titulo}
+      />
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.admin.semEventos }}>
         <ul className="flex flex-col gap-3">
           {consulta.data?.itens.map((e) => (

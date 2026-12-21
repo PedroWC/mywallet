@@ -88,6 +88,23 @@ export function PaginaReserva() {
             </div>
             <div className="flex flex-col items-start gap-2">
               <p>{textoMeta(r.metaVigente, formatarBRL)}</p>
+              {atual?.meta != null && atual.meta > 0 && (
+                <div className="flex w-full flex-col gap-1 rounded-2xl bg-superficie p-4">
+                  <p className="text-sm text-texto-2">{T.progressoMes}</p>
+                  <p className="flex flex-wrap items-baseline gap-x-1">
+                    <Valor centavos={atual.aportes} tamanho="grande" />
+                    <span className="text-sm text-texto-2">{T.progressoDe}</span>
+                    <Valor centavos={atual.meta} tamanho="normal" />
+                  </p>
+                  <BarraProporcao
+                    total={atual.meta}
+                    partes={[{ valor: atual.aportes, tom: atual.aportes >= atual.meta ? 'ok' : 'marca' }]}
+                  />
+                  <p className="text-sm">
+                    {T.progressoPct(Math.min(100, Math.floor((atual.aportes * 100) / atual.meta)))}
+                  </p>
+                </div>
+              )}
               {r.metaVigente?.tipo === 'PERCENTUAL' && semReceita(atual) && (
                 <p className="text-sm">{T.metaSemReceita(r.metaVigente.percentual)}</p>
               )}
@@ -116,7 +133,7 @@ export function PaginaReserva() {
                 aria-label={T.regiaoEvolucao}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
                 tabIndex={0}
-                className="overflow-x-auto focus-visible:outline-2"
+                className="relative min-w-0 overflow-x-auto focus-visible:outline-2"
               >
                 <table className="w-full text-sm">
                   <caption className="pb-2 text-left text-base font-semibold">{T.evolucao}</caption>

@@ -7,7 +7,7 @@ type Estado = { falhas: number; liberaEm: number; ultimaEm: number };
 const ESQUECER_APOS_MS = 3_600_000;
 
 /**
- * Em memória, por processo (premissa M-13: reiniciar zera; duas instâncias não compartilham até E2 na T2-O5).
+ * Em memória, por processo (premissa M-13: reiniciar zera; duas instâncias não compartilham até E2 na T2-O6).
  * Teto de chaves: ao estourar, a mais antiga é despejada.
  */
 export class FalhasDeLoginEmMemoria implements FalhasDeLogin {

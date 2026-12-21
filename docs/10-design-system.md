@@ -72,6 +72,10 @@ São apresentacionais: recebem dados prontos por props e não chamam API nem hoo
 | `Secao` | Seção com `h2` `text-xl font-bold`, etiqueta opcional e ação à direita |
 | `Etiqueta` | Pílula pequena com borda (`Opcional`) |
 | `Icone` | Família única, traço 2px; ganha ícones novos (ver plano) |
+| `Folha` | Diálogo em portal: foco preso, fundo inerte, `Escape` fecha e devolve o foco, rodapé fixo; centralizado a partir de 1024 px (T2-O5) |
+| `LinhaDeLista`, `GrupoDeLista` | Linha de 52 px ou mais, toda clicável, com ícone ou inicial; grupo em superfície única |
+| `CabecalhoSubpagina` | "‹ destino" e modo discreto na mesma linha, com o `h1` abaixo |
+| `SeletorDeOpcoes`, `Interruptor`, `SeletorDeMes`, `CampoArquivo` | Escolha de um toque (radiogroup), interruptor (switch), mês com anterior e próximo, e arquivo em pt-BR |
 | `classes.ts` | `BOTAO_PRIMARIO`, `BOTAO_SECUNDARIO`, `BOTAO_FANTASMA`, `BOTAO_PERIGO`, `LINK`, `CLASSE_SELECT`, `CLASSE_CAMPO`, `SUPERFICIE` sobre os tokens |
 
 ## 4. Shell

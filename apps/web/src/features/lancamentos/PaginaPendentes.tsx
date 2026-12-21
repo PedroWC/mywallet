@@ -1,5 +1,6 @@
 import type { LancamentoDto } from '@extrato/shared';
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
@@ -28,10 +29,10 @@ function Item({
   const [erro, setErro] = useState<string | null>(null);
   const idSelect = `pend-cat-${l.id}`;
 
-  async function enviar() {
+  async function enviar(escolhida: number = Number(categoriaId)) {
     setErro(null);
     try {
-      await classificar.mutateAsync({ id: l.id, categoriaId: Number(categoriaId) });
+      await classificar.mutateAsync({ id: l.id, categoriaId: escolhida });
       aoClassificar(l.id);
       anunciar(T.classificado);
     } catch (e) {
@@ -42,6 +43,21 @@ function Item({
   return (
     <li className="flex flex-col gap-2 py-3">
       <span>{`${formatarData(l.data)} · ${l.estabelecimento} · ${formatarBRL(l.valor)}`}</span>
+      <fieldset className="m-0 flex min-w-0 flex-wrap gap-2 border-0 p-0">
+        <legend className="sr-only">{T.atalhos}</legend>
+        {categorias.slice(0, 4).map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={`${BOTAO_SECUNDARIO} min-h-11`}
+            aria-label={T.classificarComo(l.estabelecimento, c.nome)}
+            disabled={classificar.isPending}
+            onClick={() => void enviar(c.id)}
+          >
+            {c.nome}
+          </button>
+        ))}
+      </fieldset>
       <div className="flex items-center gap-2">
         <label htmlFor={idSelect} className="sr-only">
           {T.categoriaDe(l.estabelecimento)}
@@ -122,7 +138,13 @@ export function PaginaPendentes() {
           </button>
         </div>
       ) : itens.length === 0 ? (
-        <p>{T.vazio}</p>
+        <div className="flex flex-col items-start gap-2">
+          <p className="font-medium">{T.tudoEmDia}</p>
+          <p>{T.vazio}</p>
+          <Link to="/lancamentos" className={BOTAO_SECUNDARIO}>
+            {T.verLancamentos}
+          </Link>
+        </div>
       ) : (
         <>
           <ul className="divide-y divide-linha">

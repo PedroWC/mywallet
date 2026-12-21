@@ -138,4 +138,23 @@ describe('PaginaPendentes (RF-LAN-14)', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     await ocioso();
   });
+
+  test('T2-O5 CA-D05: toque numa categoria rápida classifica com uma chamada', async () => {
+    let classificado = false;
+    const f = abrirApp('/lancamentos/pendentes', {
+      'GET /api/v1/lancamentos': () => respostaJson(200, pagina(classificado ? [] : [lancamento()])),
+      'PUT /api/v1/lancamentos/7/categoria': () => {
+        classificado = true;
+        return respostaJson(200, lancamento());
+      },
+    });
+    await screen.findByText('07/12/2026 · Comper · R$ 45,90');
+    const grupo = screen.getByRole('group', { name: 'Categorias rápidas' });
+    const botao = grupo.querySelector('button') as HTMLButtonElement;
+    fireEvent.click(botao);
+    await waitFor(() => expect(f.chamadas.filter((c) => c.method === 'PUT')).toHaveLength(1));
+    expect(await screen.findByText('Tudo classificado')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ver lançamentos' })).toBeTruthy();
+    await ocioso();
+  });
 });

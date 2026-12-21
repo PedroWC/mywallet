@@ -6,6 +6,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
+import { corpoDaRecorrencia, corpoDoLancamento } from '../../../scripts/telas-povoamento';
 import { gerarPdfSintetico, linhasDeFatura } from '../../api/test/support/pdf-sintetico';
 import { credenciais, entrar } from '../e2e/apoio';
 
@@ -166,17 +167,20 @@ type Lanc = {
 };
 
 async function lancar(api: Api, ids: Ids, l: Lanc): Promise<void> {
-  await api.enviar('POST', '/lancamentos', {
-    tipo: l.tipo ?? 'DESPESA',
-    valor: l.valor,
-    data: l.data,
-    estabelecimento: l.estabelecimento,
-    meioPagamentoId: l.meio,
-    responsavelId: l.responsavel ?? ids.eu,
-    categoriaId: l.categoria ? ids.cat[l.categoria] : null,
-    pagoComReserva: l.pagoComReserva ?? false,
-    confirmarDuplicidade: true,
-  });
+  await api.enviar(
+    'POST',
+    '/lancamentos',
+    corpoDoLancamento({
+      ...(l.tipo ? { tipo: l.tipo } : {}),
+      valor: l.valor,
+      data: l.data,
+      estabelecimento: l.estabelecimento,
+      meio: l.meio,
+      categoria: l.categoria ? (ids.cat[l.categoria] ?? null) : null,
+      responsavel: l.responsavel ?? ids.eu,
+      pagoComReserva: l.pagoComReserva ?? false,
+    }),
+  );
 }
 
 /** Lançamentos variáveis de um mês; `f` varia os valores de um mês para o outro. */
@@ -313,17 +317,21 @@ async function povoarLancamentos(api: Api, ids: Ids, h: Hoje): Promise<number> {
   const { itens: existentes } = await api.get<{ itens: { descricao: string }[] }>('/recorrencias');
   for (const f of fixos) {
     if (existentes.some((e) => e.descricao === f.descricao)) continue;
-    await api.enviar('POST', '/recorrencias', {
-      descricao: f.descricao,
-      tipo: f.tipo,
-      valorPadrao: f.valorPadrao,
-      valorVariavel: f.descricao === 'Internet fibra',
-      diaMes: f.diaMes,
-      meioPagamentoId: f.meio,
-      responsavelId: 'responsavel' in f ? f.responsavel : ids.eu,
-      categoriaId: f.categoria ? ids.cat[f.categoria] : null,
-      inicioCompetencia: inicio,
-    });
+    await api.enviar(
+      'POST',
+      '/recorrencias',
+      corpoDaRecorrencia({
+        descricao: f.descricao,
+        tipo: f.tipo,
+        valorPadrao: f.valorPadrao,
+        valorVariavel: f.descricao === 'Internet fibra',
+        diaMes: f.diaMes,
+        meio: f.meio,
+        categoria: f.categoria ? (ids.cat[f.categoria] ?? null) : null,
+        responsavel: 'responsavel' in f ? f.responsavel : ids.eu,
+        inicioCompetencia: inicio,
+      }),
+    );
   }
   for (const delta of MESES) {
     await api.enviar('POST', '/recorrencias/geracao', { competencia: competencia(h, delta).texto });
@@ -503,8 +511,35 @@ async function assentar(page: Page): Promise<void> {
   await page.waitForTimeout(300);
 }
 
+/** Elementos de `main` que passam da largura e não estão dentro de um contêiner com rolagem própria. */
+async function elementosQueEstouram(page: Page, max: number): Promise<string[]> {
+  return page.evaluate((limite) => {
+    const dentroDeRolagem = (e: Element) => {
+      for (let p = e.parentElement; p && p.tagName !== 'BODY'; p = p.parentElement) {
+        if (getComputedStyle(p).overflowX !== 'visible') return true;
+      }
+      return false;
+    };
+    return [...document.querySelectorAll('body *')]
+      .filter((e) => e.getBoundingClientRect().right > limite + 1 && !dentroDeRolagem(e))
+      .slice(0, 6)
+      .map(
+        (e) =>
+          `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 50)} (${Math.round(e.getBoundingClientRect().width)} px)`,
+      );
+  }, max);
+}
+
 async function capturar(page: Page, nome: string, inteira = false): Promise<void> {
   await assentar(page);
+  // T2-O5 CA-G01: com dados de 12 meses, nenhuma tela pode fazer a página deslizar para o lado.
+  const largura = await page.evaluate(() => document.documentElement.scrollWidth);
+  const visivel = page.viewportSize()?.width ?? largura;
+  const culpados = largura > visivel ? await elementosQueEstouram(page, visivel) : [];
+  expect(
+    largura,
+    `${nome}: a página tem ${largura} px e a tela ${visivel} px; estouram: ${culpados.join(' | ')}`,
+  ).toBeLessThanOrEqual(visivel);
   await page.screenshot({
     path: join(DESTINO, nome),
     fullPage: inteira,
@@ -587,17 +622,17 @@ test('capturas de tela do README', async ({ page }) => {
   await capturar(page, 'reserva.png');
 
   await abrir(page, '/mais/anual');
-  await expect(page.getByRole('table', { name: /^Relatório anual \d{4}$/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Totais do ano' })).toBeVisible();
   await capturar(page, 'anual.png');
 
   await fixosEParcelas(page);
 
-  await abrir(page, '/mais/configuracoes');
-  await expect(page.getByText('(Esta sessão)')).toBeVisible();
-  await page.locator('#titulo-sessoes').evaluate((el) => {
-    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 24);
-  });
+  await abrir(page, '/mais/configuracoes', 'Configurações');
   await capturar(page, 'configuracoes.png');
+
+  await abrir(page, '/mais/configuracoes/sessoes', 'Sessões');
+  await expect(page.getByText('(Esta sessão)')).toBeVisible();
+  await capturar(page, 'configuracoes-sessoes.png');
 
   await abrir(page, '/mais/admin/usuarios');
   await capturar(page, 'admin-usuarios.png');

@@ -34,6 +34,32 @@ describe('PaginaReserva (S-17)', () => {
     await ocioso();
   });
 
+  test('T2-O5 CA-A04: com meta mostra o progresso aportes ÷ meta do mês', async () => {
+    abrirApp(
+      '/mais/reserva',
+      ROTA(
+        reserva(
+          { metaVigente: { tipo: 'VALOR', valor: 50000, desde: '2026-11' } },
+          { '2026-12': { aportes: 12500, saldoAcumulado: 62500, meta: 50000 } },
+        ),
+      ),
+    );
+    expect(await screen.findByText('Aportes deste mês')).toBeTruthy();
+    const card = screen.getByText('Aportes deste mês').parentElement as HTMLElement;
+    expect(card.textContent).toContain('R$ 125,00');
+    expect(card.textContent).toContain('R$ 500,00');
+    expect(within(card).getByText('25% da meta')).toBeTruthy();
+    await ocioso();
+  });
+
+  test('T2-O5 CA-A04: sem meta não há progresso e a ação Definir meta continua', async () => {
+    abrirApp('/mais/reserva', ROTA(reserva()));
+    expect(await screen.findByText('Sem meta definida.')).toBeTruthy();
+    expect(screen.queryByText('Aportes deste mês')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Definir meta' })).toBeTruthy();
+    await ocioso();
+  });
+
   test('meta em percentual por extenso e nota quando o acumulado do mês difere do saldo', async () => {
     abrirApp(
       '/mais/reserva',

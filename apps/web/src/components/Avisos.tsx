@@ -1,8 +1,14 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Icone } from './Icone';
 
+export interface OpcoesDeAviso {
+  /** Botão no aviso (por exemplo, "Desfazer"); o aviso fica mais tempo na tela. */
+  acao?: { rotulo: string; aoClicar(): void };
+  duracaoMs?: number;
+}
+
 interface ContextoAvisos {
-  anunciar(mensagem: string): void;
+  anunciar(mensagem: string, opcoes?: OpcoesDeAviso): void;
 }
 
 const Contexto = createContext<ContextoAvisos>({ anunciar: () => {} });
@@ -10,14 +16,20 @@ const Contexto = createContext<ContextoAvisos>({ anunciar: () => {} });
 export const useAvisos = () => useContext(Contexto);
 
 const DURACAO_MS = 4000;
+const DURACAO_COM_ACAO_MS = 8000;
 
 /** Região `role="status"` sempre presente: avisos de sucesso anunciados por leitores de tela. */
 export function ProvedorAvisos({ children }: { children: ReactNode }) {
-  const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
-  const anunciar = useCallback((texto: string) => setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1 })), []);
+  const [aviso, setAviso] = useState<{ texto: string; n: number; opcoes?: OpcoesDeAviso } | null>(null);
+  const anunciar = useCallback(
+    (texto: string, opcoes?: OpcoesDeAviso) =>
+      setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, ...(opcoes ? { opcoes } : {}) })),
+    [],
+  );
   useEffect(() => {
     if (!aviso) return;
-    const t = setTimeout(() => setAviso(null), DURACAO_MS);
+    const duracao = aviso.opcoes?.duracaoMs ?? (aviso.opcoes?.acao ? DURACAO_COM_ACAO_MS : DURACAO_MS);
+    const t = setTimeout(() => setAviso(null), duracao);
     return () => clearTimeout(t);
   }, [aviso]);
   const valor = useMemo(() => ({ anunciar }), [anunciar]);
@@ -35,7 +47,19 @@ export function ProvedorAvisos({ children }: { children: ReactNode }) {
             className="flex items-center gap-2 rounded-xl border-l-4 border-ok-texto bg-superficie px-4 py-3 text-sm font-medium text-texto shadow-lg"
           >
             <Icone nome="check" className="size-4" />
-            {aviso.texto}
+            <span>{aviso.texto}</span>
+            {aviso.opcoes?.acao && (
+              <button
+                type="button"
+                onClick={() => {
+                  aviso.opcoes?.acao?.aoClicar();
+                  setAviso(null);
+                }}
+                className="pointer-events-auto ml-1 inline-flex min-h-11 items-center rounded-full px-3 font-semibold text-link hover:bg-fundo"
+              >
+                {aviso.opcoes.acao.rotulo}
+              </button>
+            )}
           </p>
         )}
       </div>

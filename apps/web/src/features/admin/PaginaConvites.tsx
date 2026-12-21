@@ -1,6 +1,7 @@
 import { CODIGOS, type ConviteCriadoDto, type ConviteDto, criarConviteSchema } from '@extrato/shared';
 import { type FormEvent, useId, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
 import { CampoTexto } from '../../components/CampoTexto';
 import { BOTAO_PERIGO, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
@@ -190,7 +191,11 @@ export function PaginaConvites() {
   const [emitido, setEmitido] = useState<ConviteCriadoDto | null>(null);
   return (
     <section className="flex flex-col gap-6">
-      <h1>{textos.admin.convites}</h1>
+      <CabecalhoSubpagina
+        titulo={textos.admin.convites}
+        voltarPara="/mais/admin"
+        rotuloVoltar={textos.admin.titulo}
+      />
       <FormularioConvite aoCriar={setEmitido} />
       {emitido && <PainelLink emitido={emitido} />}
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.admin.semConvites }}>

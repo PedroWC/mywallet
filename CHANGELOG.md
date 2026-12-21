@@ -6,6 +6,15 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
+### Alterado
+
+- **Redesign das telas** (T2-O5, UX-01 a UX-11): `Folha` genérica e componentes base (lista, cabeçalho de subpágina, seletor de opções, interruptor, seletor de mês, campo de arquivo, desfazer); Cadastros, Fixos, Configurações (índice e subpáginas), importação, Anual, Reserva, Parcelas, Lançamentos (por dia, detalhe em leitura, Pendentes com categorias rápidas), Mais, A receber, Faturas, Item da fatura, Etiquetas, Veículo e Admin em nova apresentação. Sem migração e sem endpoint novo.
+
+### Corrigido
+
+- Rolagem lateral da página em 390 px (Anual, Reserva, Parcelas, Conferência, Lançamentos).
+- Povoamento de `apps/web/telas/capturar.spec.ts` respeita as regras de lançamento por tipo.
+
 ## [2.2.0] - 2026-12-20
 
 ### Adicionado

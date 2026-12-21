@@ -10,7 +10,7 @@ test('CA-05, CA-13, CA-18: cria o token na tela, lança pela API com ele e revog
   const { email, senha } = credenciais();
   await entrar(page, email, senha);
   await expect(page).toHaveURL(/\/mes$/);
-  await page.goto('/mais/configuracoes');
+  await page.goto('/mais/configuracoes/agentes');
 
   const secao = page.getByRole('region', { name: 'Acesso para agentes' });
   await secao.getByLabel('Nome do token').fill('E2E agente');

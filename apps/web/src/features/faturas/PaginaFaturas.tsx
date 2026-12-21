@@ -1,7 +1,9 @@
 import { formatarCompetenciaCurta } from '@extrato/shared';
 import { Link } from 'react-router-dom';
-import { BOTAO_PRIMARIO, SUPERFICIE } from '../../components/classes';
+import { BOTAO_PRIMARIO } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { Icone } from '../../components/Icone';
+import { GrupoDeLista, LinhaDeLista } from '../../components/LinhaDeLista';
 import { useFormatarBRL } from '../../lib/modo-discreto';
 import { textos } from '../../lib/textos';
 import { useFaturas } from './api';
@@ -20,33 +22,44 @@ export function PaginaFaturas() {
   const itens = [...(consulta.data?.itens ?? [])].sort((a, b) =>
     a.competencia === b.competencia ? b.id - a.id : b.competencia.localeCompare(a.competencia),
   );
+  const grupos = new Map<string, typeof itens>();
+  for (const f of itens) grupos.set(f.competencia, [...(grupos.get(f.competencia) ?? []), f]);
   return (
     <section className="flex flex-col gap-4">
       <h1>{T.titulo}</h1>
       {consulta.data && itens.length > 0 && <div>{acao}</div>}
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.vazio, acao }}>
-        <ul className="flex flex-col gap-2">
-          {itens.map((f) => (
-            <li key={f.id}>
-              <Link to={`/faturas/${f.id}`} className={`${SUPERFICIE} flex min-h-11 flex-col gap-1 p-4`}>
-                <span className="font-medium">
-                  {f.meioPagamento.nome} · {formatarCompetenciaCurta(f.competencia)}
-                </span>
-                <span
-                  className={`w-fit rounded-full px-2 py-0.5 text-xs font-medium ${
-                    f.status === 'FECHADA' ? 'bg-ok-suave text-ok-texto' : 'bg-alerta-suave text-alerta-texto'
-                  }`}
-                >
-                  {ROTULO_STATUS_FATURA[f.status]}
-                </span>
-                <span className="text-sm">
-                  {T.diferenca} {formatarBRL(f.diferenca)}
-                </span>
-                {f.pendencias > 0 && <span className="text-sm">{T.pendencias(f.pendencias)}</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {[...grupos].map(([competencia, doMes]) => (
+          <GrupoDeLista key={competencia} titulo={formatarCompetenciaCurta(competencia)}>
+            {doMes.map((f) => (
+              <LinhaDeLista
+                key={f.id}
+                para={`/faturas/${f.id}`}
+                icone="fatura"
+                titulo={f.meioPagamento.nome}
+                subtitulo={[
+                  `${T.diferenca} ${formatarBRL(f.diferenca)}`,
+                  f.pendencias > 0 ? T.pendencias(f.pendencias) : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                rotuloAcessivel={`${f.meioPagamento.nome} · ${formatarCompetenciaCurta(f.competencia)}, ${ROTULO_STATUS_FATURA[f.status]}`}
+                direita={
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                      f.status === 'FECHADA'
+                        ? 'bg-ok-suave text-ok-texto'
+                        : 'bg-alerta-suave text-alerta-texto'
+                    }`}
+                  >
+                    <Icone nome={f.status === 'FECHADA' ? 'check' : 'relogio'} className="size-3.5" />
+                    {ROTULO_STATUS_FATURA[f.status]}
+                  </span>
+                }
+              />
+            ))}
+          </GrupoDeLista>
+        ))}
       </EstadoConsulta>
     </section>
   );

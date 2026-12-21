@@ -118,7 +118,7 @@ Metas mensuráveis:
 - **D-09** A competência da fatura de cartão segue a convenção do usuário: `INICIO_CICLO` (padrão; a fatura é do mês em que o ciclo começa) ou `FIM_CICLO` (do mês em que fecha). Antes só existia `FIM_CICLO`, que o uso real contradizia (fecha dia 2: 03/12 a 02/01 é "dezembro"). Migração 006.
 - **D-10** O bloqueio de login deixa de travar a conta da vítima: as falhas de senha contam por par (e-mail, IP) com atraso progressivo, e e-mail inexistente recebe a mesma resposta (M-06, T2-O1). Revoga o bloqueio automático **no login** da RN-USR-10 (regra nova: RN-USR-14 em `03`). Continuam o bloqueio de 15 min após 5 falhas na troca de senha e na exclusão da conta e o bloqueio manual do administrador.
 - **D-11** O administrador passa a ver, de cada usuário, o plano, o status da assinatura e **contagens** de uso (por exemplo, quantos lançamentos no mês), para administrar cotas e cortesias (T2-O4, ADR-18). Continua sem ver valores, descrições, categorias, faturas ou relatórios. Emenda a D-04 e a RN-USR-08; o resto da D-04 segue valendo.
-- **D-12** O cadastro público (T2-O5, ADR-19) só abre com proteção contra abuso, termos de uso e e-mail confiável: a API recusa o modo `aberto` sem chave do hCaptcha, SMTP configurado e versão vigente dos termos. Emenda a RN-USR-01, que vale enquanto o modo for `fechado` (padrão).
+- **D-12** O cadastro público (T2-O6, ADR-19) só abre com proteção contra abuso, termos de uso e e-mail confiável: a API recusa o modo `aberto` sem chave do hCaptcha, SMTP configurado e versão vigente dos termos. Emenda a RN-USR-01, que vale enquanto o modo for `fechado` (padrão).
 
 ## 9. Questões em aberto
 

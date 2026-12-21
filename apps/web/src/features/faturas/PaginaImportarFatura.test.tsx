@@ -18,15 +18,14 @@ const pdf = () => new File(['%PDF-'], 'fatura.pdf', { type: 'application/pdf' })
 
 async function abrir(rotas: Parameters<typeof abrirApp>[1] = {}) {
   const f = abrirApp('/faturas/importar', rotas);
-  await screen.findByLabelText('Cartão');
-  await screen.findByRole('option', { name: 'C6 crédito' });
+  await screen.findByRole('radiogroup', { name: 'Cartão' });
+  await screen.findByRole('radio', { name: 'C6 crédito' });
   await ocioso();
   return f;
 }
 
 async function preencherEEnviar() {
-  fireEvent.change(screen.getByLabelText('Cartão'), { target: { value: '3' } });
-  fireEvent.change(screen.getByLabelText('Mês da fatura'), { target: { value: '2026-12' } });
+  fireEvent.click(screen.getByRole('radio', { name: 'C6 crédito' }));
   fireEvent.change(screen.getByLabelText('Arquivo PDF'), { target: { files: [pdf()] } });
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
@@ -50,10 +49,10 @@ describe('PaginaImportarFatura (S-11)', () => {
       </Routes>,
       { rota: '/', fetch: f.fetch, sessaoInicial: sessaoDto('USER') },
     );
-    await screen.findByRole('option', { name: 'C6 crédito' });
-    expect(screen.queryByRole('option', { name: 'Conta própria (Pix/débito)' })).toBeNull();
-    expect((screen.getByLabelText('Mês da fatura') as HTMLInputElement).value).toBe('2026-12');
-    fireEvent.change(screen.getByLabelText('Cartão'), { target: { value: '3' } });
+    await screen.findByRole('radio', { name: 'C6 crédito' });
+    expect(screen.queryByRole('radio', { name: 'Conta própria (Pix/débito)' })).toBeNull();
+    expect(screen.getByRole('group', { name: 'Mês da fatura' }).textContent).toContain('dezembro de 2026');
+    fireEvent.click(screen.getByRole('radio', { name: 'C6 crédito' }));
     fireEvent.change(screen.getByLabelText('Arquivo PDF'), { target: { files: [pdf()] } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
@@ -184,29 +183,85 @@ describe('PaginaImportarFatura (S-11)', () => {
       'GET /api/v1/meios-pagamento': () => respostaProblema(500, 'ERRO_INTERNO', 'Falha.'),
     });
     expect(await screen.findByRole('button', { name: 'Tentar de novo' })).toBeTruthy();
-    expect(screen.queryByLabelText('Cartão')).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Cartão' })).toBeNull();
     await ocioso();
   });
 
-  test('cartão e mês sem preenchimento: erro ligado ao campo', async () => {
+  test('T2-O5 CA-I01: sem escolher o cartão, o erro aparece ligado ao grupo e nada é enviado', async () => {
     const f = await abrir();
-    fireEvent.change(screen.getByLabelText('Mês da fatura'), { target: { value: '' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
     });
-    const cartao = screen.getByLabelText('Cartão');
-    expect(cartao.getAttribute('aria-invalid')).toBe('true');
-    const id = cartao.getAttribute('aria-describedby') as string;
+    const grupo = screen.getByRole('radiogroup', { name: 'Cartão' });
+    const id = grupo.getAttribute('aria-describedby') as string;
     expect(document.getElementById(id)?.textContent).toBe('Escolha o cartão.');
-    fireEvent.change(cartao, { target: { value: '3' } });
+    expect(posts(f).length).toBe(0);
+  });
+
+  test('T2-O5 CA-I01: o cartão se escolhe com um toque e só aparecem cartões de crédito ativos', async () => {
+    await abrir();
+    const radios = screen.getAllByRole('radio').filter((r) => r.closest('[aria-label="Cartão"]'));
+    expect(radios.map((r) => r.textContent)).toEqual(['C6 crédito']);
+    fireEvent.click(radios[0] as HTMLElement);
+    expect(radios[0]?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  test('T2-O5 CA-I02: avançar de dezembro vai a janeiro do ano seguinte, em português', async () => {
+    const f = await abrir({ 'POST /api/v1/faturas/importar': () => respostaJson(201, conferencia()) });
+    const mes = screen.getByRole('group', { name: 'Mês da fatura' });
+    expect(mes.textContent).toContain('dezembro de 2026');
+    fireEvent.click(screen.getByRole('button', { name: 'Próximo mês' }));
+    expect(mes.textContent).toContain('janeiro de 2027');
+    fireEvent.click(screen.getByRole('radio', { name: 'C6 crédito' }));
+    fireEvent.change(screen.getByLabelText('Arquivo PDF'), { target: { files: [pdf()] } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
     });
-    const mes = screen.getByLabelText('Mês da fatura');
-    expect(document.getElementById(mes.getAttribute('aria-describedby') as string)?.textContent).toBe(
-      'Informe o mês da fatura.',
-    );
-    expect(posts(f).length).toBe(0);
+    await ocioso();
+    expect((await formDe(posts(f)[0])).get('competencia')).toBe('2027-01');
+  });
+
+  test('T2-O5 CA-I03: o PDF escolhido mostra nome e tamanho', async () => {
+    await abrir();
+    fireEvent.change(screen.getByLabelText('Arquivo PDF'), { target: { files: [pdf()] } });
+    expect(await screen.findByText(/fatura\.pdf · 5 B/)).toBeTruthy();
+  });
+
+  test('T2-O5 CA-I04: durante o envio a tela fica aria-busy e o segundo clique não envia de novo', async () => {
+    let liberar: (r: Response) => void = () => {};
+    const f = await abrir({
+      'POST /api/v1/faturas/importar': () => new Promise<Response>((r) => (liberar = r)),
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'C6 crédito' }));
+    fireEvent.change(screen.getByLabelText('Arquivo PDF'), { target: { files: [pdf()] } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Importar' }));
+    });
+    const botao = await screen.findByRole('button', { name: 'Lendo a fatura…' });
+    expect(botao.closest('[aria-busy="true"]')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(botao);
+    });
+    expect(posts(f)).toHaveLength(1);
+    await act(async () => {
+      liberar(respostaJson(201, conferencia()));
+    });
+    await ocioso();
+  });
+
+  test('T2-O5 CA-I04: erro de leitura mostra a mensagem e Tentar de novo reenvia', async () => {
+    let n = 0;
+    const f = await abrir({
+      'POST /api/v1/faturas/importar': () =>
+        n++ === 0 ? respostaProblema(500, 'ERRO_INTERNO', 'x') : respostaJson(201, conferencia()),
+    });
+    await preencherEEnviar();
+    const tentar = await screen.findByRole('button', { name: 'Tentar de novo' });
+    await act(async () => {
+      fireEvent.click(tentar);
+    });
+    await ocioso();
+    expect(posts(f)).toHaveLength(2);
   });
 
   test('PDF acima de 10 MB: erro no campo, sem enviar', async () => {

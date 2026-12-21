@@ -113,7 +113,8 @@ describe('PaginaLancamentos (S-06)', () => {
     const padaria = screen.getByText('Padaria').closest('li') as HTMLElement;
     expect(within(comper).getByText('Conferido')).toBeTruthy();
     expect(within(padaria).getByText('A confirmar')).toBeTruthy();
-    expect(within(comper).getByText('07/12')).toBeTruthy();
+    // A data saiu da linha: o cabeçalho do dia a mostra (T2-O5 CA-D01).
+    expect(screen.getByRole('heading', { level: 2, name: /segunda-feira, 07\/12/ })).toBeTruthy();
     expect(within(comper).getByText(/Conta própria \(Pix\/débito\) · Eu/)).toBeTruthy();
     await ocioso();
   });
@@ -448,6 +449,43 @@ describe('PaginaLancamentos (S-06)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aplicar' }));
     await waitFor(() => expect(screen.queryByRole('checkbox')).toBeNull());
     expect(document.activeElement === screen.getByRole('button', { name: 'Selecionar' })).toBe(true);
+    await ocioso();
+  });
+
+  test('T2-O5 CA-D01: a lista tem um cabeçalho por dia com o total do dia, e as linhas ficam sob o dia certo', async () => {
+    abrirApp('/lancamentos', {
+      'GET /api/v1/lancamentos': () =>
+        respostaJson(
+          200,
+          pagina([
+            lancamento({ id: 1, estabelecimento: 'Comper', data: '2026-12-07', valor: 4590 }),
+            lancamento({ id: 2, estabelecimento: 'Padaria', data: '2026-12-07', valor: 1000 }),
+            lancamento({ id: 3, estabelecimento: 'Feira', data: '2026-12-05', valor: 2500 }),
+          ]),
+        ),
+    });
+    await screen.findByText('Comper');
+    const dias = screen.getAllByRole('heading', { level: 2 });
+    expect(dias.map((h) => h.textContent)).toEqual([
+      expect.stringContaining('segunda-feira, 07/12'),
+      expect.stringContaining('sábado, 05/12'),
+    ]);
+    expect(dias[0]?.textContent).toContain('Total do dia');
+    expect(dias[0]?.textContent).toContain('R$ 55,90'); // 4590 + 1000, exato
+    expect(dias[1]?.textContent).toContain('R$ 25,00');
+    const secao = dias[0]?.closest('section') as HTMLElement;
+    expect(within(secao).getByText('Padaria')).toBeTruthy();
+    expect(within(secao).queryByText('Feira')).toBeNull();
+    await ocioso();
+  });
+
+  test('T2-O5 CA-D04: filtros e busca cabem na largura e os chips têm alvo de 44 px', async () => {
+    abrirApp('/lancamentos?data=2026-12-07', { 'GET /api/v1/lancamentos': LISTA });
+    const busca = await screen.findByRole('searchbox');
+    expect(busca.className).toContain('min-w-0');
+    expect(busca.className).toContain('min-h-11');
+    const chip = (await screen.findAllByRole('button', { name: /^Remover filtro/ }))[0] as HTMLElement;
+    expect(chip.className).toContain('min-h-11');
     await ocioso();
   });
 });

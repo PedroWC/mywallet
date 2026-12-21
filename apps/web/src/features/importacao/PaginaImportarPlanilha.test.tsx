@@ -207,6 +207,16 @@ describe('PaginaImportarPlanilha (S-21)', () => {
     expect((await screen.findByRole('button', { name: 'Importar' })).hasAttribute('disabled')).toBe(true);
   });
 
+  test('T2-O5 CA-I03: as etapas mostram onde estou e o arquivo escolhido aparece com nome e tamanho', async () => {
+    await abrirComSequencia(() => respostaJson(200, PREVIA_LIDA));
+    const etapas = screen.getByRole('list', { name: 'Etapas da importação' });
+    expect(etapas.querySelector('[aria-current="step"]')?.textContent).toBe('1. Arquivo');
+    await ler();
+    await screen.findByText('C6 · 120 linhas');
+    expect(etapas.querySelector('[aria-current="step"]')?.textContent).toBe('2. Mapeamento');
+    expect(screen.getByText(/extrato\.xlsx · /)).toBeTruthy();
+  });
+
   test('arquivo de 6 MB é recusado no cliente, sem POST', async () => {
     const f = await abrir();
     await ler(new File([new Uint8Array(6 * 1024 * 1024)], 'grande.xlsx'));
@@ -234,8 +244,8 @@ describe('PaginaImportarPlanilha (S-21)', () => {
   });
 
   test('S-20 tem o link para importar planilha', async () => {
-    abrirApp('/mais/configuracoes');
-    await screen.findByLabelText('Tolerância de dias na conferência');
+    abrirApp('/mais/configuracoes/meus-dados');
+    await screen.findByRole('heading', { name: 'Meus dados', level: 2 });
     await ocioso();
     const link = await screen.findByRole('link', { name: 'Importar planilha' });
     expect(link.getAttribute('href')).toBe('/mais/configuracoes/importar');

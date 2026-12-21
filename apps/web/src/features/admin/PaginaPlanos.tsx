@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
 import { BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { textos } from '../../lib/textos';
@@ -13,7 +14,7 @@ export function PaginaPlanos() {
   const [editando, setEditando] = useState<string | null>(null);
   return (
     <section className="flex flex-col gap-4">
-      <h1>{T.catalogo}</h1>
+      <CabecalhoSubpagina titulo={T.catalogo} voltarPara="/mais/admin" rotuloVoltar={textos.admin.titulo} />
       <p className="text-sm text-texto-2">{T.ajuda}</p>
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.estado.vazio }}>
         <ul className="flex flex-col gap-3">

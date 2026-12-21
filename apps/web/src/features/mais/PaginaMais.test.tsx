@@ -42,4 +42,13 @@ describe('PaginaMais', () => {
     renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('USER') });
     expect(screen.getByRole('link', { name: 'A receber' }).getAttribute('href')).toBe('/mais/a-receber');
   });
+
+  test('T2-O5 CA-M01: cada entrada tem ícone próprio e leva à rota atual', () => {
+    const { container } = renderizarComApp(<PaginaMais />, { fetch, sessaoInicial: sessaoDto('ADMIN') });
+    const icones = [...container.querySelectorAll('a svg')].map((s) => s.innerHTML);
+    expect(icones.filter((_, i) => i % 2 === 0)).toHaveLength(
+      new Set(icones.filter((_, i) => i % 2 === 0)).size,
+    );
+    expect(screen.getByRole('link', { name: 'Veículo' }).getAttribute('href')).toBe('/mais/veiculo');
+  });
 });

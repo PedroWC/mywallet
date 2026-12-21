@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { ParcelamentoDetalheDto, ParcelamentoDto } from '@extrato/shared';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson, respostaProblema } from '../../../test/utilitarios';
 import { abrirApp, corpoDe, lancamento, ocioso } from '../lancamentos/testes-lancamentos';
 
@@ -256,6 +256,27 @@ describe('PaginaParcelas (S-09)', () => {
     await screen.findByLabelText('Valor da parcela');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(document.activeElement?.id).toBe('parcelamento-9-botao'));
+    await ocioso();
+  });
+
+  test('T2-O5 CA-A05: cada compra mostra o progresso n/N das parcelas pagas', async () => {
+    await abrir();
+    const botao = await screen.findByRole('button', { name: /gta6/ });
+    expect(botao.textContent).toContain('1/4 pagas');
+    await ocioso();
+  });
+
+  test('T2-O5 CA-A05: o comprometido por mês soma parcelas e fixos em centavos exatos e a tabela fica atrás de "Ver em tabela"', async () => {
+    await abrir();
+    const barras = await screen.findAllByText(/Parcelas R\$ .* · Fixos R\$ /);
+    expect(barras).toHaveLength(2);
+    const dezembro = barras[0]?.closest('li') as HTMLElement;
+    expect(barras[0]?.textContent).toBe('Parcelas R$ 112,47 · Fixos R$ 1.000,00');
+    expect(within(dezembro).getByText('R$ 1.112,47')).toBeTruthy(); // 11247 + 100000, sem arredondar
+    const botao = screen.getByRole('button', { name: 'Ver em tabela' });
+    expect(botao.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(botao);
+    expect(botao.getAttribute('aria-expanded')).toBe('true');
     await ocioso();
   });
 });

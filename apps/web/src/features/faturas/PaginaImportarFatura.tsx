@@ -2,8 +2,12 @@ import { TAMANHO_MAXIMO_PDF } from '@extrato/shared';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
+import { CampoArquivo } from '../../components/CampoArquivo';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { SeletorDeMes } from '../../components/SeletorDeMes';
+import { SeletorDeOpcoes } from '../../components/SeletorDeOpcoes';
 import { ErroApi } from '../../lib/api';
 import { mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
@@ -14,10 +18,8 @@ import { useImportarFatura } from './api';
 const T = textos.faturas;
 const CODIGOS_SENHA = ['PDF_COM_SENHA', 'SENHA_PDF_INCORRETA'];
 
-function validarArquivo(f: File): string | null {
-  if (!f.name.toLowerCase().endsWith('.pdf')) return T.extensaoInvalida;
-  if (f.size > TAMANHO_MAXIMO_PDF) return T.grande;
-  return null;
+function validarTamanho(f: File): string | null {
+  return f.size > TAMANHO_MAXIMO_PDF ? T.grande : null;
 }
 
 export function PaginaImportarFatura() {
@@ -74,7 +76,7 @@ export function PaginaImportarFatura() {
     }
     if (!mes) {
       setErroMes(T.informeMes);
-      return document.getElementById('fat-mes')?.focus();
+      return;
     }
     if (!arquivo) return setErroArquivo((e) => e ?? T.selecioneArquivo);
     limparAvisos();
@@ -116,9 +118,10 @@ export function PaginaImportarFatura() {
     }
   }
 
-  function escolherArquivo(f: File | undefined) {
+  /** O `CampoArquivo` já recusou o que não é PDF (e avisou); aqui só falta o limite de tamanho. */
+  function escolherArquivo(f: File | null) {
     limparAvisos();
-    const msg = f ? validarArquivo(f) : null;
+    const msg = f ? validarTamanho(f) : null;
     setErroArquivo(msg);
     setArquivo(f && !msg ? f : null);
   }
@@ -130,11 +133,10 @@ export function PaginaImportarFatura() {
 
   const ocupado = importar.isPending;
   const idErroSenha = 'fat-senha-erro';
-  const idErroArquivo = 'fat-arquivo-erro';
 
   return (
-    <section className="flex flex-col gap-4">
-      <h1>{T.importar}</h1>
+    <section className="flex flex-col gap-4" aria-busy={ocupado}>
+      <CabecalhoSubpagina titulo={T.importar} voltarPara="/faturas" rotuloVoltar={textos.faturas.titulo} />
       <EstadoConsulta
         consulta={{
           isPending: meios.isPending,
@@ -153,28 +155,20 @@ export function PaginaImportarFatura() {
       >
         <form noValidate onSubmit={aoEnviar} className="flex max-w-sm flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <label htmlFor="fat-cartao" className="text-sm font-medium">
-              {T.cartao}
-            </label>
-            <select
-              id="fat-cartao"
-              value={cartao}
-              aria-invalid={erroCartao ? true : undefined}
-              aria-describedby={erroCartao ? 'fat-cartao-erro' : undefined}
-              onChange={(ev) => {
-                setCartao(ev.target.value);
-                setErroCartao(null);
-                limparAvisos();
-              }}
-              className={CLASSE_SELECT}
-            >
-              <option value="">{textos.importacao.escolha}</option>
-              {creditos.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nome}
-                </option>
-              ))}
-            </select>
+            <span className="text-sm font-medium">{T.cartao}</span>
+            <div id="fat-cartao" tabIndex={-1} className="outline-none">
+              <SeletorDeOpcoes
+                rotulo={T.cartao}
+                opcoes={creditos.map((m) => ({ id: String(m.id), rotulo: m.nome, icone: 'cartao' }))}
+                valor={cartao}
+                idErro={erroCartao ? 'fat-cartao-erro' : undefined}
+                onChange={(id) => {
+                  setCartao(id);
+                  setErroCartao(null);
+                  limparAvisos();
+                }}
+              />
+            </div>
             {erroCartao && (
               <p id="fat-cartao-erro" className="text-sm text-perigo">
                 {erroCartao}
@@ -182,21 +176,14 @@ export function PaginaImportarFatura() {
             )}
           </div>
           <div className="flex flex-col gap-2">
-            <label htmlFor="fat-mes" className="text-sm font-medium">
-              {T.mes}
-            </label>
-            <input
-              id="fat-mes"
-              type="month"
-              value={mes}
-              aria-invalid={erroMes ? true : undefined}
-              aria-describedby={erroMes ? 'fat-mes-erro' : undefined}
-              onChange={(ev) => {
-                setMesEscolhido(ev.target.value);
+            <SeletorDeMes
+              rotulo={T.mes}
+              valor={mes}
+              onChange={(v) => {
+                setMesEscolhido(v);
                 setErroMes(null);
                 limparAvisos();
               }}
-              className={CLASSE_SELECT}
             />
             {erroMes && (
               <p id="fat-mes-erro" className="text-sm text-perigo">
@@ -204,25 +191,13 @@ export function PaginaImportarFatura() {
               </p>
             )}
           </div>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="fat-arquivo" className="text-sm font-medium">
-              {T.arquivo}
-            </label>
-            <input
-              id="fat-arquivo"
-              type="file"
-              accept="application/pdf"
-              aria-invalid={erroArquivo ? true : undefined}
-              aria-describedby={erroArquivo ? idErroArquivo : undefined}
-              onChange={(ev) => escolherArquivo(ev.target.files?.[0])}
-              className="min-h-11 text-base"
-            />
-            {erroArquivo && (
-              <p id={idErroArquivo} className="text-sm text-perigo">
-                {erroArquivo}
-              </p>
-            )}
-          </div>
+          <CampoArquivo
+            rotulo={T.arquivo}
+            accept=".pdf,application/pdf"
+            mensagemTipoInvalido={T.extensaoInvalida}
+            erro={erroArquivo ?? undefined}
+            onArquivo={escolherArquivo}
+          />
           {pedeSenha && (
             <div className="flex flex-col gap-2">
               <label htmlFor="fat-senha" className="text-sm font-medium">
@@ -246,7 +221,19 @@ export function PaginaImportarFatura() {
               )}
             </div>
           )}
-          {erro && <Aviso tom="erro">{erro}</Aviso>}
+          {erro && (
+            <div className="flex flex-col items-start gap-2">
+              <Aviso tom="erro">{erro}</Aviso>
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                aria-disabled={ocupado}
+                onClick={() => !ocupado && void enviar(false)}
+              >
+                {textos.estado.tentarDeNovo}
+              </button>
+            </div>
+          )}
           {jaImportada && (
             <div className="flex flex-col items-start gap-2">
               <Aviso tom="erro">{jaImportada.detail}</Aviso>

@@ -194,7 +194,7 @@ export const alterarAssinaturaSchema = z.object({
   motivo: motivoSchema,
 });
 
-/** B4: o usuário pede ao admin mais cota; o pedido vira evento de auditoria (sem cobrança até a T2-O6). */
+/** B4: o usuário pede ao admin mais cota; o pedido vira evento de auditoria (sem cobrança até a T2-O7). */
 export const solicitarAmpliacaoSchema = z.object({
   recurso: z
     .enum([

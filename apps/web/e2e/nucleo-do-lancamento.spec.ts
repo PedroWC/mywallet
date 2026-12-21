@@ -28,7 +28,7 @@ test('T2-O3 #8 CA-E14 e #10 CA-D15: etiqueta, divisão e aporte só com valor, e
   // Responsável para dividir (a conta do e2e só tem o titular).
   await irParaMais(page, 'Cadastros');
   await page.getByRole('tab', { name: 'Responsáveis' }).click();
-  await page.getByRole('button', { name: 'Adicionar' }).click();
+  await page.getByRole('button', { name: 'Novo responsável' }).click();
   await page.getByLabel('Nome').fill(`Mãe ${sufixo}`);
   await page.getByRole('button', { name: 'Salvar' }).click();
   await expect(page.getByText(`Mãe ${sufixo}`)).toBeVisible();
@@ -36,7 +36,7 @@ test('T2-O3 #8 CA-E14 e #10 CA-D15: etiqueta, divisão e aporte só com valor, e
   // Etiqueta nova: vazio → cria → aparece com 0 lançamentos.
   await irParaMais(page, 'Etiquetas');
   await page.getByLabel('Nova etiqueta').fill(etiqueta);
-  await page.getByRole('button', { name: 'Criar' }).click();
+  await page.getByRole('button', { name: 'Criar', exact: true }).click();
   await expect(page.getByRole('link', { name: etiqueta })).toBeVisible();
   await verificarAcessibilidade(page);
 

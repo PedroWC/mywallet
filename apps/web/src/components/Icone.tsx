@@ -167,6 +167,48 @@ const CAMINHOS = {
       <path d="M3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01M16 17h.01" />
     </>
   ),
+  carteira: (
+    <>
+      <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+      <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+    </>
+  ),
+  moedas: (
+    <>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M18.09 10.37A6 6 0 1 1 10.34 18M7 6h1v4M16.71 13.88l.7.71-2.82 2.82" />
+    </>
+  ),
+  pessoa: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c.7-4 4-6 8-6s7.3 2 8 6" />
+    </>
+  ),
+  aparelho: (
+    <>
+      <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+      <path d="M11 18.5h2" />
+    </>
+  ),
+  chave: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M10.9 12.1L20 3M17 6l3 3M14 9l2 2" />
+    </>
+  ),
+  arquivo: (
+    <>
+      <path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z" />
+      <path d="M14 2.5V8h5" />
+    </>
+  ),
+  upload: <path d="M12 16V4M6.5 9.5L12 4l5.5 5.5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />,
+  lixeira: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />,
+  lapis: <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" />,
+  pausa: <path d="M8 5v14M16 5v14" strokeWidth="3" />,
+  retomar: <path d="M7 4.5v15l12-7.5z" />,
+  sair: <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
 } satisfies Record<string, ReactNode>;
 
 export type NomeIcone = keyof typeof CAMINHOS;

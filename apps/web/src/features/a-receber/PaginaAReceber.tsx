@@ -1,6 +1,7 @@
 import type { SaldoResponsavelDto } from '@extrato/shared';
-import { Link } from 'react-router-dom';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { GrupoDeLista, LinhaDeLista } from '../../components/LinhaDeLista';
 import { type TomValor, Valor } from '../../components/Valor';
 import { textos } from '../../lib/textos';
 import { useAReceber } from './api';
@@ -17,33 +18,28 @@ export function situacaoTexto(s: Pick<SaldoResponsavelDto, 'situacao' | 'respons
   return `${s.responsavel.nome} · ${T.quitado}`;
 }
 
-/** S-15: saldos por responsável (HU-23 #1, #4). */
+/** S-15: saldos por responsável (HU-23 #1, #4). O total em destaque vem antes da lista (T2-O5 CA-M02). */
 export function PaginaAReceber() {
   const consulta = useAReceber();
   return (
     <section className="flex flex-col gap-4">
-      <h1>{T.titulo}</h1>
+      <CabecalhoSubpagina titulo={T.titulo} voltarPara="/mais" rotuloVoltar={textos.paginas.mais} />
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.vazio }}>
-        <ul className="divide-y divide-linha">
-          {(consulta.data?.itens ?? []).map((s) => (
-            <li key={s.responsavel.id}>
-              <Link
-                to={`/mais/a-receber/${s.responsavel.id}`}
-                className="flex min-h-11 items-center justify-between gap-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                <span>
-                  {situacaoTexto(s)}
-                  {!s.responsavel.ativo && ` ${T.inativo}`}
-                </span>
-                <Valor centavos={Math.abs(s.saldo)} tom={tomDoSaldo(s)} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-        <p className="flex justify-between gap-3 py-2 font-semibold">
-          <span>{T.total}</span>
+        <p className="flex flex-col gap-1 rounded-2xl bg-superficie p-4">
+          <span className="text-sm text-texto-2">{T.total}</span>
           <Valor centavos={consulta.data?.totalAReceber ?? 0} tamanho="grande" />
         </p>
+        <GrupoDeLista>
+          {(consulta.data?.itens ?? []).map((s) => (
+            <LinhaDeLista
+              key={s.responsavel.id}
+              para={`/mais/a-receber/${s.responsavel.id}`}
+              inicial={s.responsavel.nome.slice(0, 1).toUpperCase()}
+              titulo={`${situacaoTexto(s)}${s.responsavel.ativo ? '' : ` ${T.inativo}`}`}
+              direita={<Valor centavos={Math.abs(s.saldo)} tom={tomDoSaldo(s)} />}
+            />
+          ))}
+        </GrupoDeLista>
       </EstadoConsulta>
     </section>
   );
