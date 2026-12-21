@@ -16,9 +16,12 @@ export function ItemLancamento({
   l,
   mostrarGrupo,
   selecao,
+  mostrarData = true,
 }: {
   l: LancamentoDto;
   mostrarGrupo: boolean;
+  /** `false` quando a lista já agrupa por dia (o cabeçalho do dia traz a data). */
+  mostrarData?: boolean;
   /** RF-LAN-11: presente no modo de seleção; troca o menu de ações pela caixa de seleção. */
   selecao?: { marcado: boolean; aoAlternar(): void };
 }) {
@@ -76,7 +79,7 @@ export function ItemLancamento({
           </label>
         )}
         <Link to={`/lancamentos/${l.id}`} className="flex min-h-11 flex-1 items-center gap-3 py-2">
-          <span className="w-11 text-sm tabular-nums text-texto-2">{ddmm(l.data)}</span>
+          {mostrarData && <span className="w-11 text-sm tabular-nums text-texto-2">{ddmm(l.data)}</span>}
           <span className="flex flex-1 flex-col">
             <span className="font-medium">{descricaoComParcela(l.estabelecimento, l.parcela)}</span>
             <span className="text-sm text-texto-2">{detalhe}</span>

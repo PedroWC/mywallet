@@ -17,6 +17,7 @@ import { FiltrosLancamentos } from './FiltrosLancamentos';
 import { ItemDaFila } from './ItemDaFila';
 import { ItemLancamento } from './ItemLancamento';
 import { useFilaOffline } from './ProvedorFilaOffline';
+import { agruparPorDia, rotuloDoDia } from './por-dia';
 import { TabelaLancamentos } from './TabelaLancamentos';
 
 const T = textos.lista;
@@ -299,18 +300,35 @@ export function PaginaLancamentos() {
           {larga && !selecionando ? (
             <TabelaLancamentos itens={itens} />
           ) : (
-            <ul className={`${SUPERFICIE} divide-y divide-linha px-4 ${selecionando ? 'pb-72' : ''}`}>
-              {itens.map((l) => (
-                <ItemLancamento
-                  key={l.id}
-                  l={l}
-                  mostrarGrupo={modoOrcamento}
-                  {...(selecionando
-                    ? { selecao: { marcado: marcados.has(l.id), aoAlternar: () => alternar(l.id) } }
-                    : {})}
-                />
+            <div className={`flex flex-col gap-4 ${selecionando ? 'pb-72' : ''}`}>
+              {agruparPorDia(itens).map((dia) => (
+                <section key={dia.data} aria-labelledby={`dia-${dia.data}`} className="flex flex-col gap-1">
+                  <h2
+                    id={`dia-${dia.data}`}
+                    className="flex items-baseline justify-between gap-2 px-1 text-sm font-semibold text-texto-2"
+                  >
+                    <span className="first-letter:uppercase">{rotuloDoDia(dia.data)}</span>
+                    <span>
+                      <span className="sr-only">{T.totalDoDia} </span>
+                      <Valor centavos={dia.liquido} tamanho="pequeno" />
+                    </span>
+                  </h2>
+                  <ul className={`${SUPERFICIE} divide-y divide-linha px-4`}>
+                    {dia.itens.map((l) => (
+                      <ItemLancamento
+                        key={l.id}
+                        l={l}
+                        mostrarGrupo={modoOrcamento}
+                        mostrarData={false}
+                        {...(selecionando
+                          ? { selecao: { marcado: marcados.has(l.id), aoAlternar: () => alternar(l.id) } }
+                          : {})}
+                      />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           )}
           <div ref={sentinela} />
           {hasNextPage && (

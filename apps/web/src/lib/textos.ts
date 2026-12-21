@@ -487,6 +487,20 @@ export const textos = {
     confirmar: 'Confirmar',
     cancelar: 'Cancelar',
     detalhe: 'Lançamento',
+    totalDoDia: 'Total do dia',
+    maisAcoes: 'Mais ações',
+    editarLancamento: 'Editar lançamento',
+    semDivisao: 'Não dividido',
+    leitura: {
+      regiao: 'Dados do lançamento',
+      competencia: 'Competência',
+      origem: 'Origem',
+      origemAgente: 'Criado por um agente',
+      origemApp: 'Digitado no app',
+      etiquetas: 'Etiquetas',
+      divisao: 'Divisão',
+      situacao: 'Situação',
+    },
     tabela: {
       legenda: 'Lançamentos do mês, com edição direta nas células',
       colunas: {
@@ -866,6 +880,10 @@ export const textos = {
     classificado: 'Lançamento classificado.',
     vazio: 'Nenhum lançamento sem categoria.',
     escolha: 'Escolha uma categoria',
+    tudoEmDia: 'Tudo classificado',
+    verLancamentos: 'Ver lançamentos',
+    atalhos: 'Categorias rápidas',
+    classificarComo: (e: string, c: string) => `Classificar ${e} como ${c}`,
   },
   /** Tela de falha inesperada do app (ErrorBoundary, M-14): sem detalhe técnico. */
   falha: {
