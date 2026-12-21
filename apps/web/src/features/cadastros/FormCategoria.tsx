@@ -1,10 +1,11 @@
 import { type CategoriaDto, type CategoriaForm, categoriaEntradaSchema } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, CLASSE_SELECT } from '../../components/classes';
+import { Interruptor } from '../../components/Interruptor';
+import { SeletorDeOpcoes } from '../../components/SeletorDeOpcoes';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { usePreferencias } from '../configuracoes/api';
@@ -13,14 +14,18 @@ import type { PropsForm } from './tipos';
 
 const GRUPOS = ['NECESSIDADES', 'DESEJOS', 'POUPANCA_DIVIDAS'] as const;
 
-export function FormCategoria({ item, aoConcluir }: PropsForm<CategoriaDto>) {
+export function FormCategoria({ item, aoConcluir, idForm, aoPendente }: PropsForm<CategoriaDto>) {
   const salvar = useSalvarCategoria();
   const modoOrcamento = usePreferencias().data?.modoOrcamento === true;
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const pendente = salvar.isPending;
+  useEffect(() => aoPendente?.(pendente), [aoPendente, pendente]);
   const {
     register,
     handleSubmit,
     setError,
+    setValue,
+    watch,
     formState: { errors },
   } = useForm<CategoriaForm, unknown, CategoriaEntrada>({
     resolver: zodResolver(categoriaEntradaSchema),
@@ -30,6 +35,9 @@ export function FormCategoria({ item, aoConcluir }: PropsForm<CategoriaDto>) {
       combustivel: item?.combustivel ?? false,
     },
   });
+
+  const grupo = watch('grupoOrcamento');
+  const combustivel = watch('combustivel') === true;
 
   async function enviar(dados: CategoriaEntrada) {
     setMensagem(null);
@@ -46,40 +54,29 @@ export function FormCategoria({ item, aoConcluir }: PropsForm<CategoriaDto>) {
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit(enviar)} className="flex flex-col gap-3 py-2">
+    <form id={idForm} noValidate onSubmit={handleSubmit(enviar)} className="flex flex-col gap-4">
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       <CampoTexto rotulo={textos.cadastros.nome} erro={errors.nome?.message} {...register('nome')} />
       {modoOrcamento && (
         <div className="flex flex-col gap-1">
-          <label htmlFor="cat-grupo" className="text-sm font-medium">
-            {textos.cadastros.grupo}
-          </label>
-          <select
-            id="cat-grupo"
-            className={CLASSE_SELECT}
-            {...register('grupoOrcamento', { setValueAs: (v) => (v === '' ? null : v) })}
-          >
-            <option value="">{textos.cadastros.grupos.nenhum}</option>
-            {GRUPOS.map((g) => (
-              <option key={g} value={g}>
-                {textos.cadastros.grupos[g]}
-              </option>
-            ))}
-          </select>
+          <span className="text-sm font-medium">{textos.cadastros.grupo}</span>
+          <SeletorDeOpcoes
+            rotulo={textos.cadastros.grupo}
+            opcoes={[
+              { id: 'NENHUM', rotulo: textos.cadastros.grupos.nenhum },
+              ...GRUPOS.map((g) => ({ id: g, rotulo: textos.cadastros.grupos[g] })),
+            ]}
+            valor={grupo ?? 'NENHUM'}
+            onChange={(g) => setValue('grupoOrcamento', g === 'NENHUM' ? null : g)}
+          />
         </div>
       )}
-      <label className="flex min-h-11 items-center gap-3 text-base">
-        <input type="checkbox" className="size-5 accent-marca" {...register('combustivel')} />
-        {textos.cadastros.categoriaCombustivel}
-      </label>
-      <div className="flex gap-2">
-        <button type="submit" className={BOTAO_PRIMARIO} disabled={salvar.isPending}>
-          {textos.cadastros.salvar}
-        </button>
-        <button type="button" className={BOTAO_SECUNDARIO} onClick={aoConcluir}>
-          {textos.cadastros.cancelar}
-        </button>
-      </div>
+      <Interruptor
+        rotulo={textos.cadastros.categoriaCombustivelTitulo}
+        descricao={textos.cadastros.categoriaCombustivel}
+        marcado={combustivel}
+        onChange={(v) => setValue('combustivel', v)}
+      />
     </form>
   );
 }

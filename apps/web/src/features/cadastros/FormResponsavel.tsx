@@ -1,19 +1,20 @@
 import type { ResponsavelDto } from '@extrato/shared';
 import { responsavelEntradaSchema } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../../components/classes';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
 import { type ResponsavelEntrada, useSalvarResponsavel } from './api';
 import type { PropsForm } from './tipos';
 
-export function FormResponsavel({ item, aoConcluir }: PropsForm<ResponsavelDto>) {
+export function FormResponsavel({ item, aoConcluir, idForm, aoPendente }: PropsForm<ResponsavelDto>) {
   const salvar = useSalvarResponsavel();
   const [mensagem, setMensagem] = useState<string | null>(null);
+  const pendente = salvar.isPending;
+  useEffect(() => aoPendente?.(pendente), [aoPendente, pendente]);
   const {
     register,
     handleSubmit,
@@ -35,17 +36,9 @@ export function FormResponsavel({ item, aoConcluir }: PropsForm<ResponsavelDto>)
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit(enviar)} className="flex flex-col gap-3 py-2">
+    <form id={idForm} noValidate onSubmit={handleSubmit(enviar)} className="flex flex-col gap-4">
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
       <CampoTexto rotulo={textos.cadastros.nome} erro={errors.nome?.message} {...register('nome')} />
-      <div className="flex gap-2">
-        <button type="submit" className={BOTAO_PRIMARIO} disabled={salvar.isPending}>
-          {textos.cadastros.salvar}
-        </button>
-        <button type="button" className={BOTAO_SECUNDARIO} onClick={aoConcluir}>
-          {textos.cadastros.cancelar}
-        </button>
-      </div>
     </form>
   );
 }

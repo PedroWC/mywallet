@@ -48,7 +48,7 @@ test('HU-18 #1, HU-19 #1/#3/#4, HU-20 #2/#3, HU-22 #1: importa fatura sintética
 
   // S-19: cartão de crédito próprio (fecha dia 31: a competência é o mês da data).
   await page.goto('/mais/cadastros');
-  await page.getByRole('button', { name: 'Adicionar' }).click();
+  await page.getByRole('button', { name: 'Novo meio de pagamento' }).click();
   await page.getByLabel('Nome').fill(cartao);
   await page.getByLabel('Dia de fechamento').fill('31');
   await page.getByLabel('Dia de vencimento').fill('10');

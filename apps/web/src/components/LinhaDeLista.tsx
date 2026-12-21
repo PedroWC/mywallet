@@ -16,6 +16,8 @@ interface Props {
   titulo: string;
   subtitulo?: string | undefined;
   icone?: NomeIcone;
+  /** Sem ícone: a inicial do nome num círculo (responsáveis). */
+  inicial?: string;
   /** Conteúdo à direita (valor, situação). */
   direita?: ReactNode;
   /** Botão: abre uma folha ou executa uma ação. */
@@ -30,9 +32,26 @@ const CLASSE =
   'flex min-h-[3.25rem] w-full items-center gap-3 px-4 py-2 text-left hover:bg-fundo focus-visible:outline-2 focus-visible:-outline-offset-2';
 
 /** Linha de 52 px ou mais, toda clicável, com chevron quando leva a algum lugar. */
-export function LinhaDeLista({ titulo, subtitulo, icone, direita, onClick, para, rotuloAcessivel }: Props) {
+export function LinhaDeLista({
+  titulo,
+  subtitulo,
+  icone,
+  inicial,
+  direita,
+  onClick,
+  para,
+  rotuloAcessivel,
+}: Props) {
   const conteudo = (
     <>
+      {!icone && inicial && (
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-fundo font-semibold text-texto-2"
+        >
+          {inicial}
+        </span>
+      )}
       {icone && (
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-fundo text-texto-2">
           <Icone nome={icone} className="size-5" />
