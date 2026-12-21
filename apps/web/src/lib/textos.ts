@@ -4,6 +4,11 @@ export const textos = {
     mostrar: 'Mostrar valores',
     valorOculto: 'valor oculto',
   },
+  tema: {
+    auto: 'Tema: automático',
+    claro: 'Tema: claro',
+    escuro: 'Tema: escuro',
+  },
   marca: 'Extrato',
   nav: {
     principal: 'Navegação principal',
