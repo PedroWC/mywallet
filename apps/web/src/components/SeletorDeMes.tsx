@@ -45,7 +45,8 @@ export function SeletorDeMes({
   const botao =
     'flex min-h-11 min-w-11 items-center justify-center rounded-full border border-campo bg-superficie disabled:opacity-40';
   return (
-    <div role="group" aria-label={rotulo} className="flex items-center justify-between gap-2">
+    <fieldset className="m-0 flex min-w-0 items-center justify-between gap-2 border-0 p-0">
+      <legend className="sr-only">{rotulo}</legend>
       <button
         type="button"
         aria-label={textos.seletorDeMes.anterior}
@@ -67,6 +68,6 @@ export function SeletorDeMes({
       >
         <Icone nome="chevron" />
       </button>
-    </div>
+    </fieldset>
   );
 }

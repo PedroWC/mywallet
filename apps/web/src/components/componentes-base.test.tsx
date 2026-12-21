@@ -35,6 +35,48 @@ function Opcoes({
   );
 }
 
+function Mes({ inicial, min, max }: { inicial: string; min?: string; max?: string }) {
+  const [v, setV] = useState(inicial);
+  return (
+    <>
+      <SeletorDeMes
+        rotulo="Mês da fatura"
+        valor={v}
+        onChange={setV}
+        {...(min ? { min } : {})}
+        {...(max ? { max } : {})}
+      />
+      <output data-testid="valor">{v}</output>
+    </>
+  );
+}
+
+function HarnessAviso({ aoClicar, duracaoMs }: { aoClicar(): void; duracaoMs?: number }) {
+  const { anunciar } = useAvisos();
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        anunciar('Meio inativado.', {
+          acao: { rotulo: 'Desfazer', aoClicar },
+          ...(duracaoMs ? { duracaoMs } : {}),
+        })
+      }
+    >
+      disparar
+    </button>
+  );
+}
+
+function Simples() {
+  const { anunciar } = useAvisos();
+  return (
+    <button type="button" onClick={() => anunciar('Salvo.')}>
+      ok
+    </button>
+  );
+}
+
 describe('SeletorDeOpcoes', () => {
   test('T2-O5 CA-B06: radiogroup com aria-checked, setas, Home e End movem a seleção e o foco', () => {
     const aoMudar = mock((_: string) => {});
@@ -66,24 +108,25 @@ describe('SeletorDeOpcoes', () => {
   });
 });
 
+function HarnessInterruptor({ aoMudar }: { aoMudar(v: boolean): void }) {
+  const [m, setM] = useState(false);
+  return (
+    <Interruptor
+      rotulo="Combustível"
+      descricao="Habilita o registro de abastecimentos"
+      marcado={m}
+      onChange={(v) => {
+        setM(v);
+        aoMudar(v);
+      }}
+    />
+  );
+}
+
 describe('Interruptor', () => {
   test('T2-O5 CA-B07: role=switch alterna aria-checked e chama onChange uma vez por acionamento', () => {
     const aoMudar = mock((_: boolean) => {});
-    function Harness() {
-      const [m, setM] = useState(false);
-      return (
-        <Interruptor
-          rotulo="Combustível"
-          descricao="Habilita o registro de abastecimentos"
-          marcado={m}
-          onChange={(v) => {
-            setM(v);
-            aoMudar(v);
-          }}
-        />
-      );
-    }
-    render(<Harness />);
+    render(<HarnessInterruptor aoMudar={aoMudar} />);
     const sw = screen.getByRole('switch', { name: /Combustível/ });
     expect(sw.getAttribute('aria-checked')).toBe('false');
     expect(sw.className).toContain('min-h-11');
@@ -97,22 +140,6 @@ describe('Interruptor', () => {
 });
 
 describe('SeletorDeMes', () => {
-  function Mes({ inicial, min, max }: { inicial: string; min?: string; max?: string }) {
-    const [v, setV] = useState(inicial);
-    return (
-      <>
-        <SeletorDeMes
-          rotulo="Mês da fatura"
-          valor={v}
-          onChange={setV}
-          {...(min ? { min } : {})}
-          {...(max ? { max } : {})}
-        />
-        <output data-testid="valor">{v}</output>
-      </>
-    );
-  }
-
   test('T2-O5 CA-B10: mostra o mês em pt-BR e vira o ano de dezembro para janeiro e de volta', () => {
     render(<Mes inicial="2026-12" />);
     expect(screen.getByText('dezembro de 2026')).toBeTruthy();
@@ -161,28 +188,11 @@ describe('CampoArquivo', () => {
 });
 
 describe('Avisos com ação', () => {
-  function Harness({ aoClicar, duracaoMs }: { aoClicar(): void; duracaoMs?: number }) {
-    const { anunciar } = useAvisos();
-    return (
-      <button
-        type="button"
-        onClick={() =>
-          anunciar('Meio inativado.', {
-            acao: { rotulo: 'Desfazer', aoClicar },
-            ...(duracaoMs ? { duracaoMs } : {}),
-          })
-        }
-      >
-        disparar
-      </button>
-    );
-  }
-
   test('T2-O5 CA-B08: o aviso mostra "Desfazer"; clicar chama a ação uma vez e fecha o aviso', () => {
     const aoClicar = mock(() => {});
     render(
       <ProvedorAvisos>
-        <Harness aoClicar={aoClicar} />
+        <HarnessAviso aoClicar={aoClicar} />
       </ProvedorAvisos>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'disparar' }));
@@ -197,7 +207,7 @@ describe('Avisos com ação', () => {
   test('T2-O5 CA-B08: o aviso com ação some sozinho depois da duração', async () => {
     render(
       <ProvedorAvisos>
-        <Harness aoClicar={() => {}} duracaoMs={40} />
+        <HarnessAviso aoClicar={() => {}} duracaoMs={40} />
       </ProvedorAvisos>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'disparar' }));
@@ -210,14 +220,6 @@ describe('Avisos com ação', () => {
   });
 
   test('aviso simples continua igual: texto sem botão', () => {
-    function Simples() {
-      const { anunciar } = useAvisos();
-      return (
-        <button type="button" onClick={() => anunciar('Salvo.')}>
-          ok
-        </button>
-      );
-    }
     render(
       <ProvedorAvisos>
         <Simples />

@@ -61,6 +61,7 @@ export function SeletorDeOpcoes<T extends string>({
       {opcoes.map((o, i) => {
         const ativa = o.id === valor;
         return (
+          // biome-ignore lint/a11y/useSemanticElements: pílula estilizada com navegação por setas (padrão radiogroup)
           <button
             key={o.id}
             ref={(el) => {
