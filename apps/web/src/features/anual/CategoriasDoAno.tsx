@@ -81,7 +81,7 @@ export function CategoriasDoAno({ ano }: { ano: number | undefined }) {
                 aria-label={T.regiao}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
                 tabIndex={0}
-                className="overflow-x-auto focus-visible:outline-2"
+                className="relative min-w-0 overflow-x-auto focus-visible:outline-2"
               >
                 <table className="w-full text-sm">
                   <caption className="sr-only">{`${T.titulo} ${r.ano}`}</caption>

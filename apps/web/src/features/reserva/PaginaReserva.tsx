@@ -116,7 +116,7 @@ export function PaginaReserva() {
                 aria-label={T.regiaoEvolucao}
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável precisa de foco por teclado
                 tabIndex={0}
-                className="overflow-x-auto focus-visible:outline-2"
+                className="relative min-w-0 overflow-x-auto focus-visible:outline-2"
               >
                 <table className="w-full text-sm">
                   <caption className="pb-2 text-left text-base font-semibold">{T.evolucao}</caption>

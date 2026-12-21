@@ -220,7 +220,7 @@ export function PaginaLancamentos() {
         >
           {selecionando ? T.sairDaSelecao : T.selecionar}
         </button>
-        <div className="flex flex-1 flex-col">
+        <div className="flex min-w-0 flex-1 flex-col">
           <label htmlFor="busca-lancamentos" className="sr-only">
             {T.buscar}
           </label>
@@ -230,7 +230,7 @@ export function PaginaLancamentos() {
             placeholder={T.buscar}
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
-            className="min-h-11 rounded-xl border border-campo bg-superficie px-3 text-base text-texto"
+            className="min-h-11 w-full min-w-0 rounded-xl border border-campo bg-superficie px-3 text-base text-texto"
           />
         </div>
       </div>

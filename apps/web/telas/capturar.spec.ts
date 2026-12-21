@@ -511,8 +511,35 @@ async function assentar(page: Page): Promise<void> {
   await page.waitForTimeout(300);
 }
 
+/** Elementos de `main` que passam da largura e não estão dentro de um contêiner com rolagem própria. */
+async function elementosQueEstouram(page: Page, max: number): Promise<string[]> {
+  return page.evaluate((limite) => {
+    const dentroDeRolagem = (e: Element) => {
+      for (let p = e.parentElement; p && p.tagName !== 'BODY'; p = p.parentElement) {
+        if (getComputedStyle(p).overflowX !== 'visible') return true;
+      }
+      return false;
+    };
+    return [...document.querySelectorAll('body *')]
+      .filter((e) => e.getBoundingClientRect().right > limite + 1 && !dentroDeRolagem(e))
+      .slice(0, 6)
+      .map(
+        (e) =>
+          `${e.tagName.toLowerCase()}.${String(e.className).slice(0, 50)} (${Math.round(e.getBoundingClientRect().width)} px)`,
+      );
+  }, max);
+}
+
 async function capturar(page: Page, nome: string, inteira = false): Promise<void> {
   await assentar(page);
+  // T2-O5 CA-G01: com dados de 12 meses, nenhuma tela pode fazer a página deslizar para o lado.
+  const largura = await page.evaluate(() => document.documentElement.scrollWidth);
+  const visivel = page.viewportSize()?.width ?? largura;
+  const culpados = largura > visivel ? await elementosQueEstouram(page, visivel) : [];
+  expect(
+    largura,
+    `${nome}: a página tem ${largura} px e a tela ${visivel} px; estouram: ${culpados.join(' | ')}`,
+  ).toBeLessThanOrEqual(visivel);
   await page.screenshot({
     path: join(DESTINO, nome),
     fullPage: inteira,

@@ -230,7 +230,7 @@ export function TabelaLancamentos({ itens }: { itens: LancamentoDto[] }) {
 
   return (
     <div className="flex items-start gap-4">
-      <div className={`${SUPERFICIE} min-w-0 flex-1 overflow-x-auto`}>
+      <div className={`${SUPERFICIE} relative min-w-0 flex-1 overflow-x-auto`}>
         <div className="flex justify-end px-3 pt-3">
           <button
             type="button"
