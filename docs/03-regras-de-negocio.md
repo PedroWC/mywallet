@@ -3,18 +3,18 @@
 ## Acesso e contas (RN-USR)
 
 - **RN-USR-01** Enquanto o modo do cadastro for `FECHADO` (padrão), não existe cadastro público: a conta nasce de um convite. Os outros modos seguem as RN-ABE (D-12).
-- **RN-USR-02** O convite tem e-mail, papel (`ADMIN` ou `USER`) e validade (padrão 7 dias, entre 1 e 30). O token tem 32 bytes aleatórios, uso único, e o banco guarda só o hash.
+- **RN-USR-02** O convite tem e-mail, papel (`ADMIN`, `SUPORTE`, `FINANCEIRO` ou `USER`) e validade (padrão 7 dias, entre 1 e 30). O token tem 32 bytes aleatórios, uso único, e o banco guarda só o hash.
 - **RN-USR-03** A conta criada pelo convite usa o e-mail do convite. O convidado não altera o e-mail.
 - **RN-USR-04** Convite expirado, revogado ou usado não aceita novo uso. O administrador pode reemitir.
 - **RN-USR-05** Não há e-mail duplicado entre contas. Convite para e-mail já cadastrado é recusado.
 - **RN-USR-06** Usuário bloqueado perde acesso de imediato. As sessões dele são revogadas.
-- **RN-USR-07** O sistema mantém ao menos um administrador ativo. Bloquear, rebaixar ou excluir o último é recusado.
-- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso) e, desde a T2-O4 (D-11), plano, status da assinatura e contagens de uso, nunca valores. Vê também as cobranças do serviço (plano, valor, meio e situação), que são do negócio (D-13, T2-O7).
+- **RN-USR-07** O sistema mantém ao menos um administrador ativo. Bloquear, excluir ou passar o último a qualquer outro papel é recusado (RN-PAP-04).
+- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso) e, desde a T2-O4 (D-11), plano, status da assinatura e contagens de uso, nunca valores. Vê também as cobranças do serviço (plano, valor, meio e situação), que são do negócio (D-13, T2-O7). Vale igual para `SUPORTE` e `FINANCEIRO`, cada um com as permissões da RN-PAP-01.
 - **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail. As cobranças do serviço ficam sem ligação com a pessoa (RN-USR-12).
 - **RN-USR-10** *(login: substituída pela RN-USR-14, D-10)* Cinco falhas de senha seguidas na **troca de senha** e na **exclusão da própria conta** (usuário já autenticado) bloqueiam a troca e o login da conta por 15 minutos; o login correto zera o contador. Falhas no próprio login já não travam a conta.
 - **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão, **salvo** se o mesmo token for reapresentado em até 20 s do consumo (`JANELA_REUSO_REFRESH_MS`): é retentativa legítima (resposta de renovação perdida, abas renovando juntas) e emite um token novo na mesma família, sem revogar e sem auditar reuso. Token revogado (logout) continua recusado.
 - **RN-USR-12** Excluir a conta (pelo próprio usuário, com senha, ou pelo administrador, com o e-mail) remove todos os dados financeiros, sessões, links e o convite aceito; convites criados pela conta ficam sem autor; a linha da lista de espera e os pedidos de cadastro do e-mail também saem. A auditoria guarda só ids: o e-mail no detalhe dos eventos de convite é anulado, o contador de taxa guarda só o SHA-256 do e-mail ou do IP e some em até 8 dias, e o IP é anulado onde a conta excluída é a autora ou o alvo de evento sem autor (o IP do administrador é preservado) (decisão da Fase 5). A assinatura no gateway de pagamento é cancelada e as cobranças do serviço ficam desvinculadas da pessoa (T2-O7).
-- **RN-USR-13** Token de API (RF-AUT-09, ADR-15): só o dono, com sessão de pessoa, cria, lista e revoga os seus; o token claro (`ext_...`) aparece uma única vez e o servidor guarda só o hash. Validade obrigatória de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`. Vale apenas nas rotas de `/agente`, nunca em rota de sessão, de conta ou de admin, e nunca gere tokens. Token desconhecido, expirado, revogado ou de usuário não ativo responde o mesmo 401; escopo insuficiente, 403. Plano sem `tokenApi` (RN-FUN-01): criar responde 422 e usar responde 403 `FUNCIONALIDADE_NAO_INCLUIDA`; o token não é revogado e volta a valer com o plano. Limites por token, conforme o dono: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. O admin pode ajustar o limite de um usuário (`PUT /admin/usuarios/:id/limites-token`, auditado como `USUARIO_LIMITES_TOKEN_ALTERADOS`); o ajuste prevalece sobre o padrão do papel e `null` volta ao padrão. Lançamento criado por token leva `origem = AGENTE` e segue todas as regras do lançamento (competência, duplicidade, idempotência, isolamento). Excluir a conta apaga os tokens.
+- **RN-USR-13** Token de API (RF-AUT-09, ADR-15): só o dono, com sessão de pessoa, cria, lista e revoga os seus; o token claro (`ext_...`) aparece uma única vez e o servidor guarda só o hash. Validade obrigatória de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`. Vale apenas nas rotas de `/agente`, nunca em rota de sessão, de conta ou de admin, e nunca gere tokens. Token desconhecido, expirado, revogado ou de usuário não ativo responde o mesmo 401; escopo insuficiente, 403. Plano sem `tokenApi` (RN-FUN-01): criar responde 422 e usar responde 403 `FUNCIONALIDADE_NAO_INCLUIDA`; o token não é revogado e volta a valer com o plano. Limites por token, conforme o dono: administrador 100 por minuto e 1000 por dia; os outros papéis, 20 por minuto e 300 por dia (RN-PAP-06). O admin pode ajustar o limite de um usuário (`PUT /admin/usuarios/:id/limites-token`, auditado como `USUARIO_LIMITES_TOKEN_ALTERADOS`); o ajuste prevalece sobre o padrão do papel e `null` volta ao padrão. Lançamento criado por token leva `origem = AGENTE` e segue todas as regras do lançamento (competência, duplicidade, idempotência, isolamento). Excluir a conta apaga os tokens.
 - **RN-USR-14** Atraso progressivo no login (D-10, M-06): as falhas de senha contam por par (e-mail normalizado, IP; em IPv6, o bloco /64), exista a conta ou não. Até a 3ª falha seguida não há atraso; a partir da 4ª o par espera 1, 2, 4, 8… segundos (teto de 15 min) e a tentativa durante a espera responde `423 LOGIN_BLOQUEADO_TEMPORARIAMENTE` com `segundosRestantes`, sem consultar a conta. Login correto zera o par; 1 h sem falhas também. A resposta e o tempo são iguais para e-mail inexistente e existente, e a conta de ninguém é travada por terceiros. Ressalva: conta com bloqueio de 15 min vindo da RN-USR-10 responde 423 `LOGIN_BLOQUEADO` (só se provoca com sessão da própria conta). Sem IP resolvido, a chave usa `sem-ip`: a premissa é que o proxy sempre repassa `X-Real-IP`. O contador é por par; quem rotaciona IPs é contido só pelo limite de 10 logins por IP em 15 min (risco residual aceito). Desde a T2-O6 (E2, ADR-19) o estado fica no PostgreSQL (`limite_de_taxa`): vale entre instâncias e sobrevive ao deploy.
 
 ## Isolamento (RN-ISO)
@@ -109,6 +109,37 @@
 - **RN-TES-01** Conta nova, por convite ou cadastro público, começa no teste quando há plano de teste definido e o plano padrão tem limites. O teste é único por conta. Contas existentes não ganham teste automático.
 - **RN-TES-02** Cupom acrescenta dias do plano de teste, um por conta, só para quem nunca pagou. O uso é contado com trava, sem passar de `max_usos`.
 - **RN-FUN-01** Funcionalidade fora do plano responde `FUNCIONALIDADE_NAO_INCLUIDA`; dados já criados continuam visíveis. Sem `modo503020`, o modo se comporta como desligado (D-03) e a preferência fica guardada. Sem `tokenApi`, os tokens existentes param de funcionar e voltam com o plano.
+
+## Papéis administrativos (RN-PAP, T2-O8, ADR-21)
+
+- **RN-PAP-01** Cada rota `/admin` exige uma permissão, e a tabela é fixa no código. Rota sem permissão própria exige `SISTEMA`.
+
+| Permissão | ADMIN | SUPORTE | FINANCEIRO | O que abre |
+|---|---|---|---|---|
+| `CONTAS_VER` | sim | sim | sim | lista de usuários |
+| `CONTAS_ATENDER` | sim | sim | não | bloquear, desbloquear e redefinição de senha |
+| `COBRANCAS_VER` | sim | sim | sim | cobranças do serviço |
+| `PAGAMENTO_REGISTRAR` | sim | não | sim | pagamento manual |
+| `METRICAS_VER` | sim | não | sim | métricas do negócio |
+| `SISTEMA` | sim | não | não | todo o resto: papel, exclusão, convites, planos, assinatura, limites de token, cadastro, venda, cupons, painel e auditoria |
+
+- **RN-PAP-02** Só `ADMIN` age sobre conta que não seja `USER`, o que inclui a própria. Vale para bloquear, desbloquear, redefinir senha e registrar pagamento; a recusa é `403 ACESSO_NEGADO` e nada muda. Conta inexistente segue 404.
+- **RN-PAP-03** Quem não é `ADMIN` nunca recebe o link de redefinição: a resposta traz só `emailEnviado` e `expiraEm`. Sem SMTP, `409 EMAIL_NAO_CONFIGURADO`, sem criar link nem invalidar o pendente.
+- **RN-PAP-04** A garantia do último `ADMIN` (RN-USR-07) vale para qualquer papel de destino e para rebaixamentos simultâneos.
+- **RN-PAP-05** Mudança de papel vale no pedido seguinte, sem novo login.
+- **RN-PAP-06** `SUPORTE` e `FINANCEIRO` usam os limites de token de API do `USER`. Token de API nunca alcança rota administrativa.
+- A auditoria grava em `papelDoAtor` o papel de quem agiu, quando é administrativo.
+
+## Métricas do negócio (RN-MET, T2-O8)
+
+- **RN-MET-01** Só contagens e valores do serviço. Nada de valor, descrição, categoria, saldo ou fatura de pessoa (D-04, D-11, D-13).
+- **RN-MET-02** Nenhum nome, e-mail ou id na resposta. Toda proporção vem com numerador e denominador; sem denominador a tela mostra "—", nunca 0%.
+- **RN-MET-03** Mês civil de Campo Grande. O mês atual aparece como parcial.
+- **RN-MET-04** Só contas com papel `USER` hoje entram. Excluir a conta a tira de cadastros e ativação, mas a cobrança dela continua no recebido.
+- **Ativação:** das contas criadas no mês, quantas criaram 5 lançamentos ou mais nos primeiros 7 dias. Cada parcela de uma compra parcelada é um lançamento. Conta com menos de 7 dias fica "em observação", fora da proporção.
+- **Conversão do teste:** dos testes que terminaram no mês, quantos têm pagamento até 7 dias depois do fim. Quem paga outro plano durante o teste termina o teste no pagamento. Teste terminado há menos de 7 dias fica "em observação". Conta em cortesia não entra.
+- **Cancelamentos:** uma vez por conta, no mês em que cancelou a renovação ou, sem isso, no mês em que o período pago venceu, inclusive na carência. É o estado de hoje: quem volta a pagar deixa de contar no mês antigo.
+- **Pagantes hoje:** contas com período pago ainda valendo. **Receita recorrente mensal:** soma da última cobrança paga de cada pagante sem renovação cancelada. **Recebido:** cobranças pagas no mês, sem as estornadas nem as contestadas.
 
 ## E-mail transacional (RN-EML)
 
