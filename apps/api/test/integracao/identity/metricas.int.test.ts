@@ -212,7 +212,7 @@ describe('T2-O8 métricas do negócio (D3, RN-MET)', () => {
           parcial: false,
           cadastros: 2,
           ativacao: { total: 1, de: 2, emObservacao: 0 },
-          conversaoDoTeste: { total: 1, de: 1 },
+          conversaoDoTeste: { total: 1, de: 1, emObservacao: 0 },
           cancelamentos: 0,
           recebidoCentavos: 3980,
         },
@@ -221,7 +221,7 @@ describe('T2-O8 métricas do negócio (D3, RN-MET)', () => {
           parcial: false,
           cadastros: 1,
           ativacao: { total: 0, de: 1, emObservacao: 0 },
-          conversaoDoTeste: { total: 0, de: 2 },
+          conversaoDoTeste: { total: 0, de: 2, emObservacao: 0 },
           cancelamentos: 1,
           recebidoCentavos: 8960,
         },
@@ -230,7 +230,7 @@ describe('T2-O8 métricas do negócio (D3, RN-MET)', () => {
           parcial: true,
           cadastros: 1,
           ativacao: { total: 0, de: 0, emObservacao: 1 },
-          conversaoDoTeste: { total: 0, de: 0 },
+          conversaoDoTeste: { total: 0, de: 0, emObservacao: 0 },
           cancelamentos: 1,
           recebidoCentavos: 2991,
         },
@@ -249,7 +249,7 @@ describe('T2-O8 métricas do negócio (D3, RN-MET)', () => {
         parcial: true,
         cadastros: 0,
         ativacao: { total: 0, de: 0, emObservacao: 0 },
-        conversaoDoTeste: { total: 0, de: 0 },
+        conversaoDoTeste: { total: 0, de: 0, emObservacao: 0 },
         cancelamentos: 0,
         recebidoCentavos: 0,
       },
@@ -264,6 +264,17 @@ describe('T2-O8 métricas do negócio (D3, RN-MET)', () => {
     };
     expect(await em('2027-03-19T11:59:59Z')).toEqual({ total: 0, de: 0, emObservacao: 1 });
     expect(await em('2027-03-19T12:00:00Z')).toEqual({ total: 1, de: 1, emObservacao: 0 });
+  });
+
+  test('T2-O8 CA-M03: teste terminado há menos de 7 dias ainda pode converter: em observação, fora da conta', async () => {
+    const em = async (agora: string) => {
+      const caso = casoDeUso(ConsultarMetricas, pool, montarDepsDeTeste(pool, relogioAjustavel(agora)));
+      return valor(await caso.rodar({ meses: 1 }, ctxDe({ id: 1, papel: 'ADMIN' }))).meses[0]
+        ?.conversaoDoTeste;
+    };
+    // `converteu`: o teste terminou em 20/01 às 12h; o pagamento é do dia 26.
+    expect(await em('2027-01-27T11:59:59Z')).toEqual({ total: 0, de: 0, emObservacao: 1 });
+    expect(await em('2027-01-27T12:00:00Z')).toEqual({ total: 1, de: 1, emObservacao: 0 });
   });
 
   test('T2-O8 CA-M04: estorno, contestação, renovação cancelada e conta excluída, em centavos exatos', async () => {

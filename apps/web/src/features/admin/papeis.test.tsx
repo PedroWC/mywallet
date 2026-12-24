@@ -48,9 +48,9 @@ const acoes = () => within(screen.getByRole('list', { name: 'Ações' })).getAll
 
 describe('T2-O8 administração por papel (D1, RN-PAP)', () => {
   test.each([
-    ['ADMIN', ['usuarios', 'planos', 'cobranca', 'cadastro', 'convites', 'auditoria']],
+    ['ADMIN', ['usuarios', 'metricas', 'planos', 'cobranca', 'cadastro', 'convites', 'auditoria']],
     ['SUPORTE', ['usuarios', 'cobranca']],
-    ['FINANCEIRO', ['usuarios', 'cobranca']],
+    ['FINANCEIRO', ['usuarios', 'metricas', 'cobranca']],
   ] as const)('T2-O8 CA-P07: %s vê na Administração só o que pode usar', async (papel, esperado) => {
     const f = abrir(papel, '/mais/admin');
     await screen.findByRole('heading', { name: 'Admin' });
@@ -70,6 +70,7 @@ describe('T2-O8 administração por papel (D1, RN-PAP)', () => {
   );
 
   test.each([
+    ['SUPORTE', 'metricas'],
     ['SUPORTE', 'planos'],
     ['SUPORTE', 'cadastro'],
     ['SUPORTE', 'convites'],

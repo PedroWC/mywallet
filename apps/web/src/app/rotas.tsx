@@ -74,6 +74,9 @@ const PaginaUsuarios = lazy(() =>
 const PaginaConvites = lazy(() =>
   import('../features/admin/PaginaConvites').then((m) => ({ default: m.PaginaConvites })),
 );
+const PaginaMetricas = lazy(() =>
+  import('../features/admin/PaginaMetricas').then((m) => ({ default: m.PaginaMetricas })),
+);
 const PaginaCadastroAdmin = lazy(() =>
   import('../features/admin/PaginaCadastro').then((m) => ({ default: m.PaginaCadastro })),
 );
@@ -467,6 +470,14 @@ export function Rotas() {
           element={
             <Admin permissao="CONTAS_VER">
               <PaginaUsuarios />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/metricas"
+          element={
+            <Admin permissao="METRICAS_VER">
+              <PaginaMetricas />
             </Admin>
           }
         />

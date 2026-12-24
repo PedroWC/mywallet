@@ -38,7 +38,8 @@ export const SQL_CADASTROS_E_ATIVACAO = `
 
 /**
  * Pagar outro plano durante o teste apaga `gratis_ate`: nesse caso o teste terminou no pagamento. Cortesia dada
- * depois do teste reaproveita `gratis_ate`, então essa conta fica fora.
+ * depois do teste reaproveita `gratis_ate`, então essa conta fica fora. Teste terminado há menos de 7 dias ainda pode
+ * converter: fica em observação, mesmo se já pagou, como na ativação.
  */
 const SQL_CONVERSAO = `
   WITH ${MESES}, pagamentos AS (
@@ -48,10 +49,12 @@ const SQL_CONVERSAO = `
       LEFT JOIN cobranca c ON c.usuario_id = a.usuario_id AND c.status = 'PAGA' AND c.pago_em >= a.teste_usado_em
      WHERE a.teste_usado_em IS NOT NULL AND a.origem <> 'CORTESIA'
      GROUP BY a.usuario_id, a.gratis_ate),
-  testes AS (SELECT usuario_id, primeiro, COALESCE(gratis_ate, primeiro) AS fim FROM pagamentos)
+  fins AS (SELECT usuario_id, primeiro, COALESCE(gratis_ate, primeiro) AS fim FROM pagamentos),
+  testes AS (SELECT *, fim > $1::timestamptz - interval '7 days' AS em_observacao FROM fins)
   SELECT meses.mes,
-         count(t.usuario_id)::int AS terminados,
-         count(*) FILTER (WHERE t.primeiro <= t.fim + interval '7 days')::int AS convertidos
+         count(*) FILTER (WHERE t.em_observacao)::int AS em_observacao,
+         count(*) FILTER (WHERE NOT t.em_observacao)::int AS terminados,
+         count(*) FILTER (WHERE NOT t.em_observacao AND t.primeiro <= t.fim + interval '7 days')::int AS convertidos
     FROM meses LEFT JOIN testes t ON t.fim >= meses.inicio AND t.fim < meses.fim AND t.fim <= $1
    GROUP BY meses.mes ORDER BY meses.mes`;
 
@@ -100,10 +103,11 @@ export class MetricasConsultaPostgres implements ConsultaMetricas {
       observadas: number;
       ativadas: number;
     }>(this.cx, SQL_CADASTROS_E_ATIVACAO, [agora, meses]);
-    const testes = await consultar<{ terminados: number; convertidos: number }>(this.cx, SQL_CONVERSAO, [
-      agora,
-      meses,
-    ]);
+    const testes = await consultar<{ em_observacao: number; terminados: number; convertidos: number }>(
+      this.cx,
+      SQL_CONVERSAO,
+      [agora, meses],
+    );
     const cancelamentos = await consultar<{ total: number }>(this.cx, SQL_CANCELAMENTOS, [agora, meses]);
     const recebido = await consultar<{ centavos: number }>(this.cx, SQL_RECEBIDO, [agora, meses]);
     const [hoje] = await consultar<{ pagantes: number; centavos: number }>(this.cx, SQL_PAGANTES, [agora]);
@@ -116,7 +120,11 @@ export class MetricasConsultaPostgres implements ConsultaMetricas {
         parcial: i === cadastros.length - 1,
         cadastros: c.cadastros,
         ativacao: { total: c.ativadas, de: c.observadas, emObservacao: c.em_observacao },
-        conversaoDoTeste: { total: testes[i]?.convertidos ?? 0, de: testes[i]?.terminados ?? 0 },
+        conversaoDoTeste: {
+          total: testes[i]?.convertidos ?? 0,
+          de: testes[i]?.terminados ?? 0,
+          emObservacao: testes[i]?.em_observacao ?? 0,
+        },
         cancelamentos: cancelamentos[i]?.total ?? 0,
         recebidoCentavos: recebido[i]?.centavos ?? 0,
       })),

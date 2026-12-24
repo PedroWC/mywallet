@@ -4,6 +4,8 @@ import type { Centavos } from '../../../shared-kernel';
 export interface Proporcao {
   total: number;
   de: number;
+  /** Quem ainda está no prazo de 7 dias, fora da proporção. */
+  emObservacao: number;
 }
 
 export interface MesDeMetricas {
@@ -12,8 +14,7 @@ export interface MesDeMetricas {
   /** O mês atual ainda não terminou. */
   parcial: boolean;
   cadastros: number;
-  /** `emObservacao`: contas com menos de 7 dias, fora da proporção. */
-  ativacao: Proporcao & { emObservacao: number };
+  ativacao: Proporcao;
   conversaoDoTeste: Proporcao;
   cancelamentos: number;
   recebidoCentavos: Centavos;

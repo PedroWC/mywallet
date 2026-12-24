@@ -1238,6 +1238,53 @@ export const textos = {
       CANCELADA: 'Cancelada',
     },
   },
+  adminMetricas: {
+    titulo: 'Métricas',
+    pagantes: 'Pagantes hoje',
+    recorrente: 'Receita recorrente mensal',
+    ultimos: (n: number) => `Últimos ${n} meses`,
+    mes: 'Mês',
+    parcial: 'parcial',
+    de: (total: number, de: number) => `${total} de ${de}`,
+    semBase: 'sem base para calcular',
+    emMes: (n: number, mes: string) => `${n} em ${mes}`,
+    emObservacao: (lista: string) => `Em observação: ${lista}.`,
+    nenhum: (n: number) =>
+      `Nenhum cadastro, teste ou pagamento nos últimos ${n} meses. O traço (—) indica que não há base para calcular o percentual.`,
+    cadastros: 'Cadastros',
+    cadastrosExplicados: 'Contas criadas no mês.',
+    cancelamentos: 'Cancelamentos',
+    cancelamentosExplicados: 'Contas que pararam de renovar.',
+    ativacao: 'Ativação',
+    ativacaoExplicada: '5 lançamentos em 7 dias.',
+    conversao: 'Conversão do teste',
+    conversaoExplicada: 'Testes que viraram pagamento.',
+    recebido: 'Recebido',
+    recebidoExplicado: 'Cobranças pagas, sem as devolvidas nem as contestadas.',
+    comoConta: 'Como cada número é contado',
+    definicoes: [
+      [
+        'Ativação',
+        'Contas criadas no mês com 5 lançamentos ou mais nos primeiros 7 dias. Quem ainda não completou 7 dias fica em observação, fora do percentual.',
+      ],
+      [
+        'Conversão do teste',
+        'Testes grátis que terminaram no mês e tiveram pagamento até 7 dias depois do fim. Até completar esses 7 dias, o teste fica em observação, fora do percentual.',
+      ],
+      [
+        'Cancelamentos',
+        'Contas que cancelaram a renovação no mês, ou cujo período pago venceu nele sem renovar. Quem volta a pagar deixa de contar.',
+      ],
+      ['Pagantes hoje', 'Contas com o período pago ainda valendo.'],
+      [
+        'Receita recorrente mensal',
+        'Soma da última cobrança paga de cada pagante que não cancelou a renovação.',
+      ],
+      ['Recebido', 'Cobranças pagas no mês, sem as devolvidas nem as contestadas.'],
+    ],
+    quemFicaFora:
+      'Contas da administração não entram. Quem excluiu a conta sai de cadastros e ativação, mas o que pagou continua no recebido.',
+  },
   acessoNegado: {
     titulo: 'Acesso negado',
     explicacao: 'Seu papel não permite abrir esta parte da administração.',

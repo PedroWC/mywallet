@@ -106,6 +106,8 @@ export interface ProporcaoDto {
   total: number;
   /** Zero = não há percentual: a tela mostra "—", nunca 0% (RN-MET-02). */
   de: number;
+  /** Quem ainda está no prazo de 7 dias, fora de `total` e de `de`. */
+  emObservacao: number;
 }
 
 /** T2-O8 (D3): números do serviço, sem nome, e-mail, id nem finanças de pessoa (RN-MET). */
@@ -119,7 +121,7 @@ export interface MetricasDto {
     mes: string;
     parcial: boolean;
     cadastros: number;
-    ativacao: ProporcaoDto & { emObservacao: number };
+    ativacao: ProporcaoDto;
     conversaoDoTeste: ProporcaoDto;
     cancelamentos: number;
     recebidoCentavos: number;
