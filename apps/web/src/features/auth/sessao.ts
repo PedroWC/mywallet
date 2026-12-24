@@ -55,7 +55,8 @@ export function criarSessao(fetcher: Fetcher, base = '/api/v1', aoLimpar?: () =>
       mudar({ status: 'autenticado', usuario: s.usuario, accessToken: s.accessToken });
     },
     limpar(opcoes) {
-      aoLimpar?.();
+      // Sem sessão não há dado de ninguém no cache, e limpá-lo prenderia a consulta em curso da página pública.
+      if (estado.status === 'autenticado') aoLimpar?.();
       mudar(opcoes?.motivo ? { status: 'anonimo', motivo: opcoes.motivo } : { status: 'anonimo' });
     },
     descartarMotivo() {

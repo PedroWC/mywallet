@@ -161,6 +161,9 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `envio_email` | `criado_em` há mais de 90 dias | Registro de envio de e-mail, sem endereço nem conteúdo |
 | `cadastro_pendente` | `expira_em` há mais de 7 dias | |
 | `lista_de_espera` | liberada há mais de 30 dias, ou sem liberação e com mais de 180 dias | quem ainda espera dentro do prazo |
+| `evento_gateway`, `tarefa_gateway` | concluídos há mais de 90 dias | o que ainda não foi concluído |
+| `aviso_cobranca` | há mais de 1 ano | |
+| `cobranca`, `assinatura_gateway` | nunca | registro contábil |
 | `limite_de_taxa` | janela vencida há mais de 7 dias | janela em curso |
 
 Cada limpeza apaga em lotes de 1.000 e roda em sequência; se uma tabela falhar, a API registra um aviso com o nome da tabela e segue com as outras (o comando sai com código 1). **Pendência:** as demais ações de auditoria ainda não expiram; definir o prazo (LGPD, mínimo necessário).
@@ -226,6 +229,37 @@ O cadastro nasce **fechado** e só muda em Admin → Cadastro. A API recusa abri
 
 Para fechar numa emergência: Admin → Cadastro → Fechado. Vale na requisição seguinte.
 
+## Cobrança (T2-O7, D-13, ADR-20)
+
+A venda nasce **desligada**. Ela só liga em Admin → Cobrança, e a tela diz o que falta.
+
+| Variável | Para quê | Padrão |
+|---|---|---|
+| `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Chaves do Mercado Pago (as duas ou nenhuma; com uma só, a API não sobe) | vazio: não vende |
+| `FORNECEDOR_NOME`, `FORNECEDOR_DOCUMENTO`, `FORNECEDOR_ENDERECO` | Quem vende, mostrado em `/planos` (Decreto 7.962/2013). O contato é `TERMOS_CONTATO` | vazio: não vende |
+
+Endereço dos avisos, a cadastrar na aplicação do Mercado Pago: `https://<domínio>/api/v1/webhooks/mercado-pago`, com os eventos de pagamento e de assinatura.
+
+**Antes de ligar a venda**, nesta ordem:
+
+1. **Prova com contas de teste** (uma vendedora e uma compradora), que ainda **não foi feita**: assinar no cartão, pagar um Pix, receber o aviso de cada um, cancelar e devolver. Confirma dois pontos que a documentação não prova: se o aviso de assinatura chega (V1) e se a conferência da assinatura do webhook bate com um aviso real (V8). Aviso recusado aparece no log do nginx como 401.
+2. Revisão jurídica de `docs/legal` e conversa com o contador (nota fiscal e guarda das cobranças de contas excluídas).
+3. Plano padrão com limites, preço do plano pago e, se quiser, o plano do teste (Admin → Planos e Admin → Cobrança).
+4. Todas as instâncias na mesma versão: a versão anterior apagaria o prazo de uma conta paga ao editá-la.
+
+**Desligar a venda** esconde preço e contratação de todos, menos de quem já paga: o cartão segue renovando e o Pix do próprio plano continua podendo ser pago.
+
+**Se algo falhar:**
+
+- O painel mostra "pagamento falhando" quando um aviso ou pedido ao Mercado Pago está há mais de 1 h sem conclusão, ou quando, nos últimos 7 dias, um aviso terminou com erro ou uma cobrança ficou com divergência. A fila tenta de novo sozinha (1, 2, 4… minutos, até 6 h), e uma conferência diária busca o que o aviso perdeu.
+- O webhook responde 200 a todo aviso com assinatura válida, mesmo com o Mercado Pago fora do ar, porque a fila assume dali. Responde 401 (`ASSINATURA_INVALIDA`) quando a assinatura ou os ids não conferem; muitos 401 seguidos indicam `MP_WEBHOOK_SECRET` errado.
+- Cobrança com divergência aparece em Admin → Cobrança com o motivo. Valor diferente não libera acesso: confira no Mercado Pago e devolva por lá, ou registre o pagamento em Usuários.
+- Estorno feito no painel do Mercado Pago retira o mês e encerra a assinatura do cartão.
+- Pagamento manual não é devolvido pelo app: devolva por fora.
+- Bloquear a conta encerra o cartão, mas um Pix aberto antes disso ainda pode ser pago por até 24 h; se for, devolva pelo Mercado Pago.
+
+**Para voltar a versão**, desligue a venda e não edite assinaturas enquanto a versão antiga estiver no ar. Depois da primeira cobrança real, exporte a tabela `cobranca` antes de desfazer a migração 013.
+
 ## Importar a planilha antiga
 
 Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
@@ -238,3 +272,5 @@ Limites: 5 MB, 5.000 linhas por aba e 20.000 linhas no total; arquivos com conte
 `LIMITE_REQUISICOES_TESTE` (inteiro ≥ 1) amplia o limite de 100 requisições por usuário por minuto apenas quando `NODE_ENV=test`; em qualquer outro ambiente é ignorada e a API registra um aviso.
 
 `HCAPTCHA_URL_TESTE` é o endereço do verificador falso usado pelo e2e: ignorada, com aviso no log, fora de `NODE_ENV=test`.
+
+`MP_URL_TESTE` aponta a API para o Mercado Pago falso do e2e: ignorada fora de `NODE_ENV=test`.

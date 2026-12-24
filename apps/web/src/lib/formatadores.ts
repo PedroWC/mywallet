@@ -64,6 +64,9 @@ export function formatarDataHora(iso: string, fuso = 'America/Campo_Grande'): st
   return `${p('day')}/${p('month')}/${p('year')} ${p('hour')}:${p('minute')}`;
 }
 
+/** ISO UTC → `dd/MM/yyyy` no fuso de negócio. */
+export const formatarDiaDoInstante = (iso: string): string => formatarData(hojeNoFuso(new Date(iso)));
+
 /** `'2026-12'` ou `'2026-12-01'` → `'dezembro de 2026'`. */
 export function formatarCompetenciaPorExtenso(competencia: string): string {
   const [ano, mes] = competencia.split('-');

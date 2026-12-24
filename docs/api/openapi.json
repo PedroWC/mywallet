@@ -557,6 +557,255 @@
         }
       }
     },
+    "/api/v1/admin/cobranca": {
+      "get": {
+        "operationId": "get_admin_cobranca",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Venda ligada, teste, carência e o que falta para vender (D-13)",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_admin_cobranca",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Liga ou desliga a venda e define teste e carência",
+        "description": "Ligar sem todas as condições da D-13 responde `VENDA_INDISPONIVEL`, com a lista em `faltas`.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "vendaAtiva": {
+                    "type": "boolean"
+                  },
+                  "diasTeste": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "planoTesteId": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "diasCarencia": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 30
+                  }
+                },
+                "required": [
+                  "vendaAtiva",
+                  "diasTeste",
+                  "planoTesteId",
+                  "diasCarencia"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/cobrancas": {
+      "get": {
+        "operationId": "get_admin_cobrancas",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Cobranças do serviço, com filtro por usuário e situação",
+        "description": "Só plano, valor, meio e situação (D-13): nunca as finanças da pessoa.",
+        "parameters": [
+          {
+            "name": "antesDe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "usuarioId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDENTE",
+                "PAGA",
+                "RECUSADA",
+                "EXPIRADA",
+                "ESTORNADA",
+                "CONTESTADA"
+              ]
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/convites": {
       "get": {
         "operationId": "get_admin_convites",
@@ -821,6 +1070,261 @@
         "responses": {
           "200": {
             "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/cupons": {
+      "get": {
+        "operationId": "get_admin_cupons",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Lista os cupons e quantas vezes foram usados",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_admin_cupons",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Cria um cupom de dias grátis",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "codigo": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9-]{3,30}$"
+                  },
+                  "dias": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "validoAte": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxUsos": {
+                    "default": null,
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 100000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "codigo",
+                  "dias"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/cupons/{id}": {
+      "patch": {
+        "operationId": "patch_admin_cupons_por_id",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Ativa ou desativa um cupom",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ativo": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "ativo"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
@@ -1195,6 +1699,36 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "funcionalidades": {
+                    "type": "object",
+                    "properties": {
+                      "importacaoPdf": {
+                        "type": "boolean"
+                      },
+                      "relatorioAnual": {
+                        "type": "boolean"
+                      },
+                      "tokenApi": {
+                        "type": "boolean"
+                      },
+                      "modo503020": {
+                        "type": "boolean"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "precoMensalCentavos": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "motivo": {
                     "type": "string",
@@ -1940,6 +2474,132 @@
         }
       }
     },
+    "/api/v1/admin/usuarios/{id}/pagamentos": {
+      "post": {
+        "operationId": "post_admin_usuarios_por_id_pagamentos",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Registra um pagamento recebido por fora e estende o plano por um mês",
+        "description": "Exige `Idempotency-Key` em formato UUID: repetir devolve o mesmo registro; com outros dados responde `IDEMPOTENCIA_CONFLITO`.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Chave opcional de idempotência: repetir a mesma chave devolve o resultado anterior (cabeçalho `Idempotency-Replayed: true`) em vez de criar de novo."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planoId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "valorCentavos": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  },
+                  "recebidoEm": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  "observacao": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "planoId",
+                  "valorCentavos",
+                  "recebidoEm"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/usuarios/{id}/papel": {
       "put": {
         "operationId": "put_admin_usuarios_por_id_papel",
@@ -2070,7 +2730,7 @@
             }
           },
           "403": {
-            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).",
+            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`) ou o plano da conta não inclui o acesso por token (`FUNCIONALIDADE_NAO_INCLUIDA`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2317,7 +2977,7 @@
             }
           },
           "403": {
-            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).",
+            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`) ou o plano da conta não inclui o acesso por token (`FUNCIONALIDADE_NAO_INCLUIDA`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -4100,6 +4760,342 @@
         "responses": {
           "200": {
             "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/assinatura/cancelar": {
+      "post": {
+        "operationId": "post_eu_assinatura_cancelar",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Cancela a renovação; o acesso segue até o fim do período pago",
+        "description": "Repetir não muda nada. O cancelamento no Mercado Pago é feito por uma fila.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/assinatura/conferir": {
+      "post": {
+        "operationId": "post_eu_assinatura_conferir",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Confere no Mercado Pago o pagamento pendente do próprio usuário",
+        "description": "Usada na volta da página de pagamento. Limite de 60 por hora.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/assinatura/contratar": {
+      "post": {
+        "operationId": "post_eu_assinatura_contratar",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Inicia a contratação e devolve o link do Mercado Pago",
+        "description": "Cartão renova sozinho e exige `emailPagador`; Pix vale um mês. O acesso só muda com o pagamento confirmado. Repetir o Pix devolve o mesmo link por 24 h. Recusas: `VENDA_INDISPONIVEL`, `ACEITE_OBRIGATORIO`, `CONTRATACAO_RECUSADA` (com `motivo`), `ASSINATURA_JA_ATIVA`, `GATEWAY_INDISPONIVEL`. Limite de 10 por hora.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planoId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "meio": {
+                    "type": "string",
+                    "enum": [
+                      "CARTAO",
+                      "PIX"
+                    ]
+                  },
+                  "emailPagador": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": [
+                  "planoId",
+                  "meio"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/assinatura/desistir": {
+      "post": {
+        "operationId": "post_eu_assinatura_desistir",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Desiste em até 7 dias do primeiro pagamento, com devolução total",
+        "description": "Encerra na hora. Fora do prazo responde `DESISTENCIA_FORA_DO_PRAZO`.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/cobrancas": {
+      "get": {
+        "operationId": "get_eu_cobrancas",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Histórico de cobranças do próprio usuário, da mais nova para a mais antiga",
+        "description": "Paginado por `antesDe` (o `proximo` da resposta). A pendente traz o link para pagar.",
+        "parameters": [
+          {
+            "name": "antesDe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/cupom": {
+      "post": {
+        "operationId": "post_eu_cupom",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Aplica um cupom de dias grátis",
+        "description": "Um cupom por conta, só para quem nunca pagou (RN-TES-02). Qualquer recusa responde `CUPOM_INVALIDO`. Limite de 10 por hora.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "codigo": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9-]{3,30}$"
+                  }
+                },
+                "required": [
+                  "codigo"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
           },
           "401": {
             "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
@@ -7750,6 +8746,32 @@
         }
       }
     },
+    "/api/v1/planos": {
+      "get": {
+        "operationId": "get_planos",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Planos à venda, dias de teste e dados de quem vende",
+        "description": "Pública. Com a venda desligada (D-13), `planos` vem vazio e nenhum preço aparece.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/preferencias": {
       "get": {
         "operationId": "get_preferencias",
@@ -10078,6 +11100,32 @@
         }
       }
     },
+    "/api/v1/webhooks/mercado-pago": {
+      "post": {
+        "operationId": "post_webhooks_mercado_pago",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Recebe os avisos do Mercado Pago",
+        "description": "Sem sessão: exige o cabeçalho `x-signature` válido para o `data.id` da URL. O corpo não é lido; o estado vem de consulta à API.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "operationId": "get_health",
@@ -10166,6 +11214,7 @@
               "CONTA_SUSPENSA",
               "LOGIN_BLOQUEADO_TEMPORARIAMENTE",
               "SESSAO_INVALIDA",
+              "ASSINATURA_INVALIDA",
               "NAO_AUTENTICADO",
               "ACESSO_NEGADO",
               "ESCOPO_INSUFICIENTE",
@@ -10259,7 +11308,17 @@
               "ACEITE_OBRIGATORIO",
               "CAPTCHA_INVALIDO",
               "EMAIL_DESCARTAVEL",
-              "TOKEN_INVALIDO"
+              "TOKEN_INVALIDO",
+              "VENDA_INDISPONIVEL",
+              "CONTRATACAO_RECUSADA",
+              "ASSINATURA_JA_ATIVA",
+              "ASSINATURA_COM_COBRANCA",
+              "GATEWAY_INDISPONIVEL",
+              "DESISTENCIA_FORA_DO_PRAZO",
+              "CUPOM_INVALIDO",
+              "CUPOM_JA_EXISTE",
+              "PLANO_DE_TESTE_INVALIDO",
+              "FUNCIONALIDADE_NAO_INCLUIDA"
             ]
           },
           "detail": {

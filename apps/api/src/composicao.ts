@@ -5,11 +5,21 @@ import type { Conexao } from './infra/postgres/conexao';
 import { ContadorDeTaxaPostgres } from './infra/postgres/contador-de-taxa-postgres';
 import { GuardaDeCotaPostgres } from './infra/postgres/guarda-de-cota-postgres';
 import type { Pool } from './infra/postgres/pool';
+import {
+  type ConfiguracaoDoAmbiente,
+  cobrancaDaConta,
+  configuracaoDoAmbiente,
+  criarModuloBilling,
+  dadosDoUsuario as dadosBilling,
+  type ModuloBilling,
+} from './modules/billing/composicao';
 import { criarModuloBudget, dadosDoUsuario as dadosBudget } from './modules/budget/composicao';
 import {
+  catalogoDePlanos,
   criarModuloIdentity,
   type DepsModuloIdentity,
   removerContaPorId as removerContaIdentity,
+  vigenciaDaAssinatura,
 } from './modules/identity/composicao';
 import { criarModuloImporting, dadosDoUsuario as dadosImporting } from './modules/importing/composicao';
 import type { FaturaFechadaGateway } from './modules/ledger/application/fatura-gateways';
@@ -22,10 +32,11 @@ import {
   dadosDoUsuario as dadosStatement,
 } from './modules/statement/composicao';
 import { criarModuloTelemetria } from './modules/telemetria/composicao';
+import { type Relogio, relogioDoSistema } from './shared-kernel';
 
 export type DepsModulos = Omit<
   DepsModuloIdentity,
-  'onboarding' | 'dadosDoUsuario' | 'guarda' | 'contador'
+  'onboarding' | 'cobranca' | 'dadosDoUsuario' | 'guarda' | 'contador'
 > & {
   /** Substitui o contador em PostgreSQL (testes: cada app com a própria cota). */
   contador?: ContadorDeTaxa;
@@ -33,15 +44,25 @@ export type DepsModulos = Omit<
   faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
   /** Substitui as portas de dados dos módulos (testes de rollback da exclusão de conta). */
   dadosDoUsuario?: readonly DadosDoUsuarioDoModulo<Conexao>[];
+  /** Substitui gateway e fornecedor vindos do ambiente (testes). */
+  cobranca?: ConfiguracaoDoAmbiente;
 };
+
+const portasDoIdentity = { vigencia: vigenciaDaAssinatura, planos: catalogoDePlanos };
+
+/** T2-O7: o que o `identity` usa da cobrança. */
+export const cobrancaDasContas = () => cobrancaDaConta(portasDoIdentity);
 
 /**
  * Portas de exportação/remoção dos módulos financeiros, na **ordem de remoção** (filhos antes dos
- * pais): statement, settlement, ledger, importing, budget, registry. A ordem é obrigatória: as FKs
+ * pais): billing (cancela no gateway e desvincula as cobranças), statement, settlement, ledger, importing, budget, registry. A ordem é obrigatória: as FKs
  * entre tabelas financeiras não têm CASCADE (a Task 8 traz o teste da remoção).
  */
-export function dadosDoUsuarioDosModulos(): DadosDoUsuarioDoModulo<Conexao>[] {
+export function dadosDoUsuarioDosModulos(
+  relogio: Relogio = relogioDoSistema(),
+): DadosDoUsuarioDoModulo<Conexao>[] {
   return [
+    dadosBilling(relogio),
     dadosStatement(),
     dadosSettlement(),
     dadosLedger(),
@@ -60,11 +81,21 @@ export function removerContaPorId(pool: Pool, usuarioId: number): Promise<boolea
 }
 
 /** Raiz de composição: liga os módulos entre si (identity recebe o onboarding do registry; ledger, settlement, budget e importing, a consulta de cadastros; settlement, o consumo por responsável do ledger; budget, o total a receber do settlement; importing, o gravador do ledger; statement, o gateway de lançamentos do ledger; ledger, os gateways de fatura do statement). */
-export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void } {
+export function criarModulos(d: DepsModulos): {
+  montarRotasV1(v1: RotasV1): void;
+  /** Rotinas da cobrança: quem sobe o processo as agenda. */
+  cobranca: Pick<ModuloBilling, 'processarFila' | 'conferirTudo' | 'avisar' | 'agendar'>;
+} {
   // ADR-18: uma só guarda de cota para todos os módulos.
   const guarda = new GuardaDeCotaPostgres(d.relogio);
   const registry = criarModuloRegistry({ pool: d.pool, relogio: d.relogio, guarda });
-  const { faturaFechada, dadosDoUsuario, contador = new ContadorDeTaxaPostgres(d.pool), ...depsIdentity } = d;
+  const {
+    faturaFechada,
+    dadosDoUsuario,
+    cobranca,
+    contador = new ContadorDeTaxaPostgres(d.pool),
+    ...depsIdentity
+  } = d;
   const gatewaysFatura = criarGatewaysFatura();
   const ledger = criarModuloLedger({
     pool: d.pool,
@@ -109,7 +140,20 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
     guarda,
     contador,
     onboarding: registry.onboarding,
-    dadosDoUsuario: dadosDoUsuario ?? dadosDoUsuarioDosModulos(),
+    cobranca: cobrancaDasContas(),
+    dadosDoUsuario: dadosDoUsuario ?? dadosDoUsuarioDosModulos(d.relogio),
+  });
+  const billing = criarModuloBilling({
+    ...portasDoIdentity,
+    ...(cobranca ?? configuracaoDoAmbiente(d.ambiente, d.logger)),
+    pool: d.pool,
+    relogio: d.relogio,
+    logger: d.logger,
+    contador,
+    mail: d.mail,
+    faltaAceite: identity.faltaAceite,
+    temTermos: identity.temTermos,
+    appUrl: d.ambiente.APP_URL,
   });
   const telemetria = criarModuloTelemetria({
     pool: depsIdentity.pool,
@@ -117,8 +161,10 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
     contador,
   });
   return {
+    cobranca: billing,
     montarRotasV1(v1) {
       identity.montarRotas(v1);
+      billing.montarRotas(v1, identity);
       telemetria.montarRotas(v1);
       registry.montarRotas(v1, identity.autenticado);
       ledger.montarRotas(v1, identity.autenticado, identity.autenticadoPorToken);

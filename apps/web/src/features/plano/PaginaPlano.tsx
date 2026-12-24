@@ -2,11 +2,15 @@ import type { MeuPlanoDto, RecursoLimitadoDto } from '@extrato/shared';
 import { useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
+import { BarraProporcao } from '../../components/BarraProporcao';
+import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
 import { BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
+import { GrupoDeLista, LinhaDeLista } from '../../components/LinhaDeLista';
 import { mensagemDoErro } from '../../lib/erros';
-import { formatarDataHora } from '../../lib/formatadores';
+import { formatarDataHora, formatarDiaDoInstante } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { AguardandoPagamento, AssinaturaDaConta } from './AssinaturaDaConta';
 import { useMeuPlano, usePedirAmpliacao } from './api';
 
 const T = textos.plano;
@@ -44,13 +48,22 @@ function Linha({ recurso, plano }: { recurso: RecursoLimitadoDto; plano: MeuPlan
     limite === undefined ? T.semLimite : uso === undefined ? String(limite) : T.usoDe(uso, limite);
   const cheio = limite !== undefined && uso !== undefined && uso >= limite;
   return (
-    <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
-      <span>{T.recursos[recurso]}</span>
-      <span className={cheio ? 'font-bold' : 'text-texto-2'}>
-        {texto}
-        {cheio && <span className="sr-only"> (limite atingido)</span>}
-      </span>
-    </li>
+    <LinhaDeLista
+      titulo={T.recursos[recurso]}
+      {...(cheio ? { subtitulo: T.limiteAtingidoCurto } : {})}
+      direita={texto}
+      {...(limite !== undefined && uso !== undefined
+        ? {
+            extra: (
+              <BarraProporcao
+                className="mt-1"
+                partes={[{ valor: uso, tom: cheio ? 'alerta' : 'marca' }]}
+                total={limite}
+              />
+            ),
+          }
+        : {})}
+    />
   );
 }
 
@@ -88,31 +101,53 @@ function AvisosDeLimite({ plano }: { plano: MeuPlanoDto }) {
   );
 }
 
-/** ADR-18, RN-PLA-05: o usuário vê o plano, o status e o uso de cada limite. */
+function SituacaoDoPagamento({ plano, pagoAte }: { plano: MeuPlanoDto; pagoAte: string }) {
+  const dia = formatarDiaDoInstante(pagoAte);
+  if (plano.emCarencia) return <Aviso tom="erro">{T.carencia(dia)}</Aviso>;
+  return (
+    <>
+      <p>{T.pagoAte(dia)}</p>
+      <p className="text-sm text-texto-2">
+        {plano.renovacaoCancelada
+          ? T.renovacaoCancelada
+          : plano.renovaSozinho
+            ? T.renovaSozinho
+            : T.naoRenova}
+      </p>
+    </>
+  );
+}
+
+/** ADR-18, RN-PLA-05, B4: o usuário vê o plano, o status e o uso de cada limite. */
 export function PaginaPlano() {
   const consulta = useMeuPlano();
   const plano = consulta.data;
   return (
     <section className="flex flex-col gap-4">
-      <h1>{T.titulo}</h1>
+      <CabecalhoSubpagina titulo={T.titulo} voltarPara="/mais" rotuloVoltar={textos.paginas.mais} />
       <p className="text-sm text-texto-2">{T.ajuda}</p>
       <EstadoConsulta consulta={consulta} vazio={{ mensagem: T.ajuda }}>
         {plano && (
           <>
+            <AguardandoPagamento plano={plano} />
             <div className={`${SUPERFICIE} flex flex-col gap-1 px-4 py-3`}>
-              <p className="text-lg font-bold">{plano.plano.nome}</p>
+              <p className="text-sm text-texto-2">{T.atual}</p>
+              <p className="text-xl font-bold">{plano.plano.nome}</p>
               <p className="text-sm text-texto-2">{T.status[plano.status]}</p>
               {plano.cortesiaAte && (
                 <p className="text-sm text-texto-2">{T.cortesiaAte(formatarDataHora(plano.cortesiaAte))}</p>
               )}
+              {plano.testeAte && <p>{T.testeAte(formatarDiaDoInstante(plano.testeAte))}</p>}
+              {plano.pagoAte && <SituacaoDoPagamento plano={plano} pagoAte={plano.pagoAte} />}
             </div>
-            <AvisosDeLimite plano={plano} />
             {plano.status === 'SOMENTE_LEITURA' && <Aviso tom="info">{T.avisoSomenteLeitura}</Aviso>}
-            <ul className={`${SUPERFICIE} divide-y divide-linha`} aria-label="Limites e uso">
+            <AvisosDeLimite plano={plano} />
+            <GrupoDeLista titulo={T.uso}>
               {ORDEM.map((r) => (
                 <Linha key={r} recurso={r} plano={plano} />
               ))}
-            </ul>
+            </GrupoDeLista>
+            <AssinaturaDaConta plano={plano} />
           </>
         )}
       </EstadoConsulta>

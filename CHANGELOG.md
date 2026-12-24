@@ -8,6 +8,9 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Adicionado
 
+- **Cobrança dos planos** (T2-O7, B3 a B6, C1 a C4, ADR-20, D-13): assinatura no cartão, que renova sozinha, ou Pix por mês, sempre na página do Mercado Pago; nenhum dado de cartão passa pelo servidor. Mais → Meu plano ganha contratação, cupom, histórico de cobranças, cancelamento da renovação e desistência com devolução em 7 dias. Página pública `/planos` com a comparação e os dados de quem vende. Teste grátis e cupom de dias, avisos por e-mail, carência de 7 dias e volta ao Gratuito sem apagar nada. O admin define preço, recursos de cada plano, teste, carência e cupons, vê as cobranças do serviço e registra pagamento recebido por fora. **A venda nasce desligada** e a API recusa ligá-la enquanto faltar uma condição; antes de ligar, falta provar o fluxo com contas de teste do Mercado Pago. Migração 013.
+- **Recursos por plano** (T2-O7, B3): importar fatura em PDF, relatórios do ano, acesso para agentes e modo 50/30/20 podem ser desligados por plano; nascem todos liberados. Exportar os dados nunca depende do plano.
+- **Alerta de pagamento falhando** no painel do admin (T2-O7, E4).
 - **Cadastro público controlado** (T2-O6, A1 a A5, ADR-19, D-12): o admin escolhe em Admin → Cadastro entre fechado (padrão), lista de espera e aberto, sem deploy, com teto de contas. Quem se cadastra informa o e-mail, aceita os termos, passa pelo hCaptcha e recebe um link de 24 h para definir nome e senha; só então a conta existe. A lista de espera é liberada em lotes, como convites, e apagada 30 dias depois da liberação ou 180 dias depois da entrada. A API recusa abrir sem hCaptcha, SMTP, termos vigentes e plano padrão com limites. Limites por IP, e-mail e domínio (provedores públicos com teto próprio) e recusa de e-mail descartável. Migração 012.
 - **Termos de uso e política de privacidade** (T2-O6, A5): páginas públicas `/termos` e `/privacidade`, aceite registrado por versão e novo aceite quando o texto muda. Quando `TERMOS_CONTROLADOR` e `TERMOS_CONTATO` forem preenchidas, as contas existentes também verão a tela de aceite no próximo acesso. Os textos ainda dependem de revisão jurídica.
 - **Cópia do backup para outro servidor** (T2-O6, E4): `docker/backup/copia-rsync.sh` por SSH, e alerta no painel do admin quando a cópia externa está atrasada ou desligada.
@@ -15,12 +18,16 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Alterado
 
+- **Termos de uso e política de privacidade** com as condições de cobrança e o Mercado Pago como destinatário (T2-O7): versão nova, então quem já tinha aceitado verá a tela de aceite de novo.
+- **Conta bloqueada pelo admin** deixa de ser cobrada no cartão (T2-O7).
 - **Limites de taxa e atraso de login no banco** (T2-O6, E2, M-13): sobrevivem ao deploy e valem com mais de uma instância.
 
 - **Redesign das telas** (T2-O5, UX-01 a UX-11): `Folha` genérica e componentes base (lista, cabeçalho de subpágina, seletor de opções, interruptor, seletor de mês, campo de arquivo, desfazer); Cadastros, Fixos, Configurações (índice e subpáginas), importação, Anual, Reserva, Parcelas, Lançamentos (por dia, detalhe em leitura, Pendentes com categorias rápidas), Mais, A receber, Faturas, Item da fatura, Etiquetas, Veículo e Admin em nova apresentação. Sem migração e sem endpoint novo.
 
 ### Corrigido
 
+- **Página pública presa em "Carregando…"** (T2-O7): sem sessão, a abertura limpava o cache com a consulta da página em curso. Atingia confirmação de cadastro, convite, redefinição de senha, termos e privacidade.
+- **Cortesia vencida virava permanente** (T2-O7): a lista do admin mostrava o plano gravado, e salvar outra mudança da conta apagava o fim do prazo. Agora mostra o plano que vale.
 - **Token dos links no log** (T2-O6): o token de convite, redefinição de senha e confirmação de cadastro não aparece mais no relato de erros do navegador nem no log de acesso do nginx.
 - **Tema claro/escuro no PWA** (hotfix): o app só seguia o sistema, sem opção na interface. Agora um botão (acima do conteúdo e no cabeçalho das subpáginas) alterna Automático → Claro → Escuro; a escolha fica no aparelho e é aplicada antes da primeira pintura (`/tema-inicial.js`, sem script inline por causa da CSP). Sem migração e sem endpoint novo.
 - Rolagem lateral da página em 390 px (Anual, Reserva, Parcelas, Conferência, Lançamentos).

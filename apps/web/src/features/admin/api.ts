@@ -1,23 +1,29 @@
 import type {
+  CobrancaAdminDto,
   ConfiguracaoCadastroDto,
+  ConfiguracaoCobrancaDto,
   ConviteCriadoDto,
   ConviteDto,
+  CupomDto,
   EntradaListaDeEsperaDto,
   EventoAuditoriaDto,
+  FuncionalidadesDto,
   LiberacaoListaDeEsperaDto,
   LimitesDto,
   LimitesTokenDto,
   LinkRedefinicaoDto,
   ListaDto,
   ModoCadastroDto,
+  PaginaDeCobrancasDto,
   PaginaDto,
   PainelAdminDto,
   Papel,
   PlanoDto,
   StatusAssinaturaDto,
+  StatusDaCobrancaDto,
   UsuarioAdminDto,
 } from '@extrato/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../auth/ProvedorSessao';
 
 export const TAMANHO_PAGINA_AUDITORIA = 20;
@@ -28,6 +34,7 @@ const CHAVES = {
   auditoria: ['admin', 'auditoria'],
   planos: ['admin', 'planos'],
   cadastro: ['admin', 'cadastro'],
+  cobranca: ['admin', 'cobranca'],
 } as const;
 
 export function useUsuarios() {
@@ -180,11 +187,19 @@ export function useAtualizarPlano() {
   const api = useApi();
   return useAcaoUsuario(
     CHAVES.planos,
-    (v: { id: string; nome: string; ativo: boolean; padrao: boolean; limites: LimitesDto; motivo: string }) =>
-      api.requisitar<PlanoDto>(`/admin/planos/${v.id}`, {
-        metodo: 'PUT',
-        corpo: { nome: v.nome, ativo: v.ativo, padrao: v.padrao, limites: v.limites, motivo: v.motivo },
-      }),
+    ({
+      id,
+      ...corpo
+    }: {
+      id: string;
+      nome: string;
+      ativo: boolean;
+      padrao: boolean;
+      limites: LimitesDto;
+      funcionalidades: FuncionalidadesDto;
+      precoMensalCentavos: number | null;
+      motivo: string;
+    }) => api.requisitar<PlanoDto>(`/admin/planos/${id}`, { metodo: 'PUT', corpo }),
   );
 }
 
@@ -249,4 +264,93 @@ export function useLiberarLista() {
     return r;
   });
   return acao;
+}
+
+/** T2-O7 (D-13): venda, teste, carência e o que falta para vender. */
+export function useConfiguracaoCobranca() {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...CHAVES.cobranca, 'configuracao'],
+    queryFn: () => api.requisitar<ConfiguracaoCobrancaDto>('/admin/cobranca'),
+  });
+}
+
+export function useConfigurarCobranca() {
+  const api = useApi();
+  return useAcaoUsuario(
+    CHAVES.cobranca,
+    (corpo: { vendaAtiva: boolean; diasTeste: number; planoTesteId: number | null; diasCarencia: number }) =>
+      api.requisitar<ConfiguracaoCobrancaDto>('/admin/cobranca', { metodo: 'PUT', corpo }),
+  );
+}
+
+export function useCupons() {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...CHAVES.cobranca, 'cupons'],
+    queryFn: () => api.requisitar<ListaDto<CupomDto>>('/admin/cupons'),
+  });
+}
+
+export function useCriarCupom() {
+  const api = useApi();
+  return useAcaoUsuario(
+    CHAVES.cobranca,
+    (corpo: { codigo: string; dias: number; validoAte: string | null; maxUsos: number | null }) =>
+      api.requisitar<CupomDto>('/admin/cupons', { metodo: 'POST', corpo }),
+  );
+}
+
+export function useAlterarCupom() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.cobranca, (v: { id: string; ativo: boolean }) =>
+    api.requisitar<CupomDto>(`/admin/cupons/${v.id}`, { metodo: 'PATCH', corpo: { ativo: v.ativo } }),
+  );
+}
+
+export function useCobrancasAdmin(status: StatusDaCobrancaDto | '') {
+  const api = useApi();
+  return useInfiniteQuery({
+    queryKey: [...CHAVES.cobranca, 'lista', status],
+    initialPageParam: null as string | null,
+    queryFn: ({ pageParam }) => {
+      const busca = new URLSearchParams({
+        ...(status ? { status } : {}),
+        ...(pageParam ? { antesDe: pageParam } : {}),
+      });
+      return api.requisitar<PaginaDeCobrancasDto<CobrancaAdminDto>>(`/admin/cobrancas?${busca}`);
+    },
+    getNextPageParam: (p) => p.proximo,
+  });
+}
+
+/** `chave`: a mesma em cada tentativa do mesmo registro, para um reenvio não contar dois meses. */
+export function useRegistrarPagamento() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      usuarioId,
+      chave,
+      ...corpo
+    }: {
+      usuarioId: string;
+      chave: string;
+      planoId: number;
+      valorCentavos: number;
+      recebidoEm: string;
+      observacao?: string;
+    }) =>
+      api.requisitar<CobrancaAdminDto>(`/admin/usuarios/${usuarioId}/pagamentos`, {
+        metodo: 'POST',
+        corpo,
+        cabecalhos: { 'Idempotency-Key': chave },
+      }),
+    onSuccess: () =>
+      Promise.all(
+        [CHAVES.usuarios, CHAVES.cobranca, CHAVES.auditoria].map((queryKey) =>
+          qc.invalidateQueries({ queryKey }),
+        ),
+      ),
+  });
 }

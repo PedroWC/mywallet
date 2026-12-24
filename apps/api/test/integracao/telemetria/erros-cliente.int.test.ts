@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { dadosDoUsuarioDosModulos } from '../../../src/composicao';
+import { cobrancaDasContas, dadosDoUsuarioDosModulos } from '../../../src/composicao';
 import { carregarAmbiente } from '../../../src/config/ambiente';
 import { ContadorDeTaxaEmMemoria } from '../../../src/infra/contador-de-taxa-memoria';
 import { criarApp } from '../../../src/infra/http/app';
@@ -39,6 +39,7 @@ async function montar(opcoes: { pool?: Pool } = {}) {
     contador: new ContadorDeTaxaEmMemoria(),
     onboarding: new OnboardingPostgres(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),
+    cobranca: cobrancaDasContas(),
     logger,
   });
   const telemetria = criarModuloTelemetria({

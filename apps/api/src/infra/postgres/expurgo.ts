@@ -23,6 +23,11 @@ export const RETENCAO_DIAS = {
   listaDeEsperaAguardando: 180,
   /** Contador de taxa: a maior janela é de 1 dia. */
   limiteDeTaxa: 7,
+  /** Fila do gateway (T2-O7), contada da conclusão; o que está aberto nunca sai. */
+  eventoGateway: 90,
+  tarefaGateway: 90,
+  /** Avisos de cobrança já dados; `cobranca` nunca é apagada (registro contábil). */
+  avisoCobranca: 365,
 } as const;
 /** Mantido por compatibilidade com quem já importava a constante. */
 export const DIAS_RETENCAO_IDEMPOTENCIA = RETENCAO_DIAS.idempotencia;
@@ -40,7 +45,9 @@ type TabelaExpurgavel =
   | 'envio_email'
   | 'cadastro_pendente'
   | 'lista_de_espera'
-  | 'limite_de_taxa';
+  | 'limite_de_taxa'
+  | 'evento_gateway'
+  | 'tarefa_gateway';
 
 const antesDe = (agora: Date, dias: number): Date => new Date(agora.getTime() - dias * DIA_MS);
 
@@ -181,8 +188,35 @@ export function expurgarLimiteDeTaxa(cx: Conexao, agora: Date, lote = LOTE): Pro
   );
 }
 
+export function expurgarEventosDoGateway(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'evento_gateway',
+    "status = 'PROCESSADO' AND criado_em < $1",
+    antesDe(agora, RETENCAO_DIAS.eventoGateway),
+    lote,
+  );
+}
+
+export function expurgarTarefasDoGateway(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'tarefa_gateway',
+    'concluida_em < $1',
+    antesDe(agora, RETENCAO_DIAS.tarefaGateway),
+    lote,
+  );
+}
+
+/** Sem coluna `id`: a chave é composta, e o volume é de poucas linhas por conta e mês. */
+export function expurgarAvisosDeCobranca(cx: Conexao, agora: Date): Promise<number> {
+  return executar(cx, 'DELETE FROM aviso_cobranca WHERE criado_em < $1', [
+    antesDe(agora, RETENCAO_DIAS.avisoCobranca),
+  ]);
+}
+
 const TAREFAS: ReadonlyArray<{
-  tabela: TabelaExpurgavel;
+  tabela: TabelaExpurgavel | 'aviso_cobranca';
   rodar: (cx: Conexao, agora: Date) => Promise<number>;
 }> = [
   { tabela: 'idempotencia', rodar: expurgarIdempotencia },
@@ -195,6 +229,9 @@ const TAREFAS: ReadonlyArray<{
   { tabela: 'cadastro_pendente', rodar: expurgarCadastrosPendentes },
   { tabela: 'lista_de_espera', rodar: expurgarListaDeEspera },
   { tabela: 'limite_de_taxa', rodar: expurgarLimiteDeTaxa },
+  { tabela: 'evento_gateway', rodar: expurgarEventosDoGateway },
+  { tabela: 'tarefa_gateway', rodar: expurgarTarefasDoGateway },
+  { tabela: 'aviso_cobranca', rodar: expurgarAvisosDeCobranca },
 ];
 
 type LogExpurgo = {

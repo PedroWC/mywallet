@@ -4,6 +4,7 @@ import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { DefinirMetaReserva } from '../../../src/modules/budget/application/definir-meta-reserva';
 import { RepositorioMetasPostgres } from '../../../src/modules/budget/infra/meta-repositorio-postgres';
 import { relogioFixo } from '../../../src/shared-kernel';
+import { guardaDeTeste } from '../../support/guarda';
 import { montarLedger } from '../../support/ledger-http';
 import { consultar } from '../../support/postgres';
 import { emitirAccessToken, errosDoApp, marcaDeErros } from '../../support/usuarios';
@@ -278,6 +279,7 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
   test('UoW: falha depois de gravar a meta desfaz a gravação (rollback)', async () => {
     const l = await montar();
     const caso = new DefinirMetaReserva(new UnitOfWorkPostgres(l.pool), {
+      guarda: guardaDeTeste,
       consulta: () => {
         throw new Error('não usado');
       },

@@ -35,6 +35,15 @@ const esquema = z
     /** T2-O6 (A5): quem responde pelos dados, mostrado nos termos; sem os dois não há termo vigente. */
     TERMOS_CONTROLADOR: textoOpcional,
     TERMOS_CONTATO: textoOpcional,
+    /** T2-O7 (ADR-20): sem as duas chaves e os dados de quem vende, a venda não liga (D-13). */
+    MP_ACCESS_TOKEN: textoOpcional,
+    MP_WEBHOOK_SECRET: textoOpcional,
+    /** Só vale com NODE_ENV=test (e2e): gateway falso no lugar da API do Mercado Pago. */
+    MP_URL_TESTE: textoOpcional,
+    /** Decreto 7.962/2013: mostrados em `/planos`; o contato é `TERMOS_CONTATO`. */
+    FORNECEDOR_NOME: textoOpcional,
+    FORNECEDOR_DOCUMENTO: textoOpcional,
+    FORNECEDOR_ENDERECO: textoOpcional,
     /** Volume com o marcador da cópia externa do backup (só leitura); ausente = o painel alerta. */
     BACKUP_ESTADO_DIR: textoOpcional,
     /** T2-O6 (decisão 14): limites do cadastro público. */
@@ -62,6 +71,10 @@ const esquema = z
   .refine((e) => (e.HCAPTCHA_SITE_KEY === undefined) === (e.HCAPTCHA_SECRET === undefined), {
     path: ['HCAPTCHA_SECRET'],
     message: 'HCAPTCHA_SITE_KEY e HCAPTCHA_SECRET andam juntas',
+  })
+  .refine((e) => (e.MP_ACCESS_TOKEN === undefined) === (e.MP_WEBHOOK_SECRET === undefined), {
+    path: ['MP_WEBHOOK_SECRET'],
+    message: 'MP_ACCESS_TOKEN e MP_WEBHOOK_SECRET andam juntas',
   });
 
 export type Ambiente = z.infer<typeof esquema>;

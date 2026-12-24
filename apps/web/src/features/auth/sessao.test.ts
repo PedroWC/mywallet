@@ -40,6 +40,20 @@ describe('sessao.renovar', () => {
     expect(respostas.map((r) => r.bodyUsed)).toEqual([true, true, true]);
   });
 
+  test('T2-O6 CA-W01: 401 na abertura sem sessão não limpa o cache (a consulta da página pública está em curso)', async () => {
+    const f = criarFetchFalso({
+      'POST /api/v1/auth/refresh': () => respostaProblema(401, 'SESSAO_INVALIDA', 'x'),
+    });
+    let limpezas = 0;
+    const s = criarSessao(f.fetch, '/api/v1', () => limpezas++);
+    expect(await s.renovar()).toBe('invalida');
+    expect(s.obter().status).toBe('anonimo');
+    expect(limpezas).toBe(0);
+    s.definir(sessaoDto('USER'));
+    expect(await s.renovar()).toBe('invalida');
+    expect(limpezas).toBe(1);
+  });
+
   test('401 no refresh: sessão inválida, vai para anônimo', async () => {
     const f = criarFetchFalso({
       'POST /api/v1/auth/refresh': () => respostaProblema(401, 'SESSAO_INVALIDA', 'x'),

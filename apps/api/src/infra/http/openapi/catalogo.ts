@@ -73,6 +73,44 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
       'Registra o pedido na auditoria (recurso e mensagem opcionais); o admin atende em Plano e cota.',
     status: 204,
   },
+  'GET /planos': {
+    resumo: 'Planos à venda, dias de teste e dados de quem vende',
+    descricao: 'Pública. Com a venda desligada (D-13), `planos` vem vazio e nenhum preço aparece.',
+  },
+  'GET /eu/cobrancas': {
+    resumo: 'Histórico de cobranças do próprio usuário, da mais nova para a mais antiga',
+    descricao: 'Paginado por `antesDe` (o `proximo` da resposta). A pendente traz o link para pagar.',
+  },
+  'POST /eu/assinatura/contratar': {
+    resumo: 'Inicia a contratação e devolve o link do Mercado Pago',
+    descricao:
+      'Cartão renova sozinho e exige `emailPagador`; Pix vale um mês. O acesso só muda com o pagamento confirmado. Repetir o Pix devolve o mesmo link por 24 h. Recusas: `VENDA_INDISPONIVEL`, `ACEITE_OBRIGATORIO`, `CONTRATACAO_RECUSADA` (com `motivo`), `ASSINATURA_JA_ATIVA`, `GATEWAY_INDISPONIVEL`. Limite de 10 por hora.',
+  },
+  'POST /eu/assinatura/conferir': {
+    resumo: 'Confere no Mercado Pago o pagamento pendente do próprio usuário',
+    descricao: 'Usada na volta da página de pagamento. Limite de 60 por hora.',
+  },
+  'POST /eu/assinatura/cancelar': {
+    resumo: 'Cancela a renovação; o acesso segue até o fim do período pago',
+    descricao: 'Repetir não muda nada. O cancelamento no Mercado Pago é feito por uma fila.',
+    status: 204,
+  },
+  'POST /eu/assinatura/desistir': {
+    resumo: 'Desiste em até 7 dias do primeiro pagamento, com devolução total',
+    descricao: 'Encerra na hora. Fora do prazo responde `DESISTENCIA_FORA_DO_PRAZO`.',
+    status: 204,
+  },
+  'POST /webhooks/mercado-pago': {
+    resumo: 'Recebe os avisos do Mercado Pago',
+    descricao:
+      'Sem sessão: exige o cabeçalho `x-signature` válido para o `data.id` da URL. O corpo não é lido; o estado vem de consulta à API.',
+  },
+  'POST /eu/cupom': {
+    resumo: 'Aplica um cupom de dias grátis',
+    descricao:
+      'Um cupom por conta, só para quem nunca pagou (RN-TES-02). Qualquer recusa responde `CUPOM_INVALIDO`. Limite de 10 por hora.',
+    status: 204,
+  },
   'GET /eu/exportacao': {
     resumo: 'Exporta todos os dados do usuário em JSON',
     descricao: 'Limitado a 5 por hora.',
@@ -186,6 +224,25 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     descricao:
       'Vale na próxima requisição. Sem as pré-condições responde `ABERTURA_BLOQUEADA`, com `faltas` (D-12).',
   },
+  'GET /admin/cobranca': { resumo: 'Venda ligada, teste, carência e o que falta para vender (D-13)' },
+  'PUT /admin/cobranca': {
+    resumo: 'Liga ou desliga a venda e define teste e carência',
+    descricao: 'Ligar sem todas as condições da D-13 responde `VENDA_INDISPONIVEL`, com a lista em `faltas`.',
+  },
+  'GET /admin/cobrancas': {
+    resumo: 'Cobranças do serviço, com filtro por usuário e situação',
+    descricao: 'Só plano, valor, meio e situação (D-13): nunca as finanças da pessoa.',
+  },
+  'POST /admin/usuarios/:id/pagamentos': {
+    resumo: 'Registra um pagamento recebido por fora e estende o plano por um mês',
+    descricao:
+      'Exige `Idempotency-Key` em formato UUID: repetir devolve o mesmo registro; com outros dados responde `IDEMPOTENCIA_CONFLITO`.',
+    status: 201,
+    idempotente: true,
+  },
+  'GET /admin/cupons': { resumo: 'Lista os cupons e quantas vezes foram usados' },
+  'POST /admin/cupons': { resumo: 'Cria um cupom de dias grátis', status: 201 },
+  'PATCH /admin/cupons/:id': { resumo: 'Ativa ou desativa um cupom' },
   'GET /admin/lista-de-espera': { resumo: 'Quem aguarda na lista de espera, do mais antigo ao mais novo' },
   'POST /admin/lista-de-espera/liberar': {
     resumo: 'Libera e-mails da lista de espera (até 50) e cria os convites',

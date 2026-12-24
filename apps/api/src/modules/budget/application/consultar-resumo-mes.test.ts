@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
-import { relogioFixo } from '../../../shared-kernel';
+import { ok, relogioFixo } from '../../../shared-kernel';
 import type { AgregadosDoMes, ConsultaResumoMes } from '../domain';
 import { ConsultarResumoMes } from './consultar-resumo-mes';
 
@@ -36,6 +36,7 @@ describe('ConsultarResumoMes', () => {
       },
     };
     const caso = new ConsultarResumoMes(uow, {
+      guarda: { garantirFuncionalidade: async () => ok(undefined) },
       consulta: () => consulta,
       anual: () => {
         throw new Error('não usado');

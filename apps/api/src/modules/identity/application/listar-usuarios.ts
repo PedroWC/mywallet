@@ -1,6 +1,6 @@
 import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
-import { ok, type Result } from '../../../shared-kernel';
+import { ok, prazoEfetivo, type Result } from '../../../shared-kernel';
 import { limitesDoToken } from '../domain/limites-token';
 import { CasoDeUsoIdentity } from './deps';
 import { resumoDoUsuario, type UsuarioResumoAdmin } from './resumo-usuario';
@@ -44,21 +44,31 @@ export class ListarUsuarios<Cx> extends CasoDeUsoIdentity<undefined, UsuarioResu
           etiquetas: 0,
           tokensApi: 0,
         };
-        const cortesiaVigente = a?.fimEm && a.fimEm.getTime() > agora.getTime() ? a.fimEm : null;
+        const prazo = prazoEfetivo(
+          {
+            origem: a?.origem ?? 'PADRAO',
+            fimEm: a?.fimEm ?? null,
+            pagoAte: a?.pagoAte ?? null,
+            renovacaoCanceladaEm: a?.renovacaoCanceladaEm ?? null,
+            temVolta: (a?.planoAposFim ?? null) !== null,
+          },
+          agora,
+        );
+        // O plano efetivo, não o gravado: reenviar o plano vencido o tornaria permanente (RN-PLA-06).
+        const gravado = a && { id: a.planoId, codigo: a.planoCodigo, nome: a.planoNome };
+        const plano = (prazo.venceu ? a?.planoAposFim : gravado) ?? {
+          id: padrao?.id ?? 0,
+          codigo: padrao?.codigo ?? 'FUNDADOR',
+          nome: padrao?.nome ?? 'Fundador',
+        };
         return {
           ...resumoDoUsuario(u),
           limitesToken: { efetivo, ajuste },
           assinatura: {
-            plano: a
-              ? { id: a.planoId, codigo: a.planoCodigo, nome: a.planoNome }
-              : {
-                  id: padrao?.id ?? 0,
-                  codigo: padrao?.codigo ?? 'FUNDADOR',
-                  nome: padrao?.nome ?? 'Fundador',
-                },
+            plano,
             status: a?.status ?? 'ATIVA',
             limitesExtra: a?.limitesExtra ?? {},
-            cortesiaAte: cortesiaVigente,
+            prazo,
             uso,
           },
         };

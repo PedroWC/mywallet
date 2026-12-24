@@ -20,6 +20,7 @@ const PREFS = {
   pctPoupanca: 20,
 };
 const prefsFalsas = {
+  'GET /api/v1/eu/plano': () => respostaJson(200, { funcionalidades: {} }),
   'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
   'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
   'GET /api/v1/auth/sessoes': () => respostaJson(200, { itens: [] }),
@@ -176,8 +177,25 @@ describe('PaginaConfiguracoes', () => {
   });
 
   describe('Preferências (S-20)', () => {
+    test('T2-O7 CA-F03: sem o modo 50/30/20 no plano, a tela não o menciona e as outras preferências seguem', async () => {
+      const f = criarFetchFalso({
+        ...prefsFalsas,
+        'GET /api/v1/eu/plano': () => respostaJson(200, { funcionalidades: { modo503020: false } }),
+      });
+      renderizarComApp(undefined, {
+        rota: '/mais/configuracoes/preferencias',
+        fetch: f.fetch,
+        sessaoInicial: sessaoDto('USER'),
+      });
+      await aguardarPreferencias();
+      await waitFor(() => expect(f.chamadas.some((c) => c.url.endsWith('/eu/plano'))).toBe(true));
+      expect(screen.queryByText(/50\/30\/20/)).toBeNull();
+      expect(screen.queryByRole('heading', { name: 'Orçamento' })).toBeNull();
+    });
+
     test('preenche, salva com o corpo completo e confirma', async () => {
       const f = criarFetchFalso({
+        'GET /api/v1/eu/plano': () => respostaJson(200, { funcionalidades: {} }),
         'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
         'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
         'PUT /api/v1/preferencias': () => respostaJson(200, { ...PREFS, toleranciaDias: 5, usarLlm: true }),
@@ -212,6 +230,7 @@ describe('PaginaConfiguracoes', () => {
 
     test('RN-LAN-03: a convenção de competência do cartão é escolhida e enviada no PUT', async () => {
       const f = criarFetchFalso({
+        'GET /api/v1/eu/plano': () => respostaJson(200, { funcionalidades: {} }),
         'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
         'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
         'PUT /api/v1/preferencias': () =>
@@ -235,6 +254,7 @@ describe('PaginaConfiguracoes', () => {
 
     test('salvar invalida os lançamentos (padrões com o "hoje" no fuso novo)', async () => {
       const f = criarFetchFalso({
+        'GET /api/v1/eu/plano': () => respostaJson(200, { funcionalidades: {} }),
         'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
         'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
         'PUT /api/v1/preferencias': () => respostaJson(200, { ...PREFS, fuso: 'America/Sao_Paulo' }),
@@ -366,6 +386,7 @@ describe('PaginaConfiguracoes', () => {
 
       test('RN-ORC-07: ligar, editar percentuais e desligar restaura os gravados', async () => {
         const f = criarFetchFalso({
+          'GET /api/v1/eu/plano': () => respostaJson(200, { funcionalidades: {} }),
           'GET /api/v1/preferencias': () => respostaJson(200, PREFS),
           'GET /api/v1/tokens-api': () => respostaJson(200, { itens: [] }),
           'PUT /api/v1/preferencias': () => respostaJson(200, PREFS),

@@ -43,6 +43,9 @@ logger.info({ port: servidor.port }, 'api no ar');
 // Manutenção diária da idempotência; em NODE_ENV=test (e2e) só roda se alguém chamar explicitamente.
 const expurgo = ambiente.NODE_ENV === 'test' ? { parar() {} } : agendarExpurgo({ pool, relogio, logger });
 
+// T2-O7: fila do gateway, avisos e conferência; no e2e só rodam se alguém pedir.
+const cobranca = ambiente.NODE_ENV === 'test' ? { parar() {} } : modulos.cobranca.agendar();
+
 let encerrando = false;
 
 async function encerrar(sinal: string, codigoDeSaida = 0): Promise<void> {
@@ -52,6 +55,7 @@ async function encerrar(sinal: string, codigoDeSaida = 0): Promise<void> {
   let codigo = codigoDeSaida;
   try {
     expurgo.parar();
+    cobranca.parar();
     await servidor.stop();
     await pool.end();
   } catch (erro) {

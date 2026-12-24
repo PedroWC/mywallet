@@ -6,14 +6,26 @@ import { abrirApp, ocioso } from '../lancamentos/testes-lancamentos';
 const plano = (extra: Record<string, unknown> = {}) => ({
   plano: { codigo: 'GRATUITO', nome: 'Gratuito' },
   status: 'ATIVA',
+  origem: 'PADRAO',
   cortesiaAte: null,
+  testeAte: null,
+  pagoAte: null,
+  emCarencia: false,
+  renovacaoCancelada: false,
+  renovaSozinho: false,
+  renovacao: null,
+  funcionalidades: {},
   limites: { lancamentosPorMes: 100, etiquetas: 3 },
   uso: { lancamentosPorMes: 42, etiquetas: 3, meiosPagamento: 2 },
   ...extra,
 });
 
+const SEM_VENDA = { vendaAtiva: false, diasTeste: null, planos: [], fornecedor: null };
+
 async function abrir(resposta: () => Response) {
   const f = abrirApp('/mais/plano', {
+    'GET /api/v1/planos': () => respostaJson(200, SEM_VENDA),
+    'GET /api/v1/eu/cobrancas': () => respostaJson(200, { itens: [], proximo: null }),
     'GET /api/v1/eu/plano': resposta,
     'POST /api/v1/eu/plano/ampliacao': () => new Response(null, { status: 204 }),
   });

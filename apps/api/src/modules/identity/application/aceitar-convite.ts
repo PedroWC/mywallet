@@ -41,6 +41,7 @@ export class AceitarConvite<Cx> extends CasoDeUsoIdentity<Entrada, SessaoEmitida
     if (!(await repos.convites.marcarUsado(convite.id, criado.valor, agora))) return falha(conviteInvalido());
 
     await this.deps.onboarding.garantir(cx, criado.valor, entrada.nome.trim());
+    await this.deps.cobranca.iniciarTeste(cx, criado.valor, agora);
 
     const sessao = await emitirSessao(
       repos,

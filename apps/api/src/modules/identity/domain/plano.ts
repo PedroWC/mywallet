@@ -1,6 +1,9 @@
 import {
+  type Centavos,
   ErroDeNegocio,
+  type Funcionalidades,
   type Limites,
+  type OrigemDaAssinatura,
   type RecursoLimitado,
   type StatusAssinatura,
 } from '../../../shared-kernel';
@@ -16,8 +19,17 @@ export interface Plano {
   readonly ativo: boolean;
   readonly padrao: boolean;
   readonly limites: Limites;
+  readonly funcionalidades: Funcionalidades;
+  /** `null` = não é vendido (T2-O7). */
+  readonly precoMensal: Centavos | null;
   readonly atualizadoEm: Date;
 }
+
+/** O que o admin edita num plano. */
+export type DadosDoPlano = Pick<
+  Plano,
+  'nome' | 'ativo' | 'padrao' | 'limites' | 'funcionalidades' | 'precoMensal'
+>;
 
 export interface Assinatura {
   readonly usuarioId: number;
@@ -26,6 +38,10 @@ export interface Assinatura {
   readonly limitesExtra: Limites;
   readonly fimEm: Date | null;
   readonly planoAposFimId: number | null;
+  readonly origem: OrigemDaAssinatura;
+  readonly gratisAte: Date | null;
+  readonly pagoAte: Date | null;
+  readonly renovacaoCanceladaEm: Date | null;
   readonly motivo: string | null;
 }
 
@@ -33,6 +49,8 @@ export interface Assinatura {
 export interface AssinaturaComPlano extends Assinatura {
   readonly planoCodigo: string;
   readonly planoNome: string;
+  /** Plano para o qual a conta volta no fim do prazo. */
+  readonly planoAposFim: { id: number; codigo: string; nome: string } | null;
 }
 
 export const planoInexistente = () =>
@@ -61,6 +79,14 @@ export const rebaixamentoProprio = () =>
     'REGRA',
     'ASSINATURA_PROPRIA_BLOQUEADA',
     'Você não pode colocar a própria conta em somente leitura ou cancelada.',
+  );
+
+/** RN-PLA-06: plano e cortesia de quem está pagando só mudam pela própria cobrança. */
+export const assinaturaComCobranca = () =>
+  new ErroDeNegocio(
+    'REGRA',
+    'ASSINATURA_COM_COBRANCA',
+    'Esta conta tem um plano pago em vigor. Você pode mudar a situação e a cota extra, mas não o plano nem a cortesia.',
   );
 
 export const planoPadraoInvalido = () =>

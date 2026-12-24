@@ -34,7 +34,7 @@ export async function pedir(
   app: AppHono,
   metodo: string,
   caminho: string,
-  o: { corpo?: unknown; token?: string; ip?: string } = {},
+  o: { corpo?: unknown; token?: string; ip?: string; cabecalhos?: Record<string, string> } = {},
 ): Promise<Resposta> {
   ultimoIp += 1;
   const res = await app.request(`/api/v1${caminho}`, {
@@ -42,6 +42,7 @@ export async function pedir(
     headers: {
       'X-Real-IP': o.ip ?? `192.0.2.${(ultimoIp % 250) + 1}`,
       'content-type': 'application/json',
+      ...o.cabecalhos,
       ...(o.token ? { Authorization: `Bearer ${o.token}` } : {}),
     },
     ...(o.corpo === undefined ? {} : { body: JSON.stringify(o.corpo) }),

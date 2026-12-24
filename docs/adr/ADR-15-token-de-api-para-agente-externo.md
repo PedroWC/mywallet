@@ -20,6 +20,7 @@ Um **token de API** separado do JWT, com poder mínimo e revogável:
 - `POST /agente/lancamentos` reaproveita o caso de uso `CriarLancamento` (regras, competência, idempotência, duplicidade, isolamento por `usuario_id` do token). `GET /agente/cadastros` devolve só os cadastros ativos do dono e os padrões do formulário.
 - Gerir tokens (`/tokens-api`) exige sessão de pessoa (JWT): um token de API nunca cria, lista nem revoga tokens.
 - Limites próprios por token (padrão por papel: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia; ajuste individual pelo admin, migração 003) e por IP antes de consultar o banco (300 por 15 minutos), sem gastar a cota do JWT do usuário.
+- **Plano (T2-O7, RN-FUN-01):** se o plano do dono não inclui `tokenApi`, o token recebe 403 `FUNCIONALIDADE_NAO_INCLUIDA`, conferido depois do escopo, sem ser revogado; listar e revogar continuam. Falha ao consultar o plano vira 500, nunca liberação.
 - O lançamento entra valendo (sem etapa de aprovação) e leva `lancamento.origem = 'AGENTE'`, para o dono filtrar (`GET /lancamentos?origem=AGENTE`) e revisar.
 - **Revogação automática:** bloquear o usuário e redefinir a senha pelo link de recuperação revogam todos os seus tokens de API (conta possivelmente comprometida); desbloquear não os reativa. Trocar a senha estando logado e "encerrar outras sessões" **não** revogam: o dono criou o token de propósito e pode revogá-lo na tela.
 - O `autenticar` (JWT) recusa `ext_` de forma explícita, sem depender do verificador de JWT falhar.

@@ -1,5 +1,5 @@
 import type { LimitesTokenDto } from '@extrato/shared';
-import type { Limites, StatusAssinatura } from '../../../shared-kernel';
+import type { Limites, PrazoEfetivo, StatusAssinatura } from '../../../shared-kernel';
 import type { UsoDeCota } from '../domain/plano';
 import type { Papel, StatusUsuario, Usuario } from '../domain/usuario';
 
@@ -16,10 +16,11 @@ export interface UsuarioResumoAdmin {
   limitesToken?: LimitesTokenDto;
   /** Só a listagem preenche (D-11): plano, status e contagens, nunca valores. */
   assinatura?: {
+    /** Plano efetivo: vencido o prazo, é o de volta. */
     plano: { id: number; codigo: string; nome: string };
     status: StatusAssinatura;
     limitesExtra: Limites;
-    cortesiaAte: Date | null;
+    prazo: PrazoEfetivo;
     uso: UsoDeCota;
   };
 }

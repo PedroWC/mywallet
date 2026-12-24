@@ -12,7 +12,7 @@ export const DECLARACOES_DE_COTA: Readonly<Record<string, DeclaracaoDeCota>> = {
   // Cria recurso limitado
   CriarLancamento: consome(['lancamentosPorMes'], true),
   CriarParcelamento: consome(['lancamentosPorMes'], true),
-  ImportarFatura: consome(['faturasPorMes'], true),
+  ImportarFatura: { ...consome(['faturasPorMes'], true), funcionalidade: 'importacaoPdf' },
   ImportarPlanilha: consome(['lancamentosPorMes'], true),
   ResolverItem: consome(['lancamentosPorMes']),
   MoverCompetencia: consome([], true),
@@ -61,7 +61,7 @@ export const DECLARACOES_DE_COTA: Readonly<Record<string, DeclaracaoDeCota>> = {
   ReprocessarFatura: cadastro('fatura existente'),
 
   // Só lê
-  ConsultarCategoriasDoAno: L,
+  ConsultarCategoriasDoAno: { ...L, funcionalidade: 'relatorioAnual' },
   ConsultarConferencia: L,
   ConsultarEstatisticasVeiculo: L,
   ConsultarExtrato: L,
@@ -69,7 +69,7 @@ export const DECLARACOES_DE_COTA: Readonly<Record<string, DeclaracaoDeCota>> = {
   ConsultarPadroes: L,
   ConsultarParcelamento: L,
   ConsultarPreferencias: L,
-  ConsultarRelatorioAnual: L,
+  ConsultarRelatorioAnual: { ...L, funcionalidade: 'relatorioAnual' },
   ConsultarReserva: L,
   ConsultarResumoMes: L,
   ExportarMes: L,

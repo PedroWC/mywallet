@@ -35,12 +35,15 @@ export class BloquearUsuario<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
     await repos.resetSenha.invalidarPendentes(alvo.id, agora);
     // ADR-15: o token de API não pode voltar a valer só porque o usuário foi desbloqueado depois.
     await repos.tokensApi.revogarTodosDoUsuario(alvo.id, agora);
+    // RN-PLA-06: sem acesso, a pessoa não conseguiria cancelar; o cartão para de ser cobrado aqui.
+    const renovacaoEncerrada = await this.deps.cobranca.encerrarRenovacao(cx, alvo.id, agora);
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.USUARIO_BLOQUEADO,
       atorId: ctx.usuarioId,
       alvoId: alvo.id,
       entidade: 'usuario',
       entidadeId: alvo.id,
+      ...(renovacaoEncerrada ? { detalhe: { renovacaoEncerrada } } : {}),
     });
     return ok({ usuario: resumoDoUsuario({ ...alvo, status: 'BLOQUEADO' }), alterado: true });
   }

@@ -6,10 +6,13 @@ import {
   type Limites,
   naoEncontrado,
   ok,
+  prazoEfetivo,
   type Result,
   type StatusAssinatura,
 } from '../../../shared-kernel';
 import {
+  type Assinatura,
+  assinaturaComCobranca,
   CORTESIA_MAXIMA_MS,
   cortesiaSemFim,
   motivoObrigatorio,
@@ -32,7 +35,7 @@ export type EntradaAlterarAssinatura = {
   planoId: number;
   status: StatusAssinatura;
   limitesExtra: Limites;
-  /** `undefined` ou `null` = sem cortesia. Com cortesia, `ate` é obrigatório e futuro (decisão 11). */
+  /** `undefined` ou `null` = sem cortesia; no teste e no plano pago em vigor, não mexe no prazo. Com cortesia, `ate` é obrigatório e futuro (decisão 11). */
   cortesia?: { ate?: Date } | null;
   motivo: string;
 };
@@ -72,29 +75,24 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
 
     const agora = this.deps.relogio.agora();
     const atual = await repos.planos.buscarAssinaturaParaAtualizar(entrada.usuarioId);
-    let fimEm: Date | null = null;
-    let planoAposFimId: number | null = null;
-    if (entrada.cortesia) {
-      const ate = entrada.cortesia.ate;
-      if (!ate || ate.getTime() <= agora.getTime() || ate.getTime() > agora.getTime() + CORTESIA_MAXIMA_MS) {
-        return falha(cortesiaSemFim());
-      }
-      fimEm = ate;
-      // Volta ao plano de antes; numa cortesia já em curso, ao plano que valia antes dela.
-      planoAposFimId = atual?.planoAposFimId ?? atual?.planoId ?? plano.id;
-    }
+    const prazo = this.decidirPrazo(entrada, plano.id, atual, agora);
+    if (!prazo.ok) return prazo;
+    const { fimEm } = prazo.valor;
     await repos.planos.atualizarAssinatura(
       entrada.usuarioId,
       {
         planoId: plano.id,
         status: entrada.status,
         limitesExtra: entrada.limitesExtra,
-        fimEm,
-        planoAposFimId,
+        ...prazo.valor,
         motivo,
       },
       agora,
     );
+    // O cartão deixa de ser cobrado por uma conta que não pode usar; desbloquear não o reativa.
+    const bloqueada = entrada.status === 'SOMENTE_LEITURA' || entrada.status === 'CANCELADA';
+    const renovacaoEncerrada =
+      bloqueada && (await this.deps.cobranca.encerrarRenovacao(cx, entrada.usuarioId, agora));
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.ASSINATURA_ALTERADA,
       atorId: ctx.usuarioId,
@@ -106,7 +104,9 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
         plano: plano.codigo,
         status: entrada.status,
         limitesExtra: entrada.limitesExtra,
-        cortesiaAte: fimEm?.toISOString() ?? null,
+        origem: prazo.valor.origem,
+        prazoAte: fimEm?.toISOString() ?? null,
+        ...(renovacaoEncerrada ? { renovacaoEncerrada } : {}),
       },
     });
     if (this.deps.mail.disponivel) {
@@ -118,5 +118,38 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
       });
     }
     return ok({ usuarioId: entrada.usuarioId });
+  }
+
+  /** RN-PLA-06: o que acontece com o prazo da conta. */
+  private decidirPrazo(
+    entrada: EntradaAlterarAssinatura,
+    planoId: number,
+    atual: Assinatura | null,
+    agora: Date,
+  ): Result<Pick<Assinatura, 'fimEm' | 'planoAposFimId' | 'origem' | 'gratisAte'>> {
+    const vigente =
+      atual === null
+        ? 'PADRAO'
+        : prazoEfetivo({ ...atual, temVolta: atual.planoAposFimId !== null }, agora).origem;
+    const mesmoPlano = atual?.planoId === planoId;
+    if (vigente === 'PAGA' && (!mesmoPlano || entrada.cortesia)) return falha(assinaturaComCobranca());
+    if (atual && mesmoPlano && !entrada.cortesia && (vigente === 'PAGA' || vigente === 'TESTE')) {
+      const { fimEm, planoAposFimId, origem, gratisAte } = atual;
+      return ok({ fimEm, planoAposFimId, origem, gratisAte });
+    }
+    if (!entrada.cortesia) {
+      return ok({ fimEm: null, planoAposFimId: null, origem: 'PADRAO', gratisAte: null });
+    }
+    const ate = entrada.cortesia.ate;
+    if (!ate || ate.getTime() <= agora.getTime() || ate.getTime() > agora.getTime() + CORTESIA_MAXIMA_MS) {
+      return falha(cortesiaSemFim());
+    }
+    return ok({
+      fimEm: ate,
+      // Volta ao plano de antes; numa cortesia já em curso, ao plano que valia antes dela.
+      planoAposFimId: atual?.planoAposFimId ?? atual?.planoId ?? planoId,
+      origem: 'CORTESIA',
+      gratisAte: ate,
+    });
   }
 }

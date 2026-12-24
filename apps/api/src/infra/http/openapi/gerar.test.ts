@@ -38,7 +38,9 @@ describe('contrato OpenAPI (RNF de documentação da API)', () => {
     expect(publicas).toEqual(
       [
         'GET /health',
+        'GET /planos',
         'GET /privacidade',
+        'POST /webhooks/mercado-pago',
         'GET /ready',
         'GET /termos',
         'POST /auth/login',

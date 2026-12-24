@@ -134,6 +134,27 @@ async function povoarTudo(
     [a.usuario.id],
   );
   if (admin) await pool.query('UPDATE configuracao_cadastro SET atualizado_por = $1', [a.usuario.id]);
+  // T2-O7: a cobrança e a assinatura do gateway ficam sem vínculo; o aviso e o uso do cupom somem.
+  await pool.query(
+    `INSERT INTO assinatura_gateway (referencia, usuario_id, plano_id, preapproval_id, valor, status)
+     SELECT gen_random_uuid(), $1, id, $2, 19.90, 'AUTORIZADA' FROM plano WHERE codigo = 'PESSOAL'`,
+    [a.usuario.id, `pre-${a.usuario.id}`],
+  );
+  await pool.query(
+    `INSERT INTO cobranca (referencia, usuario_id, registrado_por, plano_id, valor, meio, status, pago_em, observacao)
+     SELECT gen_random_uuid(), $1, $2, id, 19.90, 'MANUAL', 'PAGA', now(), $3 FROM plano WHERE codigo = 'PESSOAL'`,
+    [a.usuario.id, admin ? a.usuario.id : null, `obs-${a.usuario.id}`],
+  );
+  await pool.query(
+    `INSERT INTO aviso_cobranca (usuario_id, tipo, referente_a) VALUES ($1, 'TESTE_ACABANDO', '2026-12-01')`,
+    [a.usuario.id],
+  );
+  await pool.query(
+    `WITH c AS (INSERT INTO cupom (codigo, dias) VALUES ($2, 5) RETURNING id)
+     INSERT INTO cupom_uso (usuario_id, cupom_id) SELECT $1, id FROM c`,
+    [a.usuario.id, `EXCLUSAO-${a.usuario.id}`],
+  );
+  if (admin) await pool.query('UPDATE configuracao_cobranca SET atualizado_por = $1', [a.usuario.id]);
   // CA-17: o token de API do usuário também some com a conta.
   const comToken = await pedirComo(app, a.token, {
     metodo: 'POST',
@@ -190,13 +211,18 @@ async function adminComOnboarding(pool: Pool): Promise<UsuarioDeTeste & { token:
 }
 
 /** Colunas que só um administrador preenche. */
-const SO_DE_ADMIN = ['CONVITE.CRIADO_POR', 'CONFIGURACAO_CADASTRO.ATUALIZADO_POR'];
+const SO_DE_ADMIN = [
+  'CONVITE.CRIADO_POR',
+  'CONFIGURACAO_CADASTRO.ATUALIZADO_POR',
+  'CONFIGURACAO_COBRANCA.ATUALIZADO_POR',
+  'COBRANCA.REGISTRADO_POR',
+];
 
 const naoZeradas = (linhas: Record<string, number>) => Object.entries(linhas).filter(([, n]) => n !== 0);
 
 describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
   for (const papel of ['USER', 'ADMIN'] as const) {
-    test(`HU-27 #2 (${papel}): remove tudo de A, sem resíduo em nenhuma tabela, e B fica intocado`, async () => {
+    test(`T2-O7 CA-H05, HU-27 #2 (${papel}): remove tudo de A, sem resíduo em nenhuma tabela, e B fica intocado`, async () => {
       const m = await montar();
       const a = papel === 'ADMIN' ? await promover(m.pool, m.a) : m.a;
       const extras = await povoarTudo(m.app, m.pool, a, m.adminC.usuario.id, papel === 'ADMIN');
@@ -219,6 +245,21 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
 
       expect(naoZeradas(await linhasDoUsuario(m.pool, a.usuario.id))).toEqual([]);
       expect(await existeUsuario(m.pool, a.usuario.id)).toBe(false);
+      // T2-O7 CA-H05: a cobrança fica sem vínculo nem observação, e o cancelamento entra na fila do gateway.
+      const alvo = `pre-${a.usuario.id}`;
+      expect(
+        await consultar(m.pool, 'SELECT status FROM assinatura_gateway WHERE preapproval_id = :alvo', {
+          alvo,
+        }),
+      ).toEqual([{ STATUS: 'CANCELADA' }]);
+      expect(
+        await consultar(m.pool, 'SELECT tipo, concluida_em FROM tarefa_gateway WHERE alvo = :alvo', { alvo }),
+      ).toEqual([{ TIPO: 'CANCELAR_ASSINATURA', CONCLUIDA_EM: null }]);
+      expect(
+        await consultar(m.pool, 'SELECT id FROM cobranca WHERE observacao = :o', {
+          o: `obs-${a.usuario.id}`,
+        }),
+      ).toEqual([]);
       expect(
         await consultar(m.pool, 'SELECT id FROM convite WHERE id = :id', { id: extras.conviteAceito }),
       ).toEqual([]);

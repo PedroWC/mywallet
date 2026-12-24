@@ -1,8 +1,16 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
 import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
-import { falha, type Limites, ok, type Result } from '../../../shared-kernel';
 import {
+  type Centavos,
+  type Funcionalidades,
+  falha,
+  type Limites,
+  ok,
+  type Result,
+} from '../../../shared-kernel';
+import {
+  type DadosDoPlano,
   motivoObrigatorio,
   motivoValido,
   type Plano,
@@ -17,8 +25,19 @@ export type EntradaAtualizarPlano = {
   ativo: boolean;
   padrao: boolean;
   limites: Limites;
+  /** Ausentes = não mexer: a tela anterior não os conhece. */
+  funcionalidades?: Funcionalidades | undefined;
+  precoMensal?: Centavos | null | undefined;
   motivo: string;
 };
+
+const resumo = (d: DadosDoPlano) => ({
+  ativo: d.ativo,
+  padrao: d.padrao,
+  limites: d.limites,
+  funcionalidades: d.funcionalidades,
+  precoMensalCentavos: d.precoMensal,
+});
 
 /** RN-PLA-05, CA-P08: o limite novo vale na próxima requisição (a guarda lê o plano a cada uso). */
 export class AtualizarPlano<Cx> extends CasoDeUsoIdentity<EntradaAtualizarPlano, Plano, Cx> {
@@ -41,11 +60,15 @@ export class AtualizarPlano<Cx> extends CasoDeUsoIdentity<EntradaAtualizarPlano,
     if (antes.padrao && !entrada.padrao) return falha(planoPadraoInvalido());
 
     const agora = this.deps.relogio.agora();
-    await repo.atualizar(
-      entrada.id,
-      { nome: entrada.nome, ativo: entrada.ativo, padrao: entrada.padrao, limites: entrada.limites },
-      agora,
-    );
+    const depois: DadosDoPlano = {
+      nome: entrada.nome,
+      ativo: entrada.ativo,
+      padrao: entrada.padrao,
+      limites: entrada.limites,
+      funcionalidades: entrada.funcionalidades ?? antes.funcionalidades,
+      precoMensal: entrada.precoMensal === undefined ? antes.precoMensal : entrada.precoMensal,
+    };
+    await repo.atualizar(entrada.id, depois, agora);
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.PLANO_ALTERADO,
       atorId: ctx.usuarioId,
@@ -54,17 +77,10 @@ export class AtualizarPlano<Cx> extends CasoDeUsoIdentity<EntradaAtualizarPlano,
       detalhe: {
         motivo,
         plano: antes.codigo,
-        antes: { ativo: antes.ativo, padrao: antes.padrao, limites: antes.limites },
-        depois: { ativo: entrada.ativo, padrao: entrada.padrao, limites: entrada.limites },
+        antes: resumo(antes),
+        depois: resumo(depois),
       },
     });
-    return ok({
-      ...antes,
-      nome: entrada.nome,
-      ativo: entrada.ativo,
-      padrao: entrada.padrao,
-      limites: entrada.limites,
-      atualizadoEm: agora,
-    });
+    return ok({ ...antes, ...depois, atualizadoEm: agora });
   }
 }

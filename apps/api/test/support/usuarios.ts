@@ -2,7 +2,7 @@ import type { Logger } from 'pino';
 import type { ContadorDeTaxa } from '../../src/application/contador-de-taxa';
 import type { DadosDoUsuarioDoModulo } from '../../src/application/dados-do-usuario';
 import type { MailSender } from '../../src/application/mail';
-import { criarModulos } from '../../src/composicao';
+import { criarModulos, type DepsModulos } from '../../src/composicao';
 import { carregarAmbiente } from '../../src/config/ambiente';
 import { ContadorDeTaxaEmMemoria } from '../../src/infra/contador-de-taxa-memoria';
 import { type AppHono, criarApp } from '../../src/infra/http/app';
@@ -111,23 +111,30 @@ export const errosDoApp = (marca = 0): string =>
     .map((e) => e.linha)
     .join('\n');
 
+type OpcoesDoApp = {
+  relogio?: Relogio;
+  mail?: MailSender;
+  faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
+  /** Portas de dados dos módulos (ex.: um removedor que falha, para o rollback). */
+  dadosDoUsuario?: readonly DadosDoUsuarioDoModulo<Conexao>[];
+  /** Padrão: contador próprio de cada app, para um teste não gastar a cota do outro. */
+  contador?: ContadorDeTaxa;
+  /** Partes do cadastro público (ex.: `cadastroPronto()`); padrão: não configurado. */
+  cadastro?: Partial<DepsCadastro>;
+  ultimaCopiaExterna?: () => Promise<Date | null>;
+  /** Gateway e fornecedor da cobrança (T2-O7); padrão: não configurados. */
+  cobranca?: DepsModulos['cobranca'];
+  /** Logger próprio (ex.: capturando a saída para provar o que vai ao log). */
+  logger?: Logger;
+};
+
 /** App Hono completo (módulo identity real) sobre o PostgreSQL de teste. */
-export async function criarAppDeTeste(
-  opcoes: {
-    relogio?: Relogio;
-    mail?: MailSender;
-    faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
-    /** Portas de dados dos módulos (ex.: um removedor que falha, para o rollback). */
-    dadosDoUsuario?: readonly DadosDoUsuarioDoModulo<Conexao>[];
-    /** Padrão: contador próprio de cada app, para um teste não gastar a cota do outro. */
-    contador?: ContadorDeTaxa;
-    /** Partes do cadastro público (ex.: `cadastroPronto()`); padrão: não configurado. */
-    cadastro?: Partial<DepsCadastro>;
-    ultimaCopiaExterna?: () => Promise<Date | null>;
-    /** Logger próprio (ex.: capturando a saída para provar o que vai ao log). */
-    logger?: Logger;
-  } = {},
-): Promise<AppHono> {
+export async function criarAppDeTeste(opcoes: OpcoesDoApp = {}): Promise<AppHono> {
+  return (await criarModulosDeTeste(opcoes)).app;
+}
+
+/** O mesmo app, com os módulos à mão (ex.: para rodar as rotinas de cobrança no teste). */
+export async function criarModulosDeTeste(opcoes: OpcoesDoApp = {}) {
   const { pool } = await obterBancoDeTeste();
   const relogio = opcoes.relogio ?? relogioDoSistema();
   const logger = opcoes.logger ?? criarLogger('error', { write: (l: string) => registrarErro(l.trim()) });
@@ -142,8 +149,15 @@ export async function criarAppDeTeste(
     ...(opcoes.cadastro ? { cadastro: opcoes.cadastro } : {}),
     ...(opcoes.faturaFechada ? { faturaFechada: opcoes.faturaFechada } : {}),
     ...(opcoes.dadosDoUsuario ? { dadosDoUsuario: opcoes.dadosDoUsuario } : {}),
+    ...(opcoes.cobranca ? { cobranca: opcoes.cobranca } : {}),
   });
-  return criarApp({ logger, prontidao: async () => true, relogio, montarRotasV1: modulos.montarRotasV1 });
+  const app = criarApp({
+    logger,
+    prontidao: async () => true,
+    relogio,
+    montarRotasV1: modulos.montarRotasV1,
+  });
+  return { app, modulos };
 }
 
 /**
@@ -190,6 +204,21 @@ export const ROTAS_ADMIN: ReadonlyArray<{
   },
   { metodo: 'GET', caminho: () => '/admin/cadastro' },
   { metodo: 'PUT', caminho: () => '/admin/cadastro', corpo: { modo: 'FECHADO', limiteUsuarios: 1 } },
+  { metodo: 'GET', caminho: () => '/admin/cobranca' },
+  {
+    metodo: 'PUT',
+    caminho: () => '/admin/cobranca',
+    corpo: { vendaAtiva: false, diasTeste: 14, planoTesteId: null, diasCarencia: 7 },
+  },
+  { metodo: 'GET', caminho: () => '/admin/cobrancas' },
+  {
+    metodo: 'POST',
+    caminho: (id) => `/admin/usuarios/${id}/pagamentos`,
+    corpo: { planoId: 1, valorCentavos: 100, recebidoEm: '2026-01-01T00:00:00Z' },
+  },
+  { metodo: 'GET', caminho: () => '/admin/cupons' },
+  { metodo: 'POST', caminho: () => '/admin/cupons', corpo: { codigo: 'ISOLAMENTO', dias: 1 } },
+  { metodo: 'PATCH', caminho: () => '/admin/cupons/1', corpo: { ativo: false } },
   { metodo: 'GET', caminho: () => '/admin/lista-de-espera' },
   { metodo: 'POST', caminho: () => '/admin/lista-de-espera/liberar', corpo: { ids: ['1'] } },
 ];

@@ -93,7 +93,8 @@ export interface PainelAdminDto {
       | 'CONVITES_EXPIRADOS'
       | 'EMAIL_FALHAS_24H'
       | 'EMAIL_NAO_CONFIGURADO'
-      | 'BACKUP_EXTERNO_ATRASADO';
+      | 'BACKUP_EXTERNO_ATRASADO'
+      | 'PAGAMENTO_FALHANDO';
     quantidade: number;
   }[];
   /** E1: SMTP configurado e envios que falharam de vez nas últimas 24 horas. */
@@ -125,8 +126,12 @@ export interface ProblemaDto {
   faturaId?: number;
   /** Em `FATURA_COM_PENDENCIAS`: o que ainda impede o fechamento. */
   pendencias?: { status: string; quantidade: number }[];
-  /** Em `ABERTURA_BLOQUEADA`: as pré-condições que faltam (D-12). */
-  faltas?: PreCondicaoDeAberturaDto[];
+  /** Em `ABERTURA_BLOQUEADA`: as pré-condições que faltam (D-12). Em `VENDA_INDISPONIVEL`, as da D-13. */
+  faltas?: string[];
+  /** Em `CONTRATACAO_RECUSADA` e `DESISTENCIA_FORA_DO_PRAZO`. */
+  motivo?: string;
+  /** Em `FUNCIONALIDADE_NAO_INCLUIDA`. */
+  funcionalidade?: FuncionalidadeDto;
 }
 
 export interface RespostaGenericaDto {
@@ -160,6 +165,7 @@ export type SecaoExportacao =
   | 'importacoes'
   | 'tokensApi'
   | 'assinatura'
+  | 'cobrancas'
   | 'aceitesTermos';
 
 export interface ExportacaoDadosDto {
@@ -210,13 +216,32 @@ export type UsoDto = Partial<Record<Exclude<RecursoLimitadoDto, 'mesesDeHistoric
 
 export type StatusAssinaturaDto = 'TESTE' | 'ATIVA' | 'SOMENTE_LEITURA' | 'CANCELADA';
 
-/** `GET /eu/plano`: o plano, o status, os limites que valem hoje e o uso do próprio usuário. */
-export interface MeuPlanoDto {
-  plano: { codigo: string; nome: string };
-  status: StatusAssinaturaDto;
+/** B3: chave ausente = liberada; só `false` bloqueia. */
+export type FuncionalidadeDto = 'importacaoPdf' | 'relatorioAnual' | 'tokenApi' | 'modo503020';
+export type FuncionalidadesDto = Partial<Record<FuncionalidadeDto, boolean>>;
+
+/** T2-O7: de onde vem o prazo do plano e até quando ele vale. Vencido, `origem` volta a `PADRAO`. */
+export interface PrazoDoPlanoDto {
+  origem: 'PADRAO' | 'CORTESIA' | 'TESTE' | 'PAGA';
   /** Só na cortesia: quando a conta volta ao plano de antes. */
   cortesiaAte: string | null;
+  testeAte: string | null;
+  /** Fim do período pago; na carência, já passou. */
+  pagoAte: string | null;
+  emCarencia: boolean;
+  renovacaoCancelada: boolean;
+}
+
+/** `GET /eu/plano`: o plano, o status, os limites que valem hoje e o uso do próprio usuário. */
+export interface MeuPlanoDto extends PrazoDoPlanoDto {
+  plano: { codigo: string; nome: string };
+  status: StatusAssinaturaDto;
   limites: LimitesDto;
+  funcionalidades: FuncionalidadesDto;
+  /** Há assinatura no cartão que renova sozinha. */
+  renovaSozinho: boolean;
+  /** Plano pago que a própria pessoa renova, mesmo com a venda desligada; `null` = nada a renovar. */
+  renovacao: { planoId: string; precoMensalCentavos: number } | null;
   uso: UsoDto;
 }
 
@@ -227,6 +252,9 @@ export interface PlanoDto {
   ativo: boolean;
   padrao: boolean;
   limites: LimitesDto;
+  funcionalidades: FuncionalidadesDto;
+  /** `null` = não é vendido. */
+  precoMensalCentavos: number | null;
   atualizadoEm: string;
 }
 
@@ -234,11 +262,11 @@ export interface PlanoDto {
  * Plano, status e contagens de uso de cada usuário, vistos pelo admin (D-11). Contagens, nunca
  * valores, descrições nem categorias.
  */
-export interface AssinaturaAdminDto {
+export interface AssinaturaAdminDto extends PrazoDoPlanoDto {
+  /** O plano efetivo: vencido o prazo, é o de volta. */
   plano: { id: string; codigo: string; nome: string };
   status: StatusAssinaturaDto;
   limitesExtra: LimitesDto;
-  cortesiaAte: string | null;
   uso: UsoDto;
 }
 

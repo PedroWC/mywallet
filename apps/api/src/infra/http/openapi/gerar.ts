@@ -232,7 +232,9 @@ export function gerarOpenApi(app: AppComRotas): Json {
     if (nivel) respostas['401'] = resposta('Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).');
     if (nivel === 'admin') respostas['403'] = resposta('Exige papel ADMIN (`ACESSO_NEGADO`).');
     if (nivel === 'token')
-      respostas['403'] = resposta('O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).');
+      respostas['403'] = resposta(
+        'O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`) ou o plano da conta não inclui o acesso por token (`FUNCIONALIDADE_NAO_INCLUIDA`).',
+      );
     if (op.caminho.includes('{'))
       respostas['404'] = resposta('Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).');
     respostas.default = resposta('Erro de negócio ou de infraestrutura, sempre em Problem Details.');

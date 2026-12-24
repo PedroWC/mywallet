@@ -59,3 +59,35 @@ describe('T2-O4 CA-P04: toda classe financeira declara a sua relação com a cot
     }
   });
 });
+
+describe('T2-O7 CA-F04: cada funcionalidade do plano é aplicada onde deve (RN-FUN-01)', () => {
+  const casos = casosDeUsoFinanceiros();
+  /** Lista fixa, escrita aqui de propósito: apagar a declaração em produção tem de quebrar a CI. */
+  const NA_UNIDADE_DE_TRABALHO = {
+    ImportarFatura: 'importacaoPdf',
+    ConsultarRelatorioAnual: 'relatorioAnual',
+    ConsultarCategoriasDoAno: 'relatorioAnual',
+  };
+  const NO_PROPRIO_CODIGO = {
+    // Antes de gastar CPU com o PDF.
+    ImportarFatura: 'importacaoPdf',
+    ConsultarPreferencias: 'modo503020',
+    AtualizarPreferencias: 'modo503020',
+    ConsultarResumoMes: 'modo503020',
+  };
+
+  test('T2-O7 CA-F04: as declarações são exatamente as da lista', () => {
+    const declaradas = Object.entries(DECLARACOES_DE_COTA).flatMap(([nome, d]) =>
+      d.funcionalidade ? [[nome, d.funcionalidade]] : [],
+    );
+    expect(Object.fromEntries(declaradas)).toEqual(NA_UNIDADE_DE_TRABALHO);
+  });
+
+  test('T2-O7 CA-F04: quem confere por conta própria chama a guarda', () => {
+    for (const [nome, funcionalidade] of Object.entries(NO_PROPRIO_CODIGO)) {
+      expect(casos.get(nome) as string, nome).toMatch(
+        new RegExp(`garantirFuncionalidade\\([^)]*'${funcionalidade}'\\s*,?\\s*\\)`),
+      );
+    }
+  });
+});

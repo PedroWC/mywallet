@@ -37,6 +37,7 @@ const SECOES: readonly SecaoExportacao[] = [
   'importacoes',
   'tokensApi',
   'assinatura',
+  'cobrancas',
   'aceitesTermos',
 ];
 
@@ -131,7 +132,10 @@ export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, Exportac
         status: situacao.status,
         limites: situacao.limites,
         limitesExtra: assinatura?.limitesExtra ?? {},
-        cortesiaAte: situacao.cortesiaAte?.toISOString() ?? null,
+        origem: situacao.prazo.origem,
+        cortesiaAte: situacao.prazo.cortesiaAte?.toISOString() ?? null,
+        testeAte: situacao.prazo.testeAte?.toISOString() ?? null,
+        pagoAte: situacao.prazo.pagoAte?.toISOString() ?? null,
       },
     ];
 

@@ -2,12 +2,15 @@ import { describe, expect, test } from 'bun:test';
 import { ACOES_AUDITORIA } from '../../../src/application/auditoria';
 import {
   expurgarAuditoriaLoginFalha,
+  expurgarAvisosDeCobranca,
   expurgarConvitesNaoAceitos,
   expurgarEnviosDeEmail,
   expurgarErrosCliente,
+  expurgarEventosDoGateway,
   expurgarIdempotencia,
   expurgarRefreshTokens,
   expurgarResetsSenha,
+  expurgarTarefasDoGateway,
 } from '../../../src/infra/postgres/expurgo';
 import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
@@ -229,6 +232,49 @@ describe('expurgo de sessões, redefinições, convites e auditoria (M-01)', () 
     }
     const restam = await consultar<{ N: number }>(pool, 'SELECT count(*)::int AS n FROM envio_email', {});
     expect(restam[0]?.N).toBe(1);
+  });
+
+  test('T2-O7 CA-M01: expurga evento processado, tarefa concluída e aviso antigo; o que está aberto fica', async () => {
+    const { pool, a } = await comUsuarios();
+    for (const t of ['evento_gateway', 'tarefa_gateway', 'aviso_cobranca']) {
+      await executar(pool, `DELETE FROM ${t}`, {});
+    }
+    await executar(
+      pool,
+      `INSERT INTO evento_gateway (tipo, recurso_id, status, criado_em) VALUES
+         ('payment', 'velho', 'PROCESSADO', now() - interval '91 days'),
+         ('payment', 'recente', 'PROCESSADO', now() - interval '89 days'),
+         ('payment', 'aberto', 'FALHOU', now() - interval '200 days')`,
+      {},
+    );
+    await executar(
+      pool,
+      `INSERT INTO tarefa_gateway (tipo, alvo, chave_idempotencia, criado_em, concluida_em) VALUES
+         ('REEMBOLSAR', 'velha', gen_random_uuid(), now() - interval '91 days', now() - interval '91 days'),
+         ('REEMBOLSAR', 'aberta', gen_random_uuid(), now() - interval '200 days', NULL)`,
+      {},
+    );
+    await executar(
+      pool,
+      `INSERT INTO aviso_cobranca (usuario_id, tipo, referente_a, criado_em) VALUES
+         (:u, 'TESTE_ACABANDO', '2025-01-01', now() - interval '366 days'),
+         (:u, 'TESTE_ACABANDO', '2026-01-01', now())`,
+      { u: a.id },
+    );
+    const cx = await pool.connect();
+    try {
+      expect(await expurgarEventosDoGateway(cx, new Date())).toBe(1);
+      expect(await expurgarTarefasDoGateway(cx, new Date())).toBe(1);
+      expect(await expurgarAvisosDeCobranca(cx, new Date())).toBe(1);
+    } finally {
+      cx.release();
+    }
+    const abertos = await consultar<{ R: string }>(
+      pool,
+      `SELECT recurso_id AS r FROM evento_gateway UNION ALL SELECT alvo FROM tarefa_gateway ORDER BY 1`,
+      {},
+    );
+    expect(abertos.map((l) => l.R)).toEqual(['aberta', 'aberto', 'recente']);
   });
 
   test('CA-11: apaga em lotes até esgotar e devolve o total', async () => {

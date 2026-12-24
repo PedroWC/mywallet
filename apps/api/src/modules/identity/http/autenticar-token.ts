@@ -13,6 +13,7 @@ import {
   statusDoTokenApi,
   type TokenApi,
   temEscopo,
+  tokenForaDoPlano,
 } from '../domain/token-api';
 import type { Papel, StatusUsuario } from '../domain/usuario';
 
@@ -25,6 +26,8 @@ export type DepsAutenticarToken = {
   consultarAcesso: (
     usuarioId: number,
   ) => Promise<({ status: StatusUsuario; papel: Papel } & Partial<Omit<AcessoParaLimites, 'papel'>>) | null>;
+  /** RN-FUN-01: o plano do dono inclui o acesso por token? Falha da consulta é erro, nunca liberação. */
+  tokenApiLiberado: (usuarioId: number) => Promise<boolean>;
   registrarUso: (tokenId: number, agora: Date) => Promise<void>;
 };
 
@@ -33,7 +36,7 @@ export type DepsAutenticarToken = {
  *
  * Só as rotas de `/agente` o usam: o `autenticar` (JWT) recusa `ext_`, então um token de API nunca abre
  * rota nenhuma que não o declare (CA-07). Token inválido, expirado, revogado ou de usuário inativo
- * responde sempre o mesmo 401 (CA-08); o motivo vai só ao log, sem o token. O escopo é conferido por
+ * responde sempre o mesmo 401 (CA-08); o motivo vai só ao log, sem o token. O escopo e o plano são conferidos por
  * último, para quem não tem credencial válida não descobrir nada sobre as permissões.
  */
 export function autenticarToken(
@@ -60,6 +63,7 @@ export function autenticarToken(
     if (acesso?.status !== 'ATIVO') return recusar('usuario_inativo');
 
     if (!temEscopo(token, escopo)) return responderProblema(c, escopoInsuficiente());
+    if (!(await deps.tokenApiLiberado(token.usuarioId))) return responderProblema(c, tokenForaDoPlano());
 
     await deps.registrarUso(token.id, agora).catch((erro: unknown) => {
       // Falha ao anotar o último uso não pode derrubar o lançamento do usuário.

@@ -69,6 +69,8 @@ export class ImportarFatura<Cx> extends CasoDeUsoFinanceiro<EntradaComExtracao, 
       // Recusa antes de gastar CPU no PDF; a guarda definitiva roda na gravação (RN-PLA-04).
       const escrita = await this.deps.guarda.garantirEscrita(cx, usuarioId);
       if (!escrita.ok) return escrita;
+      const incluida = await this.deps.guarda.garantirFuncionalidade(cx, usuarioId, 'importacaoPdf');
+      if (!incluida.ok) return incluida;
       const meio = await this.validarMeio(cx, usuarioId, e.meioPagamentoId);
       if (!meio.ok) return meio;
       const repetida = await this.jaImportada(cx, usuarioId, hash);

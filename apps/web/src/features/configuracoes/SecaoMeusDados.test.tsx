@@ -242,9 +242,9 @@ describe('SecaoMeusDados', () => {
     expect(sessao.obter().status).toBe('anonimo');
     expect(screen.queryByText('Sua sessão expirou. Entre novamente.')).toBeNull();
     // Meus dados não consulta nada, e a exclusão não dispara consulta com a sessão antiga depois. O estado do
-    // cadastro é da tela de entrada: público e sem credencial.
+    // cadastro e o da venda são da tela de entrada: públicos e sem credencial.
     const consultas = f.chamadas.filter((c) => c.method === 'GET');
-    expect(consultas.filter((c) => !c.url.endsWith('/cadastro/estado'))).toHaveLength(0);
+    expect(consultas.filter((c) => !/\/(cadastro\/estado|planos)$/.test(c.url))).toHaveLength(0);
     expect(consultas.every((c) => c.headers.get('Authorization') === null)).toBe(true);
   });
 });

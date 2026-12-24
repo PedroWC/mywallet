@@ -1,4 +1,4 @@
-import type { Limites, Result, SituacaoDeCota } from '../../../shared-kernel';
+import type { Limites, OrigemDaAssinatura, Result, SituacaoDeCota } from '../../../shared-kernel';
 import type {
   AceiteDeTermo,
   CadastroPendente,
@@ -8,7 +8,7 @@ import type {
   TipoDeTermo,
 } from './cadastro';
 import type { Convite } from './convite';
-import type { Assinatura, AssinaturaComPlano, Plano, UsoDeCota } from './plano';
+import type { Assinatura, AssinaturaComPlano, DadosDoPlano, Plano, UsoDeCota } from './plano';
 import type { EscopoTokenApi, TokenApi } from './token-api';
 import type { Papel, StatusUsuario, Usuario } from './usuario';
 
@@ -160,6 +160,8 @@ export interface PainelOperacional {
   importacoesFalhas7d: number;
   /** E1: envios de e-mail que falharam de vez nas últimas 24 horas. */
   emailFalhas24h: number;
+  /** T2-O7: pagamentos do serviço que precisam de atenção (só a contagem). */
+  pagamentosFalhando: number;
 }
 
 export interface ConsultaPainel {
@@ -227,11 +229,7 @@ export interface RepositorioPlanos {
   listar(): Promise<Plano[]>;
   buscarPorId(id: number): Promise<Plano | null>;
   /** `padrao: true` desmarca o plano padrão anterior na mesma transação. */
-  atualizar(
-    id: number,
-    d: { nome: string; ativo: boolean; padrao: boolean; limites: Limites },
-    agora: Date,
-  ): Promise<void>;
+  atualizar(id: number, d: DadosDoPlano, agora: Date): Promise<void>;
   buscarAssinatura(usuarioId: number): Promise<Assinatura | null>;
   /** SELECT ... FOR UPDATE: duas alterações do admin não se pisam. */
   buscarAssinaturaParaAtualizar(usuarioId: number): Promise<Assinatura | null>;
@@ -243,6 +241,8 @@ export interface RepositorioPlanos {
       limitesExtra: Limites;
       fimEm: Date | null;
       planoAposFimId: number | null;
+      origem: OrigemDaAssinatura;
+      gratisAte: Date | null;
       motivo: string;
     },
     agora: Date,

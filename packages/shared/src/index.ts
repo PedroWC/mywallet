@@ -1,3 +1,4 @@
+export * from './billing';
 export * from './budget';
 export * from './codigos';
 export * from './competencia';

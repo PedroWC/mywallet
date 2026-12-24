@@ -133,7 +133,7 @@ describe('T2-O6 CA-W01: pedido de cadastro', () => {
     expect((await screen.findByRole('link', { name: 'Criar conta' })).getAttribute('href')).toBe('/cadastro');
     unmount();
     const f = abrir('/entrar', { 'GET /api/v1/cadastro/estado': estado('FECHADO') });
-    await waitFor(() => expect(f.chamadas).toHaveLength(1));
+    await waitFor(() => expect(f.chamadas.some((c) => c.url.endsWith('/cadastro/estado'))).toBe(true));
     await screen.findByRole('link', { name: /Política de privacidade/ });
     expect(screen.queryByRole('link', { name: 'Criar conta' })).toBeNull();
   });

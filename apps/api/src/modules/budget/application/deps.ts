@@ -1,9 +1,11 @@
+import type { GuardaDeCota } from '../../../application/cota';
 import type { Relogio } from '../../../shared-kernel';
 import type { ConsultaCadastros } from '../../registry/application/consulta-cadastros';
 import type { ConsultaAReceber } from '../../settlement/application/consulta-a-receber';
 import type { ConsultaAnual, ConsultaReserva, ConsultaResumoMes, RepositorioMetas } from '../domain';
 
 export interface DepsBudget<Cx> {
+  guarda: Pick<GuardaDeCota<Cx>, 'garantirFuncionalidade'>;
   consulta: (cx: Cx, usuarioId: number) => ConsultaResumoMes;
   cadastros: (cx: Cx, usuarioId: number) => Pick<ConsultaCadastros, 'preferencias'>;
   /** Total "a receber" vem do `settlement` (RN-ARE-02); o `budget` não lê `acerto`. */
