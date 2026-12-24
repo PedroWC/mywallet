@@ -35,6 +35,7 @@ import {
 import { ConfigurarCadastro, ConsultarConfiguracaoCadastro } from './application/configurar-cadastro';
 import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
+import { ConsultarMetricas } from './application/consultar-metricas';
 import { ConsultarMeuPlano } from './application/consultar-meu-plano';
 import { ConsultarPainelAdmin } from './application/consultar-painel-admin';
 import { ConsultarRedefinicao } from './application/consultar-redefinicao';
@@ -408,6 +409,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         reemitirConvite: new ReemitirConvite(uow, auditor, deps),
         listarAuditoria: new ListarAuditoria(uow, auditor, deps),
         consultarPainel: new ConsultarPainelAdmin(uow, auditor, deps),
+        consultarMetricas: new ConsultarMetricas(uow, auditor, deps),
         listarPlanos: new ListarPlanos(uow, auditor, deps),
         atualizarPlano: new AtualizarPlano(uow, auditor, deps),
         alterarAssinatura: new AlterarAssinatura(uow, auditor, deps),

@@ -191,6 +191,7 @@ export const ROTAS_ADMIN: ReadonlyArray<{
   { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/reemitir`, corpo: { validadeDias: 7 } },
   { metodo: 'GET', caminho: () => '/admin/auditoria' },
   { metodo: 'GET', caminho: () => '/admin/painel' },
+  { metodo: 'GET', caminho: () => '/admin/metricas' },
   { metodo: 'GET', caminho: () => '/admin/planos' },
   {
     metodo: 'PUT',

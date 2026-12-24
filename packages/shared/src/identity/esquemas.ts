@@ -89,6 +89,10 @@ export const painelAdminQuerySchema = z.object({
     .optional(),
 });
 
+export const metricasQuerySchema = z.object({
+  meses: z.coerce.number().int().min(1).max(24).default(6),
+});
+
 export const paginacaoSchema = z.object({
   pagina: z.coerce
     .number({ error: 'Página inválida.' })

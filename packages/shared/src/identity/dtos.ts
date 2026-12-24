@@ -101,6 +101,30 @@ export interface PainelAdminDto {
   email: { configurado: boolean; falhas24h: number };
 }
 
+export interface ProporcaoDto {
+  total: number;
+  /** Zero = não há percentual: a tela mostra "—", nunca 0% (RN-MET-02). */
+  de: number;
+}
+
+/** T2-O8 (D3): números do serviço, sem nome, e-mail, id nem finanças de pessoa (RN-MET). */
+export interface MetricasDto {
+  geradoEm: string;
+  pagantesHoje: number;
+  receitaRecorrenteCentavos: number;
+  /** Do mais antigo ao atual. */
+  meses: {
+    /** `AAAA-MM`. */
+    mes: string;
+    parcial: boolean;
+    cadastros: number;
+    ativacao: ProporcaoDto & { emObservacao: number };
+    conversaoDoTeste: ProporcaoDto;
+    cancelamentos: number;
+    recebidoCentavos: number;
+  }[];
+}
+
 export interface ListaDto<T> {
   itens: T[];
 }

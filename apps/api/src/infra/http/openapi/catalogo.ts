@@ -257,6 +257,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     descricao:
       'Só agregados: usuários e convites por situação, importações e erros do navegador por dia (30 dias), erros agrupados e pontos de atenção. Nenhum dado financeiro nem de pessoa (D-04). Com `dia`, os grupos de erro são só daquele dia.',
   },
+  'GET /admin/metricas': {
+    resumo: 'Cadastros, ativação, conversão do teste, cancelamentos e receita por mês',
+    descricao:
+      'Só contagens e valores do serviço (RN-MET): nenhum nome, e-mail, id nem dado financeiro de pessoa. `meses` de 1 a 24 (padrão 6); fora disso responde 422 `ENTRADA_INVALIDA`. O último mês é parcial. Proporção com `de` igual a zero não tem percentual.',
+  },
   'GET /admin/auditoria': { resumo: 'Lista a auditoria de ações de conta e segurança' },
 
   // Cadastros

@@ -15,6 +15,8 @@ import {
   type LinkRedefinicaoDto,
   type ListaDto,
   liberarListaDeEsperaSchema,
+  type MetricasDto,
+  metricasQuerySchema,
   type PaginaDto,
   type PainelAdminDto,
   type PlanoDto,
@@ -23,17 +25,20 @@ import {
   reemitirConviteSchema,
   type UsuarioAdminDto,
 } from '@extrato/shared';
-import type { MiddlewareHandler } from 'hono';
+import type { Hook } from '@hono/zod-validator';
+import type { Env, MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { RotasV1 } from '../../../infra/http/app';
-import { ganchoValidacao } from '../../../infra/http/problema';
+import { ganchoValidacao, responderProblema } from '../../../infra/http/problema';
 import { validar } from '../../../infra/http/validacao';
+import { ErroDeNegocio } from '../../../shared-kernel';
 import type { AjustarLimitesToken } from '../application/ajustar-limites-token';
 import type { AlterarAssinatura } from '../application/alterar-assinatura';
 import type { AlterarPapel } from '../application/alterar-papel';
 import type { AtualizarPlano } from '../application/atualizar-plano';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
 import type { ConfigurarCadastro, ConsultarConfiguracaoCadastro } from '../application/configurar-cadastro';
+import type { ConsultarMetricas } from '../application/consultar-metricas';
 import type { ConsultarPainelAdmin } from '../application/consultar-painel-admin';
 import type { CriarConvite } from '../application/criar-convite';
 import type { DesbloquearUsuario } from '../application/desbloquear-usuario';
@@ -73,6 +78,7 @@ export type DepsRotasAdmin = {
   reemitirConvite: Caso<ReemitirConvite<unknown>>;
   listarAuditoria: Caso<ListarAuditoria<unknown>>;
   consultarPainel: Caso<ConsultarPainelAdmin<unknown>>;
+  consultarMetricas: Caso<ConsultarMetricas<unknown>>;
   listarPlanos: Caso<ListarPlanos<unknown>>;
   atualizarPlano: Caso<AtualizarPlano<unknown>>;
   alterarAssinatura: Caso<AlterarAssinatura<unknown>>;
@@ -85,6 +91,16 @@ export type DepsRotasAdmin = {
 };
 
 const idParam = validar('param', z.object({ id: idDeTextoSchema }), ganchoValidacao);
+
+const periodoInvalido: Hook<unknown, Env, string> = (r, c) =>
+  r.success
+    ? undefined
+    : responderProblema(
+        c,
+        new ErroDeNegocio('REGRA', 'ENTRADA_INVALIDA', 'Peça de 1 a 24 meses.', {
+          erros: [{ campo: 'meses', mensagem: 'Peça de 1 a 24 meses.' }],
+        }),
+      );
 
 export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   v1.use('/admin/*', d.admin);
@@ -287,6 +303,15 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
         atencao: p.atencao,
         email: p.email,
       };
+      return c.json(dto);
+    });
+  });
+
+  // T2-O8 (D3): números do serviço, sem dado de pessoa (RN-MET). Período fora da faixa responde 422 (CA-M07).
+  v1.get('/admin/metricas', validar('query', metricasQuerySchema, periodoInvalido), async (c) => {
+    const r = await d.consultarMetricas.rodar(c.req.valid('query'), contextoDaRequisicao(c));
+    return responderResultado(c, r, (m) => {
+      const dto: MetricasDto = { ...m, geradoEm: m.geradoEm.toISOString() };
       return c.json(dto);
     });
   });

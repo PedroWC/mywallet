@@ -1502,6 +1502,69 @@
         }
       }
     },
+    "/api/v1/admin/metricas": {
+      "get": {
+        "operationId": "get_admin_metricas",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Cadastros, ativação, conversão do teste, cancelamentos e receita por mês",
+        "description": "Só contagens e valores do serviço (RN-MET): nenhum nome, e-mail, id nem dado financeiro de pessoa. `meses` de 1 a 24 (padrão 6); fora disso responde 422 `ENTRADA_INVALIDA`. O último mês é parcial. Proporção com `de` igual a zero não tem percentual.",
+        "parameters": [
+          {
+            "name": "meses",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 6,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/painel": {
       "get": {
         "operationId": "get_admin_painel",
