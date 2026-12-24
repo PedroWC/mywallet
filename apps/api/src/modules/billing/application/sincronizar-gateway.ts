@@ -156,6 +156,11 @@ export class SincronizadorDoGateway<Cx> {
         const repos = this.deps.repos(cx);
         const agora = this.agora();
         const local = (await localizar(repos)) as AssinaturaGateway;
+        // Sobra de dois cliques: tem a mesma referência, mas não é a que vale. Só sai do gateway.
+        if (local.preapprovalId && local.preapprovalId !== a.id) {
+          if (a.status !== 'CANCELADA') await repos.fila.enfileirar('CANCELAR_ASSINATURA', a.id, agora);
+          return null;
+        }
         if (local.versaoGateway && a.atualizadaEm < local.versaoGateway) return null;
         const encerradaAqui = local.status === 'CANCELADA' || local.status === 'EXPIRADA';
         if (!conta || encerradaAqui) {

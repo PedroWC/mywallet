@@ -309,6 +309,27 @@ describe('T2-O7 webhook, fila e conferência (C2, RN-COB-04 a 06)', () => {
     expect(aviso?.N).toBe(1);
   });
 
+  test('T2-O7 CA-G06: o aviso de uma assinatura que sobrou no gateway não mexe na que vale', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    const { id } = await m.assinarNoCartao(u);
+    const [local] = await m.assinaturas(u);
+    // Dois cliques: o gateway ficou com uma segunda assinatura da mesma referência.
+    const sobra = `${id}x`;
+    m.mp.assinaturas.set(sobra, { ...m.mp.assinaturas.get(id), id: sobra } as never);
+    const intacta = async () => {
+      expect(await m.assinaturas(u)).toEqual([local as NonNullable<typeof local>]);
+      expect((await m.como(u, 'GET', '/eu/plano')).corpo.renovaSozinho).toBe(true);
+    };
+    m.mp.mudarAssinatura(sobra, { status: 'authorized' });
+    await m.avisarEProcessar('subscription_preapproval', sobra);
+    expect(m.mp.assinaturas.get(sobra)?.status).toBe('cancelled');
+    await intacta();
+    await m.avisarEProcessar('subscription_preapproval', sobra);
+    await intacta();
+    expect(m.mp.assinaturas.get(id)?.status).toBe('authorized');
+  });
+
   test('T2-O7 CA-S01: token, cartão, pagador e corpo do aviso não chegam ao banco nem às respostas', async () => {
     const m = await montar();
     const u = await m.pessoa();
