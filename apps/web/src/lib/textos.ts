@@ -325,6 +325,11 @@ export const textos = {
     fuso: 'Fuso horário',
     terceirosNoSaldo: 'Incluir gastos de terceiros no saldo do mês',
     usarLlm: 'Usar IA para ler faturas difíceis',
+    lembretes: 'Lembretes por e-mail',
+    lembrarFaturas: 'Faturas do cartão',
+    lembrarFixos: 'Contas fixas',
+    lembretesAjuda: 'Avisamos 3 dias antes. O e-mail não mostra valores.',
+    lembretesIndisponiveis: 'Indisponível: este servidor ainda não envia e-mails.',
     convencaoCompetencia: 'Competência da fatura do cartão',
     convencaoAjuda:
       'Exemplo com fechamento no dia 2. Vale para os próximos lançamentos; os já gravados não mudam.',
