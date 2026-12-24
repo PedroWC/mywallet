@@ -390,6 +390,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'GET /mes/resumo': { resumo: 'Resumo do mês: receitas, despesas, saldo, categorias e comparação' },
   'GET /reserva': { resumo: 'Saldo da reserva, meta e evolução de 12 meses' },
   'PUT /reserva/meta': { resumo: 'Define a meta da reserva (valor ou percentual da receita)' },
+  'GET /tetos': { resumo: 'Categorias ativas com o teto mensal vigente hoje' },
+  'PUT /tetos/:categoriaId': {
+    resumo: 'Define ou remove (`null`) o teto mensal de uma categoria',
+    descricao: 'Vale a partir do mês atual até a próxima definição; meses passados não mudam (RN-TET-03).',
+  },
   'GET /recorrencias/sugestoes': {
     resumo: 'Despesas que se repetem (sugestão de fixo) e fixos que subiram de valor',
   },

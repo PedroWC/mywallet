@@ -50,6 +50,9 @@
       "name": "Reserva"
     },
     {
+      "name": "Tetos por categoria"
+    },
+    {
       "name": "Relatórios"
     },
     {
@@ -8977,6 +8980,9 @@
                       "INICIO_CICLO"
                     ]
                   },
+                  "tetoPorCategoria": {
+                    "type": "boolean"
+                  },
                   "pctNecessidades": {
                     "type": "integer",
                     "minimum": 0,
@@ -10532,6 +10538,143 @@
         "responses": {
           "200": {
             "description": "Sucesso."
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tetos": {
+      "get": {
+        "operationId": "get_tetos",
+        "tags": [
+          "Tetos por categoria"
+        ],
+        "summary": "Categorias ativas com o teto mensal vigente hoje",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tetos/{categoriaId}": {
+      "put": {
+        "operationId": "put_tetos_por_categoriaId",
+        "tags": [
+          "Tetos por categoria"
+        ],
+        "summary": "Define ou remove (`null`) o teto mensal de uma categoria",
+        "description": "Vale a partir do mês atual até a próxima definição; meses passados não mudam (RN-TET-03).",
+        "parameters": [
+          {
+            "name": "categoriaId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "valor": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 99999999999999
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "valor"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
           },
           "default": {
             "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",

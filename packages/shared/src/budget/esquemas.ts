@@ -18,6 +18,10 @@ export const metaReservaSchema = z.discriminatedUnion('tipo', [
 
 export type MetaReservaEntrada = z.infer<typeof metaReservaSchema>;
 
+/** RN-TET-02: `null` = sem teto a partir da competência de hoje. */
+export const tetoCategoriaSchema = z.object({ valor: valorCentavosSchema.nullable() });
+export type TetoCategoriaEntrada = z.infer<typeof tetoCategoriaSchema>;
+
 export const relatorioAnualQuerySchema = z.object({
   ano: z.coerce
     .number({ error: 'Ano inválido.' })

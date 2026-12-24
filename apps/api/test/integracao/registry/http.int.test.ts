@@ -201,6 +201,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
       incluirTerceirosNoSaldo: false,
       usarLlm: false,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
@@ -218,6 +219,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
@@ -228,6 +230,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       ...pcts,
       ...lembretes,
     });
@@ -236,6 +239,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       ...pcts,
       ...lembretes,
       toleranciaDias: 4,
@@ -271,6 +275,25 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect((await fuso.json()).code).toBe('FUSO_INVALIDO');
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: 11 })).status).toBe(400);
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: -1 })).status).toBe(400);
+  });
+
+  test('TETO CA-08: conta nova nasce sem teto por categoria e o PUT de um app antigo, sem o campo, não muda a escolha', async () => {
+    const { pedir } = await montar();
+    const ler = async () => (await (await pedir('GET', '/preferencias')).json()) as Record<string, unknown>;
+    const { tetoPorCategoria, ...doAppAntigo } = await ler();
+    expect(tetoPorCategoria).toBe(false);
+    const ligar = await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: true });
+    expect(ligar.status).toBe(200);
+    expect(((await ligar.json()) as Record<string, unknown>).tetoPorCategoria).toBe(true);
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, toleranciaDias: 5 })).status).toBe(200);
+    expect(await ler()).toMatchObject({ tetoPorCategoria: true, toleranciaDias: 5 });
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: 'sim' })).status).toBe(
+      400,
+    );
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: false })).status).toBe(
+      200,
+    );
+    expect((await ler()).tetoPorCategoria).toBe(false);
   });
 
   test('sem Authorization toda rota responde 401 NAO_AUTENTICADO', async () => {

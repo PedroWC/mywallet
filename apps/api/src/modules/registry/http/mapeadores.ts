@@ -51,6 +51,7 @@ export const paraPreferenciasDto = (p: Preferencias, lembretesDisponiveis: boole
   incluirTerceirosNoSaldo: p.incluirTerceirosNoSaldo,
   usarLlm: p.usarLlm,
   convencaoCompetencia: p.convencaoCompetencia,
+  tetoPorCategoria: p.tetoPorCategoria,
   pctNecessidades: p.pctNecessidades,
   pctDesejos: p.pctDesejos,
   pctPoupanca: p.pctPoupanca,

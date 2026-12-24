@@ -9,6 +9,8 @@ export interface Preferencias {
   usarLlm: boolean;
   /** Mês em que a fatura do cartão mora: o do fechamento ou o do início do ciclo (RN-LAN-03). */
   convencaoCompetencia: ConvencaoCompetencia;
+  /** RN-TET-01: mostra os tetos por categoria; nasce desligado. */
+  tetoPorCategoria: boolean;
   /** Percentuais 50/30/20 (RN-ORC-03): inteiros que somam 100. */
   pctNecessidades: number;
   pctDesejos: number;
@@ -24,7 +26,8 @@ type CampoOpcional =
   | 'pctPoupanca'
   | 'convencaoCompetencia'
   | 'lembrarFaturas'
-  | 'lembrarFixos';
+  | 'lembrarFixos'
+  | 'tetoPorCategoria';
 
 /** Entrada de atualização: campos opcionais ausentes mantêm o gravado. */
 export type EntradaPreferencias = Omit<Preferencias, CampoOpcional> &

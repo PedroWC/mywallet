@@ -38,6 +38,7 @@ const TAGS: Record<string, string> = {
   'a-receber': 'A receber',
   mes: 'Resumo do mês',
   reserva: 'Reserva',
+  tetos: 'Tetos por categoria',
   relatorios: 'Relatórios',
   importacoes: 'Importação da planilha',
   faturas: 'Faturas',

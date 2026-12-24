@@ -31,6 +31,7 @@ const SECOES: SecaoExportacao[] = [
   'faturas',
   'acertos',
   'metasReserva',
+  'tetosCategoria',
   'importacoes',
   'tokensApi',
   'assinatura',
@@ -214,6 +215,9 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     expect(idsDe(dto, 'faturas')).toEqual([p.fatura]);
     expect(idsDe(dto, 'acertos')).toEqual([p.acerto]);
     expect(dto.dados.importacoes).toHaveLength(1);
+    expect(dto.dados.tetosCategoria).toEqual([
+      expect.objectContaining({ categoriaId: p.categoria, valor: 80000 }),
+    ]);
     expect(dto.dados.metasReserva).toEqual([expect.objectContaining({ tipo: 'VALOR', valor: 50000 })]);
 
     const lancamentos = dto.dados.lancamentos as Item[];

@@ -144,7 +144,6 @@ Itens que não têm onda definida. Entram numa onda quando o autor decidir ou qu
 
 - **C-01 (restante). Desfazer outras exclusões**: cancelamento de parcelamento, exclusão de fixo, acerto, cadastro e fatura, e a edição em lote. O lançamento já tem "Excluído. Desfazer" (`melhorias-implementadas.md`).
 - **C-02. Confirmação sem mostrar o impacto** (a verificar o que a API já devolve): em cancelar parcelamento, excluir acerto e encerrar ou excluir recorrência, mostrar a consequência concreta ("12 parcelas futuras, R$ 960,00, serão removidas"). Esforço P a M.
-- **Funcionalidade 3, teto por categoria**: tabela `meta_categoria`, consumo por categoria (o resumo já agrega) e destaque no mês. Só aparece se o usuário ligar (D-03). Esforço M. A #3 prepara o terreno.
 - **Lembretes por Web Push** (resto da funcionalidade 4): VAPID, assinaturas por aparelho. O e-mail já existe.
 - **Funcionalidade 8, F4 além do consumo**: série e gráfico de preço do litro, km rodados e custo por km.
 - **D5, acesso de suporte com consentimento:** contradiz a D-04, que é promessa aos usuários e está na política de privacidade. Só entra com decisão explícita do autor. Alternativa: a própria pessoa gera um diagnóstico sem valores.

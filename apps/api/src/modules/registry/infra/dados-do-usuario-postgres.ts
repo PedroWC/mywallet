@@ -13,6 +13,7 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
       incluir_terceiros_no_saldo: boolean;
       usar_llm: boolean;
       convencao_competencia: string;
+      teto_por_categoria: boolean;
       pct_necessidades: string;
       pct_desejos: string;
       pct_poupanca: string;
@@ -21,7 +22,8 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
     }>(
       cx,
       `SELECT tolerancia_dias, fuso, modo_orcamento, incluir_terceiros_no_saldo, usar_llm,
-              convencao_competencia, pct_necessidades, pct_desejos, pct_poupanca, lembrar_faturas, lembrar_fixos
+              convencao_competencia, teto_por_categoria, pct_necessidades, pct_desejos, pct_poupanca,
+              lembrar_faturas, lembrar_fixos
        FROM parametro_usuario WHERE usuario_id = $1`,
       b,
     );
@@ -102,6 +104,7 @@ export class DadosRegistryPostgres implements DadosDoUsuarioDoModulo<Conexao> {
         incluirTerceirosNoSaldo: l.incluir_terceiros_no_saldo,
         usarLlm: l.usar_llm,
         convencaoCompetencia: l.convencao_competencia,
+        tetoPorCategoria: l.teto_por_categoria,
         pctNecessidades: Number(l.pct_necessidades),
         pctDesejos: Number(l.pct_desejos),
         pctPoupanca: Number(l.pct_poupanca),

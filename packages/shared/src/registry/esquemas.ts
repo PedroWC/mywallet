@@ -75,6 +75,8 @@ export const preferenciasSchema = z
     usarLlm: z.boolean(),
     // Opcional: ausente mantém o gravado (clientes anteriores à convenção não a enviam).
     convencaoCompetencia: z.enum(CONVENCOES_COMPETENCIA).optional(),
+    // Opcional: ausente mantém o gravado (app antigo em cache, RN-TET-01).
+    tetoPorCategoria: z.boolean().optional(),
     // Opcionais: ausentes mantêm o gravado; presentes, os três juntos somando 100 (RF-ORC).
     pctNecessidades: pctSchema.optional(),
     pctDesejos: pctSchema.optional(),

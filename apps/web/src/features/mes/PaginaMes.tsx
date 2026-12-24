@@ -30,6 +30,7 @@ import { HeroiMes } from './HeroiMes';
 import { ListaTotais } from './ListaTotais';
 import { mesVazio } from './mes-vazio';
 import { PendenciasMes } from './PendenciasMes';
+import { TetosDoMes } from './TetosDoMes';
 
 const T = textos.mes;
 const BOTAO_MES =
@@ -215,6 +216,7 @@ export function PaginaMes() {
                     fixosPendentes={r.fixosPendentes}
                   />
                 )}
+                {r.tetos && <TetosDoMes tetos={r.tetos} competencia={r.competencia} periodo={r.periodo} />}
                 {pendencias}
                 {tabelaDeHoje && competencia && (
                   <CalendarioDoMes

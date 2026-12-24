@@ -8,6 +8,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Adicionado
 
+- **Teto por categoria** (RN-TET-01 a RN-TET-06, RF-TET-01 a RF-TET-03, HU-35): em Configurações → Preferências, ligue o recurso e defina quanto gastar por mês em cada categoria. O Mês mostra quanto resta ou passou, com a situação em texto. Conta só o que é seu, vale do mês atual em diante e nasce desligado, em todos os planos. Rotas `GET /tetos` e `PUT /tetos/:categoriaId`; `tetos` no resumo do mês e `tetosCategoria` na exportação. Migração 015.
 - **Lembretes de vencimento por e-mail** (RF-CFG-04, HU-34, RN-LEM-01 a RN-LEM-07): quem ligar em Configurações → Preferências recebe, 3 dias antes, um aviso com as faturas do cartão e as contas fixas que vão vencer. Desligados por padrão; o e-mail mostra só nome e data, nunca valores. A política de privacidade mudou de versão (2026-12-24.3) e pede novo aceite. Migração 016.
 - **Métricas do negócio** em Admin → Métricas (T2-O8, D3, RN-MET-01 a RN-MET-04): cadastros, ativação, conversão do teste, cancelamentos, pagantes, receita recorrente e recebido por mês, sem dado de pessoa.
 - **Papéis administrativos Suporte e Financeiro** (T2-O8, D1, RN-PAP-01 a RN-PAP-06, ADR-21, D-14), com permissões próprias, no convite e em Usuários. Migração 017.

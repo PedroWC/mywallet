@@ -190,6 +190,7 @@ export type SecaoExportacao =
   | 'faturas'
   | 'acertos'
   | 'metasReserva'
+  | 'tetosCategoria'
   | 'importacoes'
   | 'tokensApi'
   | 'assinatura'

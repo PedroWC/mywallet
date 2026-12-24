@@ -5,6 +5,8 @@ import type {
   MeioPagamentoDto,
   MeioPagamentoEntrada,
   ResponsavelDto,
+  TetoCategoriaDto,
+  TetoCategoriaEntrada,
   VeiculoDto,
   VeiculoEntrada,
 } from '@extrato/shared';
@@ -13,6 +15,9 @@ import { useArmazemLocal } from '../../lib/fila-offline/armazem-local';
 import { CHAVES_CADASTRO, comCopiaLocal } from '../../lib/fila-offline/cadastros-locais';
 import { invalidarFinanceiro } from '../../lib/invalidacao';
 import { useApi } from '../auth/ProvedorSessao';
+import { CHAVE_RESUMO_MES } from '../mes/api';
+
+export const CHAVE_TETOS = ['tetos'] as const;
 
 export type Recurso = 'meios-pagamento' | 'responsaveis' | 'categorias' | 'veiculos';
 
@@ -57,7 +62,12 @@ function useMutacao<V, R>(recurso: Recurso, fn: (v: V) => Promise<R>) {
   return useMutation({
     mutationFn: fn,
     onSuccess: () =>
-      Promise.all([qc.invalidateQueries({ queryKey: ['cadastros', recurso] }), invalidarFinanceiro(qc)]),
+      Promise.all([
+        qc.invalidateQueries({ queryKey: ['cadastros', recurso] }),
+        // A lista de tetos traz só as categorias ativas, com o nome delas.
+        ...(recurso === 'categorias' ? [qc.invalidateQueries({ queryKey: CHAVE_TETOS })] : []),
+        invalidarFinanceiro(qc),
+      ]),
   });
 }
 
@@ -94,4 +104,29 @@ export function useAlterarAtivo(recurso: Recurso) {
 export function useExcluir(recurso: Recurso) {
   const api = useApi();
   return useMutacao(recurso, (id: number) => api.requisitar<void>(`/${recurso}/${id}`, { metodo: 'DELETE' }));
+}
+
+/** RN-TET: categorias ativas com o teto vigente hoje. Só consulta com o recurso ligado (RN-TET-01). */
+export function useTetos(habilitada: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: CHAVE_TETOS,
+    enabled: habilitada,
+    queryFn: () => api.requisitar<ListaDto<TetoCategoriaDto>>('/tetos'),
+  });
+}
+
+/** RN-TET-03: vale do mês atual em diante; `valor` nulo remove. */
+export function useDefinirTeto() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ categoriaId, valor }: TetoCategoriaEntrada & { categoriaId: number }) =>
+      api.requisitar<TetoCategoriaDto>(`/tetos/${categoriaId}`, { metodo: 'PUT', corpo: { valor } }),
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: CHAVE_TETOS }),
+        qc.invalidateQueries({ queryKey: CHAVE_RESUMO_MES }),
+      ]),
+  });
 }

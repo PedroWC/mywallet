@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { QueryClient } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { criarFetchFalso, renderizarComApp, respostaJson, sessaoDto } from '../../../test/utilitarios';
+import { useDefinirTeto } from '../cadastros/api';
 import { useSalvarPreferencias } from '../configuracoes/api';
 import {
   useExcluirFatura,
@@ -147,6 +148,18 @@ describe('invalidarFinanceiro (I-1)', () => {
       useDefinirMeta,
       { tipo: 'VALOR', valor: 100 },
       'PUT /api/v1/reserva/meta',
+      {},
+      chaves,
+    );
+    esperarInvalidadas(qc, chaves);
+  });
+
+  test('RN-TET-03: definir teto invalida os tetos e o resumo do mês', async () => {
+    const chaves = [['tetos'], ['resumo-mes', '2026-12']] as const;
+    const qc = await disparar(
+      useDefinirTeto,
+      { categoriaId: 5, valor: 100 },
+      'PUT /api/v1/tetos/5',
       {},
       chaves,
     );

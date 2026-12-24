@@ -376,6 +376,10 @@ Todo teste tem o ID no nome (`LEM CA-xx`), em `apps/api/src/modules/lembretes`, 
 15. **CA-15** · **Dado** um erro numa conta, **então** as outras recebem normalmente.
 16. **CA-16** · **Dado** um banco com dados na versão anterior, **quando** a migração é aplicada e desfeita, **então** nada se perde.
 
+### HU-35 — Teto por categoria
+**Como** usuário, **quero** definir quanto gastar por mês em uma categoria **para** perceber antes de passar do que planejei.
+RN-TET-01..06 · RF-TET-01..03 · critérios CA-01 a CA-11 de `docs/superpowers/specs/2026-12-24-teto-por-categoria-design.md` (testes `TETO CA-xx`, e2e em `teto-categoria.spec.ts`).
+
 ### Rastreabilidade da fila offline (HU-28..30)
 
 Cada critério tem pelo menos um teste automatizado com o ID no nome. Unidade e componente em `apps/web/src`, integração em `apps/api/test/integracao/identity`, e2e em `apps/web/e2e/fila-offline.spec.ts`.
