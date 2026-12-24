@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idDeTextoSchema } from '../ledger/esquemas';
 
 // Locale pt-BR global: erros de tipo/ausência nunca saem em inglês (vale para api e web).
 z.config(z.locales.ptBR());
@@ -210,4 +211,43 @@ export const solicitarAmpliacaoSchema = z.object({
     ])
     .optional(),
   mensagem: z.string().trim().max(200, 'A mensagem pode ter no máximo 200 caracteres.').optional(),
+});
+
+/** Versão aceita na tela; ausente ou antiga responde `ACEITE_OBRIGATORIO`, não erro de formato (RN-TER-01). */
+const versaoAceitaSchema = z.string().max(20).optional();
+/** Ausente responde `CAPTCHA_INVALIDO` (CA-A01). */
+const tokenCaptchaSchema = z.string().max(8192).default('');
+
+/** T2-O6 (A3): só o e-mail e o aceite da política de privacidade. */
+export const entrarNaListaDeEsperaSchema = z.object({
+  email: emailSchema,
+  versaoPrivacidade: versaoAceitaSchema,
+  tokenCaptcha: tokenCaptchaSchema,
+});
+
+export const aceitarTermosSchema = z.object({
+  versaoTermos: versaoAceitaSchema,
+  versaoPrivacidade: versaoAceitaSchema,
+});
+
+export const MODOS_CADASTRO = ['FECHADO', 'LISTA_DE_ESPERA', 'ABERTO'] as const;
+
+export const configurarCadastroSchema = z.object({
+  modo: z.enum(MODOS_CADASTRO, 'Modo inválido.'),
+  /** `null` = sem teto. */
+  limiteUsuarios: z
+    .number({ error: 'Informe um número de contas.' })
+    .int('Use um número inteiro.')
+    .min(1, 'O teto mínimo é 1 conta.')
+    .max(1_000_000, 'O teto máximo é 1.000.000 de contas.')
+    .nullable(),
+});
+
+export const LOTE_MAXIMO_LISTA_DE_ESPERA = 50;
+
+export const liberarListaDeEsperaSchema = z.object({
+  ids: z
+    .array(idDeTextoSchema)
+    .min(1, 'Escolha ao menos um e-mail.')
+    .max(LOTE_MAXIMO_LISTA_DE_ESPERA, `Libere até ${LOTE_MAXIMO_LISTA_DE_ESPERA} por vez.`),
 });

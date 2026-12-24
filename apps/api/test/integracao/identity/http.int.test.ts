@@ -307,7 +307,13 @@ describe('HTTP de sessão', () => {
     const u = await criarUsuarioDeTeste(pool);
     const { token } = await entrar(u);
     const eu = await pedir('GET', '/eu', { token });
-    expect(await eu.json()).toEqual({ id: String(u.id), nome: u.nome, email: u.email, papel: 'USER' });
+    expect(await eu.json()).toEqual({
+      id: String(u.id),
+      nome: u.nome,
+      email: u.email,
+      papel: 'USER',
+      aceiteNecessario: false,
+    });
 
     const negado = await pedir('GET', '/admin/usuarios', { token });
     expect(negado.status).toBe(403);

@@ -18,11 +18,13 @@ import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { ok, type Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
+import { AceitarTermos } from './application/aceitar-termos';
 import { AjustarLimitesToken } from './application/ajustar-limites-token';
 import { AlterarAssinatura } from './application/alterar-assinatura';
 import { AlterarPapel } from './application/alterar-papel';
 import { AtualizarPlano } from './application/atualizar-plano';
 import { BloquearUsuario } from './application/bloquear-usuario';
+import { ConfigurarCadastro, ConsultarConfiguracaoCadastro } from './application/configurar-cadastro';
 import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
 import { ConsultarMeuPlano } from './application/consultar-meu-plano';
@@ -30,15 +32,21 @@ import { ConsultarPainelAdmin } from './application/consultar-painel-admin';
 import { ConsultarRedefinicao } from './application/consultar-redefinicao';
 import { CriarConvite } from './application/criar-convite';
 import { CriarTokenApi } from './application/criar-token-api';
-import type { DepsIdentity } from './application/deps';
+import type { DepsCadastro, DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { EncerrarOutrasSessoes } from './application/encerrar-outras-sessoes';
 import { EncerrarSessao } from './application/encerrar-sessao';
 import { Entrar } from './application/entrar';
+import { ConsultarEstadoCadastro } from './application/estado-do-cadastro';
 import { ExcluirMinhaConta } from './application/excluir-minha-conta';
 import { ExcluirUsuario } from './application/excluir-usuario';
 import { ExportarMeusDados } from './application/exportar-meus-dados';
 import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
+import {
+  EntrarNaListaDeEspera,
+  LiberarListaDeEspera,
+  ListarListaDeEspera,
+} from './application/lista-de-espera';
 import { ListarAuditoria } from './application/listar-auditoria';
 import { ListarConvites } from './application/listar-convites';
 import { ListarPlanos } from './application/listar-planos';
@@ -60,14 +68,17 @@ import { autenticar, exigirPapel } from './http/autenticar';
 import { autenticarToken } from './http/autenticar-token';
 import { rotasAdmin } from './http/rotas-admin';
 import { rotasAuth } from './http/rotas-auth';
+import { rotasCadastro } from './http/rotas-cadastro';
 import { rotasConvites } from './http/rotas-convites';
 import { rotasPlano } from './http/rotas-plano';
 import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
 import { FalhasDeLoginPostgres } from './infra/falhas-de-login-postgres';
 import { HasherArgon2 } from './infra/hasher-argon2';
+import { VerificadorHCaptcha } from './infra/hcaptcha';
 import { EmissorJwt } from './infra/jwt-jose';
 import { criarRepositoriosPostgres } from './infra/repositorios-postgres';
+import { carregarTextosLegais } from './infra/textos-legais';
 import { criarAcessoTokenApi } from './infra/token-api-acesso';
 import { TokensOpacos } from './infra/tokens-opacos';
 
@@ -83,6 +94,8 @@ export type DepsModuloIdentity = {
   /** Portas dos módulos financeiros na ordem de remoção (montadas pela raiz de composição). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Conexao>[];
   logger: Logger;
+  /** Substitui partes do cadastro público (testes: CAPTCHA e textos). */
+  cadastro?: Partial<DepsCadastro>;
 };
 
 const QUINZE_MIN_MS = 15 * 60_000;
@@ -108,6 +121,29 @@ export function limiteDeRequisicoesEfetivo(
   return a.NODE_ENV === 'test' && a.LIMITE_REQUISICOES_TESTE !== undefined
     ? a.LIMITE_REQUISICOES_TESTE
     : LIMITE_REQUISICOES_PADRAO;
+}
+
+export function criarDepsCadastro(
+  d: Pick<DepsModuloIdentity, 'ambiente' | 'logger' | 'contador'>,
+): DepsCadastro {
+  const a = d.ambiente;
+  if (a.HCAPTCHA_URL_TESTE !== undefined && a.NODE_ENV !== 'test') {
+    d.logger.warn('HCAPTCHA_URL_TESTE ignorada fora de NODE_ENV=test');
+  }
+  return {
+    captcha:
+      a.HCAPTCHA_SITE_KEY && a.HCAPTCHA_SECRET
+        ? new VerificadorHCaptcha({
+            chavePublica: a.HCAPTCHA_SITE_KEY,
+            segredo: a.HCAPTCHA_SECRET,
+            aviso: (mensagem, extra) => d.logger.warn(extra, mensagem),
+            ...(a.NODE_ENV === 'test' && a.HCAPTCHA_URL_TESTE ? { url: a.HCAPTCHA_URL_TESTE } : {}),
+          })
+        : null,
+    textosLegais: carregarTextosLegais(a.TERMOS_CONTROLADOR, a.TERMOS_CONTATO),
+    contador: d.contador,
+    limites: { porEmailDia: a.LIMITE_CADASTRO_EMAIL_DIA, porDominioHora: a.LIMITE_CADASTRO_DOMINIO_HORA },
+  };
 }
 
 export type ModuloIdentity = {
@@ -139,6 +175,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     guarda: d.guarda,
     onboarding: d.onboarding,
     dadosDoUsuario: d.dadosDoUsuario,
+    cadastro: { ...criarDepsCadastro(d), ...d.cadastro },
     appUrl: d.ambiente.APP_URL,
     log: { aviso: (mensagem, extra) => d.logger.warn(extra ?? {}, mensagem) },
   };
@@ -171,6 +208,21 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     janelaMs: QUINZE_MIN_MS,
     maximo: 300,
     chave: chaveDoIp('refresh'),
+  });
+  // Consultas públicas das telas de cadastro (estado e textos legais).
+  const limiteConsultaCadastro = limitarTaxa({
+    contador,
+    janelaMs: QUINZE_MIN_MS,
+    maximo: 120,
+    chave: chaveDoIp('cad-consulta'),
+  });
+  // RN-CAD-02: pedido de cadastro e entrada na lista dividem a cota do IP.
+  const limitePedidoCadastro = limitarTaxa({
+    contador,
+    naFalha: 'FECHAR',
+    janelaMs: UMA_HORA_MS,
+    maximo: d.ambiente.LIMITE_CADASTRO_IP_HORA,
+    chave: chaveDoIp('cad-ip'),
   });
   const limiteUsuario = limitarTaxa({
     contador,
@@ -274,7 +326,20 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         aceitarConvite: new AceitarConvite(uow, auditor, deps),
         limitePublico,
       });
+      rotasCadastro(v1, {
+        estado: new ConsultarEstadoCadastro(uow, auditor, deps),
+        entrarNaLista: new EntrarNaListaDeEspera(uow, auditor, deps),
+        aceitarTermos: new AceitarTermos(uow, auditor, deps),
+        textosLegais: deps.cadastro.textosLegais,
+        limiteConsulta: limiteConsultaCadastro,
+        limitePedido: limitePedidoCadastro,
+        autenticado,
+      });
       rotasAdmin(v1, {
+        consultarCadastro: new ConsultarConfiguracaoCadastro(uow, auditor, deps),
+        configurarCadastro: new ConfigurarCadastro(uow, auditor, deps),
+        listarEspera: new ListarListaDeEspera(uow, auditor, deps),
+        liberarEspera: new LiberarListaDeEspera(uow, auditor, deps),
         listarUsuarios: new ListarUsuarios(uow, auditor, deps),
         bloquear: new BloquearUsuario(uow, auditor, deps),
         desbloquear: new DesbloquearUsuario(uow, auditor, deps),

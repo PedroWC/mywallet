@@ -414,6 +414,149 @@
         }
       }
     },
+    "/api/v1/admin/cadastro": {
+      "get": {
+        "operationId": "get_admin_cadastro",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Modo do cadastro público, teto de contas e o que falta para abrir",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_admin_cadastro",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Muda o modo do cadastro público e o teto de contas",
+        "description": "Vale na próxima requisição. Sem as pré-condições responde `ABERTURA_BLOQUEADA`, com `faltas` (D-12).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "modo": {
+                    "type": "string",
+                    "enum": [
+                      "FECHADO",
+                      "LISTA_DE_ESPERA",
+                      "ABERTO"
+                    ]
+                  },
+                  "limiteUsuarios": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1000000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "modo",
+                  "limiteUsuarios"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/convites": {
       "get": {
         "operationId": "get_admin_convites",
@@ -701,6 +844,139 @@
           },
           "404": {
             "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/lista-de-espera": {
+      "get": {
+        "operationId": "get_admin_lista_de_espera",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Quem aguarda na lista de espera, do mais antigo ao mais novo",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/lista-de-espera/liberar": {
+      "post": {
+        "operationId": "post_admin_lista_de_espera_liberar",
+        "tags": [
+          "Administração"
+        ],
+        "summary": "Libera e-mails da lista de espera (até 50) e cria os convites",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 2147483647
+                    }
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2621,6 +2897,96 @@
         }
       }
     },
+    "/api/v1/cadastro/estado": {
+      "get": {
+        "operationId": "get_cadastro_estado",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Modo efetivo do cadastro, chave pública do hCaptcha e versões dos termos",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cadastro/lista-de-espera": {
+      "post": {
+        "operationId": "post_cadastro_lista_de_espera",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Entra na lista de espera",
+        "description": "Só no modo efetivo `LISTA_DE_ESPERA` (`CADASTRO_FECHADO`). Exige o aceite da versão vigente da privacidade (`ACEITE_OBRIGATORIO`) e hCaptcha válido (`CAPTCHA_INVALIDO`). A resposta é igual para e-mail novo ou repetido.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                  },
+                  "versaoPrivacidade": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "tokenCaptcha": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 8192
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/categorias": {
       "get": {
         "operationId": "get_categorias",
@@ -3675,6 +4041,76 @@
                   "mensagem": {
                     "type": "string",
                     "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/termos/aceitar": {
+      "post": {
+        "operationId": "post_eu_termos_aceitar",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Aceita a versão vigente dos termos e da privacidade",
+        "description": "Versão diferente da vigente responde `ACEITE_OBRIGATORIO`. Guarda tipo, versão e data, sem IP.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "versaoTermos": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "versaoPrivacidade": {
+                    "type": "string",
+                    "maxLength": 20
                   }
                 }
               }
@@ -7265,6 +7701,31 @@
         }
       }
     },
+    "/api/v1/privacidade": {
+      "get": {
+        "operationId": "get_privacidade",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Política de privacidade vigente (404 enquanto não houver)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/projecao": {
       "get": {
         "operationId": "get_projecao",
@@ -8709,6 +9170,31 @@
         }
       }
     },
+    "/api/v1/termos": {
+      "get": {
+        "operationId": "get_termos",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Termos de uso vigentes (404 enquanto não houver)",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tokens-api": {
       "post": {
         "operationId": "post_tokens_api",
@@ -9572,7 +10058,12 @@
               "LANCAMENTO_INCOMPATIVEL",
               "ACERTO_COM_TITULAR",
               "CONFIRMACAO_INVALIDA",
-              "SENHA_INCORRETA"
+              "SENHA_INCORRETA",
+              "CADASTRO_FECHADO",
+              "ABERTURA_BLOQUEADA",
+              "ACEITE_OBRIGATORIO",
+              "CAPTCHA_INVALIDO",
+              "EMAIL_DESCARTAVEL"
             ]
           },
           "detail": {

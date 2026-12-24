@@ -37,6 +37,7 @@ const SECOES: readonly SecaoExportacao[] = [
   'importacoes',
   'tokensApi',
   'assinatura',
+  'aceitesTermos',
 ];
 
 export type ExportacaoGerada = { dados: ExportacaoDadosDto; nomeArquivo: string };
@@ -111,6 +112,13 @@ export class ExportarMeusDados<Cx> extends CasoDeUsoIdentity<undefined, Exportac
       revogadoEm: t.revogadoEm?.toISOString() ?? null,
       ultimoUsoEm: t.ultimoUsoEm?.toISOString() ?? null,
       criadoEm: t.criadoEm.toISOString(),
+    }));
+
+    // T2-O6 (RN-TER-01): o que a pessoa aceitou e quando.
+    dados.aceitesTermos = (await repos.aceites.listarDoUsuario(u.id)).map((a) => ({
+      tipo: a.tipo,
+      versao: a.versao,
+      aceitoEm: a.aceitoEm.toISOString(),
     }));
 
     // ADR-18: plano e assinatura do próprio usuário (limites efetivos, sem dado de outra pessoa).

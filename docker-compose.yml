@@ -49,6 +49,15 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      # Cadastro público (T2-O6): sem estas quatro o modo não sai de FECHADO (D-12). Ver docs/operacao.md.
+      HCAPTCHA_SITE_KEY: ${HCAPTCHA_SITE_KEY:-}
+      HCAPTCHA_SECRET: ${HCAPTCHA_SECRET:-}
+      TERMOS_CONTROLADOR: ${TERMOS_CONTROLADOR:-}
+      TERMOS_CONTATO: ${TERMOS_CONTATO:-}
+      LIMITE_CADASTRO_IP_HORA: ${LIMITE_CADASTRO_IP_HORA:-}
+      LIMITE_CADASTRO_DOMINIO_HORA: ${LIMITE_CADASTRO_DOMINIO_HORA:-}
+      LIMITE_CADASTRO_EMAIL_DIA: ${LIMITE_CADASTRO_EMAIL_DIA:-}
+      LIMITE_CONFIRMACAO_IP_HORA: ${LIMITE_CONFIRMACAO_IP_HORA:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
     command: ["sh", "-c", "bun apps/api/src/infra/postgres/cli-migrar.ts && exec bun apps/api/src/main.ts"]

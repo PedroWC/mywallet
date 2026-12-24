@@ -95,7 +95,13 @@ describe('Entrar (HU-01)', () => {
     expect(s.accessExpiraEm.toISOString()).toBe('2026-12-07T12:15:00.000Z');
     expect(s.refreshToken).toHaveLength(43);
     expect(s.accessToken.split('.')).toHaveLength(3);
-    expect(s.usuario).toEqual({ id: u.id, nome: 'Ana', email: u.email, papel: 'USER' });
+    expect(s.usuario).toEqual({
+      id: u.id,
+      nome: 'Ana',
+      email: u.email,
+      papel: 'USER',
+      aceiteNecessario: false,
+    });
 
     const [linha] = await consultar<{ ULTIMO_LOGIN_EM: Date }>(
       pool,

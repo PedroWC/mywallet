@@ -165,7 +165,13 @@ export function rotasAuth(v1: RotasV1, d: DepsRotasAuth): void {
   v1.get('/eu', d.autenticado, async (c) => {
     const r = await d.consultarEu.rodar(undefined, contextoDaRequisicao(c));
     return responderResultado(c, r, (u) => {
-      const dto: UsuarioSessaoDto = { id: String(u.id), nome: u.nome, email: u.email, papel: u.papel };
+      const dto: UsuarioSessaoDto = {
+        id: String(u.id),
+        nome: u.nome,
+        email: u.email,
+        papel: u.papel,
+        aceiteNecessario: u.aceiteNecessario,
+      };
       return c.json(dto);
     });
   });

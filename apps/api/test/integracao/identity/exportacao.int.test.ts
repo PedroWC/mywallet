@@ -33,6 +33,7 @@ const SECOES: SecaoExportacao[] = [
   'importacoes',
   'tokensApi',
   'assinatura',
+  'aceitesTermos',
 ];
 
 async function montar(opcoes: { logger?: Logger } = {}) {

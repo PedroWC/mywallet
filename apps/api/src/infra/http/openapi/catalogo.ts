@@ -117,6 +117,25 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     status: 201,
   },
 
+  // Cadastro público controlado (T2-O6)
+  'GET /cadastro/estado': {
+    resumo: 'Modo efetivo do cadastro, chave pública do hCaptcha e versões dos termos',
+  },
+  'POST /cadastro/lista-de-espera': {
+    resumo: 'Entra na lista de espera',
+    descricao:
+      'Só no modo efetivo `LISTA_DE_ESPERA` (`CADASTRO_FECHADO`). Exige o aceite da versão vigente da privacidade (`ACEITE_OBRIGATORIO`) e hCaptcha válido (`CAPTCHA_INVALIDO`). A resposta é igual para e-mail novo ou repetido.',
+    status: 202,
+  },
+  'GET /termos': { resumo: 'Termos de uso vigentes (404 enquanto não houver)' },
+  'GET /privacidade': { resumo: 'Política de privacidade vigente (404 enquanto não houver)' },
+  'POST /eu/termos/aceitar': {
+    resumo: 'Aceita a versão vigente dos termos e da privacidade',
+    descricao:
+      'Versão diferente da vigente responde `ACEITE_OBRIGATORIO`. Guarda tipo, versão e data, sem IP.',
+    status: 204,
+  },
+
   // Administração (só dados de conta; nunca dados financeiros)
   'GET /admin/usuarios': { resumo: 'Lista os usuários' },
   'POST /admin/usuarios/:id/bloquear': { resumo: 'Bloqueia um usuário' },
@@ -146,6 +165,17 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   },
   'POST /admin/usuarios/:id/link-redefinicao': {
     resumo: 'Gera um link de redefinição de senha (vale 1 hora)',
+    status: 201,
+  },
+  'GET /admin/cadastro': { resumo: 'Modo do cadastro público, teto de contas e o que falta para abrir' },
+  'PUT /admin/cadastro': {
+    resumo: 'Muda o modo do cadastro público e o teto de contas',
+    descricao:
+      'Vale na próxima requisição. Sem as pré-condições responde `ABERTURA_BLOQUEADA`, com `faltas` (D-12).',
+  },
+  'GET /admin/lista-de-espera': { resumo: 'Quem aguarda na lista de espera, do mais antigo ao mais novo' },
+  'POST /admin/lista-de-espera/liberar': {
+    resumo: 'Libera e-mails da lista de espera (até 50) e cria os convites',
     status: 201,
   },
   'GET /admin/convites': { resumo: 'Lista os convites' },

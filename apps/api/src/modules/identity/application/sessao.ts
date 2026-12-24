@@ -2,6 +2,7 @@ import type { ErroDeNegocio } from '../../../shared-kernel';
 import type { RepositoriosIdentity } from '../domain/repositorios';
 import type { Usuario } from '../domain/usuario';
 import type { DepsIdentity } from './deps';
+import { faltaAceite } from './estado-do-cadastro';
 
 export const REFRESH_TTL_MS = 2_592_000_000;
 
@@ -18,18 +19,23 @@ export type Desfecho<T> = { tipo: 'SUCESSO'; valor: T } | { tipo: 'RECUSADO'; er
 export const sucesso = <T>(valor: T): Desfecho<T> => ({ tipo: 'SUCESSO', valor });
 export const recusado = <T = never>(erro: ErroDeNegocio): Desfecho<T> => ({ tipo: 'RECUSADO', erro });
 
+/** `aceiteNecessario`: falta aceitar a versão vigente dos termos (RN-TER-02). */
+export type UsuarioDaSessao = Pick<Usuario, 'id' | 'nome' | 'email' | 'papel'> & {
+  aceiteNecessario: boolean;
+};
+
 export interface SessaoEmitida {
   accessToken: string;
   accessExpiraEm: Date;
   refreshToken: string;
   refreshExpiraEm: Date;
-  usuario: Pick<Usuario, 'id' | 'nome' | 'email' | 'papel'>;
+  usuario: UsuarioDaSessao;
 }
 
 /** Emite access token e refresh token; grava só o hash do refresh (RNF-03). */
 export async function emitirSessao(
   repos: RepositoriosIdentity,
-  deps: Pick<DepsIdentity<unknown>, 'relogio' | 'tokens' | 'jwt'>,
+  deps: Pick<DepsIdentity<unknown>, 'relogio' | 'tokens' | 'jwt' | 'cadastro'>,
   usuario: Pick<Usuario, 'id' | 'nome' | 'email' | 'papel'>,
   familiaId: string,
   meta: { userAgent: string | null; ip: string | null },
@@ -50,6 +56,12 @@ export async function emitirSessao(
     accessExpiraEm: access.expiraEm,
     refreshToken: refresh.claro,
     refreshExpiraEm,
-    usuario: { id: usuario.id, nome: usuario.nome, email: usuario.email, papel: usuario.papel },
+    usuario: {
+      id: usuario.id,
+      nome: usuario.nome,
+      email: usuario.email,
+      papel: usuario.papel,
+      aceiteNecessario: await faltaAceite(repos, deps, usuario.id),
+    },
   };
 }

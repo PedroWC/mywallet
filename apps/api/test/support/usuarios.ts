@@ -11,6 +11,7 @@ import type { Conexao } from '../../src/infra/postgres/conexao';
 import { executar } from '../../src/infra/postgres/linhas';
 import type { Pool } from '../../src/infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../src/infra/postgres/unit-of-work';
+import type { DepsCadastro } from '../../src/modules/identity/application/deps';
 import type { Papel, StatusUsuario } from '../../src/modules/identity/domain/usuario';
 import { HasherArgon2 } from '../../src/modules/identity/infra/hasher-argon2';
 import { EmissorJwt } from '../../src/modules/identity/infra/jwt-jose';
@@ -120,6 +121,8 @@ export async function criarAppDeTeste(
     dadosDoUsuario?: readonly DadosDoUsuarioDoModulo<Conexao>[];
     /** Padrão: contador próprio de cada app, para um teste não gastar a cota do outro. */
     contador?: ContadorDeTaxa;
+    /** Partes do cadastro público (ex.: `cadastroPronto()`); padrão: não configurado. */
+    cadastro?: Partial<DepsCadastro>;
     /** Logger próprio (ex.: capturando a saída para provar o que vai ao log). */
     logger?: Logger;
   } = {},
@@ -134,6 +137,7 @@ export async function criarAppDeTeste(
     mail: opcoes.mail ?? new MailFalso(),
     logger,
     contador: opcoes.contador ?? new ContadorDeTaxaEmMemoria(),
+    ...(opcoes.cadastro ? { cadastro: opcoes.cadastro } : {}),
     ...(opcoes.faturaFechada ? { faturaFechada: opcoes.faturaFechada } : {}),
     ...(opcoes.dadosDoUsuario ? { dadosDoUsuario: opcoes.dadosDoUsuario } : {}),
   });
@@ -182,4 +186,8 @@ export const ROTAS_ADMIN: ReadonlyArray<{
     caminho: (id) => `/admin/usuarios/${id}/assinatura`,
     corpo: { planoId: 1, status: 'ATIVA', limitesExtra: {}, motivo: 'teste' },
   },
+  { metodo: 'GET', caminho: () => '/admin/cadastro' },
+  { metodo: 'PUT', caminho: () => '/admin/cadastro', corpo: { modo: 'FECHADO', limiteUsuarios: 1 } },
+  { metodo: 'GET', caminho: () => '/admin/lista-de-espera' },
+  { metodo: 'POST', caminho: () => '/admin/lista-de-espera/liberar', corpo: { ids: ['1'] } },
 ];

@@ -19,6 +19,13 @@ export interface FalhasDeLogin {
   zerar(chave: string): Promise<void>;
 }
 
+/** A4: confere a resposta do CAPTCHA. Falha fechada: qualquer problema no serviço devolve `false`. */
+export interface VerificadorDeCaptcha {
+  /** Chave pública, entregue à tela. */
+  readonly chavePublica: string;
+  verificar(token: string): Promise<boolean>;
+}
+
 export interface EmissorDeAccessToken {
   emitir(d: { usuarioId: number; papel: Papel }): Promise<{ token: string; expiraEm: Date }>;
   /** `emitidoEm` é o `iat` (segundos): M-07 compara com `tokens_validos_apos` do usuário. */

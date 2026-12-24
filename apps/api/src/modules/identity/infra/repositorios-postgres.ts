@@ -2,6 +2,7 @@ import type { Conexao } from '../../../infra/postgres/conexao';
 import type { RepositoriosIdentity } from '../domain/repositorios';
 import { AuditoriaConsultaPostgres } from './auditoria-consulta-postgres';
 import { AuditoriaExpurgoPostgres } from './auditoria-expurgo-postgres';
+import { AceitesRepositorioPostgres, CadastroRepositorioPostgres } from './cadastro-repositorio-postgres';
 import { ConviteRepositorioPostgres } from './convite-repositorio-postgres';
 import { PainelConsultaPostgres } from './painel-consulta-postgres';
 import { PlanoRepositorioPostgres } from './plano-repositorio-postgres';
@@ -22,6 +23,8 @@ export function criarRepositoriosPostgres(cx: Conexao): RepositoriosIdentity {
     resetSenha: new ResetSenhaRepositorioPostgres(cx),
     tokensApi: new TokenApiRepositorioPostgres(cx),
     planos: new PlanoRepositorioPostgres(cx),
+    cadastro: new CadastroRepositorioPostgres(cx),
+    aceites: new AceitesRepositorioPostgres(cx),
     auditoria: new AuditoriaConsultaPostgres(cx),
     painel: new PainelConsultaPostgres(cx),
     expurgoAuditoria: new AuditoriaExpurgoPostgres(cx),

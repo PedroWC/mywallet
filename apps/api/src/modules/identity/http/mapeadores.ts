@@ -1,4 +1,5 @@
 import type {
+  ConfiguracaoCadastroDto,
   ConviteCriadoDto,
   ConviteDto,
   EventoAuditoriaDto,
@@ -7,6 +8,7 @@ import type {
   SessaoDto,
   UsuarioAdminDto,
 } from '@extrato/shared';
+import type { SituacaoDoCadastro } from '../application/configurar-cadastro';
 import type { MeuPlano } from '../application/consultar-meu-plano';
 import type { ConviteEmitido, ConviteResumo } from '../application/emissao-convite';
 import type { UsuarioResumoAdmin } from '../application/resumo-usuario';
@@ -24,6 +26,7 @@ export function paraSessaoDto(s: SessaoEmitida): SessaoDto {
       nome: s.usuario.nome,
       email: s.usuario.email,
       papel: s.usuario.papel,
+      aceiteNecessario: s.usuario.aceiteNecessario,
     },
   };
 }
@@ -64,6 +67,18 @@ export function paraUsuarioAdminDto(u: UsuarioResumoAdmin): UsuarioAdminDto {
             uso: u.assinatura.uso,
           },
         }),
+  };
+}
+
+export function paraConfiguracaoCadastroDto(s: SituacaoDoCadastro): ConfiguracaoCadastroDto {
+  return {
+    modo: s.modo,
+    modoEfetivo: s.modoEfetivo,
+    limiteUsuarios: s.limiteUsuarios,
+    contas: s.contas,
+    aguardando: s.aguardando,
+    faltas: s.faltas,
+    atualizadoEm: s.atualizadoEm.toISOString(),
   };
 }
 

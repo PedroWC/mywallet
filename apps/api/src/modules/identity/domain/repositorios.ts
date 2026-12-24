@@ -1,4 +1,11 @@
 import type { Limites, Result, SituacaoDeCota } from '../../../shared-kernel';
+import type {
+  AceiteDeTermo,
+  ConfiguracaoCadastro,
+  EntradaNaLista,
+  ModoCadastro,
+  TipoDeTermo,
+} from './cadastro';
 import type { Convite } from './convite';
 import type { Assinatura, AssinaturaComPlano, Plano, UsoDeCota } from './plano';
 import type { EscopoTokenApi, TokenApi } from './token-api';
@@ -179,6 +186,36 @@ export interface RepositorioTokensApi {
   registrarUso(id: number, agora: Date): Promise<void>;
 }
 
+/** T2-O6: modo do cadastro, lista de espera e pedidos de cadastro. Dados de conta, nunca financeiros. */
+export interface RepositorioCadastro {
+  lerConfiguracao(): Promise<ConfiguracaoCadastro>;
+  /** SELECT ... FOR UPDATE: serializa a mudança de modo e a conferência do teto. */
+  travarConfiguracao(): Promise<ConfiguracaoCadastro>;
+  atualizarConfiguracao(
+    d: { modo: ModoCadastro; limiteUsuarios: number | null; atualizadoPor: number | null },
+    agora: Date,
+  ): Promise<void>;
+  /** Contas ativas e bloqueadas; convite pendente não conta. */
+  contarContas(): Promise<number>;
+  contarAguardando(): Promise<number>;
+  /** E-mail repetido não muda nada. */
+  entrarNaLista(email: string, versaoAceita: string, agora: Date): Promise<void>;
+  /** Só quem aguarda, do mais antigo ao mais novo. */
+  listarEspera(limite: number): Promise<EntradaNaLista[]>;
+  /** SELECT ... FOR UPDATE dos que ainda aguardam entre os ids. */
+  travarAguardando(ids: readonly number[]): Promise<EntradaNaLista[]>;
+  marcarLiberados(ids: readonly number[], agora: Date): Promise<void>;
+  /** Exclusão da conta: apaga a linha da lista e os pedidos do e-mail (RN-USR-12). */
+  excluirDoEmail(email: string): Promise<void>;
+}
+
+export interface RepositorioAceites {
+  /** Aceite já registrado não duplica; devolve quantos entraram. */
+  registrar(usuarioId: number, versoes: Record<TipoDeTermo, string>, agora: Date): Promise<number>;
+  aceitou(usuarioId: number, versoes: Record<TipoDeTermo, string>): Promise<boolean>;
+  listarDoUsuario(usuarioId: number): Promise<AceiteDeTermo[]>;
+}
+
 /** Controle da transação corrente da unidade de trabalho. */
 export interface RepositorioPlanos {
   listar(): Promise<Plano[]>;
@@ -226,6 +263,8 @@ export interface RepositoriosIdentity {
   resetSenha: RepositorioResetSenha;
   tokensApi: RepositorioTokensApi;
   planos: RepositorioPlanos;
+  cadastro: RepositorioCadastro;
+  aceites: RepositorioAceites;
   auditoria: ConsultaAuditoria;
   painel: ConsultaPainel;
   expurgoAuditoria: ExpurgoAuditoria;

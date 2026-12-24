@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 const textoOpcional = z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional());
 
+const inteiroComPadrao = (padrao: number) =>
+  z.preprocess((v) => (v === '' ? undefined : v), z.coerce.number().int().min(1).default(padrao));
+
 const esquema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -24,6 +27,19 @@ const esquema = z
     SMTP_USER: textoOpcional,
     SMTP_PASS: textoOpcional,
     SMTP_FROM: textoOpcional,
+    /** T2-O6 (A4): sem as duas chaves o cadastro público não abre (D-12). */
+    HCAPTCHA_SITE_KEY: textoOpcional,
+    HCAPTCHA_SECRET: textoOpcional,
+    /** Só vale com NODE_ENV=test (e2e): serviço falso no lugar do hCaptcha. */
+    HCAPTCHA_URL_TESTE: textoOpcional,
+    /** T2-O6 (A5): quem responde pelos dados, mostrado nos termos; sem os dois não há termo vigente. */
+    TERMOS_CONTROLADOR: textoOpcional,
+    TERMOS_CONTATO: textoOpcional,
+    /** T2-O6 (decisão 14): limites do cadastro público. */
+    LIMITE_CADASTRO_IP_HORA: inteiroComPadrao(5),
+    LIMITE_CADASTRO_DOMINIO_HORA: inteiroComPadrao(3),
+    LIMITE_CADASTRO_EMAIL_DIA: inteiroComPadrao(3),
+    LIMITE_CONFIRMACAO_IP_HORA: inteiroComPadrao(10),
     /** Só vale com NODE_ENV=test (e2e): amplia o limite de login por IP. Ver `limiteDeLoginEfetivo`. */
     LIMITE_LOGIN_TESTE: z.preprocess(
       (v) => (v === '' ? undefined : v),
@@ -38,6 +54,10 @@ const esquema = z
   .refine((e) => e.SMTP_HOST === undefined || e.SMTP_FROM !== undefined, {
     path: ['SMTP_FROM'],
     message: 'SMTP_FROM é obrigatória quando SMTP_HOST está definido',
+  })
+  .refine((e) => (e.HCAPTCHA_SITE_KEY === undefined) === (e.HCAPTCHA_SECRET === undefined), {
+    path: ['HCAPTCHA_SECRET'],
+    message: 'HCAPTCHA_SITE_KEY e HCAPTCHA_SECRET andam juntas',
   });
 
 export type Ambiente = z.infer<typeof esquema>;
