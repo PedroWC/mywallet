@@ -78,6 +78,7 @@ import { rotasConvites } from './http/rotas-convites';
 import { rotasPlano } from './http/rotas-plano';
 import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
+import { lerUltimaCopiaExterna } from './infra/estado-do-backup';
 import { FalhasDeLoginPostgres } from './infra/falhas-de-login-postgres';
 import { HasherArgon2 } from './infra/hasher-argon2';
 import { VerificadorHCaptcha } from './infra/hcaptcha';
@@ -101,6 +102,8 @@ export type DepsModuloIdentity = {
   logger: Logger;
   /** Substitui partes do cadastro público (testes: CAPTCHA e textos). */
   cadastro?: Partial<DepsCadastro>;
+  /** Substitui a leitura do marcador de cópia externa do backup (testes). */
+  ultimaCopiaExterna?: () => Promise<Date | null>;
 };
 
 const QUINZE_MIN_MS = 15 * 60_000;
@@ -179,6 +182,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt,
+    ultimaCopiaExterna: d.ultimaCopiaExterna ?? (() => lerUltimaCopiaExterna(d.ambiente.BACKUP_ESTADO_DIR)),
     falhasDeLogin: (cx) => new FalhasDeLoginPostgres(cx),
     mail: d.mail,
     guarda: d.guarda,

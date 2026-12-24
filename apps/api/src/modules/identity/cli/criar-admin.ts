@@ -56,6 +56,7 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     tokens: new TokensOpacos(),
     // Não emite tokens aqui; o EmissorJwt só satisfaz a interface das dependências.
     jwt: new EmissorJwt(crypto.randomUUID() + crypto.randomUUID(), d.relogio),
+    ultimaCopiaExterna: async () => null,
     falhasDeLogin: () => new FalhasDeLoginEmMemoria(),
     mail: new MailSenderNulo(),
     // O bootstrap não cria tokens de API; a guarda só existe para satisfazer as dependências.

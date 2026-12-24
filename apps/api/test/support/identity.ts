@@ -76,6 +76,7 @@ export function montarDepsDeTeste(
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt: new EmissorJwt(SEGREDO_JWT_TESTE, relogio),
+    ultimaCopiaExterna: async () => null,
     falhasDeLogin: (cx) => new FalhasDeLoginPostgres(cx),
     mail: opcoes.mail ?? new MailFalso(),
     onboarding: new OnboardingPostgres(),

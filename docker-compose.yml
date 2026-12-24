@@ -59,8 +59,12 @@ services:
       LIMITE_CADASTRO_PROVEDOR_HORA: ${LIMITE_CADASTRO_PROVEDOR_HORA:-}
       LIMITE_CADASTRO_EMAIL_DIA: ${LIMITE_CADASTRO_EMAIL_DIA:-}
       LIMITE_CONFIRMACAO_IP_HORA: ${LIMITE_CONFIRMACAO_IP_HORA:-}
+      BACKUP_ESTADO_DIR: /estado
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-}
+    volumes:
+      # Só o marcador da cópia externa; os dumps ficam em outro volume.
+      - backup_estado:/estado:ro
     command: ["sh", "-c", "bun apps/api/src/infra/postgres/cli-migrar.ts && exec bun apps/api/src/main.ts"]
     healthcheck:
       test:
@@ -103,14 +107,21 @@ services:
       PGPASSWORD: ${APP_USER_PASSWORD}
       PGDATABASE: extrato
       TZ: ${TZ:-America/Campo_Grande}
+      # Outro servidor por SSH: BACKUP_COPIA_CMD='/copia-rsync.sh "$1"' (docs/operacao.md).
       BACKUP_COPIA_CMD: ${BACKUP_COPIA_CMD:-}
+      COPIA_DESTINO: ${COPIA_DESTINO:-}
+      COPIA_PORTA: ${COPIA_PORTA:-22}
+      BACKUP_ESTADO_DIR: /estado
       # Sem cópia fora do servidor o serviço fica `unhealthy` (M-05). Em desenvolvimento local, false.
       BACKUP_EXIGE_COPIA: ${BACKUP_EXIGE_COPIA:-true}
     volumes:
       - backups:/backups
+      - backup_estado:/estado
+      - backup_ssh:/ssh
       - ./docker/backup/backup.sh:/backup.sh:ro
       - ./docker/backup/restaurar-teste.sh:/restaurar-teste.sh:ro
       - ./docker/backup/saude.sh:/saude.sh:ro
+      - ./docker/backup/copia-rsync.sh:/copia-rsync.sh:ro
       - ./db/migrations:/migracoes:ro
     healthcheck:
       # Lê os marcadores de cópia externa (36 h) e de restauração testada (8 dias).
@@ -123,3 +134,5 @@ services:
 volumes:
   postgres-dados:
   backups:
+  backup_estado:
+  backup_ssh:

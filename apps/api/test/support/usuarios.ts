@@ -123,6 +123,7 @@ export async function criarAppDeTeste(
     contador?: ContadorDeTaxa;
     /** Partes do cadastro público (ex.: `cadastroPronto()`); padrão: não configurado. */
     cadastro?: Partial<DepsCadastro>;
+    ultimaCopiaExterna?: () => Promise<Date | null>;
     /** Logger próprio (ex.: capturando a saída para provar o que vai ao log). */
     logger?: Logger;
   } = {},
@@ -137,6 +138,7 @@ export async function criarAppDeTeste(
     mail: opcoes.mail ?? new MailFalso(),
     logger,
     contador: opcoes.contador ?? new ContadorDeTaxaEmMemoria(),
+    ...(opcoes.ultimaCopiaExterna ? { ultimaCopiaExterna: opcoes.ultimaCopiaExterna } : {}),
     ...(opcoes.cadastro ? { cadastro: opcoes.cadastro } : {}),
     ...(opcoes.faturaFechada ? { faturaFechada: opcoes.faturaFechada } : {}),
     ...(opcoes.dadosDoUsuario ? { dadosDoUsuario: opcoes.dadosDoUsuario } : {}),

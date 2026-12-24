@@ -35,6 +35,8 @@ export interface DepsIdentity<Cx> {
   jwt: EmissorDeAccessToken;
   /** Na conexão da transação do login (E2). */
   falhasDeLogin: (cx: Cx) => FalhasDeLogin;
+  /** E4: instante da última cópia do backup fora do servidor; `null` se nunca houve ou não dá para saber. */
+  ultimaCopiaExterna: () => Promise<Date | null>;
   mail: MailSender;
   /** ADR-18: cota de tokens de API. */
   guarda: GuardaDeCota<Cx>;

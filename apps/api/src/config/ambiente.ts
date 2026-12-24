@@ -35,6 +35,8 @@ const esquema = z
     /** T2-O6 (A5): quem responde pelos dados, mostrado nos termos; sem os dois não há termo vigente. */
     TERMOS_CONTROLADOR: textoOpcional,
     TERMOS_CONTATO: textoOpcional,
+    /** Volume com o marcador da cópia externa do backup (só leitura); ausente = o painel alerta. */
+    BACKUP_ESTADO_DIR: textoOpcional,
     /** T2-O6 (decisão 14): limites do cadastro público. */
     LIMITE_CADASTRO_IP_HORA: inteiroComPadrao(5),
     LIMITE_CADASTRO_DOMINIO_HORA: inteiroComPadrao(3),

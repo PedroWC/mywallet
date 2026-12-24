@@ -8,10 +8,10 @@ type Painel = {
   atencao: { codigo: string; quantidade: number }[];
 };
 
-async function painel() {
+async function painel(ultimaCopiaExterna: () => Promise<Date | null> = async () => null) {
   const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
-  const app = await criarAppDeTeste({ relogio });
+  const app = await criarAppDeTeste({ relogio, ultimaCopiaExterna });
   const admin = await criarUsuarioDeTeste(pool, { papel: 'ADMIN' });
   const token = await emitirAccessToken(admin, relogio);
   const ler = async () =>
@@ -45,5 +45,17 @@ describe('T2-O4 e-mail: registro de envios e alerta no painel (RN-EML-01)', () =
     const { ler } = await painel();
     const p = await ler();
     expect(typeof p.email.configurado).toBe('boolean');
+  });
+});
+
+describe('E4: alerta de cópia externa do backup', () => {
+  test('T2-O6 CA-B02: atrasada (mais de 36 h) ou desligada aparece no painel; em dia, não', async () => {
+    const alerta = async (copia: string | null) => {
+      const { ler } = await painel(async () => (copia ? new Date(copia) : null));
+      return (await ler()).atencao.some((a) => a.codigo === 'BACKUP_EXTERNO_ATRASADO');
+    };
+    expect(await alerta(null)).toBe(true);
+    expect(await alerta('2026-12-05T23:59:00Z')).toBe(true);
+    expect(await alerta('2026-12-06T03:00:00Z')).toBe(false);
   });
 });
