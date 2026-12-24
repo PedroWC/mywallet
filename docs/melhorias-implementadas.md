@@ -18,7 +18,7 @@ Ao concluir um item, **mova** o texto de `melhorias.md` para cá (não copie), s
 | Temporada | Tema | Período | Situação |
 |---|---|---|---|
 | T1 | Robustez, operação e produto pessoal | 2026-12-17 a 2026-12-19 | Encerrada, com pendências transferidas para a T2 |
-| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Em andamento: T2-O1 a T2-O6 encerradas; demais ondas em `melhorias.md` |
+| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Em andamento: T2-O1 a T2-O7 encerradas; demais ondas em `melhorias.md` |
 
 ---
 
@@ -185,3 +185,23 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md` (e
 - **Pendências:** em `melhorias.md` (T2-O6).
 
 **Retrospectiva.** Funcionou: levar ao autor as duas decisões que mudavam a spec (senha na confirmação, teto dos provedores) antes de escrever o A1, e o e2e, que achou os links de convite sumindo da tela. Atrasou: a spec usou IDs de regra que já existiam (`RN-CAD`) e a revisão de segurança só rodou no fim. Para a próxima onda: conferir os prefixos de regra livres ao escrever a spec e rodar o revisor de segurança depois de cada fatia pública.
+
+## T2-O7: cobrança (2026-12-24) — encerrada (2026-12-24)
+
+Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs/superpowers/plans/2026-12-24-t2-o7.md`. ADR-20 e D-13. Migração 013. Branch `feat/t2-o7-cobranca`. **A venda segue desligada:** ligar depende dos passos listados em `melhorias.md`.
+
+- **C1, gateway** (RN-COB-01, RN-COB-04 a 07, RN-COB-09, `T2-O7 CA-G01..G06, CA-W01..W11`): Mercado Pago por `fetch`, sem SDK. Cartão que renova sozinho e Pix de um mês, pagos na página dele. O webhook assinado só avisa; o estado vem de consulta, entra uma vez e em ordem, com fila que tenta de novo e conferência diária.
+- **C3, pagamento manual** (`T2-O7 CA-C01..C03`): o admin registra o que recebeu por fora e o prazo é estendido.
+- **B5 e C4, vencimento** (RN-COB-02, RN-COB-03, RN-COB-10, `T2-O7 CA-V01..V08, CA-I01, CA-I02`): o prazo sai das cobranças pagas; 7 dias de carência e volta ao Gratuito, sem apagar nada, com avisos por e-mail.
+- **C2, histórico, cancelamento e desistência** (`T2-O7 CA-H01..H05`): em Meu plano, com devolução total em até 7 dias do primeiro pagamento. Excluir a conta cancela o cartão. A "segunda via" é voltar ao link do Pix pendente; recibo fica na C5.
+- **B4, contratar** (`T2-O7 CA-X01..X03`): Meu plano no layout escolhido pelo autor e página pública `/planos`, com e2e em 390×844 e axe.
+- **B6, teste e cupom** (RN-TES-01, RN-TES-02, `T2-O7 CA-T01..T03`): 14 dias do plano escolhido pelo admin para conta nova; o cupom soma dias, não desconto.
+- **B3, recursos por plano** (RN-FUN-01, `T2-O7 CA-F01..F04`): importação de PDF, relatórios do ano, tokens de API e modo 50/30/20. Exportação ficou de fora: os dados são da pessoa.
+- **E4, alerta** (`T2-O7 CA-I03`): painel avisa quando um aviso ou pedido ao gateway está há mais de 1 h sem conclusão.
+- **Aceite dos termos ao contratar** (RN-COB-08), exigido pela API.
+
+- **Achados das revisões tratados:** assinatura que sobrou no gateway cancelava a que valia; renovação do Pix barrada com a venda desligada; cartão cobrado de conta bloqueada, ou depois de devolver o dinheiro; cupom apagava cortesia de outro plano; aviso que chega antes de o pagamento poder ser consultado era descartado; mudar a carência quebrava a sequência de quem pagou no prazo antigo.
+- **Verificação:** app real com PostgreSQL e um Mercado Pago falso, no navegador: contratar, voltar sem pagar, pagar, cancelar e desistir. **Não verificado:** o Mercado Pago de verdade, por falta de contas de teste.
+- **Pendências:** em `melhorias.md` (T2-O7).
+
+**Retrospectiva.** Funcionou: gateway falso no formato da documentação, usado na integração e no e2e, e revisores de segurança e de regras antes das telas, que acharam os casos em que alguém pagaria sem usar. Atrasou: a prova com o gateway real, que o plano punha primeiro, dependia de credenciais que não foram pedidas na abertura. Para a próxima onda: listar na abertura o que depende de conta externa e obter antes do código.

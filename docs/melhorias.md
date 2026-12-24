@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 7 (T2-O7) · status: em andamento
+**Estado atual:** Temporada 2 · Onda 8 (T2-O8) · status: planejada, não iniciada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -9,7 +9,7 @@ Este arquivo contém **só** o que está planejado na temporada atual (T2) e o q
 - **Temporada** (T1, T2…): ciclo com tema próprio. **Onda** (`T2-O3`): grupo de itens entregue junto, com spec, plano e fechamento.
 - **Confirmado**: li o código e o caminho de execução está descrito. **A verificar**: depende de dado, volume ou ambiente que não medi.
 - **Esforço**: P (até meio dia), M (1 a 3 dias), G (mais de 3 dias). Estimativas com a premissa de uma pessoa desenvolvendo.
-- Migrações: a 012 é a última criada. A numeração abaixo (013 em diante) é provisória e segue a ordem de execução.
+- Migrações: a 013 é a última criada. A numeração abaixo (014 em diante) é provisória e segue a ordem de execução.
 
 ---
 
@@ -36,7 +36,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | ~~**T2-O4**~~ | Fundação de plataforma — encerrada (2026-12-20) | B1, B2, D2, D4 entregues; E1 e B4 parciais (o restante vai à T2-O6 A1 e à T2-O7) | — | 011 |
 | **T2-O5** | Redesign das telas (UX) — encerrada (2026-12-21) | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
 | ~~**T2-O6**~~ | Abertura controlada — encerrada (2026-12-24) | A1 a A5, E2 e E4 entregues; abrir depende de passos do autor | — | 012 |
-| **T2-O7** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
+| ~~**T2-O7**~~ | Cobrança — encerrada (2026-12-24) | C1 a C4 e B3 a B6 entregues, com a venda desligada; ligar depende de passos do autor | — | 013 |
 | **T2-O8** | Administração madura | D1, D3, D5 (se decidido), C5 (se houver decisão fiscal) | 1 a 3 semanas | 014 |
 
 Alternativa a considerar: se a #10 for mais urgente que a visão do dinheiro, a T2-O3 pode vir antes da T2-O2. O custo é que a #10 só passa pelo `GuardaDeCota` depois.
@@ -72,19 +72,14 @@ Decisão fiscal ──► C5      Decisão sobre D-04 ──► D5
 | #8 etiquetas | 3 | 3 | nada |
 | B1 + B2 | 5 | 4 | toda a abertura |
 | E1 | 4 | 2 | A1 e avisos de cobrança |
-| A1 a A5 | 5 | 3 | cobrança |
-| C3 | 4 | 2 | validar preço |
-| C1 | 5 | 5 | receita automática |
 | D1, D3, D5 | 2 a 3 | 3 | nada |
 
 ## Decisões a tomar antes do código
 
 1. Revogar D-05 e RN-USR-01 (cadastro público) e escolher o modo de entrada: fechado, lista de espera ou aberto (A2).
 2. O que cada plano limita (B2 e B3) e se existe plano gratuito ou só período de teste.
-3. Gateway de pagamento (C1): Mercado Pago, na mesma entrega do Pix manual (2026-12-24, ADR-20).
-4. Entidade fiscal (MEI ou empresa), que define recibo e nota (C5).
-5. Ao vencer a assinatura: volta ao **Gratuito** após 7 dias de carência, com consulta e exportação preservadas, e nunca apaga dado (2026-12-24).
-6. Acesso de suporte (D5): só entra se o autor aceitar uma exceção controlada à D-04, com consentimento do usuário.
+3. Entidade fiscal (MEI ou empresa), que define recibo e nota (C5).
+4. Acesso de suporte (D5): só entra se o autor aceitar uma exceção controlada à D-04, com consentimento do usuário.
 
 **Restrições que continuam valendo:** o administrador não vê dado financeiro de outros usuários (D-04, RN-USR-08); isolamento por `usuario_id`; PDF só em memória (D-06); nenhum dado de cartão de pagamento passa pelo servidor; dado do usuário nunca é apagado por inadimplência.
 
@@ -123,22 +118,24 @@ Pendências de código:
 - **Obrigatória antes de abrir:** agrupar IPv6 por /64 nas chaves de limite por IP (`infra/http/ip.ts`) e do atraso de login (`entrar.ts`), mantendo IPv4 mapeado como IPv4. Hoje quem tem um /64 troca de endereço e escapa do limite.
 - O log de erro do nginx mostra o caminho com o token do link quando a API está fora do ar.
 
-Ficou para a T2-O7: alerta de webhook de pagamento (parte do E4) e reaceite dos termos exigido também pela API (com B5). Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
+Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
 
-## T2-O7: cobrança (migração 013) — em andamento
+## T2-O7: cobrança — encerrada (2026-12-24), com a venda ainda desligada
 
-| # | Item | Esforço |
-|---|---|---|
-| C3 | Pix manual: o admin marca o pagamento como recebido e a vigência é estendida; valida o negócio antes do gateway | P a M |
-| B6 | Período de teste (por exemplo 14 dias) e cupom, definidos pelo admin | P a M |
-| B3 | Funcionalidades por plano (feature flags): importação de PDF, exportação, token de API e agente, relatório anual, modo 50/30/20 | M |
-| B4 | Upgrade por checkout na tela "Meu plano" (uso, avisos aos 80% e 100% e pedido de ampliação ao admin saíram na T2-O4) | P |
-| B5 | Ao estourar ou vencer: somente leitura com carência de N dias; consulta e exportação continuam | M |
-| C1 | Cobrança recorrente por gateway com Pix e cartão (Asaas, Mercado Pago, Stripe ou Pagar.me). Checkout hospedado e webhook assinado e idempotente que atualiza a assinatura. Exige ADR | G |
-| C2 | Histórico de cobranças, segunda via e cancelamento no próprio app | M |
-| C4 | Inadimplência: tentativas, e-mails de aviso (tipo `AVISO`, já suportado pelo envio com registro da T2-O4), carência e rebaixamento para o plano gratuito (B5) | M |
+Entregue em `melhorias-implementadas.md`: C1 a C4 e B3 a B6. O que falta para **vender** (passo a passo em `docs/operacao.md`, "Cobrança"):
 
-**Spec e plano propostos em 2026-12-24, aguardando aprovação:** `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md` e `docs/superpowers/plans/2026-12-24-t2-o7.md` (ADR-20, D-13). Prevalecem sobre a tabela acima onde divergem. Decisões do autor: tudo numa entrega; Mercado Pago; ao vencer, volta ao Gratuito (não "somente leitura"); só mensal, com 14 dias de teste. Exportação saiu das funcionalidades por plano, e o cupom dá dias, não desconto.
+- **Prova com contas de teste do Mercado Pago**, não feita por depender das credenciais do autor: aviso de assinatura (V1) e assinatura do webhook (V8), com o ciclo completo no cartão e no Pix.
+- Revisão jurídica dos termos com cobrança; contador (nota fiscal e guarda das cobranças de contas excluídas).
+- Preço do Pessoal, limites revisados, chaves de produção e dados de quem vende.
+
+Pendências de código, nenhuma impede a venda:
+
+- Pix aberto antes de o admin bloquear a conta ainda pode ser pago por até 24 h.
+- Quem recebeu do admin um plano limitado sem prazo e depois paga por ele cai no Gratuito ao vencer, em vez de voltar ao plano dado.
+- Conferência diária do cartão lê só a primeira página de cobranças de cada assinatura.
+- Aviso por e-mail sai no máximo uma vez: se o servidor de e-mail recusar as 3 tentativas, ele não é reenviado.
+- Mudanças vindas do gateway não entram na auditoria, só em `cobranca` e na fila.
+- Limite de cupom por IP e índice de `evento_gateway` por requisição, se o volume pedir. O limite por IP do webhook depende de o proxy enviar `X-Real-IP`, como o nginx do projeto faz.
 
 ## T2-O8: administração madura (migração 014)
 

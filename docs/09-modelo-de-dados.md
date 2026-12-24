@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as aditivas 002 e 003). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
+Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 013). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
 
 ## Diagrama
 
@@ -195,6 +195,19 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 
 Índices novos para a contagem de uso: `ix_lanc_usuario_criado (usuario_id, criado_em)` e `ix_fatura_usuario_importada (usuario_id, importada_em)`.
 
+### Cobrança (T2-O7)
+
+| Tabela | Para quê | Pontos de atenção |
+|---|---|---|
+| `cobranca` | Cada pagamento do plano: valor, meio, situação e período | Nunca é apagada; `usuario_id` com `ON DELETE SET NULL`; no máximo um Pix pendente por conta |
+| `assinatura_gateway` | Assinatura no cartão e o seu estado no Mercado Pago | No máximo uma viva por conta; `usuario_id` com `ON DELETE SET NULL` |
+| `configuracao_cobranca` | Linha única: venda ligada, teste e carência | A venda nasce desligada |
+| `evento_gateway`, `tarefa_gateway` | Avisos recebidos e pedidos a fazer ao gateway, com nova tentativa | Só ids: o corpo do aviso não é guardado |
+| `aviso_cobranca` | Cada e-mail de cobrança, uma vez por conta, tipo e data | Cascata com o usuário |
+| `cupom`, `cupom_uso` | Dias a mais de teste e quem já usou | Uso contado com trava |
+
+`plano` ganha `preco_mensal` (nulo = não é vendido) e `funcionalidades` (chave com `false` = bloqueada). `assinatura` ganha `origem`, `gratis_ate`, `pago_ate`, `renovacao_cancelada_em` e `teste_usado_em`; `fim_em` é o resultado deles.
+
 ## Colunas reservadas (sem uso no código hoje)
 
 O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as lê ou grava com efeito:
@@ -221,5 +234,7 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 009 | Tabela `lancamento_divisao` (FKs compostas `(lancamento_id, usuario_id)` e `(responsavel_id, usuario_id)`, `valor` > 0, única por lançamento e responsável) e visão `lancamento_parte` (uma linha por parte, ou o próprio lançamento se não dividido). Só aditiva; caminho de volta no cabeçalho |
 | 010 | Tabelas `etiqueta` e `lancamento_etiqueta` (FKs compostas com `usuario_id`, cascata). Só aditiva; caminho de volta no cabeçalho |
 | 011 | `plano`, `assinatura`, `envio_email`, `usuario.email_verificado_em`, índices de contagem de uso e plano `FUNDADOR` para todos os usuários existentes. Só aditiva; caminho de volta no cabeçalho |
+| 012 | Abertura controlada do cadastro (ADR-19). Caminho de volta no cabeçalho |
+| 013 | Cobrança (ADR-20): tabelas acima e colunas em `plano` e `assinatura`. Só aditiva; caminho de volta no cabeçalho (exporte `cobranca` antes) |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.

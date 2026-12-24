@@ -1,6 +1,6 @@
 # Termos de uso do Extrato
 
-Versão: 2026-12-24
+Versão: 2026-12-24.2
 
 ## 1. Quem oferece o serviço
 
@@ -22,7 +22,15 @@ Não é permitido tentar acessar dados de outras pessoas, sobrecarregar o servi�
 
 ## 5. Planos e limites
 
-Cada conta tem um plano, com limites que aparecem em Mais → Meu plano. Hoje não há cobrança dentro do aplicativo. Se um plano pago for oferecido, o preço e as condições serão apresentados antes, e nada será cobrado sem a sua contratação.
+Cada conta tem um plano, com limites que aparecem em Mais → Meu plano. O plano gratuito não tem custo. Quando houver plano pago à venda, o preço por mês, os limites e os dados de quem vende ficam na página de planos, e nada é cobrado sem a sua contratação.
+
+- **Teste grátis:** se for oferecido, vale uma vez por conta e não pede forma de pagamento. Quando acaba, a conta passa para o plano gratuito, sem cobrança.
+- **Pagamento:** é feito na página do Mercado Pago. No cartão, a cobrança se repete todo mês até você cancelar. No Pix, cada pagamento vale um mês e não se repete.
+- **Cancelamento:** você cancela a renovação em Mais → Meu plano a qualquer momento e usa o plano até o fim do período já pago.
+- **Desistência:** em até 7 dias do primeiro pagamento, você pode desistir em Mais → Meu plano e recebe de volta todo o valor pago. O plano pago termina na hora.
+- **Atraso:** depois do vencimento, o plano pago continua valendo por alguns dias de tolerância. Sem o pagamento, a conta volta ao plano gratuito. Nada é apagado: você continua podendo consultar e exportar tudo, e só deixa de criar itens acima do limite gratuito.
+- **Pagamento devolvido ou contestado:** o mês devolvido deixa de valer e a renovação no cartão é encerrada.
+- **Mudança de preço:** vale para novas contratações e para o próximo Pix. Quem já assina no cartão mantém o valor contratado; qualquer reajuste depende de novo aviso e da sua concordância.
 
 ## 6. Disponibilidade
 
@@ -34,7 +42,7 @@ A leitura de faturas e planilhas pode errar. Confira os valores com o documento 
 
 ## 8. Encerramento
 
-Você pode excluir a conta a qualquer momento no próprio aplicativo. A conta pode ser suspensa se houver descumprimento destes termos ou risco à segurança, com aviso por e-mail sempre que possível.
+Você pode excluir a conta a qualquer momento no próprio aplicativo. A conta pode ser suspensa se houver descumprimento destes termos ou risco à segurança, com aviso por e-mail sempre que possível. Se a conta paga no cartão for suspensa ou excluída, a renovação é cancelada.
 
 ## 9. Mudanças nestes termos
 

@@ -23,7 +23,7 @@ Cada arquivo registra **uma** decisão difícil de reverter, com contexto, decis
 | [ADR-17](ADR-17-layout-de-computador.md) | Layout de computador com trilho lateral a partir de 1024 px | Aceito |
 | [ADR-18](ADR-18-planos-assinatura-e-guarda-de-cota.md) | Planos, assinatura e `GuardaDeCota` como ponto único de limite | Aceito |
 | [ADR-19](ADR-19-cadastro-publico-controlado.md) | Cadastro público controlado por modo, com CAPTCHA, aceite versionado e contador de taxa em banco | Aceito |
-| [ADR-20](ADR-20-cobranca-com-mercado-pago.md) | Cobrança pelo Mercado Pago, com a vigência decidida pelo Extrato | Proposto |
+| [ADR-20](ADR-20-cobranca-com-mercado-pago.md) | Cobrança pelo Mercado Pago, com a vigência decidida pelo Extrato | Aceito |
 
 ## Como registrar uma nova decisão
 

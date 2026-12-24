@@ -1,6 +1,6 @@
 # ADR-20: Cobrança pelo Mercado Pago, com a vigência decidida pelo Extrato
 
-- **Status:** Proposto (passa a Aceito com a aprovação da spec da T2-O7)
+- **Status:** Aceito
 - **Data:** 2026-12-24
 - **Relacionados:** `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`, D-13, RN-COB-01..10, ADR-18, ADR-07
 
@@ -29,5 +29,5 @@ O Extrato tem planos com limites (ADR-18), mas nenhuma forma de cobrar. É preci
 
 - Boas: nenhum dado de cartão no servidor; trocar de gateway afeta um adaptador; queda do gateway não derruba acesso.
 - Custos: Pix exige ação da pessoa todo mês, porque o [Mercado Pago não oferece Pix Automático em assinaturas](https://www.mercadopago.com.br/developers/pt/docs/subscriptions/how-tos/payment-methods-by-country); mais tabelas e rotinas em segundo plano.
-- Riscos: pontos da documentação ainda sem prova (V1 a V8 da spec), conferidos antes do código; taxas não comparadas.
+- Riscos: pontos da documentação ainda sem prova (V1 a V8 da spec), a conferir com contas de teste **antes de ligar a venda** (faltam V1, aviso de assinatura, e V8, texto da assinatura do webhook); taxas não comparadas.
 - Caminho de volta: desligar a venda não afeta quem já paga. Trocar de gateway exige que cada assinante no cartão autorize de novo.

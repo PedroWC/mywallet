@@ -72,6 +72,9 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-29 | Confirmar cadastro (`/confirmar-cadastro/:token`) | Pública: mostra o e-mail, avisa para continuar só se ele for seu e define nome e senha | RN-ABE-03 | — |
 | S-30 | Termos e privacidade (`/termos`, `/privacidade`) e aceite da versão nova | Texto vigente; o aceite ocupa o lugar do app até ser dado | RN-TER | — |
 | S-31 | Admin → Cadastro | Modo, teto, o que falta para abrir, lista de espera e liberação de convites | RN-ABE | — |
+| S-32 | Planos (`/planos`) | Pública: comparação dos planos com preço, teste, desistência e quem vende; sem venda, só diz que não está disponível | RN-COB-01, D-13 | — |
+| S-33 | Meu plano (`/mais/plano`) | Plano, prazo e uso; contratar por cartão ou Pix, cupom, cobranças, cancelar renovação e desistir | RN-PLA-05, RN-COB, RN-TES-02 | — |
+| S-34 | Admin → Cobrança | Ligar a venda e o que falta, teste, carência, cupons e cobranças do serviço; o pagamento manual fica em Usuários | RN-COB, D-13 | — |
 | S-26 | Falha inesperada | Tela de último recurso do `ErrorBoundary`: mensagem em pt-BR, código da ocorrência e botão "Recarregar" (sem texto técnico) | RNF-31 | — |
 
 ## 3. Wireframes das telas principais
