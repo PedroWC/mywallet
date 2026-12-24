@@ -49,7 +49,7 @@ extrato/
 │  │     │  ├─ identity/            # usuários, convites, sessões
 │  │     │  ├─ registry/            # meios, responsáveis, categorias
 │  │     │  ├─ ledger/              # lançamentos, recorrências, parcelamentos
-│  │     │  ├─ budget/              # visão do mês, 50/30/20, reserva
+│  │     │  ├─ budget/              # visão do mês, 50/30/20, tetos, reserva
 │  │     │  ├─ statement/           # fatura, parsers, conferência
 │  │     │  ├─ settlement/          # a receber e acertos
 │  │     │  ├─ importing/           # planilha xlsx
@@ -90,14 +90,14 @@ Regra de dependência: `http → application → domain`; `infra → domain`. O 
 | identity | Contas, papéis, convites, sessões, auditoria (2FA planejado) | Usuario, Convite, Sessao |
 | registry | Meios de pagamento, responsáveis, categorias, parâmetros | MeioPagamento, Responsavel, Categoria, Parametros |
 | ledger | Lançamentos, recorrências, parcelamentos, competência | Lancamento, Recorrencia, Parcelamento |
-| budget | Resumo do mês, 50/30/20, reserva, metas, relatório anual | Consultas (leitura) |
+| budget | Resumo do mês, 50/30/20, tetos por categoria, reserva, metas, relatório anual | Consultas (leitura); escreve só a meta da reserva e os tetos |
 | statement | Importação de PDF, extração, casamento, fechamento | Fatura (com FaturaItem) |
 | settlement | Saldo a receber e acertos | Acerto |
 | importing | Importação da planilha | Importacao |
 | billing | Cobrança dos planos, teste, cupom e gateway de pagamento (ADR-20) | Cobranca, AssinaturaGateway, Cupom |
 | telemetria | Relatos de falha do navegador (`erro_cliente`, M-14); rota pública, sem usuário nem IP | (sem agregado; só grava) |
 
-Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` só lê, por consultas SQL otimizadas.
+Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` lê os lançamentos por consultas SQL otimizadas e só escreve as próprias metas (`meta_mensal`, `meta_categoria`).
 
 ## 5. Padrões de projeto aplicados
 

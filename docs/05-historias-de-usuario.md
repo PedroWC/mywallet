@@ -351,6 +351,10 @@ RN-DIV-01..07 · critérios CA-D01 a CA-D23 de `docs/spec-divisao-de-lancamento.
 **Como** usuário, **quero** marcar lançamentos de uma viagem ou reforma com uma etiqueta **para** ver quanto o evento custou, em qualquer categoria e mês.
 RN-ETQ-01..05 · critérios CA-E01 a CA-E14 da seção 3 da spec da onda (testes `T2-O3 #8 CA-Exx`, e2e em `nucleo-do-lancamento.spec.ts`).
 
+### HU-34 — Teto por categoria
+**Como** usuário, **quero** definir quanto gastar por mês em uma categoria **para** perceber antes de passar do que planejei.
+RN-TET-01..06 · RF-TET-01..03 · critérios CA-01 a CA-11 de `docs/superpowers/specs/2026-12-24-teto-por-categoria-design.md` (testes `TETO CA-xx`, e2e em `teto-categoria.spec.ts`).
+
 ### Rastreabilidade da fila offline (HU-28..30)
 
 Cada critério tem pelo menos um teste automatizado com o ID no nome. Unidade e componente em `apps/web/src`, integração em `apps/api/test/integracao/identity`, e2e em `apps/web/e2e/fila-offline.spec.ts`.

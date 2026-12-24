@@ -45,7 +45,7 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-01 | Login | Entrar com e-mail e senha | RF-AUT-01 a 04 | HU-01 |
 | S-02 | Aceitar convite | Criar conta pelo link | RF-USR-02 | HU-04 |
 | S-03 | Recuperar senha | Pedir e concluir a redefinição | RF-AUT-05 | HU-02 |
-| S-04 | Mês | Resumo, indicadores, barras 50/30/20 (opcional), atalhos | RF-MES-01 a 09, RF-ORC | HU-16, HU-17 |
+| S-04 | Mês | Resumo, indicadores, tetos por categoria (opcional), barras 50/30/20 (opcional), atalhos | RF-MES-01 a 09, RF-ORC, RF-TET | HU-16, HU-17, HU-34 |
 | S-05 | Novo lançamento | Folha de entrada rápida | RF-LAN-01 a 08 | HU-09, HU-10 |
 | S-06 | Lançamentos | Lista por dia com "Total do dia", filtros e total | RF-LAN-09, 14 | HU-12 |
 | S-07 | Detalhe do lançamento | Leitura; Editar e Mais ações (duplicar, estornar, excluir) em folha | RF-LAN-03 | HU-11 |
@@ -60,8 +60,8 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-16 | Responsável e acerto | Extrato e registro de acerto | RF-ARE-02, 03 | HU-23 |
 | S-17 | Reserva | Saldo, meta e evolução | RF-RES | HU-24 |
 | S-18 | Anual | Relatório por mês | RF-REL | HU-26 |
-| S-19 | Cadastros | Meios, responsáveis, categorias | RF-CAD | HU-06 a 08 |
-| S-20 | Configurações | Índice com subpáginas: preferências, meus dados, senha, sessões, agentes, importar | RF-CFG, RF-AUT-06 | HU-17, HU-27 |
+| S-19 | Cadastros | Meios, responsáveis, categorias (com teto por mês, opcional) | RF-CAD, RF-TET-02 | HU-06 a 08, HU-34 |
+| S-20 | Configurações | Índice com subpáginas: preferências, meus dados, senha, sessões, agentes, importar | RF-CFG, RF-AUT-06, RF-TET-01 | HU-17, HU-27, HU-34 |
 | S-21 | Importar planilha | Mapear e importar | RF-IMP | HU-25 |
 | S-22 | Admin | Atalhos de administração | RF-USR | — |
 | S-23 | Usuários | Bloquear, desbloquear, excluir | RF-USR-04 a 09 | HU-05 |
@@ -96,6 +96,13 @@ Ordem definida em `docs/10-design-system.md` §5. Regras: RN-MES-07 e RN-MES-08.
 │ ⚠ Acima do limite                │
 │ Você já usou 46% da renda e o mês│
 │ está em 55%. Projeção R$ 3.480,00│
+├──────────────────────────────────┤
+│ Tetos do mês         Editar tetos│
+│ Só o que é seu.  (só se ligado)  │
+│ ⚠ Farmácia              Passou › │
+│   Excedido, 111%        R$ 28,90 │
+│   R$ 278,90 de R$ 250,00         │
+│ ✓ 8 dentro do teto       Mostrar │
 ├──────────────────────────────────┤
 │ ⚠ Pendências                     │
 │ Fixos ainda não gerados [ Gerar ]│
@@ -247,6 +254,9 @@ Limites do token de API (RN-USR-13): o item do menu abre um diálogo inline moda
 - Tema claro e escuro conforme o sistema.
 - Foco visível, rótulos em todos os campos, mensagens de erro ligadas ao campo (`aria-describedby`).
 - O modo 50/30/20 desligado remove da interface: barras (S-04), campo de grupo (S-19), seção "Orçamento" em S-20 só mostra o interruptor.
+- O teto por categoria desligado remove da interface o bloco "Tetos do mês" (S-04) e o campo de teto (S-19); em S-20, "Preferências" só mostra o interruptor (RN-TET-01).
+- **Tetos do mês (S-04, HU-34):** do maior uso para o menor. Até 5 tetos, todos aparecem; acima disso, os que estão dentro do limite ficam recolhidos em "N dentro do teto", com "Mostrar". Cada linha leva aos lançamentos da categoria no mês. Com "incluir terceiros no saldo", a legenda é "Inclui os gastos de terceiros.". Ligado e sem teto, convida a definir o primeiro (em mês passado, só informa). O mês sem nenhum lançamento mostra só a orientação inicial.
+- **Teto no cadastro da categoria (S-19):** em branco = sem teto. Se a categoria for criada e o teto falhar, a folha continua aberta na edição dela com "Categoria criada, mas o teto não foi salvo. Tente de novo."
 
 ## 5. Mensagens-chave
 

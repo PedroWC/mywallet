@@ -165,6 +165,15 @@
 - **RN-ORC-06** Cores de alerta: abaixo de 80% do limite, neutro; de 80% a 100%, atenção; acima de 100%, excedido.
 - **RN-ORC-07** Desligar o modo não apaga os grupos das categorias. Religar restaura a visão.
 
+## Teto por categoria (RN-TET)
+
+- **RN-TET-01** O recurso é opcional, nasce desligado e existe em todos os planos. Desligado, nenhuma tela nem o resumo do mês o menciona. Desligar não apaga os tetos; religar os traz de volta. A exportação dos dados (RF-CFG-02) leva os tetos gravados mesmo com o recurso desligado.
+- **RN-TET-02** O teto é um valor em reais por categoria, de R$ 0,01 até o máximo de um lançamento.
+- **RN-TET-03** Vale a partir da competência de hoje, no fuso do usuário, até a próxima definição. Meses passados mantêm o teto da época. Remover também é uma definição ("sem teto daqui em diante"), como na meta da reserva (RN-RES-06).
+- **RN-TET-04** Consumo = despesas − estornos da categoria na competência, sem o que foi pago com a reserva e sem a parte de outras pessoas, salvo com "incluir terceiros no saldo" ligado. Lançamento dividido conta pela parte de cada responsável (RN-DIV-03). Por isso o número pode diferir de "Para onde foi", que mostra o total.
+- **RN-TET-05** Situação pelas faixas da RN-ORC-06, sempre também em texto. Consumo negativo (mais estornos que despesas) conta como 0% de uso, e o valor aparece como é.
+- **RN-TET-06** Categoria inativa mantém o teto, mas só aparece no mês em que teve lançamento que conta no consumo. Excluir a categoria apaga os tetos dela; ter teto não impede a exclusão.
+
 ## Fatura e conferência (RN-FAT)
 
 - **RN-FAT-01** Existe no máximo uma fatura por usuário, meio de pagamento e competência. Reenviar um PDF novo para a mesma competência, com a fatura aberta, substitui os itens.

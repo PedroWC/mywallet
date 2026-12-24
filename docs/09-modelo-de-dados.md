@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 013). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
+Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 015). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
 
 ## Diagrama
 
@@ -20,6 +20,8 @@ erDiagram
     veiculo ||--o{ abastecimento : ""
     lancamento ||--o| abastecimento : "1:1, cascata"
     usuario ||--o{ meta_mensal : "meta da reserva"
+    usuario ||--o{ meta_categoria : ""
+    categoria ||--o{ meta_categoria : "teto, cascata"
     usuario ||--o{ idempotencia : "chaves"
 
     responsavel ||--o{ lancamento : "quem gastou"
@@ -143,7 +145,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `token_api` | Tokens `ext_...` de agente externo (migração 002, ADR-15) | Só o SHA-256 do token; `escopos` não vazio; `expira_em` obrigatório; revogar preenche `revogado_em`; apagar o usuário apaga os tokens |
 | `reset_senha_token` | Links de redefinição de senha | Token como hash; uso único |
 | `auditoria` | Ações de conta e segurança | Sem dados financeiros (RN-USR-08); `detalhe` é JSON |
-| `parametro_usuario` | Preferências: fuso, tolerância de casamento, modo 50/30/20 | Percentuais devem somar 100 (`ck_parametro_pct`) |
+| `parametro_usuario` | Preferências: fuso, tolerância de casamento, modo 50/30/20, `teto_por_categoria` (015) | Percentuais devem somar 100 (`ck_parametro_pct`) |
 | `idempotencia` | Chaves `Idempotency-Key` já vistas | Aponta para o lançamento ou o acerto criado; expurgo diário de chaves com mais de 30 dias |
 
 ### Cadastros
@@ -176,6 +178,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `fatura_item` | Itens extraídos do PDF e o resultado do casamento | `lancamento_id` único: um lançamento casa com no máximo um item; recebeu `usuario_id` desde o baseline 001 |
 | `acerto` | Pagamento ou recebimento entre o usuário e um responsável | `sentido` RECEBIDO ou PAGO; o "a receber" é calculado, não gravado |
 | `meta_mensal` | Meta da reserva por competência | Em valor **ou** em percentual da receita, nunca os dois (`ck_meta_tipo`) |
+| `meta_categoria` | Teto mensal por categoria, por competência em que passa a valer (015, RN-TET-03) | `valor` nulo = sem teto daí em diante; FK composta com `usuario_id` (RN-ISO-02); excluir a categoria apaga os tetos |
 
 ### Telemetria
 
@@ -236,5 +239,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 011 | `plano`, `assinatura`, `envio_email`, `usuario.email_verificado_em`, índices de contagem de uso e plano `FUNDADOR` para todos os usuários existentes. Só aditiva; caminho de volta no cabeçalho |
 | 012 | Abertura controlada do cadastro (ADR-19). Caminho de volta no cabeçalho |
 | 013 | Cobrança (ADR-20): tabelas acima e colunas em `plano` e `assinatura`. Só aditiva; caminho de volta no cabeçalho (exporte `cobranca` antes) |
+| 015 | Tabela `meta_categoria` e `parametro_usuario.teto_por_categoria` (RN-TET). Só aditiva; caminho de volta no cabeçalho |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.
