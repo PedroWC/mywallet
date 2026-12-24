@@ -76,7 +76,10 @@ export function PaginaConfirmarCadastro() {
               {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
               <dl>
                 <dt className="text-sm font-medium">{textos.auth.email}</dt>
-                <dd className="min-h-11 break-all py-2">{pendente.data?.email}</dd>
+                <dd className="min-h-11 break-all py-2">
+                  {pendente.data?.email}
+                  <p className="mt-1 text-sm">{textos.cadastro.soSeForSeu}</p>
+                </dd>
               </dl>
               <CampoTexto
                 rotulo={textos.auth.nome}

@@ -101,3 +101,30 @@ describe('carregarAmbiente: LIMITE_REQUISICOES_TESTE', () => {
     );
   });
 });
+
+describe('T2-O6 CA-A03: limites do cadastro público', () => {
+  const base = {
+    DATABASE_URL: 'postgres://u:s@localhost/nao-usado',
+    JWT_SECRET: 'x'.repeat(40),
+    APP_URL: 'http://app.teste',
+  };
+  const padroes = {
+    LIMITE_CADASTRO_IP_HORA: 5,
+    LIMITE_CADASTRO_DOMINIO_HORA: 3,
+    LIMITE_CADASTRO_PROVEDOR_HORA: 60,
+    LIMITE_CADASTRO_EMAIL_DIA: 3,
+    LIMITE_CONFIRMACAO_IP_HORA: 10,
+  };
+
+  test('ausentes ou vazias (como o compose as passa) valem os padrões', () => {
+    const vazias = Object.fromEntries(Object.keys(padroes).map((k) => [k, '']));
+    expect(carregarAmbiente(base)).toMatchObject(padroes);
+    expect(carregarAmbiente({ ...base, ...vazias })).toMatchObject(padroes);
+  });
+
+  test('zero é recusado, citando a variável', () => {
+    for (const nome of Object.keys(padroes)) {
+      expect(() => carregarAmbiente({ ...base, [nome]: '0' })).toThrow(new RegExp(nome));
+    }
+  });
+});

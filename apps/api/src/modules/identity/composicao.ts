@@ -229,7 +229,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     maximo: 120,
     chave: chaveDoIp('cad-consulta'),
   });
-  // RN-CAD-02: pedido de cadastro e entrada na lista dividem a cota do IP.
+  // RN-ABE-02: pedido de cadastro e entrada na lista dividem a cota do IP.
   const limitePedidoCadastro = limitarTaxa({
     contador,
     naFalha: 'FECHAR',

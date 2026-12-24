@@ -8,7 +8,7 @@ const pronto: CondicoesDeAbertura = {
   limitesDoPlanoPadrao: { lancamentosPorMes: 100 },
 };
 
-describe('modo do cadastro (RN-CAD-01, RN-CAD-05, RN-CAD-06)', () => {
+describe('modo do cadastro (RN-ABE-01, RN-ABE-05, RN-ABE-06)', () => {
   test('T2-O6 CA-C03: lista o que falta para cada modo', () => {
     const nada = { captcha: false, termos: false, smtp: false, limitesDoPlanoPadrao: {} };
     expect(faltasPara('ABERTO', nada)).toEqual(['HCAPTCHA', 'TERMOS', 'SMTP', 'PLANO_PADRAO']);

@@ -6,6 +6,7 @@ import {
   alterarPapelSchema,
   criarConviteSchema,
   emailSchema,
+  entrarNaListaDeEsperaSchema,
   excluirContaSchema,
   excluirUsuarioSchema,
   familiaSessaoSchema,
@@ -14,6 +15,7 @@ import {
   redefinirSenhaSchema,
   reemitirConviteSchema,
   senhaSchema,
+  solicitarCadastroSchema,
   tokenSchema,
   trocarSenhaSchema,
 } from './esquemas';
@@ -24,6 +26,18 @@ describe('emailSchema', () => {
   });
   it('rejeita e-mail incompleto', () => {
     expect(emailSchema.safeParse('ana@').success).toBe(false);
+  });
+});
+
+describe('T2-O6 CA-A02: e-mail dos pedidos públicos de cadastro', () => {
+  it('recusa domínio com ponto sobrando, que escaparia da lista de descartáveis e dos limites', () => {
+    for (const email of ['a@mailinator.com.', 'a@gmail.com..', 'a@.gmail.com', 'a@gmail..com']) {
+      expect(entrarNaListaDeEsperaSchema.safeParse({ email }).success).toBe(false);
+      expect(solicitarCadastroSchema.safeParse({ email }).success).toBe(false);
+    }
+    expect(solicitarCadastroSchema.parse({ email: ' Ana@Sub.Exemplo.com.br ' }).email).toBe(
+      'ana@sub.exemplo.com.br',
+    );
   });
 });
 

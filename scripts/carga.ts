@@ -49,7 +49,7 @@ function relatar(nome: string, m: Medida): number {
     number,
   ];
   console.log(
-    `${nome.padEnd(44)} n=${String(m.tempos.length).padStart(4)}  p50=${p50} ms  p95=${p95} ms  p99=${p99} ms  erros=${m.erros}`,
+    `${nome.padEnd(52)} n=${String(m.tempos.length).padStart(4)}  p50=${p50} ms  p95=${p95} ms  p99=${p99} ms  erros=${m.erros}`,
   );
   return p95;
 }
@@ -137,11 +137,13 @@ async function main(): Promise<number> {
     const p95 = relatar('Leitura, 10 simultâneas', leitura);
     const logins = await medir(50, 50, login);
     relatar('Login, 50 simultâneos no mesmo e-mail (M-09)', logins);
+    const pico = await medir(200, 200, login);
+    relatar('Login, 200 simultâneos (fila do pool e do contador)', pico);
     const [misto, loginsNoMisto] = await Promise.all([medir(300, 10, ler), medir(50, 10, login)]);
     const p95Misto = relatar('Leitura durante 10 logins simultâneos', misto);
     relatar('Login durante as leituras', loginsNoMisto);
 
-    const erros = leitura.erros + logins.erros + misto.erros + loginsNoMisto.erros;
+    const erros = leitura.erros + logins.erros + pico.erros + misto.erros + loginsNoMisto.erros;
     if (erros > 0) console.error(`FALHOU: ${erros} resposta(s) inesperada(s).`);
     if (p95 > META_P95_MS)
       console.error(`FALHOU: p95 de leitura de ${p95} ms (meta ${META_P95_MS} ms, RNF-12).`);

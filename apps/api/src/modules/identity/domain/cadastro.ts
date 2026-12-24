@@ -3,7 +3,7 @@ import type { Limites } from '../../../shared-kernel';
 /** A2 (ADR-19): modo do cadastro público. O padrão é FECHADO. */
 export type ModoCadastro = 'FECHADO' | 'LISTA_DE_ESPERA' | 'ABERTO';
 
-/** O que falta para abrir (D-12, RN-CAD-06). */
+/** O que falta para abrir (D-12, RN-ABE-06). */
 export type PreCondicaoDeAbertura = 'HCAPTCHA' | 'TERMOS' | 'SMTP' | 'PLANO_PADRAO';
 
 export interface ConfiguracaoCadastro {
@@ -20,7 +20,7 @@ export interface CondicoesDeAbertura {
   limitesDoPlanoPadrao: Limites;
 }
 
-/** RN-CAD-06: a lista de espera grava um aceite e recebe pedido anônimo; abrir ainda envia e-mail e cria conta. */
+/** RN-ABE-06: a lista de espera grava um aceite e recebe pedido anônimo; abrir ainda envia e-mail e cria conta. */
 export function faltasPara(modo: ModoCadastro, c: CondicoesDeAbertura): PreCondicaoDeAbertura[] {
   if (modo === 'FECHADO') return [];
   const faltas: PreCondicaoDeAbertura[] = [];
@@ -33,7 +33,7 @@ export function faltasPara(modo: ModoCadastro, c: CondicoesDeAbertura): PreCondi
 }
 
 /**
- * RN-CAD-05: o modo que vale agora. As pré-condições são conferidas de novo aqui, porque uma chave pode sair do
+ * RN-ABE-05: o modo que vale agora. As pré-condições são conferidas de novo aqui, porque uma chave pode sair do
  * ambiente e o plano padrão pode mudar depois de aberto. Teto atingido ou condição perdida viram lista de espera.
  */
 export function modoEfetivo(
@@ -66,7 +66,7 @@ export interface TextoLegal {
   readonly texto: string;
 }
 
-/** Pedido de cadastro à espera da confirmação do e-mail (RN-CAD-03). */
+/** Pedido de cadastro à espera da confirmação do e-mail (RN-ABE-03). */
 export interface CadastroPendente {
   readonly id: number;
   readonly email: string;

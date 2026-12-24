@@ -89,6 +89,7 @@ export const textos = {
     introLista: 'As vagas estão limitadas. Deixe seu e-mail e avisaremos quando houver lugar.',
     fechado:
       'Os novos cadastros estão fechados no momento. Se você recebeu um convite, abra o link do e-mail.',
+    soSeForSeu: 'Continue só se este e-mail for seu. A conta será dele.',
     confiraSpam: 'O link vale por 24 horas. Se não chegar em alguns minutos, olhe também a caixa de spam.',
     emailInvalido: 'Informe um e-mail válido.',
     aceito: 'Li e aceito os termos de uso e a política de privacidade',

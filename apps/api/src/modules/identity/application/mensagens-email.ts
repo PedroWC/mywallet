@@ -75,7 +75,7 @@ export function emailConfirmarCadastro(link: string): MensagemEmail {
   };
 }
 
-/** A1 (RN-CAD-04): só quem já tem conta fica sabendo que ela existe. */
+/** A1 (RN-ABE-04): só quem já tem conta fica sabendo que ela existe. */
 export function emailCadastroJaExistente(appUrl: string): MensagemEmail {
   return {
     assunto: 'Você já tem uma conta no Extrato',

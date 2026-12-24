@@ -35,7 +35,7 @@ async function montar(opcoes: Parameters<typeof criarAppDeTeste>[0] = {}) {
   return { pool, app, mail, solicitar, pedirLink, confirmar, contas };
 }
 
-describe('A1: cadastro público com confirmação de e-mail (RN-CAD-03, RN-CAD-04)', () => {
+describe('A1: cadastro público com confirmação de e-mail (RN-ABE-03, RN-ABE-04)', () => {
   beforeEach(async () => {
     const { pool } = await obterBancoDeTeste();
     await definirPlanoPadrao(pool, 'GRATUITO');
@@ -105,6 +105,56 @@ describe('A1: cadastro público com confirmação de e-mail (RN-CAD-03, RN-CAD-0
     expect((await pedir(m.app, 'POST', '/auth/login', { corpo: { email, senha: SENHA } })).status).toBe(200);
   });
 
+  test('T2-O6 CA-U02: nome e senha mandados no pedido são ignorados; só valem os da confirmação', async () => {
+    const m = await montar();
+    const email = novoEmail();
+    await m.solicitar(email, { nome: 'Intruso', senha: 'senha-de-quem-pediu' });
+    await aguardarAte(() => m.mail.enviados.length === 1);
+    const token = m.mail.enviados[0]?.texto.match(/confirmar-cadastro\/([\w-]{43})/)?.[1] as string;
+    const entrada = (senha: string) => pedir(m.app, 'POST', '/auth/login', { corpo: { email, senha } });
+    expect((await m.confirmar(token)).corpo.usuario).toMatchObject({ nome: 'Bia' });
+    expect((await entrada('senha-de-quem-pediu')).status).toBe(401);
+    expect((await entrada(SENHA)).status).toBe(200);
+  });
+
+  test('T2-O6 CA-U03: senha curta ou nome vazio na confirmação não gasta o link', async () => {
+    const m = await montar();
+    const token = await m.pedirLink(novoEmail());
+    expect((await m.confirmar(token, { senha: 'curta' })).status).toBe(400);
+    expect((await m.confirmar(token, { nome: '  ' })).status).toBe(400);
+    expect((await m.confirmar(token)).status).toBe(201);
+  });
+
+  test('T2-O6 CA-U02: a confirmação fica na auditoria sem o e-mail', async () => {
+    const m = await montar();
+    const email = novoEmail();
+    await m.confirmar(await m.pedirLink(email));
+    const [conta] = await m.contas(email);
+    const eventos = await consultar<{ DETALHE: unknown }>(
+      m.pool,
+      `SELECT detalhe FROM auditoria WHERE acao = 'CADASTRO_CONFIRMADO' AND (alvo_id = :u OR ator_id = :u)`,
+      { u: conta?.ID as number },
+    );
+    expect(eventos).toHaveLength(1);
+    expect(JSON.stringify(eventos)).not.toContain(email);
+  });
+
+  test('RN-USR-12: excluir a conta apaga também os pedidos de cadastro do e-mail', async () => {
+    const m = await montar();
+    const email = novoEmail();
+    const token = await m.pedirLink(email);
+    await m.pedirLink(email);
+    const r = await m.confirmar(token);
+    const saida = await pedir(m.app, 'POST', '/auth/conta/excluir', {
+      corpo: { senha: SENHA },
+      token: r.corpo.accessToken as string,
+    });
+    expect(saida.status).toBe(204);
+    expect(
+      await consultar(m.pool, 'SELECT id FROM cadastro_pendente WHERE email = :e', { e: email }),
+    ).toEqual([]);
+  });
+
   test('T2-O6 CA-U03: link usado, vencido ou adulterado responde 422 e não cria conta', async () => {
     const m = await montar();
     const usado = await m.pedirLink(novoEmail());
@@ -158,8 +208,18 @@ describe('A1: cadastro público com confirmação de e-mail (RN-CAD-03, RN-CAD-0
     const m = await montar();
     const r = await m.confirmar(await m.pedirLink(novoEmail()));
     const token = r.corpo.accessToken as string;
-    const lancamentos = await pedir(m.app, 'GET', '/lancamentos?competencia=2026-12', { token });
-    expect(lancamentos.corpo.itens).toEqual([]);
+    const outra = await m.confirmar(await m.pedirLink(novoEmail()));
+    const dono = outra.corpo.accessToken as string;
+    const aporte = await pedir(m.app, 'POST', '/lancamentos', {
+      corpo: { tipo: 'APORTE_RESERVA', dataLancamento: '2026-12-10', valor: 12_345 },
+      token: dono,
+    });
+    expect(aporte.status).toBe(201);
+    const doMes = (t: string) => pedir(m.app, 'GET', '/lancamentos?competencia=2026-12', { token: t });
+    expect((await doMes(dono)).corpo.itens).toHaveLength(1);
+    expect((await doMes(token)).corpo.itens).toEqual([]);
+    const alheio = `/lancamentos/${(aporte.corpo as { id: string }).id}`;
+    expect((await pedir(m.app, 'GET', alheio, { token })).status).toBe(404);
     const plano = await pedir(m.app, 'GET', '/eu/plano', { token });
     expect(plano.corpo).toMatchObject({ plano: { codigo: 'GRATUITO' }, limites: { veiculos: 1 } });
     const veiculo = (nome: string) => pedir(m.app, 'POST', '/veiculos', { corpo: { nome }, token });

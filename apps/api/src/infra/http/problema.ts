@@ -31,6 +31,8 @@ function montarProblema(c: Context, status: number, code: string, detail: string
 }
 
 export function responderProblema(c: Context, erro: ErroDeNegocio): Response {
+  const espera = erro.tipo === 'LIMITE' ? erro.detalhes?.segundosRestantes : undefined;
+  if (typeof espera === 'number') c.header('Retry-After', String(espera));
   return montarProblema(c, STATUS_POR_TIPO[erro.tipo], erro.code, erro.mensagem, erro.detalhes);
 }
 

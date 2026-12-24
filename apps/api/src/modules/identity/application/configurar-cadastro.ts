@@ -56,7 +56,7 @@ export class ConsultarConfiguracaoCadastro<Cx> extends CasoDeConfiguracao<undefi
 
 type Entrada = { modo: ModoCadastro; limiteUsuarios: number | null };
 
-/** A2, D-12, RN-CAD-06: vale na próxima requisição, sem deploy. */
+/** A2, D-12, RN-ABE-06: vale na próxima requisição, sem deploy. */
 export class ConfigurarCadastro<Cx> extends CasoDeConfiguracao<Entrada, Cx> {
   protected override async executar(
     entrada: Entrada,

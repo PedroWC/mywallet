@@ -14,7 +14,7 @@ async function montar(opcoes: Parameters<typeof criarAppDeTeste>[0] = { cadastro
   return { app, pool, token, configurar, estado };
 }
 
-describe('A2: modo do cadastro (RN-CAD-01, RN-CAD-05, RN-CAD-06)', () => {
+describe('A2: modo do cadastro (RN-ABE-01, RN-ABE-05, RN-ABE-06)', () => {
   afterEach(async () => restaurarCadastro((await obterBancoDeTeste()).pool));
 
   test('T2-O6 CA-C01: nasce fechado; nenhum pedido público é aceito nem gravado', async () => {

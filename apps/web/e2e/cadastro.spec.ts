@@ -143,6 +143,22 @@ test('T2-O6 CA-W01: entrar na lista de espera e ser liberado pelo admin', async 
   await contexto.close();
 });
 
+test('T2-O6 CA-T02: com versão nova dos termos, o aceite ocupa o lugar do app e é acessível', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/auth/login', async (rota) => {
+    const resposta = await rota.fetch();
+    const sessao = await resposta.json();
+    sessao.usuario.aceiteNecessario = true;
+    await rota.fulfill({ response: resposta, json: sessao });
+  });
+  const { email, senha } = credenciais();
+  await entrar(page, email, senha);
+  await expect(page.getByRole('heading', { name: 'Termos atualizados' })).toBeVisible();
+  await verificarAcessibilidade(page);
+  await larguraCabe(page);
+});
+
 test('T2-O6 CA-W01: fechado diz que não há cadastro, e os textos legais abrem sem sessão', async ({
   page,
   request,

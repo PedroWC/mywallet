@@ -15,7 +15,7 @@ import { emitirSessao, type SessaoEmitida } from './sessao';
 const VALIDADE_DO_LINK_MS = 24 * 3_600_000;
 
 /**
- * A1 (RN-CAD-03, RN-CAD-04): guarda o pedido e envia o link. A resposta é a mesma exista ou não a conta; quem já
+ * A1 (RN-ABE-03, RN-ABE-04): guarda o pedido e envia o link. A resposta é a mesma exista ou não a conta; quem já
  * tem conta recebe só um aviso. Nome e senha ficam para a confirmação: se viessem aqui, alguém poderia pedir o
  * cadastro com o e-mail de outra pessoa e uma senha conhecida e esperar que ela confirmasse.
  */
@@ -92,8 +92,8 @@ export class ConsultarCadastroPendente<Cx> extends CasoDeUsoIdentity<
 type Confirmacao = { token: string; nome: string; senha: string; userAgent: string | null };
 
 /**
- * A1 (RN-CAD-03): cria conta, assinatura padrão, cadastros iniciais, aceites e sessão numa transação só. A linha
- * da configuração fica travada até o commit, para duas confirmações não passarem do teto (RN-CAD-05); com o
+ * A1 (RN-ABE-03): cria conta, assinatura padrão, cadastros iniciais, aceites e sessão numa transação só. A linha
+ * da configuração fica travada até o commit, para duas confirmações não passarem do teto (RN-ABE-05); com o
  * cadastro fechado ou cheio o link não é consumido.
  */
 export class ConfirmarCadastro<Cx> extends CasoDeUsoIdentity<Confirmacao, SessaoEmitida, Cx> {

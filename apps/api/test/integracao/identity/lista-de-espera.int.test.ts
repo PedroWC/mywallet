@@ -69,6 +69,21 @@ describe('A3: lista de espera', () => {
     expect((await m.liberar(ids)).corpo).toEqual({ convites: [], semConvite: 0 });
   });
 
+  test('T2-O6 CA-L02: duas liberações simultâneas dos mesmos e-mails criam um convite só, sem e-mail na auditoria', async () => {
+    const m = await montar();
+    const email = `p@${unico()}.com`;
+    await m.entrar(email);
+    const [l] = await m.linhas(email);
+    const rs = await Promise.all([m.liberar([l?.ID as number]), m.liberar([l?.ID as number])]);
+    expect(rs.flatMap((r) => r.corpo.convites as object[])).toHaveLength(1);
+    const eventos = await consultar(
+      m.pool,
+      `SELECT detalhe FROM auditoria WHERE acao = 'LISTA_DE_ESPERA_LIBERADA'`,
+    );
+    expect(eventos.length).toBeGreaterThan(0);
+    expect(JSON.stringify(eventos)).not.toContain('@');
+  });
+
   test('T2-O6 CA-L02: quem já tem conta sai da lista sem convite', async () => {
     const m = await montar();
     const u = await criarUsuarioDeTeste(m.pool);

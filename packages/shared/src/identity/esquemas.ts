@@ -218,9 +218,12 @@ const versaoAceitaSchema = z.string().max(20).optional();
 /** Ausente responde `CAPTCHA_INVALIDO` (CA-A01). */
 const tokenCaptchaSchema = z.string().max(8192).default('');
 
+/** T2-O6 (A4): `gmail.com.` chega à mesma caixa que `gmail.com`, mas escaparia dos limites e dos descartáveis. */
+const emailPublicoSchema = emailSchema.regex(/@[^\s@.]+(\.[^\s@.]+)+$/, 'E-mail inválido.');
+
 /** T2-O6 (A3): só o e-mail e o aceite da política de privacidade. */
 export const entrarNaListaDeEsperaSchema = z.object({
-  email: emailSchema,
+  email: emailPublicoSchema,
   versaoPrivacidade: versaoAceitaSchema,
   tokenCaptcha: tokenCaptchaSchema,
 });

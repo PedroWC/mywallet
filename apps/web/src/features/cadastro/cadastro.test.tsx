@@ -159,6 +159,7 @@ describe('T2-O6 CA-W01: confirmação do cadastro', () => {
       'POST /api/v1/cadastro/confirmar': () => respostaJson(201, sessaoDto('USER')),
     });
     expect(await screen.findByText('n@e.com')).toBeTruthy();
+    expect(screen.getByText(/Continue só se este e-mail for seu/)).toBeTruthy();
     await preencher();
     expect(await screen.findByRole('heading', { name: 'Mês' })).toBeTruthy();
     expect(await enviadas(f, '/cadastro/confirmar')[0]?.json()).toEqual({

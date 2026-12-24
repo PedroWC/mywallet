@@ -34,7 +34,7 @@ export type DepsRotasCadastro = {
   aceitarTermos: Pick<AceitarTermos<unknown>, 'rodar'>;
   textosLegais: TextosLegais;
   limiteConsulta: MiddlewareHandler;
-  /** Pedidos por IP (RN-CAD-02). */
+  /** Pedidos por IP (RN-ABE-02). */
   limitePedido: MiddlewareHandler;
   limiteConfirmacao: MiddlewareHandler;
   autenticado: MiddlewareHandler;

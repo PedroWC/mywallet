@@ -12,7 +12,7 @@ import {
   emailDescartavel,
   muitosPedidos,
 } from '../domain/erros';
-import { ehProvedorPublico } from '../domain/provedores-de-email';
+import { caixaDoEmail, ehProvedorPublico } from '../domain/provedores-de-email';
 import { CasoDeUsoIdentity, type DepsIdentity } from './deps';
 import { lerModoEfetivo, versoesVigentes } from './estado-do-cadastro';
 
@@ -27,7 +27,7 @@ export type PedidoPublico = {
 };
 
 /**
- * Pedido anônimo ligado ao cadastro (RN-CAD-01, RN-CAD-02, RN-TER-01). As barreiras correm antes da transação
+ * Pedido anônimo ligado ao cadastro (RN-ABE-01, RN-ABE-02, RN-TER-01). As barreiras correm antes da transação
  * da gravação: modo, aceite, e-mail descartável, CAPTCHA (serviço externo: não segura conexão do banco) e, por
  * último, os limites por domínio e por e-mail. O CAPTCHA vem antes dos limites para um robô não conseguir
  * esgotar a cota do domínio ou do e-mail de outra pessoa.
@@ -78,7 +78,7 @@ export abstract class PedidoPublicoDeCadastro<
     const agora = this.deps.relogio.agora().getTime();
     const porHora = ehProvedorPublico(email) ? limites.porProvedorHora : limites.porDominioHora;
     for (const [chave, janelaMs, maximo] of [
-      [`cad-email:${email.toLowerCase()}`, UM_DIA_MS, limites.porEmailDia],
+      [`cad-email:${caixaDoEmail(email)}`, UM_DIA_MS, limites.porEmailDia],
       [`cad-dominio:${dominioDoEmail(email)}`, UMA_HORA_MS, porHora],
     ] as const) {
       const j = await contador.somar(chave, janelaMs, agora);

@@ -56,6 +56,13 @@ describe('A5: termos e privacidade com aceite versionado (RN-TER-01, RN-TER-02)'
     const linhas = await consultar(m.pool, 'SELECT * FROM aceite_termos WHERE usuario_id = :u', {
       u: m.u.id,
     });
+    const eventos = await consultar(
+      m.pool,
+      `SELECT detalhe FROM auditoria WHERE acao = 'TERMOS_ACEITOS' AND (alvo_id = :u OR ator_id = :u)`,
+      { u: m.u.id },
+    );
+    expect(eventos.length).toBeGreaterThan(0);
+    expect(JSON.stringify(eventos)).not.toContain('@');
     expect(linhas).toHaveLength(2);
     expect(Object.keys(linhas[0] as object).sort()).toEqual([
       'ACEITO_EM',

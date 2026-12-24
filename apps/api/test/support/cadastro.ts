@@ -26,7 +26,7 @@ export async function definirPlanoPadrao(pool: Pool, codigo: 'FUNDADOR' | 'GRATU
   await executar(pool, 'UPDATE plano SET padrao = true WHERE codigo = :c', { c: codigo });
 }
 
-export type Resposta = { status: number; corpo: Record<string, unknown> };
+export type Resposta = { status: number; corpo: Record<string, unknown>; retryAfter: string | null };
 
 let ultimoIp = 0;
 /** Pede com um IP novo a cada chamada (o limite por IP só entra no teste que o mede). */
@@ -47,5 +47,9 @@ export async function pedir(
     ...(o.corpo === undefined ? {} : { body: JSON.stringify(o.corpo) }),
   });
   const texto = await res.text();
-  return { status: res.status, corpo: texto ? (JSON.parse(texto) as Record<string, unknown>) : {} };
+  return {
+    status: res.status,
+    corpo: texto ? (JSON.parse(texto) as Record<string, unknown>) : {},
+    retryAfter: res.headers.get('Retry-After'),
+  };
 }

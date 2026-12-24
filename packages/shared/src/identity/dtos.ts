@@ -259,7 +259,7 @@ export interface TextoLegalDto {
 
 export interface ConfiguracaoCadastroDto {
   modo: ModoCadastroDto;
-  /** O que vale agora: teto atingido ou pré-condição perdida rebaixam o modo configurado (RN-CAD-05). */
+  /** O que vale agora: teto atingido ou pré-condição perdida rebaixam o modo configurado (RN-ABE-05). */
   modoEfetivo: ModoCadastroDto;
   limiteUsuarios: number | null;
   contas: number;

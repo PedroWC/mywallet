@@ -78,7 +78,7 @@ const ROTULOS_DAS_FALTAS: Record<PreCondicaoDeAbertura, string> = {
   PLANO_PADRAO: 'plano padrão com limites',
 };
 
-/** D-12, RN-CAD-06. */
+/** D-12, RN-ABE-06. */
 export const aberturaBloqueada = (faltas: readonly PreCondicaoDeAbertura[]) =>
   new ErroDeNegocio(
     'REGRA',

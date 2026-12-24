@@ -82,7 +82,7 @@ export class UsuarioRepositorioPostgres implements RepositorioUsuarios {
       const [linha] = await comPontoDeSalvamento(this.cx, () =>
         consultar<{ id: number }>(
           this.cx,
-          // Convite ou operador: o e-mail já foi provado pelo link (E1). O cadastro público grava nulo.
+          // Convite, cadastro público ou operador: o e-mail já foi provado pelo link (E1, RN-ABE-03).
           `INSERT INTO usuario (email, nome, senha_hash, papel, email_verificado_em)
            VALUES ($1, $2, $3, $4, now())
            RETURNING id`,

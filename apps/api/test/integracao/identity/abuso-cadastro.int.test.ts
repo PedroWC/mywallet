@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { ContadorDeTaxaEmMemoria } from '../../../src/infra/contador-de-taxa-memoria';
+import { VerificadorHCaptcha } from '../../../src/modules/identity/infra/hcaptcha';
 import { definirModo, pedir, restaurarCadastro } from '../../support/cadastro';
 import { CAPTCHA_OK, cadastroPronto } from '../../support/identity';
 import { consultar, obterBancoDeTeste } from '../../support/postgres';
@@ -23,7 +24,7 @@ const gravado = async (email: string) =>
     })
   ).length;
 
-describe('A4: proteção contra abuso no cadastro (RN-CAD-02)', () => {
+describe('A4: proteção contra abuso no cadastro (RN-ABE-02)', () => {
   beforeEach(async () => definirModo((await obterBancoDeTeste()).pool, 'LISTA_DE_ESPERA'));
   afterEach(async () => restaurarCadastro((await obterBancoDeTeste()).pool));
 
@@ -75,6 +76,32 @@ describe('A4: proteção contra abuso no cadastro (RN-CAD-02)', () => {
     for (let i = 0; i < 4; i++) respostas.push(await folgado.entrar(email));
     expect(respostas.map((r) => r.status)).toEqual([202, 202, 202, 429]);
     expect(respostas[3]?.corpo.code).toBe('MUITAS_REQUISICOES');
+    expect(respostas[3]?.retryAfter).toBe(String(respostas[3]?.corpo.segundosRestantes));
+  });
+
+  test('T2-O6 CA-A03: +tag e pontos do Gmail contam como a mesma caixa', async () => {
+    const m = await montar();
+    const nome = unico();
+    const variacoes = [`${nome}@gmail.com`, `${nome}+1@gmail.com`, `${nome[0]}.${nome.slice(1)}@gmail.com`];
+    for (const email of variacoes) expect((await m.entrar(email)).status).toBe(202);
+    expect((await m.entrar(`${nome}+2@googlemail.com`)).status).toBe(429);
+  });
+
+  test('T2-O6 CA-A04: hCaptcha fora do ar recusa pela rota, nada é gravado e o log não leva o token', async () => {
+    const avisos: string[] = [];
+    const captcha = new VerificadorHCaptcha({
+      chavePublica: 'publica',
+      segredo: 'segredo-do-captcha',
+      url: 'http://127.0.0.1:1/siteverify',
+      aviso: (mensagem, extra) => avisos.push(JSON.stringify([mensagem, extra])),
+    });
+    const m = await montar({ cadastro: { ...cadastroPronto(), captcha } });
+    const email = `a@${unico()}.com`;
+    const r = await m.entrar(email, { tokenCaptcha: 'token-da-pessoa' });
+    expect([r.status, r.corpo.code]).toEqual([422, 'CAPTCHA_INVALIDO']);
+    expect(await gravado(email)).toBe(0);
+    expect(avisos).toHaveLength(1);
+    expect(avisos.join()).not.toMatch(/token-da-pessoa|segredo-do-captcha/);
   });
 
   test('T2-O6 CA-A03: CAPTCHA inválido não gasta a cota do e-mail nem do domínio de outra pessoa', async () => {
