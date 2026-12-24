@@ -1,6 +1,7 @@
 import type { Limites, Result, SituacaoDeCota } from '../../../shared-kernel';
 import type {
   AceiteDeTermo,
+  CadastroPendente,
   ConfiguracaoCadastro,
   EntradaNaLista,
   ModoCadastro,
@@ -205,6 +206,11 @@ export interface RepositorioCadastro {
   /** SELECT ... FOR UPDATE dos que ainda aguardam entre os ids. */
   travarAguardando(ids: readonly number[]): Promise<EntradaNaLista[]>;
   marcarLiberados(ids: readonly number[], agora: Date): Promise<void>;
+  criarPendente(d: Omit<CadastroPendente, 'id' | 'usadoEm'> & { tokenHash: string }): Promise<void>;
+  /** Pelo hash do token: quem tem o link é quem pediu. */
+  buscarPendente(tokenHash: string): Promise<CadastroPendente | null>;
+  /** Condicional em `usado_em IS NULL`; devolve se consumiu. */
+  consumirPendente(id: number, agora: Date): Promise<boolean>;
   /** Exclusão da conta: apaga a linha da lista e os pedidos do e-mail (RN-USR-12). */
   excluirDoEmail(email: string): Promise<void>;
 }

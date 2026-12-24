@@ -24,6 +24,11 @@ import { AlterarAssinatura } from './application/alterar-assinatura';
 import { AlterarPapel } from './application/alterar-papel';
 import { AtualizarPlano } from './application/atualizar-plano';
 import { BloquearUsuario } from './application/bloquear-usuario';
+import {
+  ConfirmarCadastro,
+  ConsultarCadastroPendente,
+  SolicitarCadastro,
+} from './application/cadastro-publico';
 import { ConfigurarCadastro, ConsultarConfiguracaoCadastro } from './application/configurar-cadastro';
 import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
@@ -142,7 +147,11 @@ export function criarDepsCadastro(
         : null,
     textosLegais: carregarTextosLegais(a.TERMOS_CONTROLADOR, a.TERMOS_CONTATO),
     contador: d.contador,
-    limites: { porEmailDia: a.LIMITE_CADASTRO_EMAIL_DIA, porDominioHora: a.LIMITE_CADASTRO_DOMINIO_HORA },
+    limites: {
+      porEmailDia: a.LIMITE_CADASTRO_EMAIL_DIA,
+      porDominioHora: a.LIMITE_CADASTRO_DOMINIO_HORA,
+      porProvedorHora: a.LIMITE_CADASTRO_PROVEDOR_HORA,
+    },
   };
 }
 
@@ -223,6 +232,13 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     janelaMs: UMA_HORA_MS,
     maximo: d.ambiente.LIMITE_CADASTRO_IP_HORA,
     chave: chaveDoIp('cad-ip'),
+  });
+  const limiteConfirmacaoCadastro = limitarTaxa({
+    contador,
+    naFalha: 'FECHAR',
+    janelaMs: UMA_HORA_MS,
+    maximo: d.ambiente.LIMITE_CONFIRMACAO_IP_HORA,
+    chave: chaveDoIp('cad-confirma'),
   });
   const limiteUsuario = limitarTaxa({
     contador,
@@ -329,10 +345,14 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
       rotasCadastro(v1, {
         estado: new ConsultarEstadoCadastro(uow, auditor, deps),
         entrarNaLista: new EntrarNaListaDeEspera(uow, auditor, deps),
+        solicitar: new SolicitarCadastro(uow, auditor, deps),
+        consultarPendente: new ConsultarCadastroPendente(uow, auditor, deps),
+        confirmar: new ConfirmarCadastro(uow, auditor, deps),
         aceitarTermos: new AceitarTermos(uow, auditor, deps),
         textosLegais: deps.cadastro.textosLegais,
         limiteConsulta: limiteConsultaCadastro,
         limitePedido: limitePedidoCadastro,
+        limiteConfirmacao: limiteConfirmacaoCadastro,
         autenticado,
       });
       rotasAdmin(v1, {

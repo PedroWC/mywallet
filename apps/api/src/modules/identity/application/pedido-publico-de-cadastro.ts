@@ -12,6 +12,7 @@ import {
   emailDescartavel,
   muitosPedidos,
 } from '../domain/erros';
+import { ehProvedorPublico } from '../domain/provedores-de-email';
 import { CasoDeUsoIdentity, type DepsIdentity } from './deps';
 import { lerModoEfetivo, versoesVigentes } from './estado-do-cadastro';
 
@@ -75,9 +76,10 @@ export abstract class PedidoPublicoDeCadastro<
   private async conferirLimites(email: string): Promise<Result<void>> {
     const { contador, limites } = this.deps.cadastro;
     const agora = this.deps.relogio.agora().getTime();
+    const porHora = ehProvedorPublico(email) ? limites.porProvedorHora : limites.porDominioHora;
     for (const [chave, janelaMs, maximo] of [
       [`cad-email:${email.toLowerCase()}`, UM_DIA_MS, limites.porEmailDia],
-      [`cad-dominio:${dominioDoEmail(email)}`, UMA_HORA_MS, limites.porDominioHora],
+      [`cad-dominio:${dominioDoEmail(email)}`, UMA_HORA_MS, porHora],
     ] as const) {
       const j = await contador.somar(chave, janelaMs, agora);
       if (j.total > maximo) return falha(muitosPedidos(Math.max(1, Math.ceil(j.restanteMs / 1000))));

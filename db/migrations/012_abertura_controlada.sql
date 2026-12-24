@@ -1,7 +1,8 @@
 -- 012: T2-O6, abertura controlada (ADR-19, D-12, docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md).
 -- `configuracao_cadastro` é uma linha só (id = 1): o modo do cadastro público e o teto de contas. Nasce FECHADO.
 -- `lista_de_espera` guarda só o e-mail, a versão da política de privacidade aceita e as datas.
--- `cadastro_pendente` é o pedido de cadastro à espera da confirmação do e-mail: a conta só nasce ao confirmar.
+-- `cadastro_pendente` é o pedido de cadastro à espera da confirmação do e-mail: a conta só nasce ao
+-- confirmar, e só então a pessoa define nome e senha (nenhum hash de senha de quem não confirmou).
 -- `aceite_termos` guarda tipo, versão e data de cada aceite, sem IP nem texto (dado mínimo, LGPD).
 -- `limite_de_taxa` conta requisições e falhas de login por janela, para valer entre instâncias e sobreviver ao
 -- deploy. A chave leva o SHA-256 do IP ou do e-mail:
@@ -45,8 +46,6 @@ CREATE INDEX ix_lista_de_espera_aguardando ON lista_de_espera (criado_em) WHERE 
 CREATE TABLE cadastro_pendente (
   id                  integer GENERATED ALWAYS AS IDENTITY,
   email               varchar(254) NOT NULL,
-  nome                varchar(120) NOT NULL,
-  senha_hash          varchar(255) NOT NULL,
   token_hash          char(64)     NOT NULL,
   versao_termos       varchar(20)  NOT NULL,
   versao_privacidade  varchar(20)  NOT NULL,
@@ -56,8 +55,7 @@ CREATE TABLE cadastro_pendente (
   CONSTRAINT pk_cadastro_pendente PRIMARY KEY (id),
   CONSTRAINT uq_cadastro_pendente_token UNIQUE (token_hash),
   CONSTRAINT ck_cadastro_pendente_email CHECK (email <> '' AND email = lower(email)),
-  CONSTRAINT ck_cadastro_pendente_nome CHECK (nome <> ''),
-  CONSTRAINT ck_cadastro_pendente_senha CHECK (senha_hash <> '')
+  CONSTRAINT ck_cadastro_pendente_versoes CHECK (versao_termos <> '' AND versao_privacidade <> '')
 );
 CREATE INDEX ix_cadastro_pendente_email ON cadastro_pendente (email);
 CREATE INDEX ix_cadastro_pendente_expira_em ON cadastro_pendente (expira_em);

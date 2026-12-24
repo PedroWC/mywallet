@@ -225,6 +225,14 @@ export const entrarNaListaDeEsperaSchema = z.object({
   tokenCaptcha: tokenCaptchaSchema,
 });
 
+/** T2-O6 (A1): o pedido leva só o e-mail e os aceites; nome e senha são definidos na confirmação. */
+export const solicitarCadastroSchema = entrarNaListaDeEsperaSchema.extend({
+  versaoTermos: versaoAceitaSchema,
+});
+
+/** `token` malformado responde `TOKEN_INVALIDO`, como o usado e o vencido (CA-U03). */
+export const confirmarCadastroSchema = aceitarConviteSchema.extend({ token: z.string().max(200) });
+
 export const aceitarTermosSchema = z.object({
   versaoTermos: versaoAceitaSchema,
   versaoPrivacidade: versaoAceitaSchema,

@@ -65,7 +65,10 @@ describe('A4: proteção contra abuso no cadastro (RN-CAD-02)', () => {
     expect(porDominio).toEqual([202, 202, 202, 429]);
 
     const folgado = await montar({
-      cadastro: { ...cadastroPronto(), limites: { porDominioHora: 100, porEmailDia: 3 } },
+      cadastro: {
+        ...cadastroPronto(),
+        limites: { porDominioHora: 100, porProvedorHora: 100, porEmailDia: 3 },
+      },
     });
     const email = `a@${unico()}.com`;
     const respostas = [];

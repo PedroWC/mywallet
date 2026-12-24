@@ -68,7 +68,7 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
       captcha: null,
       textosLegais: null,
       contador: new ContadorDeTaxaEmMemoria(),
-      limites: { porEmailDia: 1, porDominioHora: 1 },
+      limites: { porEmailDia: 1, porDominioHora: 1, porProvedorHora: 1 },
     },
     appUrl: d.env.APP_URL ?? 'http://localhost:5173',
   };

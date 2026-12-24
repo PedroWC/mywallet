@@ -94,6 +94,10 @@ export const aceiteObrigatorio = () =>
     'É preciso aceitar a versão atual dos termos de uso e da política de privacidade.',
   );
 
+/** Mesma resposta para link usado, vencido, adulterado ou de e-mail que já virou conta (CA-U03). */
+export const tokenDeCadastroInvalido = () =>
+  new ErroDeNegocio('REGRA', 'TOKEN_INVALIDO', 'Este link é inválido, expirou ou já foi usado.');
+
 export const captchaInvalido = () =>
   new ErroDeNegocio(
     'REGRA',

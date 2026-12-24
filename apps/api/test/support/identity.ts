@@ -45,7 +45,7 @@ export const CAPTCHA_OK = 'captcha-ok';
 export const cadastroDeTeste = (): Omit<DepsCadastro, 'contador'> => ({
   captcha: null,
   textosLegais: null,
-  limites: { porEmailDia: 3, porDominioHora: 3 },
+  limites: { porEmailDia: 3, porDominioHora: 3, porProvedorHora: 60 },
 });
 
 /** Tudo pronto para abrir (D-12): CAPTCHA falso, que só aceita `CAPTCHA_OK`, e textos com versão. */

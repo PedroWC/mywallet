@@ -116,8 +116,8 @@ describe('E2: limite de taxa em PostgreSQL', () => {
     const pendente = (rotulo: string, dias: number) =>
       executar(
         pool,
-        `INSERT INTO cadastro_pendente (email, nome, senha_hash, token_hash, versao_termos, versao_privacidade, expira_em)
-         VALUES (:e, 'N', 'h', :t, '1', '1', now() - make_interval(days => :d))`,
+        `INSERT INTO cadastro_pendente (email, token_hash, versao_termos, versao_privacidade, expira_em)
+         VALUES (:e, :t, '1', '1', now() - make_interval(days => :d))`,
         { e: `${rotulo}-${s}@x.com`, t: crypto.randomUUID().replaceAll('-', '').padEnd(64, '0'), d: dias },
       );
     await contador('velho', 9);

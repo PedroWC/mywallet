@@ -2,6 +2,7 @@ import type { Conexao } from '../../../infra/postgres/conexao';
 import { consultar, executar } from '../../../infra/postgres/linhas';
 import type {
   AceiteDeTermo,
+  CadastroPendente,
   ConfiguracaoCadastro,
   EntradaNaLista,
   ModoCadastro,
@@ -97,6 +98,51 @@ export class CadastroRepositorioPostgres implements RepositorioCadastro {
       [...ids],
       agora,
     ]);
+  }
+
+  async criarPendente(d: Omit<CadastroPendente, 'id' | 'usadoEm'> & { tokenHash: string }): Promise<void> {
+    await executar(
+      this.cx,
+      `INSERT INTO cadastro_pendente (email, token_hash, versao_termos, versao_privacidade, expira_em, criado_em)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [d.email, d.tokenHash, d.versoes.TERMOS, d.versoes.PRIVACIDADE, d.expiraEm, d.criadoEm],
+    );
+  }
+
+  async buscarPendente(tokenHash: string): Promise<CadastroPendente | null> {
+    const [l] = await consultar<{
+      id: number;
+      email: string;
+      versao_termos: string;
+      versao_privacidade: string;
+      criado_em: Date;
+      expira_em: Date;
+      usado_em: Date | null;
+    }>(
+      this.cx,
+      `SELECT id, email, versao_termos, versao_privacidade, criado_em, expira_em, usado_em
+         FROM cadastro_pendente WHERE token_hash = $1`,
+      [tokenHash],
+    );
+    return l
+      ? {
+          id: l.id,
+          email: l.email,
+          versoes: { TERMOS: l.versao_termos, PRIVACIDADE: l.versao_privacidade },
+          criadoEm: l.criado_em,
+          expiraEm: l.expira_em,
+          usadoEm: l.usado_em,
+        }
+      : null;
+  }
+
+  async consumirPendente(id: number, agora: Date): Promise<boolean> {
+    const n = await executar(
+      this.cx,
+      'UPDATE cadastro_pendente SET usado_em = $2 WHERE id = $1 AND usado_em IS NULL',
+      [id, agora],
+    );
+    return n === 1;
   }
 
   async excluirDoEmail(email: string): Promise<void> {

@@ -127,6 +127,19 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
       'Só no modo efetivo `LISTA_DE_ESPERA` (`CADASTRO_FECHADO`). Exige o aceite da versão vigente da privacidade (`ACEITE_OBRIGATORIO`) e hCaptcha válido (`CAPTCHA_INVALIDO`). A resposta é igual para e-mail novo ou repetido.',
     status: 202,
   },
+  'POST /cadastro/solicitar': {
+    resumo: 'Pede o cadastro e recebe por e-mail o link de confirmação',
+    descricao:
+      'Só no modo efetivo `ABERTO`. Mesmas barreiras da lista de espera, com o aceite dos dois textos. A resposta é igual exista ou não conta com o e-mail. Limites: 5 por hora por IP, 3 por dia por e-mail e, por hora, 3 por domínio ou 60 por provedor público.',
+    status: 202,
+  },
+  'GET /cadastro/confirmar/:token': { resumo: 'E-mail do pedido de cadastro, para quem tem o link' },
+  'POST /cadastro/confirmar': {
+    resumo: 'Confirma o e-mail, define nome e senha, cria a conta e abre a sessão',
+    descricao:
+      'Link de uso único, válido por 24 h (`TOKEN_INVALIDO`). Com o cadastro fechado ou o teto cheio responde `CADASTRO_FECHADO` sem gastar o link.',
+    status: 201,
+  },
   'GET /termos': { resumo: 'Termos de uso vigentes (404 enquanto não houver)' },
   'GET /privacidade': { resumo: 'Política de privacidade vigente (404 enquanto não houver)' },
   'POST /eu/termos/aceitar': {

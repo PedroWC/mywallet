@@ -23,7 +23,8 @@ export interface DepsCadastro {
   captcha: VerificadorDeCaptcha | null;
   textosLegais: TextosLegais;
   contador: ContadorDeTaxa;
-  limites: { porEmailDia: number; porDominioHora: number };
+  /** `porProvedorHora`: teto dos provedores públicos (gmail.com…), no lugar de `porDominioHora`. */
+  limites: { porEmailDia: number; porDominioHora: number; porProvedorHora: number };
 }
 
 export interface DepsIdentity<Cx> {

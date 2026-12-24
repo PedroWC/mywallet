@@ -2897,6 +2897,118 @@
         }
       }
     },
+    "/api/v1/cadastro/confirmar": {
+      "post": {
+        "operationId": "post_cadastro_confirmar",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Confirma o e-mail, define nome e senha, cria a conta e abre a sessão",
+        "description": "Link de uso único, válido por 24 h (`TOKEN_INVALIDO`). Com o cadastro fechado ou o teto cheio responde `CADASTRO_FECHADO` sem gastar o link.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 128
+                  },
+                  "token": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "nome",
+                  "senha",
+                  "token"
+                ]
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cadastro/confirmar/{token}": {
+      "get": {
+        "operationId": "get_cadastro_confirmar_por_token",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "E-mail do pedido de cadastro, para quem tem o link",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/cadastro/estado": {
       "get": {
         "operationId": "get_cadastro_estado",
@@ -2950,6 +3062,75 @@
                     "default": "",
                     "type": "string",
                     "maxLength": 8192
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "202": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cadastro/solicitar": {
+      "post": {
+        "operationId": "post_cadastro_solicitar",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Pede o cadastro e recebe por e-mail o link de confirmação",
+        "description": "Só no modo efetivo `ABERTO`. Mesmas barreiras da lista de espera, com o aceite dos dois textos. A resposta é igual exista ou não conta com o e-mail. Limites: 5 por hora por IP, 3 por dia por e-mail e, por hora, 3 por domínio ou 60 por provedor público.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                  },
+                  "versaoPrivacidade": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "tokenCaptcha": {
+                    "default": "",
+                    "type": "string",
+                    "maxLength": 8192
+                  },
+                  "versaoTermos": {
+                    "type": "string",
+                    "maxLength": 20
                   }
                 },
                 "required": [
@@ -10063,7 +10244,8 @@
               "ABERTURA_BLOQUEADA",
               "ACEITE_OBRIGATORIO",
               "CAPTCHA_INVALIDO",
-              "EMAIL_DESCARTAVEL"
+              "EMAIL_DESCARTAVEL",
+              "TOKEN_INVALIDO"
             ]
           },
           "detail": {

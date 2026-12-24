@@ -38,6 +38,8 @@ const esquema = z
     /** T2-O6 (decisão 14): limites do cadastro público. */
     LIMITE_CADASTRO_IP_HORA: inteiroComPadrao(5),
     LIMITE_CADASTRO_DOMINIO_HORA: inteiroComPadrao(3),
+    /** Provedores públicos (gmail.com, outlook.com…), que o teto por domínio travaria. */
+    LIMITE_CADASTRO_PROVEDOR_HORA: inteiroComPadrao(60),
     LIMITE_CADASTRO_EMAIL_DIA: inteiroComPadrao(3),
     LIMITE_CONFIRMACAO_IP_HORA: inteiroComPadrao(10),
     /** Só vale com NODE_ENV=test (e2e): amplia o limite de login por IP. Ver `limiteDeLoginEfetivo`. */

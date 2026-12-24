@@ -48,9 +48,12 @@ describe('contrato OpenAPI (RNF de documentação da API)', () => {
         'POST /auth/senha/esqueci',
         'GET /auth/senha/redefinir/{token}',
         'POST /auth/senha/redefinir',
+        'GET /cadastro/confirmar/{token}',
         'GET /cadastro/estado',
         'GET /convites/{token}',
+        'POST /cadastro/confirmar',
         'POST /cadastro/lista-de-espera',
+        'POST /cadastro/solicitar',
         'POST /convites/{token}/aceitar',
       ].sort(),
     );

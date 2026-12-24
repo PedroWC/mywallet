@@ -277,3 +277,7 @@ export interface LiberacaoListaDeEsperaDto {
   convites: { email: string; link: string; expiraEm: string }[];
   semConvite: number;
 }
+
+export interface CadastroPendenteDto {
+  email: string;
+}

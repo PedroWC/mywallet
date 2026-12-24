@@ -66,5 +66,15 @@ export interface TextoLegal {
   readonly texto: string;
 }
 
+/** Pedido de cadastro à espera da confirmação do e-mail (RN-CAD-03). */
+export interface CadastroPendente {
+  readonly id: number;
+  readonly email: string;
+  readonly versoes: Readonly<Record<TipoDeTermo, string>>;
+  readonly criadoEm: Date;
+  readonly expiraEm: Date;
+  readonly usadoEm: Date | null;
+}
+
 /** Textos vigentes; `null` enquanto o controlador não estiver identificado no ambiente (sem termo não se abre). */
 export type TextosLegais = Readonly<Record<TipoDeTermo, TextoLegal>> | null;
