@@ -268,7 +268,11 @@ function Encerrar({ plano, desistirAte }: { plano: MeuPlanoDto; desistirAte: Dat
   const { anunciar } = useAvisos();
   const [acao, setAcao] = useState<'cancelar' | 'desistir' | null>(null);
   const fim = plano.pagoAte ? formatarDiaDoInstante(plano.pagoAte) : null;
-  const podeCancelar = plano.renovaSozinho && fim !== null;
+  const podeCancelar = plano.renovaSozinho;
+  // Sem período em vigor (cartão recusado) não há até quando usar; na carência, cancelar encerra o plano.
+  let ajudaDoCancelar: string = T.cancelarSemPeriodo;
+  if (plano.emCarencia) ajudaDoCancelar = T.cancelarNaCarencia;
+  else if (fim) ajudaDoCancelar = T.cancelarAjuda(fim);
   if (!podeCancelar && !desistirAte) return null;
 
   if (acao) {
@@ -277,7 +281,7 @@ function Encerrar({ plano, desistirAte }: { plano: MeuPlanoDto; desistirAte: Dat
       <div className={`${SUPERFICIE} px-4 py-2`}>
         <ConfirmarAcao
           texto={ehCancelar ? T.cancelarPergunta : T.desistirPergunta}
-          impacto={ehCancelar ? T.cancelarAjuda(fim ?? '') : T.desistirImpacto}
+          impacto={ehCancelar ? ajudaDoCancelar : T.desistirImpacto}
           rotuloConfirmar={ehCancelar ? T.cancelar : T.desistir}
           rotuloCancelar={T.manter}
           onCancelar={() => setAcao(null)}
@@ -296,7 +300,7 @@ function Encerrar({ plano, desistirAte }: { plano: MeuPlanoDto; desistirAte: Dat
       {podeCancelar && (
         <LinhaDeLista
           titulo={T.cancelar}
-          subtitulo={T.cancelarAjuda(fim)}
+          subtitulo={ajudaDoCancelar}
           subtituloInteiro
           onClick={() => setAcao('cancelar')}
         />

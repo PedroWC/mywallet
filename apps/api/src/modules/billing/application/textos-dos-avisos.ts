@@ -41,7 +41,7 @@ const TEXTOS: Record<TipoDeAviso, (dia: string) => { assunto: string; corpo: str
   PAGAMENTO_RECUSADO: () => ({
     assunto: 'O pagamento do seu plano foi recusado',
     corpo:
-      'O pagamento do seu plano do Extrato não foi aprovado. Confira o cartão no Mercado Pago ou escolha outra forma de pagar em:',
+      'O pagamento do seu plano do Extrato não foi aprovado. Confira o cartão no Mercado Pago ou veja a situação do plano em:',
   }),
 };
 

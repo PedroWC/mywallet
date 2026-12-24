@@ -247,6 +247,39 @@ describe('T2-O7 cancelar, desistir e avisos (C3, C4)', () => {
     expect(assuntos(m, u)).toEqual(['Seu teste do Extrato termina em breve']);
   });
 
+  test('T2-O7 CA-I02: quem volta pelo cartão depois do vencimento não tem a assinatura nova encerrada', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    m.relogio.definir(new Date(((await m.conta(u)).FIM_EM as Date).getTime() + 5 * DIA).toISOString());
+    expect((await m.contratar(u, 'CARTAO')).status).toBe(200);
+    await m.modulos.cobranca.avisar();
+    await m.fila();
+    expect(statusLa(m)).toEqual(['pending']);
+    const id = (await m.assinaturas(u))[0]?.PREAPPROVAL_ID as string;
+    m.mp.autorizar(id);
+    await m.avisarEProcessar('subscription_preapproval', id);
+    await m.modulos.cobranca.avisar();
+    await m.fila();
+    expect(statusLa(m)).toEqual(['authorized']);
+  });
+
+  test('T2-O7 CA-V03: checkout de cartão abandonado e cancelado lá não tira a carência de quem paga por Pix', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    const pagoAte = (await m.conta(u)).PAGO_ATE as Date;
+    const fimEm = (await m.conta(u)).FIM_EM as Date;
+    m.relogio.definir(new Date(pagoAte.getTime() - 5 * DIA).toISOString());
+    expect((await m.contratar(u, 'CARTAO')).status).toBe(200);
+    const id = (await m.assinaturas(u))[0]?.PREAPPROVAL_ID as string;
+    const la = m.mp.assinaturas.get(id) as { status: string };
+    la.status = 'cancelled';
+    await m.avisarEProcessar('subscription_preapproval', id);
+    expect((await m.assinaturas(u))[0]?.STATUS).toBe('CANCELADA');
+    expect((await m.conta(u)).FIM_EM).toEqual(fimEm);
+  });
+
   test('T2-O7 CA-I02: fim da carência no cartão cancela lá e avisa a volta ao Gratuito', async () => {
     const m = await montar();
     await configurar(m.pool, { dias_carencia: 7 });

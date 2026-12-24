@@ -235,6 +235,17 @@ describe('T2-O7 Meu plano: contratar, cobranças e encerrar (B4, C1, C4)', () =>
     expect(await screen.findByText('Renovação cancelada.')).toBeTruthy();
   });
 
+  test('T2-O7 CA-H02: cartão autorizado sem período em vigor também pode ser cancelado', async () => {
+    await abrir({ plano: conta({ renovaSozinho: true }) });
+    expect(screen.getByRole('button', { name: /Cancelar renovação.*não será mais cobrado/ })).toBeTruthy();
+    document.body.innerHTML = '';
+    await abrir({
+      plano: paga({ renovaSozinho: true, renovacao: null, pagoAte: emDias(-2), emCarencia: true }),
+    });
+    expect(screen.getByRole('button', { name: /Cancelar renovação.*termina agora/ })).toBeTruthy();
+    naoEncontrar(/Você usa o plano até/);
+  });
+
   test('T2-O7 CA-H03: desistir aparece até 7 dias do primeiro pagamento, e só então', async () => {
     const f = await abrir({
       plano: paga(),

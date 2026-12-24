@@ -18,13 +18,14 @@ type Linha = {
   valor: string;
   status: StatusDaAssinaturaNoGateway;
   link: string | null;
+  criado_em: Date;
   expira_em: Date | null;
   versao_gateway: Date | null;
   cancelada_em: Date | null;
 };
 
 const COLUNAS =
-  'id, referencia, usuario_id, plano_id, preapproval_id, valor, status, link, expira_em, versao_gateway, cancelada_em';
+  'id, referencia, usuario_id, plano_id, preapproval_id, valor, status, link, criado_em, expira_em, versao_gateway, cancelada_em';
 const VIVA = "status IN ('PENDENTE', 'AUTORIZADA', 'PAUSADA')";
 
 const COLUNA_DA_MUDANCA: Record<keyof MudancaDaAssinatura, string> = {
@@ -97,6 +98,7 @@ export class AssinaturaGatewayRepositorioPostgres implements RepositorioAssinatu
       valor: deDecimal(l.valor),
       status: l.status,
       link: l.link,
+      criadoEm: l.criado_em,
       expiraEm: l.expira_em,
       versaoGateway: l.versao_gateway,
       canceladaEm: l.cancelada_em,

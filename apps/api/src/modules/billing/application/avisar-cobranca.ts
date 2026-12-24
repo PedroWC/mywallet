@@ -28,16 +28,19 @@ export class AvisadorDeCobranca<Cx> {
     await this.enviarPendentes();
   }
 
-  /** Decisão 14: passada a carência, o cartão não pode mais ser cobrado (CA-I02). */
+  /**
+   * Decisão 14: passada a carência, o cartão não pode mais ser cobrado (CA-I02). A assinatura feita depois do
+   * vencimento é de quem está voltando, e fica.
+   */
   private async encerrarVencidas(): Promise<void> {
     const vivas = await this.tx((cx) => this.deps.repos(cx).assinaturas.aConferir());
-    for (const { usuarioId } of vivas) {
+    for (const { usuarioId, criadoEm } of vivas) {
       if (usuarioId === null) continue;
       await this.tx(async (cx) => {
         const agora = this.deps.relogio.agora();
         const conta = await this.deps.vigencia(cx).travar(usuarioId);
         const v = conta?.vigencia;
-        if (v?.origem === 'PAGA' && v.fimEm && v.fimEm <= agora) {
+        if (v?.origem === 'PAGA' && v.fimEm && v.fimEm <= agora && criadoEm <= v.fimEm) {
           await encerrarAssinaturaNoGateway(this.deps.repos(cx), usuarioId, agora);
         }
       });

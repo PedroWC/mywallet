@@ -43,6 +43,7 @@ export interface AssinaturaGateway {
   readonly valor: Centavos;
   readonly status: StatusDaAssinaturaNoGateway;
   readonly link: string | null;
+  readonly criadoEm: Date;
   readonly expiraEm: Date | null;
   readonly versaoGateway: Date | null;
   /** Quando a pessoa, o admin ou a rotina a encerrou aqui. */

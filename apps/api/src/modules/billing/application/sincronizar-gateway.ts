@@ -185,10 +185,12 @@ export class SincronizadorDoGateway<Cx> {
           ...(a.status === 'PENDENTE' ? {} : { link: null }),
           ...(a.status === 'CANCELADA' ? { canceladaEm: agora } : {}),
         });
+        // Checkout que nunca foi autorizado não renovava nada: o cancelamento dele não muda o prazo.
+        const renovava = local.status !== 'PENDENTE';
         // Cancelada lá com o período ainda pago é a pessoa cancelando; depois do fim, é o gateway desistindo do
         // cartão, e a carência continua valendo.
         const { vigencia: v, usuarioId } = conta;
-        if (a.status === 'CANCELADA' && v.origem === 'PAGA' && v.pagoAte && v.pagoAte > agora) {
+        if (a.status === 'CANCELADA' && renovava && v.origem === 'PAGA' && v.pagoAte && v.pagoAte > agora) {
           await recalcularConta(this.deps, cx, usuarioId, {
             ...v,
             renovacaoCanceladaEm: v.renovacaoCanceladaEm ?? agora,
