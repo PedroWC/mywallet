@@ -1,4 +1,4 @@
-import type { PlanoDto } from '@extrato/shared';
+import { type FuncionalidadeDto, type PlanoDto, parseValorBRL } from '@extrato/shared';
 import { useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { useAvisos } from '../../components/Avisos';
@@ -10,8 +10,9 @@ import { useAtualizarPlano } from './api';
 import { CamposDeLimites, limitesParaTextos, textosParaLimites } from './CamposDeLimites';
 
 const T = textos.adminPlanos;
+const FUNCIONALIDADES = Object.keys(textos.funcionalidades) as FuncionalidadeDto[];
 
-/** D2 (ADR-18): edita nome, situação e limites de um plano; o motivo é obrigatório e vai à auditoria. */
+/** D2 (ADR-18), D-13: edita nome, situação, preço, recursos e limites de um plano; o motivo é obrigatório e vai à auditoria. */
 export function DialogoPlano({ plano, onFechar }: { plano: PlanoDto; onFechar(): void }) {
   const atualizar = useAtualizarPlano();
   const { anunciar } = useAvisos();
@@ -19,12 +20,21 @@ export function DialogoPlano({ plano, onFechar }: { plano: PlanoDto; onFechar():
   const [ativo, setAtivo] = useState(plano.ativo);
   const [padrao, setPadrao] = useState(plano.padrao);
   const [limites, setLimites] = useState(limitesParaTextos(plano.limites));
+  const [preco, setPreco] = useState(
+    plano.precoMensalCentavos === null ? '' : (plano.precoMensalCentavos / 100).toFixed(2).replace('.', ','),
+  );
+  const [erroPreco, setErroPreco] = useState<string>();
+  const [funcionalidades, setFuncionalidades] = useState(plano.funcionalidades);
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState<string | null>(null);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
+    const precoMensalCentavos = preco.trim() === '' ? null : parseValorBRL(preco);
+    const precoErrado = preco.trim() !== '' && !(precoMensalCentavos !== null && precoMensalCentavos > 0);
+    setErroPreco(precoErrado ? T.precoInvalido : undefined);
+    if (precoErrado) return;
     try {
       await atualizar.mutateAsync({
         id: plano.id,
@@ -32,6 +42,8 @@ export function DialogoPlano({ plano, onFechar }: { plano: PlanoDto; onFechar():
         ativo,
         padrao,
         limites: textosParaLimites(limites),
+        funcionalidades,
+        precoMensalCentavos,
         motivo: motivo.trim(),
       });
       anunciar(T.salvo);
@@ -59,6 +71,26 @@ export function DialogoPlano({ plano, onFechar }: { plano: PlanoDto; onFechar():
           <input type="checkbox" checked={padrao} onChange={(e) => setPadrao(e.target.checked)} />
           {T.padrao}
         </label>
+        <CampoTexto
+          rotulo={T.preco}
+          inputMode="decimal"
+          value={preco}
+          erro={erroPreco}
+          onChange={(e) => setPreco(e.target.value)}
+        />
+        <fieldset className="flex flex-col">
+          <legend className="text-sm font-medium">{T.funcionalidades}</legend>
+          {FUNCIONALIDADES.map((f) => (
+            <label key={f} className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={funcionalidades[f] !== false}
+                onChange={(e) => setFuncionalidades((atual) => ({ ...atual, [f]: e.target.checked }))}
+              />
+              {textos.funcionalidades[f]}
+            </label>
+          ))}
+        </fieldset>
         <CamposDeLimites valores={limites} aoMudar={(r, v) => setLimites((l) => ({ ...l, [r]: v }))} />
         <CampoTexto
           rotulo={T.motivo}

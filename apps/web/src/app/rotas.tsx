@@ -43,6 +43,9 @@ const PaginaConfirmarCadastro = lazy(() =>
 const PaginaTextoLegal = lazy(() =>
   import('../features/cadastro/PaginaTextoLegal').then((m) => ({ default: m.PaginaTextoLegal })),
 );
+const PaginaCobranca = lazy(() =>
+  import('../features/admin/PaginaCobranca').then((m) => ({ default: m.PaginaCobranca })),
+);
 const PaginaPlanos = lazy(() =>
   import('../features/admin/PaginaPlanos').then((m) => ({ default: m.PaginaPlanos })),
 );
@@ -383,6 +386,14 @@ export function Rotas() {
           element={
             <Admin>
               <PaginaPlanos />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/cobranca"
+          element={
+            <Admin>
+              <PaginaCobranca />
             </Admin>
           }
         />

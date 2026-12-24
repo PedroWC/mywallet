@@ -17,6 +17,8 @@ const PLANOS = {
       ativo: true,
       padrao: true,
       limites: {},
+      funcionalidades: {},
+      precoMensalCentavos: null,
       atualizadoEm: '2026-12-01T00:00:00Z',
     },
     {
@@ -26,6 +28,8 @@ const PLANOS = {
       ativo: true,
       padrao: false,
       limites: { lancamentosPorMes: 100, etiquetas: 3 },
+      funcionalidades: { importacaoPdf: false },
+      precoMensalCentavos: null,
       atualizadoEm: '2026-12-01T00:00:00Z',
     },
   ],
@@ -82,6 +86,28 @@ describe('T2-O4 CA-P19: telas do admin para planos (D2)', () => {
     await waitFor(() => expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(true));
     const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
     expect(await put.json()).toMatchObject({ limites: { etiquetas: 5 }, motivo: 'ajuste', padrao: false });
+  });
+
+  test('T2-O7 CA-X01: preço e recursos do plano: mostra, valida e envia em centavos', async () => {
+    const f = abrir('/mais/admin/planos', {
+      'PUT /api/v1/admin/planos/2': () => respostaJson(200, PLANOS.itens[1]),
+    });
+    expect(await screen.findByText('Não inclui: Importar fatura em PDF')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Editar plano Gratuito' }));
+    const preco = await screen.findByLabelText(/Preço por mês/);
+    fireEvent.change(preco, { target: { value: 'abc' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText(/Informe o preço/)).toBeTruthy();
+    expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(false);
+    fireEvent.change(preco, { target: { value: '19,90' } });
+    fireEvent.click(screen.getByLabelText('Relatórios do ano'));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(true));
+    const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
+    expect(await put.json()).toMatchObject({
+      precoMensalCentavos: 1990,
+      funcionalidades: { importacaoPdf: false, relatorioAnual: false },
+    });
   });
 
   test('T2-O4 CA-P19: motivo vazio mostra o erro do servidor (MOTIVO_OBRIGATORIO)', async () => {

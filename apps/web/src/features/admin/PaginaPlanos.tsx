@@ -1,3 +1,4 @@
+import { type FuncionalidadeDto, formatarBRL, type PlanoDto } from '@extrato/shared';
 import { useState } from 'react';
 import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
 import { BOTAO_SECUNDARIO, SUPERFICIE } from '../../components/classes';
@@ -7,6 +8,12 @@ import { usePlanos } from './api';
 import { DialogoPlano } from './DialogoPlano';
 
 const T = textos.adminPlanos;
+
+const foraDoPlano = (p: PlanoDto) =>
+  (Object.keys(textos.funcionalidades) as FuncionalidadeDto[])
+    .filter((f) => p.funcionalidades[f] === false)
+    .map((f) => textos.funcionalidades[f])
+    .join(', ');
 
 /** D2 (ADR-18): catálogo de planos; o admin ajusta limites sem deploy. */
 export function PaginaPlanos() {
@@ -37,6 +44,14 @@ export function PaginaPlanos() {
                           )
                           .join(' · ')}
                   </p>
+                  {p.precoMensalCentavos !== null && (
+                    <p className="text-sm text-texto-2">
+                      {T.precoResumo(formatarBRL(p.precoMensalCentavos))}
+                    </p>
+                  )}
+                  {foraDoPlano(p) !== '' && (
+                    <p className="text-sm text-texto-2">{T.naoInclui(foraDoPlano(p))}</p>
+                  )}
                 </div>
                 <button
                   type="button"

@@ -15,6 +15,7 @@ import { useAlterarPapel, useBloquear, useDesbloquear, useLinkRedefinicao, useUs
 import { DialogoAssinatura } from './DialogoAssinatura';
 import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { DialogoLimitesToken } from './DialogoLimitesToken';
+import { DialogoPagamento } from './DialogoPagamento';
 import { LinkCopiavel } from './LinkCopiavel';
 
 function mensagemDaAcao(e: unknown): string {
@@ -45,6 +46,7 @@ function LinhaUsuario({
   const [confirmando, setConfirmando] = useState(false);
   const [limitesAberto, setLimitesAberto] = useState(false);
   const [planoAberto, setPlanoAberto] = useState(false);
+  const [pagamentoAberto, setPagamentoAberto] = useState(false);
   const botaoMenu = useRef<HTMLButtonElement>(null);
   const [link, setLink] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -196,6 +198,19 @@ function LinhaUsuario({
               disabled={ocupado}
               onClick={() => {
                 setMenuAberto(false);
+                setPagamentoAberto(true);
+              }}
+            >
+              {textos.adminCobranca.registrar}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className={BOTAO_SECUNDARIO}
+              disabled={ocupado}
+              onClick={() => {
+                setMenuAberto(false);
                 onAlternarExclusao(true);
               }}
             >
@@ -209,6 +224,15 @@ function LinhaUsuario({
           usuario={usuario}
           onFechar={() => {
             setPlanoAberto(false);
+            botaoMenu.current?.focus();
+          }}
+        />
+      )}
+      {pagamentoAberto && (
+        <DialogoPagamento
+          usuario={usuario}
+          onFechar={() => {
+            setPagamentoAberto(false);
             botaoMenu.current?.focus();
           }}
         />
