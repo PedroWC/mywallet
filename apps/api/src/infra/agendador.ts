@@ -31,7 +31,7 @@ export function agendar(
   const timers = tarefas.flatMap((t) => {
     const rodar = () =>
       void t.rodar().catch((erro: unknown) =>
-        aviso('falha na rotina de cobrança', {
+        aviso('falha na rotina agendada', {
           rotina: t.nome,
           erro: erro instanceof Error ? erro.name : 'desconhecido',
         }),
