@@ -164,6 +164,15 @@ describe('T2-O7 cancelar, desistir e avisos (C3, C4)', () => {
     ]);
   });
 
+  test('T2-O7 CA-H02: quem tem o acesso bloqueado não pode cancelar sozinho: o bloqueio encerra o cartão', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.assinarNoCartao(u);
+    expect((await m.como(m.admin, 'POST', `/admin/usuarios/${u.id}/bloquear`)).status).toBeLessThan(300);
+    await m.fila();
+    expect(statusLa(m)).toEqual(['cancelled']);
+  });
+
   test('T2-O7 CA-H01: cancelar, desistir e cupom de uma pessoa não mexem na conta da outra (RN-ISO-01)', async () => {
     const m = await montar();
     const [ana, bia] = [await m.pessoa(), await m.pessoa()];
