@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type { CandidatoItemDto, ConferenciaDto, LancamentoDto } from '@extrato/shared';
+import type { CandidatoItemDto, ConferenciaDto, LancamentoDto, ListaFaturasDto } from '@extrato/shared';
 import type { Conexao } from '../../../src/infra/postgres/conexao';
 import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
 import { criarModuloLedger } from '../../../src/modules/ledger/composicao';
@@ -11,7 +11,7 @@ import { ResolverItem } from '../../../src/modules/statement/application/resolve
 import { criarDepsStatement } from '../../../src/modules/statement/composicao';
 import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
 import { montarLedger } from '../../support/ledger-http';
-import { consultar } from '../../support/postgres';
+import { consultar, executar } from '../../support/postgres';
 
 const AGORA = '2026-12-20T15:00:00Z';
 type Problema = { code: string; detail: string };
@@ -115,6 +115,49 @@ function depsQueFalham(m: Awaited<ReturnType<typeof montar>>): DepsStatement<Con
 }
 
 describe('conferência da fatura: resolver itens (HU-20, UC-11, RN-FAT-04..15)', () => {
+  test('S-13 / RN-FAT-04: o total lançado da lista é o mesmo da conferência de cada fatura', async () => {
+    const m = await montar();
+    await m.lancar('Comper', 4590, '2026-12-15');
+    await m.lancar('Drogaria', 1250, '2026-12-09');
+    await m.lancar('Estorno Loja', 300, '2026-12-10', { tipo: 'ESTORNO' });
+    const deOutra = await m.lancar('Food to Save', 2051, '2026-12-11');
+    const novembro = await m.lancar('Padaria', 990, '2026-11-05');
+    const dez = await m.importar();
+    const nov = await m.importar(['05/11 PADARIA 9,90', '06/11 LIVRARIA 20,00'], '29,90', {
+      competencia: '2026-11',
+    });
+    const lista = async () => {
+      const { itens } = await corpo<ListaFaturasDto>(await m.u.pedir('GET', '/faturas'));
+      return Object.fromEntries(itens.map((f) => [f.id, [f.totalLancado, f.diferenca]]));
+    };
+    const conferencias = async () => {
+      const pares = [dez, nov].map(async (c) => {
+        const { fatura } = await corpo<ConferenciaDto>(await m.u.pedir('GET', `/faturas/${c.fatura.id}`));
+        return [fatura.id, [fatura.totalLancado, fatura.diferenca]] as [number, number[]];
+      });
+      return Object.fromEntries(await Promise.all(pares));
+    };
+    expect((await lista())[dez.fatura.id]?.[0]).toBe(4590 + 1250 - 300 + 2051);
+    expect(await lista()).toEqual(await conferencias());
+
+    // O lançamento de dezembro passa a estar vinculado a um item de novembro: sai do total de dezembro
+    // e não entra no de novembro (a competência dele continua dezembro).
+    const binds = { u: m.u.u.id, l: deOutra };
+    await executar(
+      m.l.pool,
+      'UPDATE fatura_item SET lancamento_id = NULL WHERE usuario_id = :u AND lancamento_id = :l',
+      binds,
+    );
+    await executar(m.l.pool, 'UPDATE fatura_item SET lancamento_id = :l WHERE usuario_id = :u AND id = :i', {
+      ...binds,
+      i: item(nov, 'LIVRARIA').id,
+    });
+    const depois = await lista();
+    expect(depois[dez.fatura.id]?.[0]).toBe(4590 + 1250 - 300);
+    expect(depois[nov.fatura.id]?.[0]).toBe((await m.lancamento(novembro)).valor);
+    expect(depois).toEqual(await conferencias());
+  });
+
   test('HU-20 #1 / RN-FAT-14: item PROVAVEL (lançamento a 6 dias) → CONFIRMAR → CONFERIDO e lançamento conferido', async () => {
     const m = await montar();
     const comper = await m.lancar('Comper', 4590, '2026-12-09');

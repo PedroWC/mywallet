@@ -98,6 +98,31 @@ export class LancamentoGatewayPostgres implements LancamentoGateway {
     return r.map(paraCandidato);
   }
 
+  async totaisDasFaturas(
+    faturas: { id: number; meioId: number; competencia: string }[],
+    vinculos: { lancamentoId: number; faturaId: number }[],
+  ): Promise<Map<number, Centavos>> {
+    const r = await consultar<{ fatura_id: number; total: string }>(
+      this.cx,
+      `SELECT f.id AS fatura_id, SUM(CASE WHEN l.tipo = 'ESTORNO' THEN -l.valor ELSE l.valor END) AS total
+       FROM unnest($2::int[], $3::int[], $4::date[]) AS f(id, meio_id, competencia)
+       JOIN lancamento l ON l.usuario_id = $1 AND l.meio_pagamento_id = f.meio_id
+         AND l.competencia = f.competencia AND l.tipo IN ('DESPESA', 'ESTORNO')
+       LEFT JOIN unnest($5::int[], $6::int[]) AS v(lancamento_id, fatura_id) ON v.lancamento_id = l.id
+       WHERE v.fatura_id IS NULL OR v.fatura_id = f.id
+       GROUP BY f.id`,
+      [
+        this.usuarioId,
+        faturas.map((f) => f.id),
+        faturas.map((f) => f.meioId),
+        faturas.map((f) => primeiroDia(f.competencia)),
+        vinculos.map((v) => v.lancamentoId),
+        vinculos.map((v) => v.faturaId),
+      ],
+    );
+    return new Map(r.map((l) => [l.fatura_id, deDecimal(l.total)]));
+  }
+
   async buscar(id: number, opcoes: { travar?: boolean } = {}): Promise<LancamentoParaConferir | null> {
     const filtro = `l.id = $1 AND l.usuario_id = $2 AND l.tipo IN ('DESPESA', 'ESTORNO')`;
     const params = [id, this.usuarioId];

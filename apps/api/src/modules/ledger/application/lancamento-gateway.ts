@@ -45,6 +45,15 @@ export interface LancamentoGateway {
     competencia: string,
     opcoes?: { travar?: boolean },
   ): Promise<CandidatoDaFatura[]>;
+  /**
+   * Total lançado (Σ DESPESA − Σ ESTORNO, em centavos) do meio na competência de cada fatura, por id da
+   * fatura. Um lançamento em `vinculos` só conta na fatura a que está vinculado (RN-FAT-04). Fatura sem
+   * lançamento fica fora do mapa.
+   */
+  totaisDasFaturas(
+    faturas: { id: number; meioId: number; competencia: string }[],
+    vinculos: { lancamentoId: number; faturaId: number }[],
+  ): Promise<Map<number, Centavos>>;
   /** `null` quando inexistente ou de outro usuário (RN-ISO-03). `travar`: como em `candidatos` (VINCULAR). */
   buscar(id: number, opcoes?: { travar?: boolean }): Promise<LancamentoParaConferir | null>;
   /** Só DESPESA e ESTORNO. Ids alheios ou inexistentes são ignorados; o chamador valida com `buscar`. */
