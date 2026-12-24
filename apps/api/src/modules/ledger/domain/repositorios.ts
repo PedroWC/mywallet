@@ -172,6 +172,19 @@ export interface RepositorioIdempotencia {
   vincular(chave: string, lancamentoId: number): Promise<void>;
 }
 
+/** Construído com `(cx, usuarioId)`; todo SQL filtra `usuario_id` (RN-ISO-01). RN-LAN-13 a RN-LAN-18. */
+export interface LixeiraDeLancamentos {
+  /** Copia o lançamento e os filhos; substitui a cópia anterior do mesmo id. */
+  guardar(lancamentoId: number, agora: Date): Promise<void>;
+  /** Trava a cópia (`FOR UPDATE`); `null` se não há. */
+  excluidoEm(lancamentoId: number): Promise<Date | null>;
+  /**
+   * Reinsere com o mesmo id, não conferido, e apaga a cópia. Falha com `RESTAURACAO_INDISPONIVEL`, sem gravar
+   * nada, se algo de que o lançamento depende sumiu ou se o lugar dele foi ocupado.
+   */
+  restaurar(lancamentoId: number): Promise<Result<void>>;
+}
+
 export interface RepositoriosLedger {
   lancamentos: RepositorioLancamentos;
   idempotencia: RepositorioIdempotencia;
@@ -180,4 +193,5 @@ export interface RepositoriosLedger {
   abastecimentos: RepositorioAbastecimentos;
   divisoes: RepositorioDivisoes;
   etiquetas: RepositorioEtiquetas;
+  lixeira: LixeiraDeLancamentos;
 }

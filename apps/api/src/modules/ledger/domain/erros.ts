@@ -57,6 +57,22 @@ export const confirmacaoConferidoNecessaria = () =>
 export const faturaFechada = () =>
   new ErroDeNegocio('REGRA', 'FATURA_FECHADA', 'Fatura fechada. Reabra para editar este lançamento.');
 
+/** RN-LAN-13: passou do prazo para desfazer a exclusão. */
+export const restauracaoExpirada = () =>
+  new ErroDeNegocio(
+    'CONFLITO',
+    'RESTAURACAO_EXPIRADA',
+    'O prazo para desfazer a exclusão passou. Lance de novo, se precisar.',
+  );
+
+/** RN-LAN-16: o que o lançamento usava sumiu ou o lugar dele foi ocupado. Sem dizer o quê, nem dado do lançamento. */
+export const restauracaoIndisponivel = () =>
+  new ErroDeNegocio(
+    'CONFLITO',
+    'RESTAURACAO_INDISPONIVEL',
+    'Não dá mais para desfazer: algo que este lançamento usava mudou depois da exclusão.',
+  );
+
 export const idempotenciaConflito = () =>
   new ErroDeNegocio(
     'CONFLITO',
