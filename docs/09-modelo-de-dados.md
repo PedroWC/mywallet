@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 014). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
+Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 016). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
 
 ## Diagrama
 
@@ -143,7 +143,8 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `token_api` | Tokens `ext_...` de agente externo (migração 002, ADR-15) | Só o SHA-256 do token; `escopos` não vazio; `expira_em` obrigatório; revogar preenche `revogado_em`; apagar o usuário apaga os tokens |
 | `reset_senha_token` | Links de redefinição de senha | Token como hash; uso único |
 | `auditoria` | Ações de conta e segurança | Sem dados financeiros (RN-USR-08); `detalhe` é JSON |
-| `parametro_usuario` | Preferências: fuso, tolerância de casamento, modo 50/30/20 | Percentuais devem somar 100 (`ck_parametro_pct`) |
+| `parametro_usuario` | Preferências: fuso, tolerância de casamento, modo 50/30/20, lembretes | Percentuais devem somar 100 (`ck_parametro_pct`); `lembrar_faturas` e `lembrar_fixos` nascem `false` (016, RN-LEM-01) |
+| `lembrete_enviado` | Vencimento já avisado por e-mail, uma vez por conta, tipo, cartão ou fixo e data (016, RN-LEM-04) | Só ids e a data do calendário; `referencia_id` sem FK; cascata com o usuário; expurgo depois de 90 dias |
 | `idempotencia` | Chaves `Idempotency-Key` já vistas | Aponta para o lançamento ou o acerto criado; expurgo diário de chaves com mais de 30 dias |
 
 ### Cadastros
@@ -238,5 +239,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 012 | Abertura controlada do cadastro (ADR-19). Caminho de volta no cabeçalho |
 | 013 | Cobrança (ADR-20): tabelas acima e colunas em `plano` e `assinatura`. Só aditiva; caminho de volta no cabeçalho (exporte `cobranca` antes) |
 | 014 | Tabela `lancamento_excluido` (C-01, desfazer a exclusão). Só aditiva; caminho de volta no cabeçalho |
+| 016 | Lembretes de vencimento: tabela `lembrete_enviado` e colunas `lembrar_faturas` e `lembrar_fixos` em `parametro_usuario`. Só aditiva; caminho de volta no cabeçalho |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.
