@@ -188,7 +188,7 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md` (e
 
 ## T2-O7: cobrança (2026-12-24) — encerrada (2026-12-24)
 
-Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs/superpowers/plans/2026-12-24-t2-o7.md`. ADR-20 e D-13. Migração 013. Branch `feat/t2-o7-cobranca`. **A venda segue desligada:** ligar depende dos passos listados em `melhorias.md`.
+Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs/superpowers/plans/2026-12-24-t2-o7.md`. ADR-20 e D-13. Migração 013. PR #44. **A venda segue desligada:** ligar depende dos passos listados em `melhorias.md`.
 
 - **C1, gateway** (RN-COB-01, RN-COB-04 a 07, RN-COB-09, `T2-O7 CA-G01..G06, CA-W01..W10`): Mercado Pago por `fetch`, sem SDK. Cartão que renova sozinho e Pix de um mês, pagos na página dele. O webhook assinado só avisa; o estado vem de consulta, entra uma vez e em ordem, com fila que tenta de novo e conferência diária.
 - **C3, pagamento manual** (`T2-O7 CA-C01..C03`): o admin registra o que recebeu por fora e o prazo é estendido.
