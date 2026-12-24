@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tokenSchema } from '../identity/esquemas';
 
 /** De onde veio o erro do navegador (CHECK de `erro_cliente.origem`). */
 export const ORIGENS_ERRO_CLIENTE = ['excecao', 'promessa', 'renderizacao', 'api'] as const;
@@ -15,8 +16,14 @@ export const LIMITES_ERRO_CLIENTE = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** O token de um link de uso único (convite, senha, cadastro) é credencial: nunca vai para o relato. */
+function mascararSegmento(segmento: string): string {
+  if (/^\d+$/.test(segmento) || UUID.test(segmento)) return ':id';
+  return tokenSchema.safeParse(segmento).success ? ':token' : segmento;
+}
+
 /**
- * Só o caminho, sem query nem hash e com segmento numérico ou UUID trocado por `:id`
+ * Só o caminho, sem query nem hash, com segmento numérico ou UUID trocado por `:id` e token por `:token`
  * (`/lancamentos/123?mes=2026-12` → `/lancamentos/:id`). Mínimo necessário (RNF-11) e agrupa melhor a triagem.
  */
 export function normalizarRota(entrada: string): string {
@@ -24,10 +31,7 @@ export function normalizarRota(entrada: string): string {
   const protocolo = /^[a-z][a-z0-9+.-]*:\/\/[^/]*/i.exec(caminho);
   if (protocolo) caminho = caminho.slice(protocolo[0].length) || '/';
   caminho = caminho.split(/[?#]/)[0] ?? '';
-  const normalizado = caminho
-    .split('/')
-    .map((segmento) => (/^\d+$/.test(segmento) || UUID.test(segmento) ? ':id' : segmento))
-    .join('/');
+  const normalizado = caminho.split('/').map(mascararSegmento).join('/');
   return normalizado.slice(0, LIMITES_ERRO_CLIENTE.rota);
 }
 

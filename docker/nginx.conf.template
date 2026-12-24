@@ -7,8 +7,19 @@ map $http_x_forwarded_proto $esquema_encaminhado {
   ""      $scheme;
 }
 
+# O token dos links de uso único (convite, senha, cadastro) vai no caminho e é credencial: nunca no log de acesso.
+map $request_uri $uri_no_log {
+  default $request_uri;
+  "~^(?<antes>/(?:[^/?]+/)*)[A-Za-z0-9_-]{43}(?<depois>[/?].*)?$" "$antes:token$depois";
+}
+
+# Como o formato `combined`, sem o Referer, que repetiria o caminho com o token.
+log_format sem_token '$remote_addr - [$time_local] "$request_method $uri_no_log $server_protocol" '
+                     '$status $body_bytes_sent "$http_user_agent"';
+
 server {
   listen 80;
+  access_log /var/log/nginx/access.log sem_token;
 
   # IP real do cliente: só aceitamos X-Forwarded-For vindo do proxy TLS confiável.
   set_real_ip_from ${NGINX_PROXY_CONFIAVEL};

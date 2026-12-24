@@ -12,6 +12,12 @@ describe('normalizarRota (M-14, CA-22)', () => {
     expect(normalizarRota('/lancamentos/123?mes=2026-12')).toBe('/lancamentos/:id');
     expect(normalizarRota(`/faturas/${ID}/itens/7`)).toBe('/faturas/:id/itens/:id');
   });
+  test('T2-O6: troca o token dos links de uso único por :token', () => {
+    const token = `${'aB3_-'.repeat(8)}xyz`;
+    for (const rota of ['confirmar-cadastro', 'convite', 'redefinir-senha']) {
+      expect(normalizarRota(`/${rota}/${token}`)).toBe(`/${rota}/:token`);
+    }
+  });
   test('mantém a raiz e segmentos de texto', () => {
     expect(normalizarRota('/')).toBe('/');
     expect(normalizarRota('/mes/anual')).toBe('/mes/anual');
