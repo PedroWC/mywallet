@@ -65,7 +65,7 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     // O primeiro ADMIN não passa por teste nem cobrança.
     cobranca: {
       iniciarTeste: async () => {},
-      renovaSozinho: async () => false,
+      assinaturaViva: async () => null,
       encerrarRenovacao: async () => false,
     },
     // O bootstrap não exporta nem remove dados financeiros.

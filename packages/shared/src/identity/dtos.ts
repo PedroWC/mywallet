@@ -240,6 +240,9 @@ export interface MeuPlanoDto extends PrazoDoPlanoDto {
   funcionalidades: FuncionalidadesDto;
   /** Há assinatura no cartão que renova sozinha. */
   renovaSozinho: boolean;
+  podeCancelarRenovacao: boolean;
+  /** O Mercado Pago parou de cobrar o cartão; cancelar libera contratar de novo. */
+  renovacaoPausada: boolean;
   /** Plano pago que a própria pessoa renova, mesmo com a venda desligada; `null` = nada a renovar. */
   renovacao: { planoId: string; precoMensalCentavos: number } | null;
   uso: UsoDto;

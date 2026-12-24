@@ -21,6 +21,9 @@ export type MeuPlano = {
   limites: Limites;
   funcionalidades: Funcionalidades;
   renovaSozinho: boolean;
+  podeCancelarRenovacao: boolean;
+  /** O gateway parou de cobrar o cartão; a assinatura ainda existe lá. */
+  renovacaoPausada: boolean;
   /** O que esta conta paga para renovar por conta própria; `null` = não há o que renovar. */
   renovacao: { planoId: number; precoMensal: Centavos } | null;
   uso: UsoDeCota;
@@ -40,10 +43,12 @@ export class ConsultarMeuPlano<Cx> extends CasoDeUsoIdentity<undefined, MeuPlano
     if (ctx.usuarioId === null) return falha(sessaoInvalida());
     const repo = this.deps.repos(cx).planos;
     const s = await repo.situacao(ctx.usuarioId, this.deps.relogio.agora());
-    const renovaSozinho = await this.deps.cobranca.renovaSozinho(cx, ctx.usuarioId);
+    const viva = await this.deps.cobranca.assinaturaViva(cx, ctx.usuarioId);
+    const renovacaoPausada = viva === 'PAUSADA';
+    const podeCancelarRenovacao = viva === 'AUTORIZADA' || renovacaoPausada;
     const bloqueada = s.status === 'SOMENTE_LEITURA' || s.status === 'CANCELADA';
     const pago =
-      s.prazo.origem === 'PAGA' && !renovaSozinho && !bloqueada
+      s.prazo.origem === 'PAGA' && !podeCancelarRenovacao && !bloqueada
         ? (await repo.listar()).find((p) => p.codigo === s.planoCodigo && p.ativo)
         : undefined;
     return ok({
@@ -52,7 +57,9 @@ export class ConsultarMeuPlano<Cx> extends CasoDeUsoIdentity<undefined, MeuPlano
       prazo: s.prazo,
       limites: s.limites,
       funcionalidades: s.funcionalidades,
-      renovaSozinho,
+      renovaSozinho: viva === 'AUTORIZADA',
+      podeCancelarRenovacao,
+      renovacaoPausada,
       renovacao:
         pago && pago.precoMensal !== null ? { planoId: pago.id, precoMensal: pago.precoMensal } : null,
       uso: await repo.usoDoUsuario(ctx.usuarioId),

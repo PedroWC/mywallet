@@ -3,6 +3,7 @@ import { exigirAutenticado } from '../../../application/autorizacao';
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { ContextoExecucao } from '../../../application/contexto';
 import { type Centavos, falha, ok, type Result } from '../../../shared-kernel';
+import { faltasParaRenovar } from '../domain/condicoes-de-venda';
 import {
   aceiteObrigatorio,
   assinaturaJaAtiva,
@@ -55,11 +56,12 @@ class PrepararContratacao<Cx> extends CasoDeUsoBilling<EntradaContratar, Prepara
     const agora = this.deps.relogio.agora();
     const repos = this.deps.repos(cx);
     const planos = await this.deps.planos(cx).listar();
-    const faltas = condicoesQueFaltam(this.deps, planos);
     const conta = await this.deps.vigencia(cx).travar(usuarioId);
     const prazo = conta && prazoDaConta(conta.vigencia, agora);
-    // RN-COB-01: desligar a venda não tira de quem já paga por Pix a chance de pagar o mês seguinte.
+    // RN-COB-01: desligar a venda, ou perder uma condição dela, não tira de quem já paga por Pix o mês seguinte.
     const renovaNoPix = e.meio === 'PIX' && prazo?.origem === 'PAGA' && conta?.vigencia.planoId === e.planoId;
+    const faltasDaVenda = condicoesQueFaltam(this.deps, planos);
+    const faltas = renovaNoPix ? faltasParaRenovar(faltasDaVenda) : faltasDaVenda;
     const { vendaAtiva } = await repos.configuracao.ler();
     if (faltas.length > 0 || (!vendaAtiva && !renovaNoPix)) return falha(vendaIndisponivel(faltas));
     if (await this.deps.faltaAceite(cx, usuarioId)) return falha(aceiteObrigatorio());
@@ -115,6 +117,8 @@ class PrepararContratacao<Cx> extends CasoDeUsoBilling<EntradaContratar, Prepara
   }
 
   private async prepararCartao(repos: RepositoriosBilling, p: Pedido, agora: Date): Promise<LinhaPreparada> {
+    // Trocou para o cartão: o Pix aberto não fica "aguardando". O link ainda pode ser pago lá, e aí vale um mês.
+    await repos.cobrancas.expirarPixPendente(p.usuarioId, null);
     const aberta = await repos.assinaturas.viva(p.usuarioId);
     const reaproveita =
       aberta?.expiraEm &&

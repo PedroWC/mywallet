@@ -29,6 +29,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Corrigido
 
+- **Cobrança** (T2-O7): trocar o Pix pelo cartão não deixa mais a tela em "aguardando"; assinatura pausada pelo Mercado Pago pode ser cancelada; conta bloqueada não recebe lembrete de prazo; e quem já paga por Pix renova mesmo se faltar uma condição da venda.
 - **Limites por IP em IPv6** contam o bloco /64, e trocar de endereço dentro dele não escapa mais do limite (RNF-04, RN-USR-14).
 - Consultas em paralelo na mesma conexão do banco, que deixariam de funcionar na próxima versão do driver.
 - **Página pública presa em "Carregando…"** (T2-O7): sem sessão, a abertura limpava o cache com a consulta da página em curso. Atingia confirmação de cadastro, convite, redefinição de senha, termos e privacidade.

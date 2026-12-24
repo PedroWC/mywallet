@@ -13,6 +13,21 @@ export type AvisoDePrazo =
 /** Fim de prazo mais antigo que isto não gera mais aviso: seria notícia velha. */
 export const DIAS_DE_AVISO_DO_FIM = 3;
 
+/** Prazo da primeira cobrança do gateway numa assinatura nova; confirmar na prova com contas de teste. */
+const DIAS_PARA_A_PRIMEIRA_COBRANCA = 2;
+
+/**
+ * Decisão 14: passada a carência, o cartão não pode mais ser cobrado. Quem autorizou o cartão no fim dela espera a
+ * primeira cobrança; a assinatura feita depois do fim é de quem está voltando, e fica (CA-I02).
+ */
+export function deveEncerrarAssinatura(p: { fimEm: Date; criadoEm: Date; agora: Date }): boolean {
+  return (
+    p.criadoEm <= p.fimEm &&
+    p.agora >= p.fimEm &&
+    p.agora >= somarDias(p.criadoEm, DIAS_PARA_A_PRIMEIRA_COBRANCA)
+  );
+}
+
 /** RN-COB-10: os avisos de prazo devidos agora. Quem já saiu é barrado pela chave de `aviso_cobranca`. */
 export function avisosDevidos(
   v: VigenciaDaConta,

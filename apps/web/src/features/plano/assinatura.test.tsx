@@ -246,6 +246,37 @@ describe('T2-O7 Meu plano: contratar, cobranças e encerrar (B4, C1, C4)', () =>
     naoEncontrar(/Você usa o plano até/);
   });
 
+  test('COB CA-05: renovação pausada diz o que houve, deixa cancelar e não oferece contratar', async () => {
+    const pausada = { podeCancelarRenovacao: true, renovacaoPausada: true };
+    await abrir({ plano: paga({ ...pausada, renovacao: null, pagoAte: emDias(3) }) });
+    expect(screen.getByText(/Renovação pausada pelo Mercado Pago/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Cancelar renovação/ })).toBeTruthy();
+    document.body.innerHTML = '';
+    // De volta ao Gratuito, com a assinatura ainda pausada lá.
+    await abrir({ plano: conta(pausada) });
+    expect(screen.getByText(/Renovação pausada pelo Mercado Pago/)).toBeTruthy();
+    expect(titulo('Assinar o Pessoal')).toBeNull();
+  });
+
+  test('COB CA-07: renovação recusada diz até quando o plano vale', async () => {
+    const pagoAte = emDias(3);
+    await abrir({
+      plano: paga({ pagoAte }),
+      venda: SEM_VENDA,
+      rotas: {
+        'POST /api/v1/eu/assinatura/contratar': () =>
+          respostaProblema(409, 'VENDA_INDISPONIVEL', 'A venda está indisponível.'),
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ir para o Mercado Pago' }));
+    const dia = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Campo_Grande' }).format(
+      new Date(pagoAte),
+    );
+    expect(
+      await screen.findByText(`A renovação está indisponível agora. Seu plano vale até ${dia}.`),
+    ).toBeTruthy();
+  });
+
   test('T2-O7 CA-H03: desistir aparece até 7 dias do primeiro pagamento, e só então', async () => {
     const f = await abrir({
       plano: paga(),

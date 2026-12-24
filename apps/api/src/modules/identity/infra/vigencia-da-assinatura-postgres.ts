@@ -64,7 +64,9 @@ export class VigenciaDaAssinaturaPostgres implements VigenciaDaAssinatura {
     const linhas = await consultar<Linha>(
       this.cx,
       `SELECT ${COLUNAS} FROM assinatura
-        WHERE fim_em BETWEEN $1 AND $2 AND status IN ('ATIVA', 'TESTE') ORDER BY usuario_id`,
+        WHERE fim_em BETWEEN $1 AND $2 AND status IN ('ATIVA', 'TESTE')
+          AND usuario_id IN (SELECT id FROM usuario WHERE status = 'ATIVO')
+        ORDER BY usuario_id`,
       [de, ate],
     );
     return linhas.map((l) => ({ usuarioId: l.usuario_id, vigencia: paraVigencia(l) }));

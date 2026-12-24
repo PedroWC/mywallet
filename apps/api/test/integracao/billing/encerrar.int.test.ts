@@ -264,6 +264,90 @@ describe('T2-O7 cancelar, desistir e avisos (C3, C4)', () => {
     expect(statusLa(m)).toEqual(['authorized']);
   });
 
+  test('COB CA-03: conta bloqueada não recebe lembrete de prazo; desbloqueada a tempo, recebe um', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    await m.modulos.cobranca.avisar();
+    const situacao = (acao: string) => m.como(m.admin, 'POST', `/admin/usuarios/${u.id}/${acao}`);
+    m.relogio.definir(new Date(((await m.conta(u)).PAGO_ATE as Date).getTime() - 0.9 * DIA).toISOString());
+    expect((await situacao('bloquear')).status).toBeLessThan(300);
+    await m.modulos.cobranca.avisar();
+    expect(assuntos(m, u)).toEqual(['Pagamento confirmado']);
+    expect((await situacao('desbloquear')).status).toBeLessThan(300);
+    await m.modulos.cobranca.avisar();
+    await m.modulos.cobranca.avisar();
+    expect(assuntos(m, u)).toEqual(['Pagamento confirmado', 'Seu plano do Extrato está para vencer']);
+  });
+
+  test('COB CA-04: o recibo já registrado sai mesmo com a conta bloqueada', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    await m.como(m.admin, 'POST', `/admin/usuarios/${u.id}/bloquear`);
+    await m.modulos.cobranca.avisar();
+    expect(assuntos(m, u)).toEqual(['Pagamento confirmado']);
+  });
+
+  test('COB CA-05: assinatura pausada pelo gateway aparece como pausada e pode ser cancelada', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    const { id } = await m.assinarNoCartao(u);
+    const plano = async () => (await m.como(u, 'GET', '/eu/plano')).corpo;
+    expect(await plano()).toMatchObject({
+      renovaSozinho: true,
+      podeCancelarRenovacao: true,
+      renovacaoPausada: false,
+    });
+    (m.mp.assinaturas.get(id) as { status: string }).status = 'paused';
+    await m.avisarEProcessar('subscription_preapproval', id);
+    expect(await plano()).toMatchObject({
+      renovaSozinho: false,
+      podeCancelarRenovacao: true,
+      renovacaoPausada: true,
+      renovacao: null,
+    });
+    expect((await m.como(u, 'POST', '/eu/assinatura/cancelar')).status).toBe(204);
+    await m.fila();
+    expect(statusLa(m)).toEqual(['cancelled']);
+    expect(await plano()).toMatchObject({ podeCancelarRenovacao: false, renovacaoPausada: false });
+  });
+
+  test('COB CA-08, CA-09: cartão autorizado no fim da carência espera a primeira cobrança', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    const fim = (await m.conta(u)).FIM_EM as Date;
+    m.relogio.definir(new Date(fim.getTime() - 3_600_000).toISOString());
+    await m.contratar(u, 'CARTAO');
+    const id = (await m.assinaturas(u)).at(-1)?.PREAPPROVAL_ID as string;
+    m.mp.autorizar(id);
+    await m.avisarEProcessar('subscription_preapproval', id);
+    m.relogio.definir(new Date(fim.getTime() + DIA).toISOString());
+    await m.modulos.cobranca.avisar();
+    await m.fila();
+    expect(statusLa(m)).toEqual(['authorized']);
+    const aprovadaEm = m.relogio.agora();
+    const { fatura } = m.mp.cobrarCartao(id);
+    await m.avisarEProcessar('subscription_authorized_payment', fatura.id);
+    expect((await m.cobrancas(u)).at(-1)).toMatchObject({ STATUS: 'PAGA', PERIODO_INICIO: aprovadaEm });
+    expect((await m.como(u, 'GET', '/eu/plano')).corpo).toMatchObject({ plano: { codigo: 'PESSOAL' } });
+  });
+
+  test('COB CA-08: sem a primeira cobrança em 2 dias, a assinatura é encerrada', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    const fim = (await m.conta(u)).FIM_EM as Date;
+    const pedidaEm = fim.getTime() - 3_600_000;
+    m.relogio.definir(new Date(pedidaEm).toISOString());
+    await m.contratar(u, 'CARTAO');
+    m.relogio.definir(new Date(pedidaEm + 2 * DIA).toISOString());
+    await m.modulos.cobranca.avisar();
+    await m.fila();
+    expect(statusLa(m)).toEqual(['cancelled']);
+  });
+
   test('T2-O7 CA-V03: checkout de cartão abandonado e cancelado lá não tira a carência de quem paga por Pix', async () => {
     const m = await montar();
     const u = await m.pessoa();

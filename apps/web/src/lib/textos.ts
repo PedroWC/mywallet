@@ -384,6 +384,12 @@ export const textos = {
       `Teste grátis até ${data}. Depois, a conta passa para o plano gratuito e nada é apagado.`,
     pagoAte: (data: string) => `Pago até ${data}.`,
     renovaSozinho: 'Renova sozinho no cartão.',
+    renovacaoPausada:
+      'Renovação pausada pelo Mercado Pago: o cartão não está sendo cobrado. Para contratar de novo, cancele a renovação.',
+    renovacaoIndisponivel: (data: string) =>
+      `A renovação está indisponível agora. Seu plano vale até ${data}.`,
+    renovacaoIndisponivelNaCarencia:
+      'A renovação está indisponível agora. Seu plano ainda vale por alguns dias.',
     naoRenova: 'Não renova sozinho. Enviamos um lembrete por e-mail antes de acabar.',
     renovacaoCancelada: 'A renovação está cancelada. Depois dessa data, a conta passa para o plano gratuito.',
     carencia: (data: string) =>

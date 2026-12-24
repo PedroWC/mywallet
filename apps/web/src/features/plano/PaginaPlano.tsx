@@ -107,13 +107,15 @@ function SituacaoDoPagamento({ plano, pagoAte }: { plano: MeuPlanoDto; pagoAte: 
   return (
     <>
       <p>{T.pagoAte(dia)}</p>
-      <p className="text-sm text-texto-2">
-        {plano.renovacaoCancelada
-          ? T.renovacaoCancelada
-          : plano.renovaSozinho
-            ? T.renovaSozinho
-            : T.naoRenova}
-      </p>
+      {!plano.renovacaoPausada && (
+        <p className="text-sm text-texto-2">
+          {plano.renovacaoCancelada
+            ? T.renovacaoCancelada
+            : plano.renovaSozinho
+              ? T.renovaSozinho
+              : T.naoRenova}
+        </p>
+      )}
     </>
   );
 }
@@ -140,6 +142,7 @@ export function PaginaPlano() {
               {plano.testeAte && <p>{T.testeAte(formatarDiaDoInstante(plano.testeAte))}</p>}
               {plano.pagoAte && <SituacaoDoPagamento plano={plano} pagoAte={plano.pagoAte} />}
             </div>
+            {plano.renovacaoPausada && <Aviso tom="info">{T.renovacaoPausada}</Aviso>}
             {plano.status === 'SOMENTE_LEITURA' && <Aviso tom="info">{T.avisoSomenteLeitura}</Aviso>}
             <AvisosDeLimite plano={plano} />
             <GrupoDeLista titulo={T.uso}>

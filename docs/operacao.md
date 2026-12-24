@@ -241,7 +241,7 @@ Endereço dos avisos, a cadastrar na aplicação do Mercado Pago: `https://<dom�
 
 **Antes de ligar a venda**, nesta ordem:
 
-1. **Prova com contas de teste** (uma vendedora e uma compradora), que ainda **não foi feita**: assinar no cartão, pagar um Pix, receber o aviso de cada um, cancelar e devolver. Confirma dois pontos que a documentação não prova: se o aviso de assinatura chega (V1) e se a conferência da assinatura do webhook bate com um aviso real (V8). Aviso recusado aparece no log do nginx como 401.
+1. **Prova com contas de teste** (uma vendedora e uma compradora), que ainda **não foi feita**: assinar no cartão, pagar um Pix, receber o aviso de cada um, cancelar e devolver. Confirma dois pontos que a documentação não prova: se o aviso de assinatura chega (V1) e se a conferência da assinatura do webhook bate com um aviso real (V8). Aviso recusado aparece no log do nginx como 401. Confira também quanto tempo o Mercado Pago leva para a primeira cobrança de uma assinatura nova: quem autoriza o cartão no fim da carência tem 2 dias (`DIAS_PARA_A_PRIMEIRA_COBRANCA`).
 2. Revisão jurídica de `docs/legal` e conversa com o contador (nota fiscal e guarda das cobranças de contas excluídas).
 3. Plano padrão com limites, preço do plano pago e, se quiser, o plano do teste (Admin → Planos e Admin → Cobrança).
 4. Todas as instâncias na mesma versão: a versão anterior apagaria o prazo de uma conta paga ao editá-la.

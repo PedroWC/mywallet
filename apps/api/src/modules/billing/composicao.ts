@@ -111,8 +111,8 @@ export function cobrancaDaConta(portas: PortasDoIdentity): CobrancaDaConta<Conex
   const deps = { ...portas, repos: criarRepositoriosBilling };
   return {
     iniciarTeste: (cx, usuarioId, agora) => iniciarTeste(deps, cx, usuarioId, agora),
-    renovaSozinho: async (cx, usuarioId) =>
-      (await criarRepositoriosBilling(cx).assinaturas.viva(usuarioId))?.status === 'AUTORIZADA',
+    assinaturaViva: async (cx, usuarioId) =>
+      (await criarRepositoriosBilling(cx).assinaturas.viva(usuarioId))?.status ?? null,
     encerrarRenovacao: (cx, usuarioId, agora) =>
       encerrarAssinaturaNoGateway(criarRepositoriosBilling(cx), usuarioId, agora),
   };

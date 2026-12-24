@@ -161,6 +161,42 @@ describe('T2-O7 contratação pelo Mercado Pago (C1, RN-COB-07)', () => {
     expect(await renovacao()).toBeNull();
   });
 
+  test('COB CA-06: faltando SMTP, quem paga por Pix renova o próprio plano; contratação nova não passa', async () => {
+    const m = await montar();
+    const [paga, nova] = [await m.pessoa(), await m.pessoa()];
+    await m.pagarPix(paga);
+    m.relogio.definir(
+      new Date(((await m.conta(paga)).PAGO_ATE as Date).getTime() - 5 * 24 * HORA).toISOString(),
+    );
+    m.mail.disponivel = false;
+    expect((await m.contratar(paga, 'PIX')).status).toBe(200);
+    for (const [u, meio] of [
+      [paga, 'CARTAO'],
+      [nova, 'PIX'],
+    ] as const) {
+      expect((await m.contratar(u, meio)).corpo).toMatchObject({
+        code: 'VENDA_INDISPONIVEL',
+        faltas: ['SMTP'],
+      });
+    }
+  });
+
+  test('COB CA-07: com o plano padrão sem limites, nem a renovação passa', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    m.relogio.definir(
+      new Date(((await m.conta(u)).PAGO_ATE as Date).getTime() - 5 * 24 * HORA).toISOString(),
+    );
+    // O FUNDADOR não tem limites. `restaurarCobranca` devolve o padrão.
+    await executar(m.pool, 'UPDATE plano SET padrao = false WHERE padrao', {});
+    await executar(m.pool, "UPDATE plano SET padrao = true WHERE codigo = 'FUNDADOR'", {});
+    expect((await m.contratar(u, 'PIX')).corpo).toMatchObject({
+      code: 'VENDA_INDISPONIVEL',
+      faltas: ['PLANO_PADRAO'],
+    });
+  });
+
   test('T2-O7 CA-G05: quem paga ou testa um plano sem limite também renova e contrata', async () => {
     const m = await montar();
     const u = await m.pessoa();
@@ -210,6 +246,45 @@ describe('T2-O7 contratação pelo Mercado Pago (C1, RN-COB-07)', () => {
     expect((await m.contratar(u, 'PIX')).status).toBe(200);
     await m.fila();
     expect([...m.mp.assinaturas.values()].map((a) => a.status)).toEqual(['cancelled']);
+  });
+
+  for (const reaproveita of [false, true]) {
+    test(`COB CA-01: pedir o cartão encerra o Pix aberto${reaproveita ? ', mesmo com o checkout de cartão reaproveitado' : ''}`, async () => {
+      const m = await montar();
+      const u = await m.pessoa();
+      await m.contratar(u, 'PIX');
+      if (reaproveita) {
+        // Pix e cartão abertos juntos, como a versão anterior deixava.
+        await executar(m.pool, "UPDATE cobranca SET status = 'EXPIRADA' WHERE usuario_id = :u", { u: u.id });
+        await m.contratar(u, 'CARTAO');
+        await executar(m.pool, "UPDATE cobranca SET status = 'PENDENTE' WHERE usuario_id = :u", { u: u.id });
+      }
+      expect((await m.contratar(u, 'CARTAO')).status).toBe(200);
+      expect((await m.cobrancas(u)).map((c) => c.STATUS)).toEqual(['EXPIRADA']);
+      expect((await m.assinaturas(u)).filter((a) => a.STATUS === 'PENDENTE')).toHaveLength(1);
+    });
+  }
+
+  test('COB CA-01: dois cliques em pagar no cartão com o Pix aberto deixam uma assinatura', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.contratar(u, 'PIX');
+    await Promise.all([m.contratar(u, 'CARTAO'), m.contratar(u, 'CARTAO')]);
+    await m.fila();
+    expect([...m.mp.assinaturas.values()].filter((a) => a.status === 'pending')).toHaveLength(1);
+    expect((await m.cobrancas(u)).map((c) => c.STATUS)).toEqual(['EXPIRADA']);
+  });
+
+  test('COB CA-02: o Pix encerrado que for pago mesmo assim vale um mês', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.contratar(u, 'PIX');
+    const [pix] = await m.cobrancas(u);
+    await m.contratar(u, 'CARTAO');
+    const p = m.mp.pagarPix(pix?.REFERENCIA as string);
+    await m.avisarEProcessar('payment', p.id);
+    expect((await m.cobrancas(u)).map((c) => c.STATUS)).toEqual(['PAGA']);
+    expect((await m.conta(u)).PAGO_ATE?.toISOString().slice(0, 10)).toBe('2026-04-10');
   });
 
   test('T2-O7 CA-G01: com assinatura ativa no cartão, contratar de novo é recusado', async () => {
