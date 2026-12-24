@@ -203,6 +203,7 @@ describe('usuario_id nos logs de requisição (O-01)', () => {
               relogio: relogioFixo('2026-12-07T12:00:00Z'),
               buscarToken: async () => tokenApi,
               consultarAcesso: async () => acesso,
+              tokenApiLiberado: async () => true,
               registrarUso: async () => {},
             },
             'lancamentos:criar',

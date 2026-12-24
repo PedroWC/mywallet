@@ -290,6 +290,14 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     buscarToken: acessoToken.buscarPorHash,
     consultarAcesso: (id: number) => consultarAcesso(d.pool, id),
     registrarUso: acessoToken.registrarUso,
+    tokenApiLiberado: async (id: number) => {
+      const cx = await d.pool.connect();
+      try {
+        return (await d.guarda.garantirFuncionalidade(cx, id, 'tokenApi')).ok;
+      } finally {
+        cx.release();
+      }
+    },
   };
   const chaveDoToken = (prefixo: string) => (c: Parameters<typeof ipDoCliente>[0]) => {
     const id = c.get('tokenApiId');

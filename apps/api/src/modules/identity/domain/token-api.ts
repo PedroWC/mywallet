@@ -60,3 +60,14 @@ export const temEscopo = (t: Pick<TokenApi, 'escopos'>, escopo: EscopoTokenApi):
 
 export const escopoInsuficiente = () =>
   new ErroDeNegocio('PROIBIDO', 'ESCOPO_INSUFICIENTE', 'Este token não permite esta operação.');
+
+/** RN-FUN-01: o token não foi revogado; volta a valer quando o plano incluir o recurso. */
+export const tokenForaDoPlano = () =>
+  new ErroDeNegocio(
+    'PROIBIDO',
+    'FUNCIONALIDADE_NAO_INCLUIDA',
+    'O plano da conta não inclui o acesso por token.',
+    {
+      funcionalidade: 'tokenApi',
+    },
+  );

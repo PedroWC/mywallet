@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import type { Funcionalidades } from '../../../src/shared-kernel';
 import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
+import { pedirComo } from '../../support/isolamento';
 import { montarLedger } from '../../support/ledger-http';
 import { atribuirPlano } from '../../support/planos';
 
@@ -73,5 +74,37 @@ describe('T2-O7 funcionalidades por plano (B4, RN-FUN-01 e 02)', () => {
     await m.mudarPlano({});
     expect(await prefs()).toMatchObject({ modoOrcamento: true, toleranciaDias: 4 });
     expect(await orcamento()).not.toBeNull();
+  });
+
+  test('T2-O7 CA-F02: sem tokenApi, criar e usar token é recusado; com o plano de volta, o mesmo token vale', async () => {
+    const m = await montar({});
+    const criar = () =>
+      m.l.pedir('POST', '/tokens-api', {
+        nome: 'Agente',
+        validadeDias: 30,
+        escopos: ['lancamentos:criar', 'cadastros:ler'],
+      });
+    const t = await m.json<{ id: number; token: string }>(criar());
+    const usar = (token = t.token) =>
+      pedirComo(m.l.app, token, { metodo: 'GET', caminho: '/agente/cadastros' });
+    const usos = async () =>
+      (await m.l.pool.query('SELECT ultimo_uso_em FROM token_api WHERE id = $1', [t.id])).rows[0];
+
+    await m.mudarPlano({ tokenApi: false });
+    await m.recusa(await criar(), 'tokenApi');
+    const negado = await usar();
+    expect(negado.status).toBe(403);
+    expect(await m.json<Problema>(negado)).toMatchObject({ code: 'FUNCIONALIDADE_NAO_INCLUIDA' });
+    expect(await usos()).toMatchObject({ ultimo_uso_em: null });
+    // Quem não tem credencial válida não descobre nada do plano.
+    expect((await usar('ext_token-que-nao-existe-123456')).status).toBe(401);
+    // O token não foi revogado e continua na lista, de onde pode ser revogado.
+    const { itens } = await m.json<{ itens: { status: string }[] }>(m.l.pedir('GET', '/tokens-api'));
+    expect(itens.map((i) => i.status)).toEqual(['ATIVO']);
+
+    await m.mudarPlano({});
+    expect((await usar()).status).toBe(200);
+    await m.mudarPlano({ tokenApi: false });
+    expect((await m.l.pedir('DELETE', `/tokens-api/${t.id}`)).status).toBe(204);
   });
 });

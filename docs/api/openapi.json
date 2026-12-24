@@ -2730,7 +2730,7 @@
             }
           },
           "403": {
-            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).",
+            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`) ou o plano da conta não inclui o acesso por token (`FUNCIONALIDADE_NAO_INCLUIDA`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2977,7 +2977,7 @@
             }
           },
           "403": {
-            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`).",
+            "description": "O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`) ou o plano da conta não inclui o acesso por token (`FUNCIONALIDADE_NAO_INCLUIDA`).",
             "content": {
               "application/problem+json": {
                 "schema": {
