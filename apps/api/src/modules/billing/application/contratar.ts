@@ -56,14 +56,16 @@ class PrepararContratacao<Cx> extends CasoDeUsoBilling<EntradaContratar, Prepara
     const repos = this.deps.repos(cx);
     const planos = await this.deps.planos(cx).listar();
     const faltas = condicoesQueFaltam(this.deps, planos);
-    if (!(await repos.configuracao.ler()).vendaAtiva || faltas.length > 0) {
-      return falha(vendaIndisponivel(faltas));
-    }
+    const conta = await this.deps.vigencia(cx).travar(usuarioId);
+    const prazo = conta && prazoDaConta(conta.vigencia, agora);
+    // RN-COB-01: desligar a venda não tira de quem já paga por Pix a chance de pagar o mês seguinte.
+    const renovaNoPix = e.meio === 'PIX' && prazo?.origem === 'PAGA' && conta?.vigencia.planoId === e.planoId;
+    const { vendaAtiva } = await repos.configuracao.ler();
+    if (faltas.length > 0 || (!vendaAtiva && !renovaNoPix)) return falha(vendaIndisponivel(faltas));
     if (await this.deps.faltaAceite(cx, usuarioId)) return falha(aceiteObrigatorio());
     if (e.meio === 'CARTAO' && !e.emailPagador) return falha(emailPagadorObrigatorio());
 
-    const conta = await this.deps.vigencia(cx).travar(usuarioId);
-    if (!conta || conta.status === 'SOMENTE_LEITURA' || conta.status === 'CANCELADA') {
+    if (!conta || !prazo || conta.status === 'SOMENTE_LEITURA' || conta.status === 'CANCELADA') {
       return falha(contratacaoRecusada('CONTA_RESTRITA'));
     }
     const plano = planoQueSeraPago(planos, e.planoId, conta.vigencia, agora);
@@ -73,7 +75,6 @@ class PrepararContratacao<Cx> extends CasoDeUsoBilling<EntradaContratar, Prepara
 
     const viva = await repos.assinaturas.viva(usuarioId);
     if (viva && viva.status !== 'PENDENTE') return falha(assinaturaJaAtiva());
-    const prazo = prazoDaConta(conta.vigencia, agora);
     if (prazo.pagoAte && prazo.pagoAte > somarDias(agora, RENOVACAO_ABRE_DIAS)) {
       return falha(contratacaoRecusada('PERIODO_AINDA_PAGO'));
     }

@@ -121,6 +121,34 @@ describe('T2-O7 teste e cupom (B6, RN-TES-01, RN-TES-02)', () => {
     expect((await m.conta(u)).FIM_EM).toEqual(new Date('2026-04-23T15:00:00Z'));
   });
 
+  test('T2-O7 CA-T03: cupom não apaga cortesia de outro plano nem plano dado sem prazo, e não é gasto', async () => {
+    const m = await montarCobranca();
+    await configurar(m.pool, { plano_teste_id: m.planos.pessoal });
+    const { codigo, id } = await criarCupom(m);
+    const [outroPlano, semPrazo] = [await m.pessoa(), await m.pessoa()];
+    await m.pool.query(
+      `UPDATE assinatura SET plano_id = (SELECT id FROM plano WHERE codigo = 'FUNDADOR'), origem = 'CORTESIA',
+              plano_apos_fim_id = $2, gratis_ate = $3, fim_em = $3 WHERE usuario_id = $1`,
+      [outroPlano.id, m.planos.gratuito, new Date('2026-06-24T15:00:00Z')],
+    );
+    await m.pool.query("UPDATE plano SET limites = '{\"veiculos\":9}' WHERE codigo = 'FUNDADOR'");
+    await m.pool.query('UPDATE assinatura SET plano_id = $2 WHERE usuario_id = $1', [
+      semPrazo.id,
+      m.planos.pessoal,
+    ]);
+    try {
+      for (const u of [outroPlano, semPrazo]) {
+        const antes = await m.conta(u);
+        expect((await m.como(u, 'POST', '/eu/cupom', { codigo })).corpo.code).toBe('CUPOM_INVALIDO');
+        expect(await m.conta(u)).toEqual(antes);
+      }
+    } finally {
+      await m.pool.query("UPDATE plano SET limites = '{}' WHERE codigo = 'FUNDADOR'");
+    }
+    const { rows } = await m.pool.query('SELECT usos FROM cupom WHERE id = $1', [id]);
+    expect(rows[0].usos).toBe(0);
+  });
+
   test('T2-O7 CA-T03: vencido, desativado, inexistente, repetido ou de quem já pagou é inválido', async () => {
     const m = await montarCobranca();
     await configurar(m.pool, { plano_teste_id: m.planos.pessoal });

@@ -7,7 +7,10 @@ export type StatusDoPagamento =
   | 'RECUSADO'
   | 'CANCELADO'
   | 'ESTORNADO'
+  /** Contestação perdida: o dinheiro voltou a quem pagou. */
   | 'CONTESTADO'
+  /** Contestação ainda em análise: pode ser revertida. */
+  | 'EM_DISPUTA'
   | 'DESCONHECIDO';
 
 /** Só o que a cobrança precisa: o resto da resposta do gateway (pagador, cartão) nem é lido (RN-COB-09). */

@@ -240,6 +240,67 @@ describe('T2-O7 webhook, fila e conferência (C2, RN-COB-04 a 06)', () => {
     });
   }
 
+  for (const [situacao, no_gateway] of [
+    ['refunded', 'cancelled'],
+    ['charged_back', 'cancelled'],
+    ['in_mediation', 'authorized'],
+  ]) {
+    test(`T2-O7 CA-W08: mês do cartão em ${situacao} deixa a assinatura ${no_gateway}`, async () => {
+      const m = await montar();
+      const u = await m.pessoa();
+      const { id, pagamento } = await m.assinarNoCartao(u);
+      m.mp.mudarPagamento(pagamento.id, { status: situacao });
+      await m.avisarEProcessar('payment', pagamento.id);
+      expect(m.mp.assinaturas.get(id)?.status).toBe(no_gateway as string);
+      expect((await m.conta(u)).PLANO).toBe('GRATUITO');
+    });
+  }
+
+  test('T2-O7 CA-W08: disputa perdida depois da mediação encerra; estorno de assinatura antiga não toca na nova', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    const antiga = await m.assinarNoCartao(u);
+    m.mp.mudarPagamento(antiga.pagamento.id, { status: 'in_mediation' });
+    await m.avisarEProcessar('payment', antiga.pagamento.id);
+    m.mp.mudarPagamento(antiga.pagamento.id, { status: 'charged_back' });
+    await m.avisarEProcessar('payment', antiga.pagamento.id);
+    expect(m.mp.assinaturas.get(antiga.id)?.status).toBe('cancelled');
+    const nova = await m.assinarNoCartao(u);
+    m.mp.mudarPagamento(antiga.pagamento.id, { status: 'refunded' });
+    await m.avisarEProcessar('payment', antiga.pagamento.id);
+    expect(m.mp.assinaturas.get(nova.id)?.status).toBe('authorized');
+  });
+
+  test('T2-O7 CA-W06: 404 por atraso do gateway é tentado de novo; o permanente vira alerta', async () => {
+    const m = await montar();
+    const { u, p } = await pixPago(m);
+    m.mp.esconder(p.id);
+    await m.avisarEProcessar('payment', p.id);
+    expect((await m.eventos())[0]).toMatchObject({ STATUS: 'FALHOU', ERRO: 'RECURSO_INEXISTENTE' });
+    m.mp.mostrar(p.id);
+    m.relogio.avancar(MINUTO);
+    await m.fila();
+    expect((await m.conta(u)).PLANO).toBe('PESSOAL');
+
+    await m.avisarEProcessar('payment', 999);
+    for (let i = 0; i < 10; i++) {
+      m.relogio.avancar(6 * 60 * MINUTO);
+      await m.fila();
+    }
+    expect((await m.eventos()).at(-1)).toMatchObject({ STATUS: 'PROCESSADO', ERRO: 'RECURSO_INEXISTENTE' });
+  });
+
+  test('T2-O7 CA-V02: diminuir a carência não quebra a sequência de quem pagou dentro da antiga', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    const fim = (await m.conta(u)).PAGO_ATE as Date;
+    await m.pool.query('UPDATE configuracao_cobranca SET dias_carencia = 0');
+    m.relogio.definir(new Date(fim.getTime() + 3 * 86_400_000).toISOString());
+    await m.pagarPix(u);
+    expect((await m.cobrancas(u)).map((c) => c.PERIODO_INICIO)).toContainEqual(fim);
+  });
+
   test('T2-O7 CA-W08: contestação resolvida a nosso favor devolve o período', async () => {
     const m = await montar();
     const u = await m.pessoa();

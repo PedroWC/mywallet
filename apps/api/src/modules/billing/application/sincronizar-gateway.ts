@@ -11,6 +11,7 @@ import {
 import type { RepositoriosBilling } from '../domain/repositorios';
 import { confirmarPagamento, recalcularConta } from './aplicar-pagamento';
 import type { DepsBilling } from './deps';
+import { encerrarAssinaturaNoGateway } from './encerrar-assinatura';
 
 /** Tipos de aviso tratados; os outros são aceitos e descartados. */
 export const TIPOS_DE_EVENTO = [
@@ -25,6 +26,9 @@ export type Alerta = string | null;
 
 const MOEDA = 'BRL';
 const MAXIMO_POR_RODADA = 100;
+const INEXISTENTE = 'RECURSO_INEXISTENTE';
+/** Cerca de 2 h de espera: o aviso pode chegar antes de o recurso poder ser consultado (CA-W06). */
+const TENTATIVAS_ATE_DESISTIR = 8;
 
 type Conta = { usuarioId: number; vigencia: VigenciaDaConta };
 type Alvo = { cobranca: Cobranca | null; pix: Cobranca | null; assinatura: AssinaturaGateway | null };
@@ -48,7 +52,12 @@ export class SincronizadorDoGateway<Cx> {
       if (!e) break;
       try {
         const alerta = await this.processarRecurso(e.tipo as TipoDeEvento, e.recursoId);
-        await this.tx((r) => r.fila.concluirEvento(e, alerta, this.agora()));
+        const esperar = alerta === INEXISTENTE && e.tentativas < TENTATIVAS_ATE_DESISTIR;
+        await this.tx((r) =>
+          esperar
+            ? r.fila.adiarEvento(e, INEXISTENTE, this.agora())
+            : r.fila.concluirEvento(e, alerta, this.agora()),
+        );
       } catch (erro) {
         await this.registrarFalha(erro, 'evento', e.id, (motivo) =>
           this.tx((r) => r.fila.adiarEvento(e, motivo, this.agora())),
@@ -73,18 +82,18 @@ export class SincronizadorDoGateway<Cx> {
   async processarRecurso(tipo: TipoDeEvento, recursoId: string): Promise<Alerta> {
     if (tipo === 'subscription_preapproval') {
       const a = await this.gateway.consultarAssinatura(recursoId);
-      return a ? this.aplicarAssinatura(a) : 'RECURSO_INEXISTENTE';
+      return a ? this.aplicarAssinatura(a) : INEXISTENTE;
     }
     let assinaturaId: string | null = null;
     let pagamentoId: string | null = recursoId;
     if (tipo === 'subscription_authorized_payment') {
       const f = await this.gateway.consultarFatura(recursoId);
-      if (!f) return 'RECURSO_INEXISTENTE';
+      if (!f) return INEXISTENTE;
       ({ assinaturaId, pagamentoId } = f);
       if (!pagamentoId) return null;
     }
     const p = await this.gateway.consultarPagamento(pagamentoId);
-    return p ? this.aplicarPagamento(p, assinaturaId) : 'RECURSO_INEXISTENTE';
+    return p ? this.aplicarPagamento(p, assinaturaId) : INEXISTENTE;
   }
 
   /** Conferência diária (CA-W07): o que o aviso perdeu, a consulta acha. */
@@ -245,8 +254,17 @@ export class SincronizadorDoGateway<Cx> {
     }
     const status = STATUS_LOCAL[p.status];
     await repos.cobrancas.mudar(c.id, { ...doGateway, status, link: null });
+    // RN-COB-06: o dinheiro do cartão voltou, então a assinatura que o cobrou não cobra de novo. Em disputa, espera.
+    const devolvido = p.status === 'ESTORNADO' || p.status === 'CONTESTADO';
+    const viva = devolvido && alvo.assinatura ? await repos.assinaturas.viva(conta.usuarioId) : null;
+    const encerra = viva !== null && viva.id === alvo.assinatura?.id;
+    if (encerra) await encerrarAssinaturaNoGateway(repos, conta.usuarioId, this.agora());
+    if (encerra || c.status === 'PAGA') {
+      const { vigencia: v } = conta;
+      const canceladaEm = v.renovacaoCanceladaEm ?? (encerra && v.origem === 'PAGA' ? this.agora() : null);
+      await recalcularConta(this.deps, cx, conta.usuarioId, { ...v, renovacaoCanceladaEm: canceladaEm });
+    }
     if (c.status === 'PAGA') {
-      await recalcularConta(this.deps, cx, conta.usuarioId, conta.vigencia);
       await this.avisar(repos, conta.usuarioId, `PAGAMENTO_ESTORNADO:${c.id}`);
     } else if (p.status === 'RECUSADO') {
       await this.avisar(repos, conta.usuarioId, 'PAGAMENTO_RECUSADO', conta.vigencia.pagoAte);
@@ -291,8 +309,9 @@ export class SincronizadorDoGateway<Cx> {
       await repos.fila.enfileirar('REEMBOLSAR', p.id, this.agora());
       return 'CONTA_EXCLUIDA';
     }
-    if (alvo.cobranca && (p.status === 'ESTORNADO' || p.status === 'CONTESTADO')) {
-      await repos.cobrancas.mudar(alvo.cobranca.id, { ...doGateway, status: STATUS_LOCAL[p.status] });
+    const { status } = p;
+    if (alvo.cobranca && (status === 'ESTORNADO' || status === 'CONTESTADO' || status === 'EM_DISPUTA')) {
+      await repos.cobrancas.mudar(alvo.cobranca.id, { ...doGateway, status: STATUS_LOCAL[status] });
     }
     return null;
   }
@@ -357,6 +376,7 @@ const STATUS_LOCAL = {
   CANCELADO: 'EXPIRADA',
   ESTORNADO: 'ESTORNADA',
   CONTESTADO: 'CONTESTADA',
+  EM_DISPUTA: 'CONTESTADA',
 } as const;
 
 const ehUuid = (s: string): boolean =>

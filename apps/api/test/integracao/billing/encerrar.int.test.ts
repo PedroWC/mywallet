@@ -164,6 +164,57 @@ describe('T2-O7 cancelar, desistir e avisos (C3, C4)', () => {
     ]);
   });
 
+  test('T2-O7 CA-H01: cancelar, desistir e cupom de uma pessoa não mexem na conta da outra (RN-ISO-01)', async () => {
+    const m = await montar();
+    const [ana, bia] = [await m.pessoa(), await m.pessoa()];
+    await m.assinarNoCartao(bia);
+    const [antes, cobrancas] = [await m.conta(bia), await m.cobrancas(bia)];
+    // O corpo não escolhe a conta: quem age é sempre a pessoa do token.
+    const corpo = { usuarioId: bia.id };
+    await m.como(ana, 'POST', '/eu/assinatura/cancelar', corpo);
+    await m.como(ana, 'POST', '/eu/assinatura/desistir', corpo);
+    await m.como(ana, 'POST', '/eu/cupom', { ...corpo, codigo: 'QUALQUER' });
+    await m.fila();
+    expect(await m.conta(bia)).toEqual(antes);
+    expect(await m.cobrancas(bia)).toEqual(cobrancas);
+    expect(statusLa(m)).toEqual(['authorized']);
+    expect(m.mp.reembolsos).toHaveLength(0);
+  });
+
+  test('T2-O7 CA-I01: duas instâncias da API avisam ao mesmo tempo e cada aviso sai uma vez', async () => {
+    const [m, outra] = [await montarVenda(), await montarVenda()];
+    parar = () => {
+      m.mp.parar();
+      outra.mp.parar();
+    };
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    const fim = (await m.conta(u)).PAGO_ATE as Date;
+    for (const x of [m, outra]) x.relogio.definir(new Date(fim.getTime() - 5 * DIA).toISOString());
+    await Promise.all([m, outra].map((x) => x.modulos.cobranca.avisar()));
+    expect([...assuntos(m, u), ...assuntos(outra, u)].filter((a) => a.includes('5 dias'))).toHaveLength(1);
+  });
+
+  for (const status of ['SOMENTE_LEITURA', 'CANCELADA']) {
+    test(`T2-O7 CA-H02: conta posta em ${status} pelo admin deixa de ser cobrada no cartão`, async () => {
+      const m = await montar();
+      const u = await m.pessoa();
+      await m.assinarNoCartao(u);
+      const antes = await m.conta(u);
+      const r = await m.como(m.admin, 'PUT', `/admin/usuarios/${u.id}/assinatura`, {
+        planoId: m.planos.pessoal,
+        status,
+        limitesExtra: {},
+        cortesiaAte: null,
+        motivo: 'uso indevido',
+      });
+      expect(r.status).toBeLessThan(300);
+      await m.fila();
+      expect(statusLa(m)).toEqual(['cancelled']);
+      expect((await m.conta(u)).PAGO_ATE).toEqual(antes.PAGO_ATE as Date);
+    });
+  }
+
   test('T2-O7 CA-I01: fim do teste avisa uma vez; sem e-mail no ar o aviso espera', async () => {
     const m = await montar();
     const u = await m.pessoa();

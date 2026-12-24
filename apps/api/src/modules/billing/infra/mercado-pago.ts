@@ -54,7 +54,7 @@ const STATUS_DO_PAGAMENTO: Record<string, StatusDoPagamento> = {
   cancelled: 'CANCELADO',
   refunded: 'ESTORNADO',
   charged_back: 'CONTESTADO',
-  in_mediation: 'CONTESTADO',
+  in_mediation: 'EM_DISPUTA',
 };
 const STATUS_DA_ASSINATURA: Record<string, AssinaturaNoGateway['status']> = {
   pending: 'PENDENTE',

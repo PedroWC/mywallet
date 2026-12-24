@@ -85,7 +85,19 @@ describe('T2-O7 CA-V01: um pagamento vale um mês civil (RN-COB-02)', () => {
     ).toBe('2026-03-20T15:00:00.000Z');
   });
 
-  test('T2-O7 CA-V06: sem a primeira de três cobranças, a vigência encolhe um mês', () => {
+  test('T2-O7 CA-V06: com um pagamento por mês, tirar o primeiro não tira os meses pagos depois', () => {
+    const tres = [
+      pagamento(1, '2026-03-10T15:00:00Z'),
+      pagamento(2, '2026-04-10T15:00:00Z'),
+      pagamento(3, '2026-05-10T15:00:00Z'),
+    ];
+    for (const pagas of [tres, tres.slice(1)]) {
+      expect(calcularPeriodos(pagas).at(-1)?.fim.toISOString()).toBe('2026-06-10T15:00:00.000Z');
+    }
+    expect(calcularPeriodos(tres.slice(0, 2)).at(-1)?.fim.toISOString()).toBe('2026-05-10T15:00:00.000Z');
+  });
+
+  test('T2-O7 CA-V06: pagas adiantadas, sem a primeira de três a vigência encolhe um mês', () => {
     const tres = [
       pagamento(1, '2026-03-10T15:00:00Z'),
       pagamento(2, '2026-03-11T15:00:00Z'),

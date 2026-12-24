@@ -240,6 +240,8 @@ export interface MeuPlanoDto extends PrazoDoPlanoDto {
   funcionalidades: FuncionalidadesDto;
   /** Há assinatura no cartão que renova sozinha. */
   renovaSozinho: boolean;
+  /** Plano pago que a própria pessoa renova, mesmo com a venda desligada; `null` = nada a renovar. */
+  renovacao: { planoId: string; precoMensalCentavos: number } | null;
   uso: UsoDto;
 }
 

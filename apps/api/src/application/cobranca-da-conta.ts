@@ -4,4 +4,6 @@ export interface CobrancaDaConta<Cx> {
   iniciarTeste(cx: Cx, usuarioId: number, agora: Date): Promise<void>;
   /** Há assinatura no cartão que renova sozinha? */
   renovaSozinho(cx: Cx, usuarioId: number): Promise<boolean>;
+  /** Conta bloqueada não segue sendo cobrada: encerra a assinatura do cartão. `false` = não havia. */
+  encerrarRenovacao(cx: Cx, usuarioId: number, agora: Date): Promise<boolean>;
 }

@@ -145,6 +145,50 @@ describe('T2-O7 contratação pelo Mercado Pago (C1, RN-COB-07)', () => {
     expect((await m.contratar(u, 'PIX')).status).toBe(200);
   });
 
+  test('T2-O7 CA-G05: com a venda desligada, quem já paga renova o próprio plano no Pix, e só isso', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    const pagoAte = (await m.conta(u)).PAGO_ATE as Date;
+    const renovacao = async () => (await m.como(u, 'GET', '/eu/plano')).corpo.renovacao;
+    expect(await renovacao()).toEqual({ planoId: String(m.planos.pessoal), precoMensalCentavos: 1990 });
+    await executar(m.pool, 'UPDATE configuracao_cobranca SET venda_ativa = false', {});
+    m.relogio.definir(new Date(pagoAte.getTime() + 2 * DIA).toISOString());
+    expect((await m.contratar(u, 'CARTAO')).corpo.code).toBe('VENDA_INDISPONIVEL');
+    expect((await m.contratar(u, 'PIX')).status).toBe(200);
+    m.relogio.definir(new Date(pagoAte.getTime() + 8 * DIA).toISOString());
+    expect((await m.contratar(u, 'PIX')).corpo.code).toBe('VENDA_INDISPONIVEL');
+    expect(await renovacao()).toBeNull();
+  });
+
+  test('T2-O7 CA-G05: quem paga ou testa um plano sem limite também renova e contrata', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    await m.pagarPix(u);
+    const [antes] = (await m.pool.query("SELECT limites FROM plano WHERE codigo = 'PESSOAL'")).rows;
+    await m.pool.query("UPDATE plano SET limites = '{}' WHERE codigo = 'PESSOAL'");
+    try {
+      m.relogio.definir((await m.conta(u)).PAGO_ATE?.toISOString() as string);
+      expect((await m.contratar(u, 'PIX')).status).toBe(200);
+    } finally {
+      const limites = typeof antes.limites === 'string' ? antes.limites : JSON.stringify(antes.limites);
+      await m.pool.query("UPDATE plano SET limites = $1::jsonb WHERE codigo = 'PESSOAL'", [limites]);
+    }
+  });
+
+  test('T2-O7 CA-G06: pedir o cartão de novo com outro e-mail troca o checkout e cancela o anterior', async () => {
+    const m = await montar();
+    const u = await m.pessoa();
+    const a = await m.contratar(u, 'CARTAO', { emailPagador: 'errado@teste.dev' });
+    const b = await m.contratar(u, 'CARTAO', { emailPagador: 'certo@teste.dev' });
+    expect(b.corpo.link).not.toBe(a.corpo.link);
+    await m.fila();
+    expect([...m.mp.assinaturas.values()].map((x) => [x.payer_email, x.status])).toEqual([
+      ['errado@teste.dev', 'cancelled'],
+      ['certo@teste.dev', 'pending'],
+    ]);
+  });
+
   test('T2-O7 CA-G06: checkout de cartão abandonado não impede contratar de novo, nem cobra depois', async () => {
     const m = await montar();
     const u = await m.pessoa();

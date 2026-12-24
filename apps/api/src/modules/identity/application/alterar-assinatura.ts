@@ -89,6 +89,10 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
       },
       agora,
     );
+    // O cartão deixa de ser cobrado por uma conta que não pode usar; desbloquear não o reativa.
+    const bloqueada = entrada.status === 'SOMENTE_LEITURA' || entrada.status === 'CANCELADA';
+    const renovacaoEncerrada =
+      bloqueada && (await this.deps.cobranca.encerrarRenovacao(cx, entrada.usuarioId, agora));
     await this.auditar(cx, ctx, {
       acao: ACOES_AUDITORIA.ASSINATURA_ALTERADA,
       atorId: ctx.usuarioId,
@@ -102,6 +106,7 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
         limitesExtra: entrada.limitesExtra,
         origem: prazo.valor.origem,
         prazoAte: fimEm?.toISOString() ?? null,
+        ...(renovacaoEncerrada ? { renovacaoEncerrada } : {}),
       },
     });
     if (this.deps.mail.disponivel) {

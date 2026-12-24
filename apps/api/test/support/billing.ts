@@ -191,10 +191,11 @@ export async function montarVenda(o: { inicio?: string; appUrl?: string; prazoMs
       MEIO: string;
       DIVERGENCIA: string | null;
       GATEWAY_PAGAMENTO_ID: string | null;
+      PERIODO_INICIO: Date | null;
       PERIODO_FIM: Date | null;
     }>(
       m.pool,
-      `SELECT id, referencia, status, meio, divergencia, gateway_pagamento_id, periodo_fim
+      `SELECT id, referencia, status, meio, divergencia, gateway_pagamento_id, periodo_inicio, periodo_fim
          FROM cobranca WHERE usuario_id = :u ORDER BY id`,
       { u: u.id },
     );

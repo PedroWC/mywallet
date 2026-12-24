@@ -28,8 +28,11 @@ export function planoQueSeraPago(
   if (!plano) return falha(planoInexistente());
   if (plano.padrao) return falha(contratacaoRecusada('PLANO_NAO_PAGO'));
   const atual = planos.find((p) => p.id === planoEfetivoId(v, agora));
-  if (atual && !temLimites(atual)) return falha(contratacaoRecusada('PLANO_SEM_LIMITE'));
-  if (prazoDaConta(v, agora).origem === 'PAGA' && v.planoId !== planoId) {
+  const { origem } = prazoDaConta(v, agora);
+  // Quem testa ou já paga um plano sem limite continua podendo pagar por ele; o Fundador e a cortesia, não.
+  const deGraca = origem === 'PADRAO' || origem === 'CORTESIA';
+  if (deGraca && atual && !temLimites(atual)) return falha(contratacaoRecusada('PLANO_SEM_LIMITE'));
+  if (origem === 'PAGA' && v.planoId !== planoId) {
     return falha(contratacaoRecusada('OUTRO_PLANO_PAGO'));
   }
   return ok(plano);
@@ -77,13 +80,17 @@ export async function confirmarPagamento<Cx>(
   const { vigencia: v } = conta;
   const { diasCarencia } = await repos.configuracao.ler();
   const { em, ...doGateway } = pago;
+  // RN-COB-02: a tolerância é a carência gravada no pagamento anterior; mudar a configuração não quebra a sequência.
+  const anterior = (await repos.cobrancas.jaPagasDoUsuario(conta.usuarioId))
+    .filter((c) => c.status === 'PAGA' && c.pagoEm !== null && c.pagoEm <= em)
+    .sort((a, b) => (b.pagoEm as Date).getTime() - (a.pagoEm as Date).getTime())[0];
   await repos.cobrancas.mudar(cobranca.id, {
     ...doGateway,
     status: 'PAGA',
     pagoEm: em,
     link: null,
     carenciaDias: diasCarencia,
-    toleranciaDias: v.renovacaoCanceladaEm ? 0 : diasCarencia,
+    toleranciaDias: v.renovacaoCanceladaEm ? 0 : (anterior?.carenciaDias ?? diasCarencia),
     inicioMinimo: v.planoId === cobranca.planoId && v.gratisAte && v.gratisAte > em ? v.gratisAte : null,
   });
   // RN-COB-03: pagar depois de cancelar retoma a renovação.

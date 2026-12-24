@@ -8,7 +8,7 @@ import type { Cupom } from '../domain/cobranca';
 import { padraoTemLimites, temLimites } from '../domain/condicoes-de-venda';
 import { cupomInvalido, cupomRepetido } from '../domain/erros';
 import { somarDias } from '../domain/periodo';
-import { planoEfetivoId } from './aplicar-pagamento';
+import { planoEfetivoId, prazoDaConta } from './aplicar-pagamento';
 import { CasoDeUsoBilling, type DepsBilling } from './deps';
 
 type DepsDoTeste<Cx> = Pick<DepsBilling<Cx>, 'repos' | 'planos' | 'vigencia'>;
@@ -82,6 +82,9 @@ export class AplicarCupom<Cx> extends CasoDeUsoBilling<{ codigo: string }, void,
     const atual = p.planos.find((x) => x.id === planoEfetivoId(conta.vigencia, agora));
     const cupom = await repos.cupons.travarPorCodigo(codigo);
     if (!cupom || !valeAgora(cupom, agora) || !atual || !temLimites(atual)) return falha(cupomInvalido());
+    // O cupom só soma ao teste ou parte do plano padrão: não troca o que o admin deu, com prazo ou sem ele.
+    const comPrazo = prazoDaConta(conta.vigencia, agora).origem !== 'PADRAO';
+    if (!atual.padrao && !(atual.id === p.teste.id && comPrazo)) return falha(cupomInvalido());
     if ((await repos.cobrancas.jaPagasDoUsuario(usuarioId)).length > 0) return falha(cupomInvalido());
     if (!(await repos.cupons.usar(cupom.id, usuarioId, agora))) return falha(cupomInvalido());
 

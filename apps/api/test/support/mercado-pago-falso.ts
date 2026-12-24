@@ -26,6 +26,7 @@ export function iniciarMercadoPagoFalso(relogio: Pick<Relogio, 'agora'>, porta =
   const porChave = new Map<string, Json>();
   const pedidos: { metodo: string; caminho: string; chave: string | null; corpo: Json | null }[] = [];
   const reembolsos: { pagamentoId: number; chave: string | null }[] = [];
+  const escondidos = new Set<number>();
   const congelados = new Map<number, Pagamento>();
   /** Ids únicos entre instâncias: o banco dos testes é um só, e os ids do gateway têm chave única nele. */
   let serie = Math.floor(performance.timeOrigin + performance.now()) * 100;
@@ -108,6 +109,9 @@ export function iniciarMercadoPagoFalso(relogio: Pick<Relogio, 'agora'>, porta =
     congelar(pagamentoId: number) {
       congelados.set(pagamentoId, { ...(pagamentos.get(pagamentoId) as Pagamento) });
     },
+    /** Atraso do gateway: o aviso chegou antes de o pagamento poder ser consultado. */
+    esconder: (pagamentoId: number) => void escondidos.add(pagamentoId),
+    mostrar: (pagamentoId: number) => void escondidos.delete(pagamentoId),
     parar: () => servidor.stop(true),
   };
 
@@ -192,7 +196,7 @@ export function iniciarMercadoPagoFalso(relogio: Pick<Relogio, 'agora'>, porta =
     if (partes[0] === 'v1' && partes[1] === 'payments') {
       const n = Number(partes[2]);
       const p = pagamentos.get(n);
-      if (!p) return naoAchou();
+      if (!p || escondidos.has(n)) return naoAchou();
       if (metodo === 'POST' && partes[3] === 'refunds') {
         if (p.status === 'refunded') return json({ message: 'already refunded' }, 400);
         reembolsos.push({ pagamentoId: n, chave });

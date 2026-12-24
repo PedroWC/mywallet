@@ -26,6 +26,7 @@ import {
 import { ContratarPlano } from './application/contratar';
 import type { DepsBilling } from './application/deps';
 import { CancelarRenovacao, DesistirDaAssinatura } from './application/encerrar';
+import { encerrarAssinaturaNoGateway } from './application/encerrar-assinatura';
 import { ListarCobrancasAdmin, ListarMinhasCobrancas } from './application/listar-cobrancas';
 import { RegistrarPagamentoManual } from './application/registrar-pagamento-manual';
 import { SincronizadorDoGateway } from './application/sincronizar-gateway';
@@ -112,6 +113,8 @@ export function cobrancaDaConta(portas: PortasDoIdentity): CobrancaDaConta<Conex
     iniciarTeste: (cx, usuarioId, agora) => iniciarTeste(deps, cx, usuarioId, agora),
     renovaSozinho: async (cx, usuarioId) =>
       (await criarRepositoriosBilling(cx).assinaturas.viva(usuarioId))?.status === 'AUTORIZADA',
+    encerrarRenovacao: (cx, usuarioId, agora) =>
+      encerrarAssinaturaNoGateway(criarRepositoriosBilling(cx), usuarioId, agora),
   };
 }
 
