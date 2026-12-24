@@ -47,7 +47,12 @@ async function visitar(page: Page, v: Visita): Promise<Achado[]> {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).analyze();
-  return violations.map((x) => ({
+  const larguraReal = await page.evaluate(() => document.documentElement.scrollWidth);
+  const estouro =
+    larguraReal > v.largura
+      ? [{ id: 'rolagem-lateral', impact: 'projeto', nodes: [{ target: [`${larguraReal} px`] }] }]
+      : [];
+  return [...violations, ...estouro].map((x) => ({
     rota: v.rota.caminho,
     conta: v.conta,
     tema: v.tema,

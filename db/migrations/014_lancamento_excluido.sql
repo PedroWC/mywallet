@@ -2,7 +2,8 @@
 -- `lancamento_excluido` guarda por pouco tempo a cópia do lançamento excluído, com divisão, abastecimento e
 -- etiquetas, para "Excluído. Desfazer" (10 minutos). O expurgo diário apaga as cópias com mais de 1 dia e a
 -- exclusão da conta apaga todas. `dados` traz valores do usuário: nunca vai a log, auditoria ou mensagem de erro.
--- `dados` = { lancamento: {…}, divisoes: […], abastecimento: {…} | null, etiquetas: [id, …] }.
+-- `dados` = { lancamento: {…}, divisoes: […], abastecimento: {…} | null, etiquetas: [id, …],
+--   parcelamento: { valor, responsavel, categoria } | null } (este último, os valores da compra na hora da exclusão).
 -- `lancamento_id` não tem FK: a linha de `lancamento` já não existe enquanto a cópia existe.
 -- Só aditiva: a versão anterior da API ignora a tabela.
 -- Caminho de volta:

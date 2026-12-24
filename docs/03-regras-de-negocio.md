@@ -69,7 +69,7 @@
 - **RN-LAN-13** Excluir um lançamento permite desfazer por 10 minutos (`POST /lancamentos/:id/restaurar`, só com sessão); depois, `409 RESTAURACAO_EXPIRADA`. O aviso "Excluído. Desfazer" fica 8 s na tela; a folga cobre rede lenta e nova tentativa. Repetir o pedido devolve o lançamento atual. Vale para a exclusão de um lançamento, não para cancelar parcelamento nem para excluir fixo, acerto, cadastro ou fatura (C-01).
 - **RN-LAN-14** Desfazer devolve o lançamento com o mesmo id, competência, origem, data de criação, divisão, abastecimento e as etiquetas que ainda existirem.
 - **RN-LAN-15** O lançamento volta não conferido e sem vínculo com item de fatura: a exclusão já desfez a conferência (RN-LAN-08) e o item pode ter sido casado com outro.
-- **RN-LAN-16** Não volta, com `409 RESTAURACAO_INDISPONIVEL` e sem gravar nada, se algo de que depende sumiu (cartão, responsável, categoria, veículo, fixo, importação ou parcelamento cancelado depois da exclusão) ou se o lugar foi ocupado (fixo gerado de novo no mês, parcela ou importação repetida).
+- **RN-LAN-16** Não volta, com `409 RESTAURACAO_INDISPONIVEL` e sem gravar nada, se algo de que depende sumiu (cartão, responsável, categoria, veículo, fixo, importação, ou parcelamento cancelado ou editado depois da exclusão) ou se o lugar foi ocupado (fixo gerado de novo no mês, parcela ou importação repetida).
 - **RN-LAN-17** O lançamento restaurado conta na cota do mês pela data de criação original (RN-PLA-02). Se a cota encheu com lançamentos novos, `COTA_EXCEDIDA` e nada muda.
 - **RN-LAN-18** A cópia do excluído (`lancamento_excluido`) é apagada ao restaurar, pelo expurgo diário depois de 1 dia e junto com a conta. Enquanto existe, entra na exportação dos dados (seção `lancamentosExcluidos`, RF-CFG-02) e nunca vai a log nem a mensagem de erro.
 
@@ -140,7 +140,7 @@
 
 - **RN-MET-01** Só contagens e valores do serviço. Nada de valor, descrição, categoria, saldo ou fatura de pessoa (D-04, D-11, D-13).
 - **RN-MET-02** Nenhum nome, e-mail ou id na resposta. Toda proporção vem com numerador e denominador; sem denominador a tela mostra "—", nunca 0%.
-- **RN-MET-03** Mês civil de Campo Grande. O mês atual aparece como parcial.
+- **RN-MET-03** Ativação é ter 5 lançamentos criados nos 7 primeiros dias, contando os gerados por fixos que a pessoa cadastrou. Mês civil de Campo Grande. O mês atual aparece como parcial.
 - **RN-MET-04** Só contas com papel `USER` hoje entram. Excluir a conta a tira de cadastros e ativação, mas a cobrança dela continua no recebido.
 - **Ativação:** das contas criadas no mês, quantas criaram 5 lançamentos ou mais nos primeiros 7 dias. Cada parcela de uma compra parcelada é um lançamento. Conta com menos de 7 dias fica "em observação", fora da proporção.
 - **Conversão do teste:** dos testes que terminaram no mês, quantos têm pagamento até 7 dias depois do fim. Quem paga outro plano durante o teste termina o teste no pagamento. Teste terminado há menos de 7 dias fica "em observação". Conta em cortesia não entra.

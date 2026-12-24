@@ -7,6 +7,10 @@ import type { LixeiraDeLancamentos } from '../domain/repositorios';
 
 const DA_COPIA = 'FROM lancamento_excluido x WHERE x.usuario_id = $1 AND x.lancamento_id = $2';
 
+/** O que a edição da compra reescreve nas parcelas (RN-PAR-04). */
+const VALORES_DA_COMPRA = `jsonb_build_object('valor', p.valor_parcela, 'responsavel', p.responsavel_id,
+                                                      'categoria', p.categoria_id)`;
+
 /**
  * Cópia temporária do lançamento excluído (RN-LAN-13 a RN-LAN-18). O banco copia e devolve as linhas inteiras
  * (`to_jsonb` e `jsonb_populate_record`): coluna nova entra sozinha e nenhum valor passa por ponto flutuante.
@@ -30,7 +34,9 @@ export class LixeiraPostgres implements LixeiraDeLancamentos {
                                    WHERE a.lancamento_id = l.id AND a.usuario_id = l.usuario_id),
                 'etiquetas', (SELECT COALESCE(jsonb_agg(e.etiqueta_id ORDER BY e.etiqueta_id), '[]')
                                 FROM lancamento_etiqueta e
-                               WHERE e.lancamento_id = l.id AND e.usuario_id = l.usuario_id)),
+                               WHERE e.lancamento_id = l.id AND e.usuario_id = l.usuario_id),
+                'parcelamento', (SELECT ${VALORES_DA_COMPRA} FROM parcelamento p
+                                  WHERE p.id = l.parcelamento_id AND p.usuario_id = l.usuario_id)),
               $3
          FROM lancamento l WHERE l.usuario_id = $1 AND l.id = $2
        ON CONFLICT (usuario_id, lancamento_id)
@@ -49,7 +55,7 @@ export class LixeiraPostgres implements LixeiraDeLancamentos {
   }
 
   async restaurar(lancamentoId: number): Promise<Result<void>> {
-    if (await this.parcelamentoCanceladoDepois(lancamentoId)) return falha(restauracaoIndisponivel());
+    if (await this.compraMudouDepois(lancamentoId)) return falha(restauracaoIndisponivel());
     try {
       const voltou = await comPontoDeSalvamento(this.cx, () => this.reinserir(lancamentoId));
       return voltou ? ok(undefined) : falha(naoEncontrado());
@@ -61,13 +67,15 @@ export class LixeiraPostgres implements LixeiraDeLancamentos {
   }
 
   /**
-   * O parcelamento cancelado continua na tabela, então a chave estrangeira não o barra. A trava espera um
-   * cancelamento em andamento, que tem o parcelamento com `FOR UPDATE`.
+   * O parcelamento cancelado ou editado continua na tabela, então a chave estrangeira não o barra: a parcela
+   * voltaria a uma compra cancelada ou com os valores antigos. A trava espera a mudança em andamento, que tem o
+   * parcelamento com `FOR UPDATE`.
    */
-  private async parcelamentoCanceladoDepois(lancamentoId: number): Promise<boolean> {
-    const [l] = await consultar<{ cancelado: boolean | null }>(
+  private async compraMudouDepois(lancamentoId: number): Promise<boolean> {
+    const [l] = await consultar<{ mudou: boolean | null }>(
       this.cx,
-      `SELECT p.cancelado_em > x.excluido_em AS cancelado
+      `SELECT p.cancelado_em > x.excluido_em
+                OR x.dados->'parcelamento' IS DISTINCT FROM ${VALORES_DA_COMPRA} AS mudou
          FROM lancamento_excluido x
          JOIN parcelamento p ON p.id = (x.dados->'lancamento'->>'parcelamento_id')::int
                             AND p.usuario_id = x.usuario_id
@@ -75,7 +83,7 @@ export class LixeiraPostgres implements LixeiraDeLancamentos {
           FOR KEY SHARE OF p`,
       [this.usuarioId, lancamentoId],
     );
-    return l?.cancelado === true;
+    return l?.mudou === true;
   }
 
   private async reinserir(lancamentoId: number): Promise<boolean> {

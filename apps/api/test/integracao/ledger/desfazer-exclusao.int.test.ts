@@ -226,6 +226,33 @@ describe('C-01: guardar e restaurar no repositório (RN-LAN-14 a RN-LAN-16)', ()
     expect((await m.restaurar(passada)).ok).toBe(true);
   });
 
+  test('C-01 CA-05: parcela de compra editada depois da exclusão não volta com os valores antigos', async () => {
+    const m = await cenarioDoRepositorio();
+    const compra = await inserir(
+      m.pool,
+      `INSERT INTO parcelamento (usuario_id, descricao, estabelecimento, valor_parcela, total_parcelas,
+         data_compra, primeira_competencia, meio_pagamento_id, responsavel_id)
+       VALUES (:u, 'TV', 'TV', 100, 3, '2026-12-01', '2026-12-01', :m, :r)`,
+      { u: m.u.id, m: m.c.contaPropriaId, r: m.c.titularId },
+    );
+    // O valor da parcela já era diferente do da compra: editar só uma parcela é permitido e não impede desfazer.
+    const parcela = async (n: number) => {
+      const id = await m.lancar();
+      await executar(
+        m.pool,
+        'UPDATE lancamento SET parcelamento_id = :p, parcela_numero = :n WHERE id = :id',
+        { p: compra, n, id },
+      );
+      return id;
+    };
+    const [antes, semMudanca] = [await parcela(2), await parcela(3)];
+    await m.excluir(semMudanca);
+    expect((await m.restaurar(semMudanca)).ok).toBe(true);
+    await m.excluir(antes);
+    await executar(m.pool, 'UPDATE parcelamento SET valor_parcela = 120 WHERE id = :p', { p: compra });
+    await m.indisponivel(antes);
+  });
+
   test('C-01 CA-07: a etiqueta excluída no intervalo não volta; as outras voltam', async () => {
     const m = await cenarioDoRepositorio();
     const [some, fica] = [await m.etiqueta('some'), await m.etiqueta('fica')];

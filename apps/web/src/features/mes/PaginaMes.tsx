@@ -167,7 +167,7 @@ export function PaginaMes() {
         >
           <Icone nome="voltar" />
         </button>
-        <h1 className="flex-1 text-center whitespace-nowrap text-lg font-bold first-letter:uppercase">
+        <h1 className="min-w-0 flex-1 text-balance text-center text-lg font-bold first-letter:uppercase">
           {competencia ? formatarCompetenciaPorExtenso(competencia) : textos.paginas.mes}
         </h1>
         <button
