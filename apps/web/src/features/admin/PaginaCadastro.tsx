@@ -94,8 +94,13 @@ function Liberados({ resultado }: { resultado: LiberacaoListaDeEsperaDto }) {
   );
 }
 
-function Fila({ itens }: { itens: EntradaListaDeEsperaDto[] }) {
-  const liberar = useLiberarLista();
+function Fila({
+  itens,
+  liberar,
+}: {
+  itens: EntradaListaDeEsperaDto[];
+  liberar: ReturnType<typeof useLiberarLista>;
+}) {
   const [escolhidos, setEscolhidos] = useState<string[]>([]);
   const cheio = escolhidos.length >= LOTE_MAXIMO_LISTA_DE_ESPERA;
   const alternar = (id: string, marcado: boolean) =>
@@ -103,7 +108,6 @@ function Fila({ itens }: { itens: EntradaListaDeEsperaDto[] }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {liberar.isSuccess && <Liberados resultado={liberar.data} />}
       {liberar.isError && <Aviso tom="erro">{mensagemDoErro(liberar.error)}</Aviso>}
       <ul className={`${SUPERFICIE} divide-y divide-linha`}>
         {itens.map((i) => {
@@ -143,6 +147,8 @@ function Fila({ itens }: { itens: EntradaListaDeEsperaDto[] }) {
 export function PaginaCadastro() {
   const config = useConfiguracaoCadastro();
   const lista = useListaDeEspera();
+  // Aqui, e não na `Fila`: liberar o último esvazia a lista, e os links não podem sumir junto.
+  const liberar = useLiberarLista();
   return (
     <section className="flex flex-col gap-4">
       <CabecalhoSubpagina titulo={T.titulo} voltarPara="/mais/admin" rotuloVoltar={textos.admin.titulo} />
@@ -151,8 +157,9 @@ export function PaginaCadastro() {
       </EstadoConsulta>
       <h2 className="text-xl font-bold">{T.lista}</h2>
       <p className="text-sm text-texto-2">{T.ajudaLista}</p>
+      {liberar.isSuccess && <Liberados resultado={liberar.data} />}
       <EstadoConsulta consulta={lista} vazio={{ mensagem: T.listaVazia }}>
-        {lista.data && <Fila itens={lista.data.itens} />}
+        {lista.data && <Fila itens={lista.data.itens} liberar={liberar} />}
       </EstadoConsulta>
     </section>
   );

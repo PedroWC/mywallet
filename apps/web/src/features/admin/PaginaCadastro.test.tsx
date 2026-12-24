@@ -96,6 +96,24 @@ describe('T2-O6: Admin → Cadastro', () => {
     expect(await envio(f, 'POST')?.json()).toEqual({ ids: ['2'] });
   });
 
+  test('T2-O6 CA-L02: liberar o último da lista não esconde os links dos convites', async () => {
+    let itens = LISTA.itens.slice(0, 1);
+    abrir({
+      'GET /api/v1/admin/lista-de-espera': () => respostaJson(200, { itens }),
+      'POST /api/v1/admin/lista-de-espera/liberar': () => {
+        itens = [];
+        return respostaJson(201, {
+          convites: [{ email: 'a@x.com', link: 'http://x/convite/abc', expiraEm: '2026-12-09T00:00:00Z' }],
+          semConvite: 0,
+        });
+      },
+    });
+    fireEvent.click(await screen.findByRole('checkbox', { name: /a@x.com/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Liberar escolhidos' }));
+    expect(await screen.findByText('Ninguém na lista de espera.')).toBeTruthy();
+    expect(screen.getByText('http://x/convite/abc')).toBeTruthy();
+  });
+
   test('lista vazia e falha têm estado próprio', async () => {
     abrir({
       'GET /api/v1/admin/lista-de-espera': () => respostaJson(200, { itens: [] }),
