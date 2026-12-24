@@ -96,7 +96,13 @@ describe('PaginaAceitarConvite', () => {
       [`POST /api/v1/convites/${TOKEN}/aceitar`]: () =>
         respostaJson(201, {
           ...sessaoDto('USER', 't9'),
-          usuario: { id: '2', nome: 'Nova', email: 'nova@exemplo.com', papel: 'USER' },
+          usuario: {
+            id: '2',
+            nome: 'Nova',
+            email: 'nova@exemplo.com',
+            papel: 'USER',
+            aceiteNecessario: false,
+          },
         }),
     });
     const { queryClient } = renderizarComApp(undefined, {

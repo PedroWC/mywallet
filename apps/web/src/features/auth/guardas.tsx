@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { BOTAO_PRIMARIO } from '../../components/classes';
 import { textos } from '../../lib/textos';
+import { AceiteDosTermos, ROTA_MEUS_DADOS } from '../cadastro/AceiteDosTermos';
 import { useControleSessao, useSessao } from './ProvedorSessao';
 
 /** Bootstrap sem veredito do servidor (rede, 429, 5xx): não manda ao login; oferece nova tentativa. */
@@ -35,6 +36,8 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
     // Saída por exclusão de conta: o próximo login não volta à rota antiga.
     return <Navigate to="/entrar" state={sessao.motivo ? null : { de: location }} replace />;
   }
+  // Quem não aceita os termos novos ainda pode exportar ou excluir os próprios dados.
+  if (sessao.usuario.aceiteNecessario && location.pathname !== ROTA_MEUS_DADOS) return <AceiteDosTermos />;
   return <>{children}</>;
 }
 

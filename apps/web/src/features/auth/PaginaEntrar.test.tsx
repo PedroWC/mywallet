@@ -14,6 +14,10 @@ function preencher(email = 'ana@exemplo.com', senha = 'senha-correta') {
   fireEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 }
 
+/** A tela consulta o estado público do cadastro ao abrir; estes testes olham o login. */
+const semEstadoDoCadastro = (chamadas: Request[]) =>
+  chamadas.filter((c) => !c.url.endsWith('/cadastro/estado'));
+
 describe('PaginaEntrar', () => {
   test('HU-01 #2: 401 mostra alerta com a mensagem literal', async () => {
     const f = criarFetchFalso({
@@ -91,7 +95,7 @@ describe('PaginaEntrar', () => {
     await screen.findByRole('heading', { name: 'Entrar' });
     preencher();
     expect(await screen.findByRole('heading', { name: 'Mês' })).toBeTruthy();
-    expect(JSON.parse((await f.chamadas[0]?.text()) ?? '{}')).toEqual({
+    expect(JSON.parse((await semEstadoDoCadastro(f.chamadas)[0]?.text()) ?? '{}')).toEqual({
       email: 'ana@exemplo.com',
       senha: 'senha-correta',
     });
@@ -146,7 +150,7 @@ describe('PaginaEntrar', () => {
     await waitFor(() => expect(senha.getAttribute('aria-invalid')).toBe('true'));
     const id = senha.getAttribute('aria-describedby') ?? '';
     expect(document.getElementById(id)?.textContent).toBe('Informe a senha.');
-    expect(f.chamadas).toHaveLength(0);
+    expect(semEstadoDoCadastro(f.chamadas)).toHaveLength(0);
   });
 
   test('link Esqueci minha senha aponta para /esqueci-senha', async () => {

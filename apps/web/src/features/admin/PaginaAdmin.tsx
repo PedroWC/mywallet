@@ -15,6 +15,7 @@ export function PaginaAdmin() {
       <GrupoDeLista>
         <LinhaDeLista para="/mais/admin/usuarios" icone="pessoas" titulo={textos.admin.usuarios} />
         <LinhaDeLista para="/mais/admin/planos" icone="carteira" titulo={textos.adminPlanos.titulo} />
+        <LinhaDeLista para="/mais/admin/cadastro" icone="cadeado" titulo={textos.adminCadastro.titulo} />
         <LinhaDeLista para="/mais/admin/convites" icone="ingresso" titulo={textos.admin.convites} />
         <LinhaDeLista para="/mais/admin/auditoria" icone="recibo" titulo={textos.admin.auditoria} />
       </GrupoDeLista>
