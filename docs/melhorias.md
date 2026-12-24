@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 7 (T2-O7) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 7 (T2-O7) · status: em andamento
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -81,9 +81,9 @@ Decisão fiscal ──► C5      Decisão sobre D-04 ──► D5
 
 1. Revogar D-05 e RN-USR-01 (cadastro público) e escolher o modo de entrada: fechado, lista de espera ou aberto (A2).
 2. O que cada plano limita (B2 e B3) e se existe plano gratuito ou só período de teste.
-3. Gateway de pagamento (C1) e se a cobrança começa por Pix manual (C3).
+3. Gateway de pagamento (C1): Mercado Pago, na mesma entrega do Pix manual (2026-12-24, ADR-20).
 4. Entidade fiscal (MEI ou empresa), que define recibo e nota (C5).
-5. Ao estourar a cota ou vencer a assinatura: recomendação de passar a **somente leitura**, com consulta e exportação preservadas, e nunca apagar dado.
+5. Ao vencer a assinatura: volta ao **Gratuito** após 7 dias de carência, com consulta e exportação preservadas, e nunca apaga dado (2026-12-24).
 6. Acesso de suporte (D5): só entra se o autor aceitar uma exceção controlada à D-04, com consentimento do usuário.
 
 **Restrições que continuam valendo:** o administrador não vê dado financeiro de outros usuários (D-04, RN-USR-08); isolamento por `usuario_id`; PDF só em memória (D-06); nenhum dado de cartão de pagamento passa pelo servidor; dado do usuário nunca é apagado por inadimplência.
@@ -125,7 +125,7 @@ Pendências de código:
 
 Ficou para a T2-O7: alerta de webhook de pagamento (parte do E4) e reaceite dos termos exigido também pela API (com B5). Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
 
-## T2-O7: cobrança (migração 013)
+## T2-O7: cobrança (migração 013) — em andamento
 
 | # | Item | Esforço |
 |---|---|---|
@@ -138,7 +138,7 @@ Ficou para a T2-O7: alerta de webhook de pagamento (parte do E4) e reaceite dos 
 | C2 | Histórico de cobranças, segunda via e cancelamento no próprio app | M |
 | C4 | Inadimplência: tentativas, e-mails de aviso (tipo `AVISO`, já suportado pelo envio com registro da T2-O4), carência e rebaixamento para o plano gratuito (B5) | M |
 
-Testes a prever: webhook com assinatura inválida rejeitada, idempotência por evento, replay e fluxo completo no sandbox do gateway.
+**Spec e plano propostos em 2026-12-24, aguardando aprovação:** `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md` e `docs/superpowers/plans/2026-12-24-t2-o7.md` (ADR-20, D-13). Prevalecem sobre a tabela acima onde divergem. Decisões do autor: tudo numa entrega; Mercado Pago; ao vencer, volta ao Gratuito (não "somente leitura"); só mensal, com 14 dias de teste. Exportação saiu das funcionalidades por plano, e o cupom dá dias, não desconto.
 
 ## T2-O8: administração madura (migração 014)
 
@@ -160,6 +160,8 @@ Itens que não têm onda definida. Entram numa onda quando o autor decidir ou qu
 - **Funcionalidade 3, teto por categoria**: tabela `meta_categoria`, consumo por categoria (o resumo já agrega) e destaque no mês. Só aparece se o usuário ligar (D-03). Esforço M. A #3 prepara o terreno.
 - **Funcionalidade 4, lembretes** (vencimento da fatura e fixos a confirmar): por e-mail (SMTP, custo P) ou Web Push (VAPID, assinaturas e agendador, custo M). Nunca por mensageria externa.
 - **Funcionalidade 8, F4 além do consumo**: série e gráfico de preço do litro, km rodados e custo por km.
+- **Da cobrança (T2-O7), fora do escopo:** plano anual, cupom com desconto em dinheiro, reajuste de quem já assina e troca entre dois planos pagos.
+- **Registro de acesso (Marco Civil, art. 15):** definir com advogado se o log precisa guardar IP e hora por 6 meses, e a retenção. Hoje o log da API não grava IP.
 - **Aviso de depreciação do `pg`** (achado na triagem da T2-O3): na subida da API aparece "Calling client.query() when the client is already executing a query is deprecated", que deixa de funcionar no `pg@9`. Origem não identificada (executor de migrações ou consulta sem `await` no mesmo cliente); investigar com `bun --trace-warnings`. Esforço P.
 - **Verificação de UX**: `.claude/plano/decisoes.md:117` lista pendências conhecidas (por exemplo, o ramo `padroes.isError` esconde lista já carregada em refetch falho). Não reconferi cada uma; a verificar antes de priorizar.
 
