@@ -65,7 +65,7 @@ describe('agendarExpurgo', () => {
     });
     await espera(40);
     e.parar();
-    expect(m.logs.filter(([k]) => k === 'warn:falha no expurgo')).toHaveLength(7);
+    expect(m.logs.filter(([k]) => k === 'warn:falha no expurgo')).toHaveLength(10);
     expect(m.logs[0]).toEqual(['warn:falha no expurgo', { tabela: 'idempotencia', erro: 'Error' }]);
   });
 });
@@ -73,26 +73,29 @@ describe('agendarExpurgo', () => {
 describe('expurgarTudo (M-01)', () => {
   const agora = relogioFixo('2030-06-30T12:00:00Z').agora();
 
-  test('CA-12: falha em uma tabela vira aviso com o nome dela e as outras seis rodam', async () => {
+  test('CA-12: falha em uma tabela vira aviso com o nome dela e as outras rodam', async () => {
     const m = montar();
     m.falharNaTabela('refresh_token');
     const r = await expurgarTudo(m.cx as never, agora, m.logger);
     expect(r.falhas).toEqual(['refresh_token']);
     expect(Object.keys(r.removidas).sort()).toEqual([
       'auditoria',
+      'cadastro_pendente',
       'convite',
       'envio_email',
       'erro_cliente',
       'idempotencia',
+      'limite_de_taxa',
+      'lista_de_espera',
       'reset_senha_token',
     ]);
     expect(m.logs).toEqual([['warn:falha no expurgo', { tabela: 'refresh_token', erro: 'Error' }]]);
   });
 
-  test('sem falha devolve a contagem das sete tabelas', async () => {
+  test('sem falha devolve a contagem das dez tabelas', async () => {
     const m = montar();
     const r = await expurgarTudo(m.cx as never, agora, m.logger);
     expect(r.falhas).toEqual([]);
-    expect(Object.keys(r.removidas)).toHaveLength(7);
+    expect(Object.keys(r.removidas)).toHaveLength(10);
   });
 });

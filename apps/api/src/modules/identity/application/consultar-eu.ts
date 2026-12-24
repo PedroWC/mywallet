@@ -2,13 +2,12 @@ import { exigirAutenticado } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import { sessaoInvalida } from '../domain/erros';
-import type { Usuario } from '../domain/usuario';
 import { CasoDeUsoIdentity } from './deps';
-
-type Saida = Pick<Usuario, 'id' | 'nome' | 'email' | 'papel'>;
+import { faltaAceite } from './estado-do-cadastro';
+import type { UsuarioDaSessao } from './sessao';
 
 /** Dados da conta do próprio usuário (`GET /eu`). */
-export class ConsultarEu<Cx> extends CasoDeUsoIdentity<undefined, Saida, Cx> {
+export class ConsultarEu<Cx> extends CasoDeUsoIdentity<undefined, UsuarioDaSessao, Cx> {
   protected override autorizar(_entrada: undefined, ctx: ContextoExecucao): Result<void> {
     return exigirAutenticado(ctx);
   }
@@ -17,9 +16,12 @@ export class ConsultarEu<Cx> extends CasoDeUsoIdentity<undefined, Saida, Cx> {
     _entrada: undefined,
     ctx: ContextoExecucao,
     cx: Cx,
-  ): Promise<Result<Saida>> {
+  ): Promise<Result<UsuarioDaSessao>> {
     if (ctx.usuarioId === null) return falha(sessaoInvalida());
-    const u = await this.deps.repos(cx).usuarios.buscarPorId(ctx.usuarioId);
-    return u ? ok({ id: u.id, nome: u.nome, email: u.email, papel: u.papel }) : falha(sessaoInvalida());
+    const repos = this.deps.repos(cx);
+    const u = await repos.usuarios.buscarPorId(ctx.usuarioId);
+    if (!u) return falha(sessaoInvalida());
+    const aceiteNecessario = await faltaAceite(repos, this.deps, u.id);
+    return ok({ id: u.id, nome: u.nome, email: u.email, papel: u.papel, aceiteNecessario });
   }
 }

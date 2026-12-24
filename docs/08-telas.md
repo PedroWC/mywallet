@@ -68,6 +68,10 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-24 | Convites | Criar, revogar, reemitir | RF-USR-01, 03 | HU-03 |
 | S-25 | Auditoria | Eventos administrativos | RF-USR-08 | HU-05 |
 | S-27 | Etiquetas (Mais → Etiquetas) | Cadastro, quantidade e total de cada evento; o nome leva à lista filtrada | RF-LAN-16 | HU-33 |
+| S-28 | Criar conta e lista de espera (`/cadastro`) | Pública: e-mail, aceite e hCaptcha; muda conforme o modo (fechado, lista ou aberto) | RN-ABE, RN-TER | — |
+| S-29 | Confirmar cadastro (`/confirmar-cadastro/:token`) | Pública: mostra o e-mail, avisa para continuar só se ele for seu e define nome e senha | RN-ABE-03 | — |
+| S-30 | Termos e privacidade (`/termos`, `/privacidade`) e aceite da versão nova | Texto vigente; o aceite ocupa o lugar do app até ser dado | RN-TER | — |
+| S-31 | Admin → Cadastro | Modo, teto, o que falta para abrir, lista de espera e liberação de convites | RN-ABE | — |
 | S-26 | Falha inesperada | Tela de último recurso do `ErrorBoundary`: mensagem em pt-BR, código da ocorrência e botão "Recarregar" (sem texto técnico) | RNF-31 | — |
 
 ## 3. Wireframes das telas principais

@@ -7,8 +7,19 @@ map $http_x_forwarded_proto $esquema_encaminhado {
   ""      $scheme;
 }
 
+# O token dos links de uso único (convite, senha, cadastro) vai no caminho e é credencial: nunca no log de acesso.
+map $request_uri $uri_no_log {
+  default $request_uri;
+  "~^(?<antes>/(?:[^/?]+/)*)[A-Za-z0-9_-]{43}(?<depois>[/?].*)?$" "$antes:token$depois";
+}
+
+# Como o formato `combined`, sem o Referer, que repetiria o caminho com o token.
+log_format sem_token '$remote_addr - [$time_local] "$request_method $uri_no_log $server_protocol" '
+                     '$status $body_bytes_sent "$http_user_agent"';
+
 server {
   listen 80;
+  access_log /var/log/nginx/access.log sem_token;
 
   # IP real do cliente: só aceitamos X-Forwarded-For vindo do proxy TLS confiável.
   set_real_ip_from ${NGINX_PROXY_CONFIAVEL};
@@ -27,7 +38,8 @@ server {
   add_header X-Frame-Options "DENY" always;
   add_header Referrer-Policy "strict-origin-when-cross-origin" always;
   add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  # hCaptcha: usado só nas telas públicas de cadastro (T2-O6); origens da documentação do serviço.
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com; frame-src 'self' https://hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://hcaptcha.com https://*.hcaptcha.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 
   location /api/ {
     proxy_pass http://api:3000;

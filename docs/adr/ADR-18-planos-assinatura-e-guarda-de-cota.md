@@ -36,3 +36,7 @@ Hoje todo usuário tem uso ilimitado. Para abrir o app a quem está fora do cír
 - **Nome da classe como chave:** `UnitOfWorkComCota` identifica o caso de uso por `constructor.name`. O build não minifica; classe sem declaração é tratada como escrita (lado seguro). Se um dia houver minificação, trocar por uma propriedade estática.
 - **`ResolverItem` não confere a janela de histórico:** a fatura que originou o item já passou por ela na importação.
 - **Repetição de envio:** se o SMTP expirar depois de entregar a mensagem, a nova tentativa pode duplicar o e-mail.
+
+## Emenda (2026-12-24, T2-O6)
+
+Para abrir o cadastro, o plano padrão precisa ter limites (RN-ABE-06, D-12), então o `FUNDADOR` deixa de ser o padrão antes da abertura. A troca é feita pelo admin e vale também para convites novos; as contas existentes ficam no plano que têm.

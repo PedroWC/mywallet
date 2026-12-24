@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { MailSender } from '../../../src/application/mail';
 import { dadosDoUsuarioDosModulos } from '../../../src/composicao';
 import { carregarAmbiente } from '../../../src/config/ambiente';
+import { ContadorDeTaxaEmMemoria } from '../../../src/infra/contador-de-taxa-memoria';
 import { criarApp } from '../../../src/infra/http/app';
 import { criarLogger } from '../../../src/infra/logger';
 import { MailSenderNulo } from '../../../src/infra/mail/mail-nulo';
@@ -38,6 +39,7 @@ async function montar(opcoes: { mail?: MailSender; ambiente?: typeof ambiente } 
     relogio,
     mail,
     guarda: guardaDeTeste,
+    contador: new ContadorDeTaxaEmMemoria(),
     onboarding: new OnboardingPostgres(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),
     logger,
@@ -305,7 +307,13 @@ describe('HTTP de sessão', () => {
     const u = await criarUsuarioDeTeste(pool);
     const { token } = await entrar(u);
     const eu = await pedir('GET', '/eu', { token });
-    expect(await eu.json()).toEqual({ id: String(u.id), nome: u.nome, email: u.email, papel: 'USER' });
+    expect(await eu.json()).toEqual({
+      id: String(u.id),
+      nome: u.nome,
+      email: u.email,
+      papel: 'USER',
+      aceiteNecessario: false,
+    });
 
     const negado = await pedir('GET', '/admin/usuarios', { token });
     expect(negado.status).toBe(403);

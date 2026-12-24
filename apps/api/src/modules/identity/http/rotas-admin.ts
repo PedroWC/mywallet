@@ -3,13 +3,18 @@ import {
   alterarAssinaturaSchema,
   alterarPapelSchema,
   atualizarPlanoSchema,
+  type ConfiguracaoCadastroDto,
   type ConviteDto,
+  configurarCadastroSchema,
   criarConviteSchema,
+  type EntradaListaDeEsperaDto,
   type EventoAuditoriaDto,
   excluirUsuarioSchema,
   idDeTextoSchema,
+  type LiberacaoListaDeEsperaDto,
   type LinkRedefinicaoDto,
   type ListaDto,
+  liberarListaDeEsperaSchema,
   type PaginaDto,
   type PainelAdminDto,
   type PlanoDto,
@@ -28,11 +33,13 @@ import type { AlterarAssinatura } from '../application/alterar-assinatura';
 import type { AlterarPapel } from '../application/alterar-papel';
 import type { AtualizarPlano } from '../application/atualizar-plano';
 import type { BloquearUsuario } from '../application/bloquear-usuario';
+import type { ConfigurarCadastro, ConsultarConfiguracaoCadastro } from '../application/configurar-cadastro';
 import type { ConsultarPainelAdmin } from '../application/consultar-painel-admin';
 import type { CriarConvite } from '../application/criar-convite';
 import type { DesbloquearUsuario } from '../application/desbloquear-usuario';
 import type { ExcluirUsuario } from '../application/excluir-usuario';
 import type { GerarLinkRedefinicao } from '../application/gerar-link-redefinicao';
+import type { LiberarListaDeEspera, ListarListaDeEspera } from '../application/lista-de-espera';
 import type { ListarAuditoria } from '../application/listar-auditoria';
 import type { ListarConvites } from '../application/listar-convites';
 import type { ListarPlanos } from '../application/listar-planos';
@@ -42,6 +49,7 @@ import type { RevogarConvite } from '../application/revogar-convite';
 import { contextoDaRequisicao, responderResultado } from './contexto-http';
 import { limparCookieRefresh } from './cookie-refresh';
 import {
+  paraConfiguracaoCadastroDto,
   paraConviteCriadoDto,
   paraConviteDto,
   paraEventoAuditoriaDto,
@@ -68,6 +76,10 @@ export type DepsRotasAdmin = {
   listarPlanos: Caso<ListarPlanos<unknown>>;
   atualizarPlano: Caso<AtualizarPlano<unknown>>;
   alterarAssinatura: Caso<AlterarAssinatura<unknown>>;
+  consultarCadastro: Caso<ConsultarConfiguracaoCadastro<unknown>>;
+  configurarCadastro: Caso<ConfigurarCadastro<unknown>>;
+  listarEspera: Caso<ListarListaDeEspera<unknown>>;
+  liberarEspera: Caso<LiberarListaDeEspera<unknown>>;
   /** `autenticar` + limite por usuário + `exigirPapel('ADMIN')`. */
   admin: MiddlewareHandler;
 };
@@ -215,6 +227,45 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
         contextoDaRequisicao(c),
       );
       return responderResultado(c, r, (e) => c.json(paraConviteCriadoDto(e), 201));
+    },
+  );
+
+  // T2-O6 (A2, A3): modo do cadastro público e lista de espera.
+  v1.get('/admin/cadastro', async (c) => {
+    const r = await d.consultarCadastro.rodar(undefined, contextoDaRequisicao(c));
+    return responderResultado(c, r, (s) => {
+      const dto: ConfiguracaoCadastroDto = paraConfiguracaoCadastroDto(s);
+      return c.json(dto);
+    });
+  });
+
+  v1.put('/admin/cadastro', validar('json', configurarCadastroSchema, ganchoValidacao), async (c) => {
+    const r = await d.configurarCadastro.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+    return responderResultado(c, r, (s) => c.json(paraConfiguracaoCadastroDto(s)));
+  });
+
+  v1.get('/admin/lista-de-espera', async (c) => {
+    const r = await d.listarEspera.rodar(undefined, contextoDaRequisicao(c));
+    return responderResultado(c, r, (es) => {
+      const dto: ListaDto<EntradaListaDeEsperaDto> = {
+        itens: es.map((e) => ({ id: String(e.id), email: e.email, criadoEm: e.criadoEm.toISOString() })),
+      };
+      return c.json(dto);
+    });
+  });
+
+  v1.post(
+    '/admin/lista-de-espera/liberar',
+    validar('json', liberarListaDeEsperaSchema, ganchoValidacao),
+    async (c) => {
+      const r = await d.liberarEspera.rodar(c.req.valid('json'), contextoDaRequisicao(c));
+      return responderResultado(c, r, (l) => {
+        const dto: LiberacaoListaDeEsperaDto = {
+          convites: l.convites.map((v) => ({ ...v, expiraEm: v.expiraEm.toISOString() })),
+          semConvite: l.semConvite,
+        };
+        return c.json(dto, 201);
+      });
     },
   );
 

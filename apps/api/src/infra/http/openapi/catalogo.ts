@@ -117,6 +117,38 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     status: 201,
   },
 
+  // Cadastro público controlado (T2-O6)
+  'GET /cadastro/estado': {
+    resumo: 'Modo efetivo do cadastro, chave pública do hCaptcha e versões dos termos',
+  },
+  'POST /cadastro/lista-de-espera': {
+    resumo: 'Entra na lista de espera',
+    descricao:
+      'Só no modo efetivo `LISTA_DE_ESPERA` (`CADASTRO_FECHADO`). Exige o aceite da versão vigente da privacidade (`ACEITE_OBRIGATORIO`) e hCaptcha válido (`CAPTCHA_INVALIDO`). A resposta é igual para e-mail novo ou repetido.',
+    status: 202,
+  },
+  'POST /cadastro/solicitar': {
+    resumo: 'Pede o cadastro e recebe por e-mail o link de confirmação',
+    descricao:
+      'Só no modo efetivo `ABERTO`. Mesmas barreiras da lista de espera, com o aceite dos dois textos. A resposta é igual exista ou não conta com o e-mail. Limites: 5 por hora por IP, 3 por dia por e-mail e, por hora, 3 por domínio ou 60 por provedor público.',
+    status: 202,
+  },
+  'GET /cadastro/confirmar/:token': { resumo: 'E-mail do pedido de cadastro, para quem tem o link' },
+  'POST /cadastro/confirmar': {
+    resumo: 'Confirma o e-mail, define nome e senha, cria a conta e abre a sessão',
+    descricao:
+      'Link de uso único, válido por 24 h (`TOKEN_INVALIDO`). Com o cadastro fechado ou o teto cheio responde `CADASTRO_FECHADO` sem gastar o link.',
+    status: 201,
+  },
+  'GET /termos': { resumo: 'Termos de uso vigentes (404 enquanto não houver)' },
+  'GET /privacidade': { resumo: 'Política de privacidade vigente (404 enquanto não houver)' },
+  'POST /eu/termos/aceitar': {
+    resumo: 'Aceita a versão vigente dos termos e da privacidade',
+    descricao:
+      'Versão diferente da vigente responde `ACEITE_OBRIGATORIO`. Guarda tipo, versão e data, sem IP.',
+    status: 204,
+  },
+
   // Administração (só dados de conta; nunca dados financeiros)
   'GET /admin/usuarios': { resumo: 'Lista os usuários' },
   'POST /admin/usuarios/:id/bloquear': { resumo: 'Bloqueia um usuário' },
@@ -146,6 +178,17 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   },
   'POST /admin/usuarios/:id/link-redefinicao': {
     resumo: 'Gera um link de redefinição de senha (vale 1 hora)',
+    status: 201,
+  },
+  'GET /admin/cadastro': { resumo: 'Modo do cadastro público, teto de contas e o que falta para abrir' },
+  'PUT /admin/cadastro': {
+    resumo: 'Muda o modo do cadastro público e o teto de contas',
+    descricao:
+      'Vale na próxima requisição. Sem as pré-condições responde `ABERTURA_BLOQUEADA`, com `faltas` (D-12).',
+  },
+  'GET /admin/lista-de-espera': { resumo: 'Quem aguarda na lista de espera, do mais antigo ao mais novo' },
+  'POST /admin/lista-de-espera/liberar': {
+    resumo: 'Libera e-mails da lista de espera (até 50) e cria os convites',
     status: 201,
   },
   'GET /admin/convites': { resumo: 'Lista os convites' },

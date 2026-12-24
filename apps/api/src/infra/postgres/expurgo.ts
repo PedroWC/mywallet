@@ -16,6 +16,13 @@ export const RETENCAO_DIAS = {
   erroCliente: 30,
   /** Registro de envio de e-mail (ADR-18): só diagnóstico; sem endereço nem conteúdo. */
   envioEmail: 90,
+  /** Pedido de cadastro não confirmado (T2-O6), contado a partir de `expira_em`. */
+  cadastroPendente: 7,
+  /** Lista de espera (T2-O6): `liberada` conta da liberação; `aguardando`, da entrada na lista. */
+  listaDeEsperaLiberada: 30,
+  listaDeEsperaAguardando: 180,
+  /** Contador de taxa: a maior janela é de 1 dia. */
+  limiteDeTaxa: 7,
 } as const;
 /** Mantido por compatibilidade com quem já importava a constante. */
 export const DIAS_RETENCAO_IDEMPOTENCIA = RETENCAO_DIAS.idempotencia;
@@ -30,7 +37,10 @@ type TabelaExpurgavel =
   | 'convite'
   | 'auditoria'
   | 'erro_cliente'
-  | 'envio_email';
+  | 'envio_email'
+  | 'cadastro_pendente'
+  | 'lista_de_espera'
+  | 'limite_de_taxa';
 
 const antesDe = (agora: Date, dias: number): Date => new Date(agora.getTime() - dias * DIA_MS);
 
@@ -46,12 +56,13 @@ async function apagarEmLotes(
   limite: Date,
   lote: number,
   extras: readonly string[] = [],
+  colunaChave: 'id' | 'chave' = 'id',
 ): Promise<number> {
   let total = 0;
   for (;;) {
     const n = await executar(
       cx,
-      `DELETE FROM ${tabela} WHERE id IN (SELECT id FROM ${tabela} WHERE ${condicao} LIMIT $2)`,
+      `DELETE FROM ${tabela} WHERE ${colunaChave} IN (SELECT ${colunaChave} FROM ${tabela} WHERE ${condicao} LIMIT $2)`,
       [limite, lote, ...extras],
     );
     total += n;
@@ -127,6 +138,49 @@ export function expurgarEnviosDeEmail(cx: Conexao, agora: Date, lote = LOTE): Pr
   return apagarEmLotes(cx, 'envio_email', 'criado_em < $1', antesDe(agora, RETENCAO_DIAS.envioEmail), lote);
 }
 
+/** Pedido de cadastro vencido há mais de 7 dias, confirmado ou não (T2-O6). */
+export function expurgarCadastrosPendentes(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'cadastro_pendente',
+    'expira_em < $1',
+    antesDe(agora, RETENCAO_DIAS.cadastroPendente),
+    lote,
+  );
+}
+
+/** Lista de espera: quem foi liberado sai em 30 dias; quem não foi, em 180 (decisão do autor, T2-O6). */
+export async function expurgarListaDeEspera(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  const liberadas = await apagarEmLotes(
+    cx,
+    'lista_de_espera',
+    'liberado_em < $1',
+    antesDe(agora, RETENCAO_DIAS.listaDeEsperaLiberada),
+    lote,
+  );
+  const aguardando = await apagarEmLotes(
+    cx,
+    'lista_de_espera',
+    'liberado_em IS NULL AND criado_em < $1',
+    antesDe(agora, RETENCAO_DIAS.listaDeEsperaAguardando),
+    lote,
+  );
+  return liberadas + aguardando;
+}
+
+/** Contador de taxa sem uso há mais de 7 dias (E2). */
+export function expurgarLimiteDeTaxa(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  return apagarEmLotes(
+    cx,
+    'limite_de_taxa',
+    'inicio < $1',
+    antesDe(agora, RETENCAO_DIAS.limiteDeTaxa),
+    lote,
+    [],
+    'chave',
+  );
+}
+
 const TAREFAS: ReadonlyArray<{
   tabela: TabelaExpurgavel;
   rodar: (cx: Conexao, agora: Date) => Promise<number>;
@@ -138,6 +192,9 @@ const TAREFAS: ReadonlyArray<{
   { tabela: 'auditoria', rodar: expurgarAuditoriaLoginFalha },
   { tabela: 'erro_cliente', rodar: expurgarErrosCliente },
   { tabela: 'envio_email', rodar: expurgarEnviosDeEmail },
+  { tabela: 'cadastro_pendente', rodar: expurgarCadastrosPendentes },
+  { tabela: 'lista_de_espera', rodar: expurgarListaDeEspera },
+  { tabela: 'limite_de_taxa', rodar: expurgarLimiteDeTaxa },
 ];
 
 type LogExpurgo = {

@@ -43,7 +43,7 @@ Um **token de API** separado do JWT, com poder mínimo e revogável:
 **Custos e riscos**
 
 - Um token vazado cria lançamentos até ser revogado ou expirar. Aceito, pelo limite e pela revogação.
-- Os limites ficam em memória e zeram a cada deploy (mesma limitação de M-13 em `docs/melhorias.md`).
+- Os limites ficavam em memória e zeravam a cada deploy; desde a T2-O6 (ADR-19) contam no PostgreSQL.
 - `ultimo_uso_em` é gravado no máximo uma vez por minuto, para não escrever a cada requisição.
 - O escopo é conferido antes do limite por token: um token válido sem o escopo da rota recebe 403 sem gastar a cota; só o limite por IP o contém.
 - A `Idempotency-Key` é por usuário e compartilhada entre app e agente: a mesma chave pelos dois caminhos devolve o lançamento original, com a origem do primeiro.

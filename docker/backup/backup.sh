@@ -12,6 +12,8 @@ DIR_DUMPS="${BACKUP_DIR:-/backups}"
 RETENCAO_DIAS="${BACKUP_RETENCAO_DIAS:-30}"
 HORA_ALVO="${BACKUP_HORA:-03:00}"
 EXIGE_COPIA="${BACKUP_EXIGE_COPIA:-true}"
+# Volume que a API lê (só o marcador da cópia externa, nunca os dumps). Vazio: não publica.
+DIR_ESTADO="${BACKUP_ESTADO_DIR:-}"
 RESTAURAR="${BACKUP_RESTAURAR_CMD:-/restaurar-teste.sh}"
 
 PARCIAL=""
@@ -21,6 +23,14 @@ limpar_parcial() { [ -z "${PARCIAL}" ] || rm -f "${PARCIAL}"; }
 # Marcadores lidos por saude.sh: segundos desde a época, escritos de forma atômica.
 gravar_marcador() {
   printf '%s\n' "$(date +%s)" > "${DIR_DUMPS}/$1.tmp" && mv "${DIR_DUMPS}/$1.tmp" "${DIR_DUMPS}/$1"
+}
+# A API roda com outro usuário: só este arquivo fica legível para todos (o umask 077 vale para o resto).
+publicar_copia_externa() {
+  [ -n "${DIR_ESTADO}" ] || return 0
+  cp "${DIR_DUMPS}/ultimo_ok_externo" "${DIR_ESTADO}/ultimo_ok_externo.tmp" &&
+    chmod 644 "${DIR_ESTADO}/ultimo_ok_externo.tmp" &&
+    mv "${DIR_ESTADO}/ultimo_ok_externo.tmp" "${DIR_ESTADO}/ultimo_ok_externo" ||
+    echo "[backup] AVISO: marcador da API não foi gravado" >&2
 }
 trap limpar_parcial EXIT
 trap 'exit 130' INT
@@ -46,6 +56,7 @@ executar_backup() {
     echo "[backup] copiando para fora do servidor"
     if bash -c "${BACKUP_COPIA_CMD}" -- "${dump}"; then
       gravar_marcador ultimo_ok_externo
+      publicar_copia_externa
     else
       echo "[backup] ERRO: cópia externa falhou" >&2
       status=3

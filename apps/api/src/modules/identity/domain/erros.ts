@@ -1,4 +1,5 @@
 import { ErroDeNegocio } from '../../../shared-kernel';
+import type { PreCondicaoDeAbertura } from './cadastro';
 
 export const credenciaisInvalidas = () =>
   new ErroDeNegocio('NAO_AUTENTICADO', 'CREDENCIAIS_INVALIDAS', 'E-mail ou senha inválidos.');
@@ -65,4 +66,53 @@ export const adminJaExiste = () =>
 export const confirmacaoInvalida = () =>
   new ErroDeNegocio('VALIDACAO', 'CONFIRMACAO_INVALIDA', 'O e-mail digitado não confere.', {
     erros: [{ campo: 'email', mensagem: 'O e-mail digitado não confere.' }],
+  });
+
+export const cadastroFechado = () =>
+  new ErroDeNegocio('PROIBIDO', 'CADASTRO_FECHADO', 'O cadastro não está aberto no momento.');
+
+const ROTULOS_DAS_FALTAS: Record<PreCondicaoDeAbertura, string> = {
+  HCAPTCHA: 'chaves do hCaptcha',
+  TERMOS: 'termos vigentes (controlador e contato)',
+  SMTP: 'envio de e-mail (SMTP)',
+  PLANO_PADRAO: 'plano padrão com limites',
+};
+
+/** D-12, RN-ABE-06. */
+export const aberturaBloqueada = (faltas: readonly PreCondicaoDeAbertura[]) =>
+  new ErroDeNegocio(
+    'REGRA',
+    'ABERTURA_BLOQUEADA',
+    `Não dá para mudar o modo. Falta: ${faltas.map((f) => ROTULOS_DAS_FALTAS[f]).join('; ')}.`,
+    { faltas },
+  );
+
+export const aceiteObrigatorio = () =>
+  new ErroDeNegocio(
+    'REGRA',
+    'ACEITE_OBRIGATORIO',
+    'É preciso aceitar a versão atual dos termos de uso e da política de privacidade.',
+  );
+
+/** Mesma resposta para link usado, vencido, adulterado ou de e-mail que já virou conta (CA-U03). */
+export const tokenDeCadastroInvalido = () =>
+  new ErroDeNegocio('REGRA', 'TOKEN_INVALIDO', 'Este link é inválido, expirou ou já foi usado.');
+
+export const captchaInvalido = () =>
+  new ErroDeNegocio(
+    'REGRA',
+    'CAPTCHA_INVALIDO',
+    'Não foi possível confirmar que você é uma pessoa. Tente de novo.',
+  );
+
+export const emailDescartavel = () =>
+  new ErroDeNegocio(
+    'REGRA',
+    'EMAIL_DESCARTAVEL',
+    'Use um e-mail permanente; endereços temporários não são aceitos.',
+  );
+
+export const muitosPedidos = (segundosRestantes: number) =>
+  new ErroDeNegocio('LIMITE', 'MUITAS_REQUISICOES', 'Muitas requisições. Tente de novo em instantes.', {
+    segundosRestantes,
   });

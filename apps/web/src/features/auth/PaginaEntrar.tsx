@@ -11,6 +11,8 @@ import { ErroApi } from '../../lib/api';
 import { formatarMmSs } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
+import { useEstadoCadastro } from '../cadastro/api';
+import { LinksLegais } from '../cadastro/LinksLegais';
 import { useApi, useControleSessao, useSessao } from './ProvedorSessao';
 
 type Saida = { email: string; senha: string };
@@ -28,6 +30,8 @@ export function PaginaEntrar() {
     setContaExcluida(true);
     sessao.descartarMotivo();
   }, [motivoContaExcluida, sessao]);
+  // Sem resposta (offline, erro), a entrada segue igual, só sem o atalho.
+  const cadastro = useEstadoCadastro().data;
   const [mensagem, setMensagem] = useState<string | null>(null);
   const {
     register,
@@ -103,7 +107,17 @@ export function PaginaEntrar() {
         <Link to="/esqueci-senha" className={LINK}>
           {textos.auth.esqueci}
         </Link>
+        {cadastro && cadastro.modo !== 'FECHADO' && (
+          <Link to="/cadastro" className={LINK}>
+            {cadastro.modo === 'ABERTO' ? textos.auth.criarConta : textos.cadastro.entrarNaLista}
+          </Link>
+        )}
       </form>
+      {cadastro?.versoes && (
+        <footer className="mt-8 text-sm">
+          <LinksLegais />
+        </footer>
+      )}
     </main>
   );
 }

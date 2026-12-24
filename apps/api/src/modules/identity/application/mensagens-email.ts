@@ -57,3 +57,35 @@ export function emailAssinaturaAlterada(plano: string, situacao: string): Mensag
     ].join('\n'),
   };
 }
+
+/** A1: link de confirmação do cadastro público. */
+export function emailConfirmarCadastro(link: string): MensagemEmail {
+  return {
+    assunto: 'Confirme seu cadastro no Extrato',
+    texto: [
+      'Olá!',
+      '',
+      'Recebemos um pedido de cadastro no Extrato com este e-mail. Para criar a conta, abra o link abaixo e defina sua senha:',
+      '',
+      link,
+      '',
+      'O link vale por 24 horas e só pode ser usado uma vez.',
+      'Se você não fez esse pedido, ignore este e-mail: nenhuma conta será criada.',
+    ].join('\n'),
+  };
+}
+
+/** A1 (RN-ABE-04): só quem já tem conta fica sabendo que ela existe. */
+export function emailCadastroJaExistente(appUrl: string): MensagemEmail {
+  return {
+    assunto: 'Você já tem uma conta no Extrato',
+    texto: [
+      'Olá!',
+      '',
+      'Recebemos um pedido de cadastro no Extrato com este e-mail, mas ele já tem uma conta. Nada mudou nela.',
+      '',
+      `Para entrar, abra ${appUrl}/entrar. Se esqueceu a senha, use "Esqueci minha senha" nessa tela.`,
+      'Se você não fez esse pedido, ignore este e-mail.',
+    ].join('\n'),
+  };
+}

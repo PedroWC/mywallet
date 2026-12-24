@@ -9,6 +9,7 @@ dist
 .env.*
 !.env.example
 coverage
-docs
+docs/*
+!docs/legal
 *.log
 .DS_Store

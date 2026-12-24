@@ -4,6 +4,8 @@
  * 1. Sobe UM PostgreSQL de teste (ou usa `POSTGRES_TEST_URL`) e aplica as migrações.
  * 2. Cria um ADMIN descartável (com onboarding) e repassa e-mail/senha aos specs por variáveis.
  * 3. API em :3100 com NODE_ENV=test e LIMITE_LOGIN_TESTE=1000 e LIMITE_REQUISICOES_TESTE=1000; Vite em :5174 com proxy para ela.
+ *    Cadastro público (T2-O6): SMTP e verificador do hCaptcha falsos, só em 127.0.0.1, e termos de teste já
+ *    aceitos pelo ADMIN. As mensagens recebidas ficam em `E2E_CAIXA_DE_EMAIL/<destinatário>`.
  * 4. Roda o Playwright e sai com o código dele.
  * 5. Em `finally` (inclusive Ctrl+C) mata os processos, fecha o pool e para o contêiner.
  *
@@ -17,6 +19,8 @@ import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { removerContaPorId } from '../apps/api/src/composicao';
 import { executarCriarAdmin } from '../apps/api/src/modules/identity/cli/criar-admin';
+import { AceitesRepositorioPostgres } from '../apps/api/src/modules/identity/infra/cadastro-repositorio-postgres';
+import { carregarTextosLegais } from '../apps/api/src/modules/identity/infra/textos-legais';
 import { relogioDoSistema } from '../apps/api/src/shared-kernel';
 import {
   consultar,
@@ -24,6 +28,7 @@ import {
   obterBancoDeTeste,
   pararBancoDeTeste,
 } from '../apps/api/test/support/postgres';
+import { iniciarSmtpFalso } from '../apps/api/test/support/smtp-falso';
 import { validarBancoDeE2e } from './banco-e2e';
 
 const RAIZ = join(import.meta.dir, '..');
@@ -31,6 +36,9 @@ const PORTA_API = 3100;
 const PORTA_WEB = 5174;
 const URL_API = `http://localhost:${PORTA_API}`;
 const URL_WEB = `http://localhost:${PORTA_WEB}`;
+
+/** Quem "oferece" os termos no e2e; com os dois preenchidos os textos legais passam a valer. */
+const TERMOS_DE_TESTE = { controlador: 'Extrato de teste', contato: 'contato@teste.dev' };
 
 type Processo = ReturnType<typeof Bun.spawn>;
 
@@ -81,6 +89,20 @@ async function removerUsuarioE2e(pool: PoolDeTeste, email: string): Promise<void
   await removerContaPorId(pool, id);
 }
 
+/** Sem isto o ADMIN pararia na tela de aceite dos termos em todos os specs. */
+async function aceitarTermosDoAdmin(pool: PoolDeTeste, email: string): Promise<void> {
+  const textos = carregarTextosLegais(TERMOS_DE_TESTE.controlador, TERMOS_DE_TESTE.contato);
+  const [u] = await consultar<{ ID: number }>(pool, 'SELECT id FROM usuario WHERE email = :email', { email });
+  if (!textos || !u) throw new Error('Não foi possível aceitar os termos pelo admin de e2e.');
+  const versoes = { TERMOS: textos.TERMOS.versao, PRIVACIDADE: textos.PRIVACIDADE.versao };
+  const cx = await pool.connect();
+  try {
+    await new AceitesRepositorioPostgres(cx).registrar(u.ID, versoes, new Date());
+  } finally {
+    cx.release();
+  }
+}
+
 async function encerrar(processo: Processo | undefined): Promise<void> {
   if (!processo || processo.exitCode !== null || processo.signalCode !== null) return;
   processo.kill('SIGTERM');
@@ -112,6 +134,21 @@ export async function main({
   process.on('SIGINT', aoSinal);
   process.on('SIGTERM', aoSinal);
 
+  const smtp = iniciarSmtpFalso();
+  // Só o e2e fala com ele: confere o token do hCaptcha e entrega o texto dos e-mails recebidos.
+  const apoio = Bun.serve({
+    hostname: '127.0.0.1',
+    port: 0,
+    async fetch(req) {
+      const caminho = decodeURIComponent(new URL(req.url).pathname);
+      if (caminho === '/siteverify') {
+        const token = new URLSearchParams(await req.text()).get('response');
+        return Response.json({ success: token === 'captcha-ok' });
+      }
+      const para = caminho.replace('/email/', '');
+      return new Response(smtp.mensagens.filter((m) => m.para === para).at(-1)?.texto ?? '');
+    },
+  });
   const urlExterna = process.env.POSTGRES_TEST_URL;
   let limpeza: { pool: PoolDeTeste; email: string } | undefined;
   try {
@@ -146,6 +183,7 @@ export async function main({
       saida: (linha) => saidaAdmin.push(linha),
     });
     if (criado !== 0) throw new Error(`Falha ao criar o admin de e2e: ${saidaAdmin.join(' ')}`);
+    await aceitarTermosDoAdmin(banco.pool, email);
 
     // --no-env-file: só as variáveis abaixo valem (nada de SMTP ou banco vindos de um .env local).
     const api = Bun.spawn([process.execPath, '--no-env-file', 'apps/api/src/main.ts'], {
@@ -158,6 +196,14 @@ export async function main({
         NODE_ENV: 'test',
         LIMITE_LOGIN_TESTE: '1000',
         LIMITE_REQUISICOES_TESTE: '1000',
+        SMTP_HOST: '127.0.0.1',
+        SMTP_PORT: String(smtp.porta),
+        SMTP_FROM: 'Extrato <nao-responda@teste.dev>',
+        HCAPTCHA_SITE_KEY: 'chave-de-teste',
+        HCAPTCHA_SECRET: 'segredo-de-teste',
+        HCAPTCHA_URL_TESTE: `http://127.0.0.1:${apoio.port}/siteverify`,
+        TERMOS_CONTROLADOR: TERMOS_DE_TESTE.controlador,
+        TERMOS_CONTATO: TERMOS_DE_TESTE.contato,
         PORT: String(PORTA_API),
         APP_URL: URL_WEB,
         LOG_LEVEL: 'warn',
@@ -184,7 +230,13 @@ export async function main({
     const filtros = process.argv.slice(2);
     playwright = Bun.spawn([join(RAIZ, 'node_modules/.bin/playwright'), 'test', '-c', config, ...filtros], {
       cwd: RAIZ,
-      env: { ...process.env, E2E_BASE_URL: URL_WEB, E2E_EMAIL: email, E2E_SENHA: senha },
+      env: {
+        ...process.env,
+        E2E_BASE_URL: URL_WEB,
+        E2E_EMAIL: email,
+        E2E_SENHA: senha,
+        E2E_CAIXA_DE_EMAIL: `http://127.0.0.1:${apoio.port}/email`,
+      },
       stdio: ['inherit', 'inherit', 'inherit'],
     });
     return await playwright.exited;
@@ -199,6 +251,8 @@ export async function main({
         console.error('Não foi possível remover o usuário e2e:', e instanceof Error ? e.message : e),
       );
     }
+    smtp.parar();
+    await apoio.stop(true);
     await pararBancoDeTeste();
     process.off('SIGINT', aoSinal);
     process.off('SIGTERM', aoSinal);

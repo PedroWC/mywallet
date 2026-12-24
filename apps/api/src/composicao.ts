@@ -1,6 +1,8 @@
+import type { ContadorDeTaxa } from './application/contador-de-taxa';
 import type { DadosDoUsuarioDoModulo } from './application/dados-do-usuario';
 import type { RotasV1 } from './infra/http/app';
 import type { Conexao } from './infra/postgres/conexao';
+import { ContadorDeTaxaPostgres } from './infra/postgres/contador-de-taxa-postgres';
 import { GuardaDeCotaPostgres } from './infra/postgres/guarda-de-cota-postgres';
 import type { Pool } from './infra/postgres/pool';
 import { criarModuloBudget, dadosDoUsuario as dadosBudget } from './modules/budget/composicao';
@@ -21,7 +23,12 @@ import {
 } from './modules/statement/composicao';
 import { criarModuloTelemetria } from './modules/telemetria/composicao';
 
-export type DepsModulos = Omit<DepsModuloIdentity, 'onboarding' | 'dadosDoUsuario' | 'guarda'> & {
+export type DepsModulos = Omit<
+  DepsModuloIdentity,
+  'onboarding' | 'dadosDoUsuario' | 'guarda' | 'contador'
+> & {
+  /** Substitui o contador em PostgreSQL (testes: cada app com a própria cota). */
+  contador?: ContadorDeTaxa;
   /** Substitui o gateway real de fatura fechada (testes). */
   faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
   /** Substitui as portas de dados dos módulos (testes de rollback da exclusão de conta). */
@@ -57,7 +64,7 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
   // ADR-18: uma só guarda de cota para todos os módulos.
   const guarda = new GuardaDeCotaPostgres(d.relogio);
   const registry = criarModuloRegistry({ pool: d.pool, relogio: d.relogio, guarda });
-  const { faturaFechada, dadosDoUsuario, ...depsIdentity } = d;
+  const { faturaFechada, dadosDoUsuario, contador = new ContadorDeTaxaPostgres(d.pool), ...depsIdentity } = d;
   const gatewaysFatura = criarGatewaysFatura();
   const ledger = criarModuloLedger({
     pool: d.pool,
@@ -94,15 +101,21 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
     consultaCadastros: registry.consultaCadastros,
     lancamentoGateway: ledger.lancamentoGateway,
     guarda,
+    contador,
   });
   // Por último: identity recebe as portas de dados dos módulos financeiros.
   const identity = criarModuloIdentity({
     ...depsIdentity,
     guarda,
+    contador,
     onboarding: registry.onboarding,
     dadosDoUsuario: dadosDoUsuario ?? dadosDoUsuarioDosModulos(),
   });
-  const telemetria = criarModuloTelemetria({ pool: depsIdentity.pool, logger: depsIdentity.logger });
+  const telemetria = criarModuloTelemetria({
+    pool: depsIdentity.pool,
+    logger: depsIdentity.logger,
+    contador,
+  });
   return {
     montarRotasV1(v1) {
       identity.montarRotas(v1);

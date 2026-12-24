@@ -77,6 +77,6 @@ export function sessaoDto(papel: 'ADMIN' | 'USER', accessToken = 't1'): SessaoDt
   return {
     accessToken,
     expiraEm: '2026-12-07T12:15:00Z',
-    usuario: { id: '1', nome: 'Ana', email: 'ana@exemplo.com', papel },
+    usuario: { id: '1', nome: 'Ana', email: 'ana@exemplo.com', papel, aceiteNecessario: false },
   };
 }

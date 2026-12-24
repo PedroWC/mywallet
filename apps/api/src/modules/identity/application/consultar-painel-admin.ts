@@ -12,7 +12,8 @@ export type PontoDeAtencao = {
     | 'USUARIOS_BLOQUEADOS'
     | 'CONVITES_EXPIRADOS'
     | 'EMAIL_FALHAS_24H'
-    | 'EMAIL_NAO_CONFIGURADO';
+    | 'EMAIL_NAO_CONFIGURADO'
+    | 'BACKUP_EXTERNO_ATRASADO';
   quantidade: number;
 };
 export type PainelAdmin = PainelOperacional & {
@@ -21,6 +22,9 @@ export type PainelAdmin = PainelOperacional & {
   /** E1: `configurado` é `false` quando a API sobe sem SMTP. */
   email: { configurado: boolean; falhas24h: number };
 };
+
+/** O mesmo prazo do healthcheck do serviço de backup (docker/backup/saude.sh). */
+const PRAZO_COPIA_EXTERNA_MS = 36 * 3_600_000;
 
 /** 9c: estado operacional do sistema, só com agregados (D-04, RN-USR-08). */
 export class ConsultarPainelAdmin<Cx> extends CasoDeUsoIdentity<Entrada, PainelAdmin, Cx> {
@@ -40,6 +44,8 @@ export class ConsultarPainelAdmin<Cx> extends CasoDeUsoIdentity<Entrada, PainelA
     const repos = this.deps.repos(cx);
     await repos.transacao.tornarSomenteLeitura();
     const p = await repos.painel.consultar({ agora: geradoEm, dia: entrada.dia });
+    const copia = await this.deps.ultimaCopiaExterna();
+    const copiaAtrasada = copia === null || geradoEm.getTime() - copia.getTime() > PRAZO_COPIA_EXTERNA_MS;
     const candidatos: PontoDeAtencao[] = [
       { codigo: 'ERROS_24H', quantidade: p.errosUltimas24h },
       { codigo: 'IMPORTACOES_FALHAS_7D', quantidade: p.importacoesFalhas7d },
@@ -47,6 +53,7 @@ export class ConsultarPainelAdmin<Cx> extends CasoDeUsoIdentity<Entrada, PainelA
       { codigo: 'CONVITES_EXPIRADOS', quantidade: p.convites.expirados },
       { codigo: 'EMAIL_FALHAS_24H', quantidade: p.emailFalhas24h },
       { codigo: 'EMAIL_NAO_CONFIGURADO', quantidade: this.deps.mail.disponivel ? 0 : 1 },
+      { codigo: 'BACKUP_EXTERNO_ATRASADO', quantidade: copiaAtrasada ? 1 : 0 },
     ];
     return ok({
       ...p,

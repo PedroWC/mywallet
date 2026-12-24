@@ -29,6 +29,20 @@ const PaginaUsuarios = lazy(() =>
 const PaginaConvites = lazy(() =>
   import('../features/admin/PaginaConvites').then((m) => ({ default: m.PaginaConvites })),
 );
+const PaginaCadastroAdmin = lazy(() =>
+  import('../features/admin/PaginaCadastro').then((m) => ({ default: m.PaginaCadastro })),
+);
+const PaginaCadastro = lazy(() =>
+  import('../features/cadastro/PaginaCadastro').then((m) => ({ default: m.PaginaCadastro })),
+);
+const PaginaConfirmarCadastro = lazy(() =>
+  import('../features/cadastro/PaginaConfirmarCadastro').then((m) => ({
+    default: m.PaginaConfirmarCadastro,
+  })),
+);
+const PaginaTextoLegal = lazy(() =>
+  import('../features/cadastro/PaginaTextoLegal').then((m) => ({ default: m.PaginaTextoLegal })),
+);
 const PaginaPlanos = lazy(() =>
   import('../features/admin/PaginaPlanos').then((m) => ({ default: m.PaginaPlanos })),
 );
@@ -117,6 +131,10 @@ const SUBROTAS_DE_CONFIGURACOES = [
   { caminho: 'agentes', titulo: textos.configuracoes.agentes, Secao: SecaoAcessoAgentes },
 ] as const;
 
+function Publica({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>{children}</Suspense>;
+}
+
 function Admin({ children }: { children: React.ReactNode }) {
   return (
     <RotaAdmin>
@@ -147,6 +165,35 @@ export function Rotas() {
       />
       <Route path="redefinir-senha/:token" element={<PaginaRedefinirSenha />} />
       <Route path="convite/:token" element={<PaginaAceitarConvite />} />
+      <Route
+        path="cadastro"
+        element={
+          <RotaPublica>
+            <Publica>
+              <PaginaCadastro />
+            </Publica>
+          </RotaPublica>
+        }
+      />
+      <Route
+        path="confirmar-cadastro/:token"
+        element={
+          <Publica>
+            <PaginaConfirmarCadastro />
+          </Publica>
+        }
+      />
+      {(['termos', 'privacidade'] as const).map((tipo) => (
+        <Route
+          key={tipo}
+          path={tipo}
+          element={
+            <Publica>
+              <PaginaTextoLegal tipo={tipo} />
+            </Publica>
+          }
+        />
+      ))}
       <Route
         element={
           <RotaProtegida>
@@ -320,6 +367,14 @@ export function Rotas() {
           element={
             <Admin>
               <PaginaConvites />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/cadastro"
+          element={
+            <Admin>
+              <PaginaCadastroAdmin />
             </Admin>
           }
         />

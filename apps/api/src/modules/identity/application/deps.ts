@@ -1,14 +1,31 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Auditor, EventoAuditoria } from '../../../application/auditoria';
 import { BaseUseCase, type UnidadeDeTrabalho } from '../../../application/base-use-case';
+import type { ContadorDeTaxa } from '../../../application/contador-de-taxa';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { GuardaDeCota } from '../../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../../application/dados-do-usuario';
 import type { MailSender } from '../../../application/mail';
 import type { OnboardingFinanceiro } from '../../../application/onboarding';
 import type { Relogio, Result } from '../../../shared-kernel';
-import type { EmissorDeAccessToken, FalhasDeLogin, GeradorDeTokens, HasherDeSenha } from '../domain/portas';
+import type { TextosLegais } from '../domain/cadastro';
+import type {
+  EmissorDeAccessToken,
+  FalhasDeLogin,
+  GeradorDeTokens,
+  HasherDeSenha,
+  VerificadorDeCaptcha,
+} from '../domain/portas';
 import type { RepositoriosIdentity } from '../domain/repositorios';
+
+/** T2-O6: o que o cadastro público precisa do ambiente. Nulo = não configurado, e o cadastro não abre (D-12). */
+export interface DepsCadastro {
+  captcha: VerificadorDeCaptcha | null;
+  textosLegais: TextosLegais;
+  contador: ContadorDeTaxa;
+  /** `porProvedorHora`: teto dos provedores públicos (gmail.com…), no lugar de `porDominioHora`. */
+  limites: { porEmailDia: number; porDominioHora: number; porProvedorHora: number };
+}
 
 export interface DepsIdentity<Cx> {
   repos: (cx: Cx) => RepositoriosIdentity;
@@ -16,13 +33,17 @@ export interface DepsIdentity<Cx> {
   hasher: HasherDeSenha;
   tokens: GeradorDeTokens;
   jwt: EmissorDeAccessToken;
-  falhasDeLogin: FalhasDeLogin;
+  /** Na conexão da transação do login (E2). */
+  falhasDeLogin: (cx: Cx) => FalhasDeLogin;
+  /** E4: instante da última cópia do backup fora do servidor; `null` se nunca houve ou não dá para saber. */
+  ultimaCopiaExterna: () => Promise<Date | null>;
   mail: MailSender;
   /** ADR-18: cota de tokens de API. */
   guarda: GuardaDeCota<Cx>;
   onboarding: OnboardingFinanceiro<Cx>;
   /** Portas dos módulos financeiros, na ordem de remoção (filhos antes dos pais). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Cx>[];
+  cadastro: DepsCadastro;
   appUrl: string;
   /** Avisos operacionais (a composição passa o pino). Nunca recebe link, token ou e-mail. */
   log?: { aviso(mensagem: string, extra?: Record<string, unknown>): void };

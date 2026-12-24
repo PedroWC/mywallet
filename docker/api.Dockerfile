@@ -10,6 +10,8 @@ COPY tsconfig.base.json ./
 COPY apps/api apps/api
 COPY packages/shared packages/shared
 COPY db db
+# Termos e privacidade: a API os lê ao iniciar (T2-O6).
+COPY docs/legal docs/legal
 RUN chmod -R a+rX /app
 USER bun
 EXPOSE 3000

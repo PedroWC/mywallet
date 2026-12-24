@@ -1,11 +1,15 @@
 import type {
+  ConfiguracaoCadastroDto,
   ConviteCriadoDto,
   ConviteDto,
+  EntradaListaDeEsperaDto,
   EventoAuditoriaDto,
+  LiberacaoListaDeEsperaDto,
   LimitesDto,
   LimitesTokenDto,
   LinkRedefinicaoDto,
   ListaDto,
+  ModoCadastroDto,
   PaginaDto,
   PainelAdminDto,
   Papel,
@@ -23,6 +27,7 @@ const CHAVES = {
   convites: ['admin', 'convites'],
   auditoria: ['admin', 'auditoria'],
   planos: ['admin', 'planos'],
+  cadastro: ['admin', 'cadastro'],
 } as const;
 
 export function useUsuarios() {
@@ -206,4 +211,42 @@ export function useAlterarAssinatura() {
         },
       }),
   );
+}
+
+/** T2-O6 (A2): modo, teto, contagens e o que falta para abrir. */
+export function useConfiguracaoCadastro() {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...CHAVES.cadastro, 'configuracao'],
+    queryFn: () => api.requisitar<ConfiguracaoCadastroDto>('/admin/cadastro'),
+  });
+}
+
+export function useConfigurarCadastro() {
+  const api = useApi();
+  return useAcaoUsuario(CHAVES.cadastro, (corpo: { modo: ModoCadastroDto; limiteUsuarios: number | null }) =>
+    api.requisitar<ConfiguracaoCadastroDto>('/admin/cadastro', { metodo: 'PUT', corpo }),
+  );
+}
+
+export function useListaDeEspera() {
+  const api = useApi();
+  return useQuery({
+    queryKey: [...CHAVES.cadastro, 'lista'],
+    queryFn: () => api.requisitar<ListaDto<EntradaListaDeEsperaDto>>('/admin/lista-de-espera'),
+  });
+}
+
+export function useLiberarLista() {
+  const api = useApi();
+  const qc = useQueryClient();
+  const acao = useAcaoUsuario(CHAVES.cadastro, async (ids: string[]) => {
+    const r = await api.requisitar<LiberacaoListaDeEsperaDto>('/admin/lista-de-espera/liberar', {
+      metodo: 'POST',
+      corpo: { ids },
+    });
+    void qc.invalidateQueries({ queryKey: CHAVES.convites });
+    return r;
+  });
+  return acao;
 }

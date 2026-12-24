@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { ContadorDeTaxaEmMemoria } from '../../../infra/contador-de-taxa-memoria';
 import { MailSenderNulo } from '../../../infra/mail/mail-nulo';
 import { AuditorPostgres } from '../../../infra/postgres/auditor-postgres';
 import type { Conexao } from '../../../infra/postgres/conexao';
@@ -55,13 +56,21 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     tokens: new TokensOpacos(),
     // Não emite tokens aqui; o EmissorJwt só satisfaz a interface das dependências.
     jwt: new EmissorJwt(crypto.randomUUID() + crypto.randomUUID(), d.relogio),
-    falhasDeLogin: new FalhasDeLoginEmMemoria(),
+    ultimaCopiaExterna: async () => null,
+    falhasDeLogin: () => new FalhasDeLoginEmMemoria(),
     mail: new MailSenderNulo(),
     // O bootstrap não cria tokens de API; a guarda só existe para satisfazer as dependências.
     guarda: new GuardaDeCotaPostgres(d.relogio),
     onboarding: new OnboardingPostgres(),
     // O bootstrap não exporta nem remove dados financeiros.
     dadosDoUsuario: [],
+    // O bootstrap não passa pelo cadastro público.
+    cadastro: {
+      captcha: null,
+      textosLegais: null,
+      contador: new ContadorDeTaxaEmMemoria(),
+      limites: { porEmailDia: 1, porDominioHora: 1, porProvedorHora: 1 },
+    },
     appUrl: d.env.APP_URL ?? 'http://localhost:5173',
   };
   const caso = new CriarPrimeiroAdmin(new UnitOfWorkPostgres(d.pool), (cx) => new AuditorPostgres(cx), deps);

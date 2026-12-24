@@ -9,6 +9,8 @@ export interface UsuarioSessaoDto {
   nome: string;
   email: string;
   papel: Papel;
+  /** T2-O6: falta aceitar a versão vigente dos termos; a interface bloqueia o uso até aceitar (RN-TER-02). */
+  aceiteNecessario: boolean;
 }
 
 export interface SessaoDto {
@@ -90,7 +92,8 @@ export interface PainelAdminDto {
       | 'USUARIOS_BLOQUEADOS'
       | 'CONVITES_EXPIRADOS'
       | 'EMAIL_FALHAS_24H'
-      | 'EMAIL_NAO_CONFIGURADO';
+      | 'EMAIL_NAO_CONFIGURADO'
+      | 'BACKUP_EXTERNO_ATRASADO';
     quantidade: number;
   }[];
   /** E1: SMTP configurado e envios que falharam de vez nas últimas 24 horas. */
@@ -122,6 +125,8 @@ export interface ProblemaDto {
   faturaId?: number;
   /** Em `FATURA_COM_PENDENCIAS`: o que ainda impede o fechamento. */
   pendencias?: { status: string; quantidade: number }[];
+  /** Em `ABERTURA_BLOQUEADA`: as pré-condições que faltam (D-12). */
+  faltas?: PreCondicaoDeAberturaDto[];
 }
 
 export interface RespostaGenericaDto {
@@ -154,7 +159,8 @@ export type SecaoExportacao =
   | 'metasReserva'
   | 'importacoes'
   | 'tokensApi'
-  | 'assinatura';
+  | 'assinatura'
+  | 'aceitesTermos';
 
 export interface ExportacaoDadosDto {
   formato: 'extrato-meus-dados';
@@ -234,4 +240,45 @@ export interface AssinaturaAdminDto {
   limitesExtra: LimitesDto;
   cortesiaAte: string | null;
   uso: UsoDto;
+}
+
+export type ModoCadastroDto = 'FECHADO' | 'LISTA_DE_ESPERA' | 'ABERTO';
+export type PreCondicaoDeAberturaDto = 'HCAPTCHA' | 'TERMOS' | 'SMTP' | 'PLANO_PADRAO';
+
+/** `GET /cadastro/estado` (pública): o que a tela mostra. `modo` é o efetivo. */
+export interface EstadoCadastroDto {
+  modo: ModoCadastroDto;
+  chaveCaptcha: string | null;
+  versoes: { termos: string; privacidade: string } | null;
+}
+
+export interface TextoLegalDto {
+  versao: string;
+  texto: string;
+}
+
+export interface ConfiguracaoCadastroDto {
+  modo: ModoCadastroDto;
+  /** O que vale agora: teto atingido ou pré-condição perdida rebaixam o modo configurado (RN-ABE-05). */
+  modoEfetivo: ModoCadastroDto;
+  limiteUsuarios: number | null;
+  contas: number;
+  aguardando: number;
+  faltas: { listaDeEspera: PreCondicaoDeAberturaDto[]; aberto: PreCondicaoDeAberturaDto[] };
+  atualizadoEm: string;
+}
+
+export interface EntradaListaDeEsperaDto {
+  id: string;
+  email: string;
+  criadoEm: string;
+}
+
+export interface LiberacaoListaDeEsperaDto {
+  convites: { email: string; link: string; expiraEm: string }[];
+  semConvite: number;
+}
+
+export interface CadastroPendenteDto {
+  email: string;
 }

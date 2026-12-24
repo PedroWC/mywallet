@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
+import type { ContadorDeTaxa } from '../../application/contador-de-taxa';
 import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo, RemovedorDeDados } from '../../application/dados-do-usuario';
 import type { MailSender } from '../../application/mail';
@@ -17,11 +18,18 @@ import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
 import { ok, type Relogio } from '../../shared-kernel';
 import { AceitarConvite } from './application/aceitar-convite';
+import { AceitarTermos } from './application/aceitar-termos';
 import { AjustarLimitesToken } from './application/ajustar-limites-token';
 import { AlterarAssinatura } from './application/alterar-assinatura';
 import { AlterarPapel } from './application/alterar-papel';
 import { AtualizarPlano } from './application/atualizar-plano';
 import { BloquearUsuario } from './application/bloquear-usuario';
+import {
+  ConfirmarCadastro,
+  ConsultarCadastroPendente,
+  SolicitarCadastro,
+} from './application/cadastro-publico';
+import { ConfigurarCadastro, ConsultarConfiguracaoCadastro } from './application/configurar-cadastro';
 import { ConsultarConvite } from './application/consultar-convite';
 import { ConsultarEu } from './application/consultar-eu';
 import { ConsultarMeuPlano } from './application/consultar-meu-plano';
@@ -29,15 +37,21 @@ import { ConsultarPainelAdmin } from './application/consultar-painel-admin';
 import { ConsultarRedefinicao } from './application/consultar-redefinicao';
 import { CriarConvite } from './application/criar-convite';
 import { CriarTokenApi } from './application/criar-token-api';
-import type { DepsIdentity } from './application/deps';
+import type { DepsCadastro, DepsIdentity } from './application/deps';
 import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { EncerrarOutrasSessoes } from './application/encerrar-outras-sessoes';
 import { EncerrarSessao } from './application/encerrar-sessao';
 import { Entrar } from './application/entrar';
+import { ConsultarEstadoCadastro } from './application/estado-do-cadastro';
 import { ExcluirMinhaConta } from './application/excluir-minha-conta';
 import { ExcluirUsuario } from './application/excluir-usuario';
 import { ExportarMeusDados } from './application/exportar-meus-dados';
 import { GerarLinkRedefinicao } from './application/gerar-link-redefinicao';
+import {
+  EntrarNaListaDeEspera,
+  LiberarListaDeEspera,
+  ListarListaDeEspera,
+} from './application/lista-de-espera';
 import { ListarAuditoria } from './application/listar-auditoria';
 import { ListarConvites } from './application/listar-convites';
 import { ListarPlanos } from './application/listar-planos';
@@ -59,14 +73,18 @@ import { autenticar, exigirPapel } from './http/autenticar';
 import { autenticarToken } from './http/autenticar-token';
 import { rotasAdmin } from './http/rotas-admin';
 import { rotasAuth } from './http/rotas-auth';
+import { rotasCadastro } from './http/rotas-cadastro';
 import { rotasConvites } from './http/rotas-convites';
 import { rotasPlano } from './http/rotas-plano';
 import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
-import { FalhasDeLoginEmMemoria } from './infra/falhas-de-login-memoria';
+import { lerUltimaCopiaExterna } from './infra/estado-do-backup';
+import { FalhasDeLoginPostgres } from './infra/falhas-de-login-postgres';
 import { HasherArgon2 } from './infra/hasher-argon2';
+import { VerificadorHCaptcha } from './infra/hcaptcha';
 import { EmissorJwt } from './infra/jwt-jose';
 import { criarRepositoriosPostgres } from './infra/repositorios-postgres';
+import { carregarTextosLegais } from './infra/textos-legais';
 import { criarAcessoTokenApi } from './infra/token-api-acesso';
 import { TokensOpacos } from './infra/tokens-opacos';
 
@@ -76,10 +94,16 @@ export type DepsModuloIdentity = {
   relogio: Relogio;
   mail: MailSender;
   guarda: GuardaDeCota<Conexao>;
+  /** E2: contador dos limites de taxa, o mesmo para todos os módulos. */
+  contador: ContadorDeTaxa;
   onboarding: OnboardingFinanceiro<Conexao>;
   /** Portas dos módulos financeiros na ordem de remoção (montadas pela raiz de composição). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Conexao>[];
   logger: Logger;
+  /** Substitui partes do cadastro público (testes: CAPTCHA e textos). */
+  cadastro?: Partial<DepsCadastro>;
+  /** Substitui a leitura do marcador de cópia externa do backup (testes). */
+  ultimaCopiaExterna?: () => Promise<Date | null>;
 };
 
 const QUINZE_MIN_MS = 15 * 60_000;
@@ -107,6 +131,33 @@ export function limiteDeRequisicoesEfetivo(
     : LIMITE_REQUISICOES_PADRAO;
 }
 
+export function criarDepsCadastro(
+  d: Pick<DepsModuloIdentity, 'ambiente' | 'logger' | 'contador'>,
+): DepsCadastro {
+  const a = d.ambiente;
+  if (a.HCAPTCHA_URL_TESTE !== undefined && a.NODE_ENV !== 'test') {
+    d.logger.warn('HCAPTCHA_URL_TESTE ignorada fora de NODE_ENV=test');
+  }
+  return {
+    captcha:
+      a.HCAPTCHA_SITE_KEY && a.HCAPTCHA_SECRET
+        ? new VerificadorHCaptcha({
+            chavePublica: a.HCAPTCHA_SITE_KEY,
+            segredo: a.HCAPTCHA_SECRET,
+            aviso: (mensagem, extra) => d.logger.warn(extra, mensagem),
+            ...(a.NODE_ENV === 'test' && a.HCAPTCHA_URL_TESTE ? { url: a.HCAPTCHA_URL_TESTE } : {}),
+          })
+        : null,
+    textosLegais: carregarTextosLegais(a.TERMOS_CONTROLADOR, a.TERMOS_CONTATO),
+    contador: d.contador,
+    limites: {
+      porEmailDia: a.LIMITE_CADASTRO_EMAIL_DIA,
+      porDominioHora: a.LIMITE_CADASTRO_DOMINIO_HORA,
+      porProvedorHora: a.LIMITE_CADASTRO_PROVEDOR_HORA,
+    },
+  };
+}
+
 export type ModuloIdentity = {
   montarRotas(v1: RotasV1): void;
   /**
@@ -131,11 +182,13 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt,
-    falhasDeLogin: new FalhasDeLoginEmMemoria(),
+    ultimaCopiaExterna: d.ultimaCopiaExterna ?? (() => lerUltimaCopiaExterna(d.ambiente.BACKUP_ESTADO_DIR)),
+    falhasDeLogin: (cx) => new FalhasDeLoginPostgres(cx),
     mail: d.mail,
     guarda: d.guarda,
     onboarding: d.onboarding,
     dadosDoUsuario: d.dadosDoUsuario,
+    cadastro: { ...criarDepsCadastro(d), ...d.cadastro },
     appUrl: d.ambiente.APP_URL,
     log: { aviso: (mensagem, extra) => d.logger.warn(extra ?? {}, mensagem) },
   };
@@ -148,15 +201,51 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
   if (d.ambiente.LIMITE_REQUISICOES_TESTE !== undefined && d.ambiente.NODE_ENV !== 'test') {
     d.logger.warn('LIMITE_REQUISICOES_TESTE ignorada fora de NODE_ENV=test');
   }
+  const { contador } = d;
   const limiteLogin = limitarTaxa({
+    contador,
+    naFalha: 'FECHAR',
     janelaMs: QUINZE_MIN_MS,
     maximo: limiteDeLoginEfetivo(d.ambiente),
     chave: chaveDoIp('login'),
   });
-  const limitePublico = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 30, chave: chaveDoIp('pub') });
-  // Instância própria: renovação acontece a cada carga de aba e não pode consumir a cota pública.
-  const limiteRefresh = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 300, chave: chaveDoIp('refresh') });
+  const limitePublico = limitarTaxa({
+    contador,
+    janelaMs: QUINZE_MIN_MS,
+    maximo: 30,
+    chave: chaveDoIp('pub'),
+  });
+  // Prefixo próprio: renovação acontece a cada carga de aba e não pode consumir a cota pública.
+  const limiteRefresh = limitarTaxa({
+    contador,
+    janelaMs: QUINZE_MIN_MS,
+    maximo: 300,
+    chave: chaveDoIp('refresh'),
+  });
+  // Consultas públicas das telas de cadastro (estado e textos legais).
+  const limiteConsultaCadastro = limitarTaxa({
+    contador,
+    janelaMs: QUINZE_MIN_MS,
+    maximo: 120,
+    chave: chaveDoIp('cad-consulta'),
+  });
+  // RN-ABE-02: pedido de cadastro e entrada na lista dividem a cota do IP.
+  const limitePedidoCadastro = limitarTaxa({
+    contador,
+    naFalha: 'FECHAR',
+    janelaMs: UMA_HORA_MS,
+    maximo: d.ambiente.LIMITE_CADASTRO_IP_HORA,
+    chave: chaveDoIp('cad-ip'),
+  });
+  const limiteConfirmacaoCadastro = limitarTaxa({
+    contador,
+    naFalha: 'FECHAR',
+    janelaMs: UMA_HORA_MS,
+    maximo: d.ambiente.LIMITE_CONFIRMACAO_IP_HORA,
+    chave: chaveDoIp('cad-confirma'),
+  });
   const limiteUsuario = limitarTaxa({
+    contador,
     janelaMs: 60_000,
     maximo: limiteDeRequisicoesEfetivo(d.ambiente),
     chave: (c) => {
@@ -165,6 +254,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     },
   });
   const limiteExportacao = limitarTaxa({
+    contador,
     janelaMs: UMA_HORA_MS,
     maximo: LIMITE_EXPORTACAO,
     chave: (c) => {
@@ -187,20 +277,23 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     const id = c.get('tokenApiId');
     return id === undefined ? null : `${prefixo}:${id}`;
   };
-  // Limite por token vindo do dono (`limitesToken`: padrão do papel ou ajuste do admin). Um balde por token, em memória (zera a cada deploy; mesma limitação de M-13). Os dois baldes são
-  // instâncias próprias: a cota do token não consome a do usuário no app.
+  // Limite por token vindo do dono (`limitesToken`: padrão do papel ou ajuste do admin). Os dois baldes têm
+  // prefixos próprios: a cota do token não consome a do usuário no app.
   const limiteTokenMinuto = limitarTaxa({
+    contador,
     janelaMs: 60_000,
     maximo: (c) => c.get('limitesToken')?.porMinuto ?? LIMITES_PADRAO_TOKEN.USER.porMinuto,
     chave: chaveDoToken('ta-min'),
   });
   const limiteTokenDia = limitarTaxa({
+    contador,
     janelaMs: UM_DIA_MS,
     maximo: (c) => c.get('limitesToken')?.porDia ?? LIMITES_PADRAO_TOKEN.USER.porDia,
     chave: chaveDoToken('ta-dia'),
   });
-  // Barra quem tenta credenciais ao acaso: conta por IP antes de tocar o banco.
+  // Barra quem tenta credenciais ao acaso: conta por IP antes de procurar o token.
   const limiteTentativasToken = limitarTaxa({
+    contador,
     janelaMs: QUINZE_MIN_MS,
     maximo: 300,
     chave: chaveDoIp('ta-ip'),
@@ -253,7 +346,24 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         aceitarConvite: new AceitarConvite(uow, auditor, deps),
         limitePublico,
       });
+      rotasCadastro(v1, {
+        estado: new ConsultarEstadoCadastro(uow, auditor, deps),
+        entrarNaLista: new EntrarNaListaDeEspera(uow, auditor, deps),
+        solicitar: new SolicitarCadastro(uow, auditor, deps),
+        consultarPendente: new ConsultarCadastroPendente(uow, auditor, deps),
+        confirmar: new ConfirmarCadastro(uow, auditor, deps),
+        aceitarTermos: new AceitarTermos(uow, auditor, deps),
+        textosLegais: deps.cadastro.textosLegais,
+        limiteConsulta: limiteConsultaCadastro,
+        limitePedido: limitePedidoCadastro,
+        limiteConfirmacao: limiteConfirmacaoCadastro,
+        autenticado,
+      });
       rotasAdmin(v1, {
+        consultarCadastro: new ConsultarConfiguracaoCadastro(uow, auditor, deps),
+        configurarCadastro: new ConfigurarCadastro(uow, auditor, deps),
+        listarEspera: new ListarListaDeEspera(uow, auditor, deps),
+        liberarEspera: new LiberarListaDeEspera(uow, auditor, deps),
         listarUsuarios: new ListarUsuarios(uow, auditor, deps),
         bloquear: new BloquearUsuario(uow, auditor, deps),
         desbloquear: new DesbloquearUsuario(uow, auditor, deps),
