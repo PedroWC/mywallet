@@ -67,13 +67,13 @@ describe('LinhaDeLista e GrupoDeLista', () => {
     cleanup();
   });
 
-  test('T2-O5 UX-02: rótulo acessível substitui o texto visível quando informado', () => {
+  test('Auditoria (WCAG 2.5.3): o prefixo acessível soma ao texto visível, sem escondê-lo do leitor de tela', () => {
     render(
       <GrupoDeLista>
-        <LinhaDeLista titulo="Mercado" onClick={() => {}} rotuloAcessivel="Editar categoria Mercado" />
+        <LinhaDeLista titulo="Aluguel" subtitulo="Dia 5" onClick={() => {}} prefixoAcessivel="Ações de" />
       </GrupoDeLista>,
     );
-    expect(screen.getByRole('button', { name: 'Editar categoria Mercado' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Ações de Aluguel\s*Dia 5$/ })).toBeTruthy();
     cleanup();
   });
 });

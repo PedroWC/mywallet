@@ -34,7 +34,7 @@ async function abrir(itens: RecorrenciaDto[], extra: Parameters<typeof abrirApp>
   return f;
 }
 
-const acoes = (nome: string) => screen.findByRole('button', { name: `Ações de ${nome}` });
+const acoes = (nome: string) => screen.findByRole('button', { name: new RegExp(`^Ações de ${nome}`) });
 const dialogo = () => screen.findByRole('dialog');
 const salvar = (d: HTMLElement) => within(d).getByRole('button', { name: 'Salvar' });
 
@@ -76,7 +76,7 @@ describe('PaginaFixos', () => {
     const f = await abrir([fixo({ valorVariavel: true, descricao: 'Água' })], {
       'POST /api/v1/recorrencias': () => respostaJson(201, fixo({ id: 6 })),
     });
-    expect(screen.getByRole('button', { name: 'Ações de Água' }).textContent).toContain('Valor varia');
+    expect(screen.getByRole('button', { name: /^Ações de Água/ }).textContent).toContain('Valor varia');
     fireEvent.click(await screen.findByRole('button', { name: 'Adicionar fixo' }));
     await ocioso();
     const d = await dialogo();
@@ -98,7 +98,7 @@ describe('PaginaFixos', () => {
         'POST /api/v1/recorrencias/6/retomar': () => respostaJson(204),
       },
     );
-    expect(screen.getByRole('button', { name: 'Ações de Aluguel' }).textContent).toContain('Pausado');
+    expect(screen.getByRole('button', { name: /^Ações de Aluguel/ }).textContent).toContain('Pausado');
     fireEvent.click(await acoes('Internet'));
     fireEvent.click(within(await dialogo()).getByRole('button', { name: 'Pausar' }));
     await waitFor(() =>
@@ -128,12 +128,12 @@ describe('PaginaFixos', () => {
     await ocioso();
     expect(await corpoDe(posts(f)[0])).toEqual({ fimCompetencia: '2027-01' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ações de Internet' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Ações de Internet/ }));
   });
 
   test('item encerrado mostra Encerrado em 01/2027', async () => {
     await abrir([fixo({ situacao: 'ENCERRADA', ativa: false, fimCompetencia: '2027-01' })]);
-    expect(screen.getByRole('button', { name: 'Ações de Internet' }).textContent).toContain(
+    expect(screen.getByRole('button', { name: /^Ações de Internet/ }).textContent).toContain(
       'Encerrado em 01/2027',
     );
   });
@@ -349,8 +349,8 @@ describe('PaginaFixos', () => {
     ]);
     const nomes = screen
       .getAllByRole('button', { name: /^Ações de / })
-      .map((b) => b.getAttribute('aria-label'));
-    expect(nomes).toEqual(['Ações de Água', 'Ações de Luz', 'Ações de Pausado']);
+      .map((b) => b.textContent?.match(/^Ações de (\p{L}+?)Dia/u)?.[1]);
+    expect(nomes).toEqual(['Água', 'Luz', 'Pausado']);
   });
 
   test('T2-O5 CA-F03: sugestões ficam recolhidas atrás de uma linha e abrem com Criar e Dispensar', async () => {

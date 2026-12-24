@@ -267,7 +267,7 @@ export const textos = {
     jaGerado: 'Já gerado',
     gerados: (n: number) => `Fixos gerados: ${n}.`,
     nadaAGerar: 'Todos os fixos deste mês já foram gerados.',
-    acoesDe: (descricao: string) => `Ações de ${descricao}`,
+    acoesDe: 'Ações de',
     mes: '/mês',
     diaN: (n: number) => `dia ${n}`,
   },
@@ -867,6 +867,7 @@ export const textos = {
     classificarCategorias: 'Classificar categorias',
   },
   faturas: {
+    faturaDe: (competencia: string) => `Fatura de ${competencia}:`,
     titulo: 'Faturas',
     importar: 'Importar fatura',
     vazio: 'Nenhuma fatura importada.',

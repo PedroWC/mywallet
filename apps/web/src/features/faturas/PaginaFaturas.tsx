@@ -43,7 +43,7 @@ export function PaginaFaturas() {
                 ]
                   .filter(Boolean)
                   .join(' · ')}
-                rotuloAcessivel={`${f.meioPagamento.nome} · ${formatarCompetenciaCurta(f.competencia)}, ${ROTULO_STATUS_FATURA[f.status]}`}
+                prefixoAcessivel={T.faturaDe(formatarCompetenciaCurta(f.competencia))}
                 direita={
                   <span
                     className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${

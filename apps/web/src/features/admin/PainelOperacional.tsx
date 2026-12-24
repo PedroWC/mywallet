@@ -14,7 +14,7 @@ function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: number |
     <div className={`${SUPERFICIE} flex flex-col gap-1 p-3`}>
       <dt className="text-sm text-texto-2">{rotulo}</dt>
       <dd className="font-mono text-2xl font-semibold tabular-nums">{valor}</dd>
-      {detalhe && <p className="text-xs text-texto-2">{detalhe}</p>}
+      {detalhe && <dd className="text-xs text-texto-2">{detalhe}</dd>}
     </div>
   );
 }

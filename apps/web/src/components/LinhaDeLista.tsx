@@ -30,8 +30,8 @@ interface Props {
   extra?: ReactNode;
   /** Mostra o subtítulo inteiro, em mais de uma linha, em vez de cortar. */
   subtituloInteiro?: boolean;
-  /** Quando o texto visível não basta para o leitor de tela. */
-  rotuloAcessivel?: string;
+  /** Só para o leitor de tela, antes do título, quando o texto visível não basta ("Ações de"). */
+  prefixoAcessivel?: string;
 }
 
 const CLASSE =
@@ -48,7 +48,7 @@ export function LinhaDeLista({
   para,
   extra,
   subtituloInteiro,
-  rotuloAcessivel,
+  prefixoAcessivel,
 }: Props) {
   const conteudo = (
     <>
@@ -66,7 +66,10 @@ export function LinhaDeLista({
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium">{titulo}</span>
+        <span className="truncate font-medium">
+          {prefixoAcessivel && <span className="sr-only">{prefixoAcessivel} </span>}
+          {titulo}
+        </span>
         {subtitulo && (
           <span className={`${subtituloInteiro ? '' : 'truncate '}text-sm text-texto-2`}>{subtitulo}</span>
         )}
@@ -76,21 +79,18 @@ export function LinhaDeLista({
       {(onClick || para) && <Icone nome="chevron" className="size-4 shrink-0 text-texto-2" />}
     </>
   );
-  const nome = rotuloAcessivel ? { 'aria-label': rotuloAcessivel } : {};
   return (
     <li className="border-t border-linha first:border-t-0">
       {para ? (
-        <Link to={para} className={CLASSE} {...nome}>
+        <Link to={para} className={CLASSE}>
           {conteudo}
         </Link>
       ) : onClick ? (
-        <button type="button" onClick={onClick} className={CLASSE} {...nome}>
+        <button type="button" onClick={onClick} className={CLASSE}>
           {conteudo}
         </button>
       ) : (
-        <div className={CLASSE.replace('hover:bg-fundo ', '')} {...nome}>
-          {conteudo}
-        </div>
+        <div className={CLASSE.replace('hover:bg-fundo ', '')}>{conteudo}</div>
       )}
     </li>
   );

@@ -15,6 +15,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 - **Termos de uso e política de privacidade** (T2-O6, A5): páginas públicas `/termos` e `/privacidade`, aceite registrado por versão e novo aceite quando o texto muda. Quando `TERMOS_CONTROLADOR` e `TERMOS_CONTATO` forem preenchidas, as contas existentes também verão a tela de aceite no próximo acesso. Os textos ainda dependem de revisão jurídica.
 - **Cópia do backup para outro servidor** (T2-O6, E4): `docker/backup/copia-rsync.sh` por SSH, e alerta no painel do admin quando a cópia externa está atrasada ou desligada.
 - **`bun run carga`** (T2-O6): teste de carga leve de leitura e login (RNF-12, M-09). Inclui a lista de faturas.
+- **`bun run a11y`**: varredura de acessibilidade em todas as rotas, nos dois temas, em 360 e 1440 px. **`bun run carga`** mede cada leitura em separado e aceita `CARGA_LANCAMENTOS`.
 - **`bun run lighthouse`**: Lighthouse móvel da tela do mês com sessão e dados (RNF-14), também na CI.
 
 ### Alterado
@@ -29,6 +30,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Corrigido
 
+- **Leitor de tela** (WCAG 2.5.3): as linhas de Fixos e de Faturas leem também o valor, o dia e a situação, e não só o nome.
 - **Cobrança** (T2-O7): trocar o Pix pelo cartão não deixa mais a tela em "aguardando"; assinatura pausada pelo Mercado Pago pode ser cancelada; conta bloqueada não recebe lembrete de prazo; e quem já paga por Pix renova mesmo se faltar uma condição da venda.
 - **Limites por IP em IPv6** contam o bloco /64, e trocar de endereço dentro dele não escapa mais do limite (RNF-04, RN-USR-14).
 - Consultas em paralelo na mesma conexão do banco, que deixariam de funcionar na próxima versão do driver.
