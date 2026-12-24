@@ -19,11 +19,9 @@ export async function calcularSaldos(
   porResponsavel: ConsultaPorResponsavel,
   acertos: Pick<RepositorioAcertos, 'totaisPorResponsavel'>,
 ): Promise<SaldoDoResponsavel[]> {
-  const [responsaveis, consumo, quitacoes] = await Promise.all([
-    cadastros.responsaveis(),
-    porResponsavel.totais(),
-    acertos.totaisPorResponsavel(),
-  ]);
+  const responsaveis = await cadastros.responsaveis();
+  const consumo = await porResponsavel.totais();
+  const quitacoes = await acertos.totaisPorResponsavel();
   const consumoDe = new Map(consumo.map((c) => [c.responsavelId, c]));
   const acertosDe = new Map(quitacoes.map((q) => [q.responsavelId, q]));
   const itens: SaldoDoResponsavel[] = [];

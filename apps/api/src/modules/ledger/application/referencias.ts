@@ -12,11 +12,9 @@ export async function resolverReferencias(
   e: { meioPagamentoId: number | null; responsavelId: number; categoriaId: number | null },
   o: { exigirAtivos: { meio: boolean; responsavel: boolean; categoria: boolean } },
 ): Promise<Result<{ meio: MeioParaCompetencia }>> {
-  const [meio, responsavel, categoria] = await Promise.all([
-    e.meioPagamentoId === null ? Promise.resolve(null) : c.meio(e.meioPagamentoId),
-    c.responsavel(e.responsavelId),
-    e.categoriaId === null ? Promise.resolve(null) : c.categoria(e.categoriaId),
-  ]);
+  const meio = e.meioPagamentoId === null ? null : await c.meio(e.meioPagamentoId);
+  const responsavel = await c.responsavel(e.responsavelId);
+  const categoria = e.categoriaId === null ? null : await c.categoria(e.categoriaId);
   if ((e.meioPagamentoId !== null && !meio) || !responsavel || (e.categoriaId !== null && !categoria))
     return falha(naoEncontrado());
   const inativo =
