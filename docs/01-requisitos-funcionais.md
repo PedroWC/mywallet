@@ -109,9 +109,9 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 
 | ID | Requisito | Pri. | Fase |
 |---|---|---|---|
-| RF-TET-01 | Ligar e desligar o teto por categoria por usuário; desligado, nenhuma tela o menciona. | S | 6 |
-| RF-TET-02 | Definir, trocar e remover o teto mensal de uma categoria, valendo do mês atual em diante. | S | 6 |
-| RF-TET-03 | Mostrar no Mês o consumo de cada teto, com quanto resta ou passou e a situação em texto. | S | 6 |
+| RF-TET-01 | Ligar e desligar o teto por categoria por usuário; desligado, nenhuma tela o menciona. | S | T2 |
+| RF-TET-02 | Definir, trocar e remover o teto mensal de uma categoria, valendo do mês atual em diante. | S | T2 |
+| RF-TET-03 | Mostrar no Mês o consumo de cada teto, com quanto resta ou passou e a situação em texto. | S | T2 |
 
 ## Fatura e conferência (FAT)
 

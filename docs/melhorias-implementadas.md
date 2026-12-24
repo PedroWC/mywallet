@@ -209,15 +209,20 @@ Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs
 
 ## T2-O8: administração madura (2026-12-24) — encerrada (2026-12-24)
 
-ADR-21 e D-14. Migração 017. Testes nomeados `T2-O8 CA-M01` a `CA-M08` e `CA-P01` a `CA-P09`.
+Spec: `docs/superpowers/specs/2026-12-24-t2-o8-administracao-design.md`. Plano: `docs/superpowers/plans/2026-12-24-t2-o8.md`. ADR-21 e D-14. Migração 017. PR #NUMERO. Testes nomeados `T2-O8 CA-M01` a `CA-M08` e `CA-P01` a `CA-P09`.
 
 - **D3, métricas do negócio** (RN-MET-01 a RN-MET-04, RF-USR-11, S-35): `GET /admin/metricas?meses=1..24` e página com um quadro por métrica. Só contagens e valores do serviço. Mês civil de Campo Grande, com o atual parcial. Ativação é 5 lançamentos em 7 dias; ativação e conversão deixam em observação quem ainda está no prazo.
 - **D1, papéis SUPORTE e FINANCEIRO** (RN-PAP-01 a RN-PAP-06, RF-USR-10): tabela fixa de permissões, conferida na rota e no caso de uso; rota não declarada fica só para o ADMIN. Só o ADMIN age sobre conta administrativa e vê o link de redefinição; sem SMTP, os demais recebem `EMAIL_NAO_CONFIGURADO`. O último ADMIN fica protegido em qualquer mudança de papel.
+- **Contrato:** `link` passou a ser opcional na resposta de `POST /admin/usuarios/:id/link-redefinicao`.
 - **Fora da onda, no backlog com o motivo:** D5 (acesso com consentimento) e C5 (nota fiscal e conciliação).
+
+**Revisão e prova.** Revisores de segurança e isolamento, de regras de negócio e de acessibilidade. Papéis e métricas percorridos por e2e no app real, com PostgreSQL descartável. Sem prova: envio por SMTP real.
+
+**Retrospectiva.** Funcionou: entregas independentes em árvores separadas, juntadas uma a uma. Atrasou: conflitos nos documentos comuns a cada junção. Para a próxima: juntar os registros de documentação só no fim.
 
 ## Desempenho: faturas e abertura do app (2026-12-24)
 
-Fora de onda (a T2-O8 segue planejada), a partir de uma auditoria de desempenho. Sem migração, sem dependência nova e sem mudança de contrato.
+Fora de onda, a partir de uma auditoria de desempenho. Sem migração, sem dependência nova e sem mudança de contrato.
 
 - **Lista de faturas** (RNF-12, S-13, RN-FAT-04): eram até 2 consultas por fatura. Agora são três no total: faturas, vínculos (`RepositorioFaturas.vinculos`) e somas pela porta do `ledger` (`LancamentoGateway.totaisDasFaturas`). Com 72 faturas e 20 mil lançamentos vinculados, p50 de 374 para 29 ms.
 - **Abertura do mês** (RNF-14): o resumo é pedido com o mês do aparelho, sem esperar `/lancamentos/padroes`; quando o servidor responde, vale o `hoje` dele.
@@ -227,7 +232,9 @@ Fora de onda (a T2-O8 segue planejada), a partir de uma auditoria de desempenho.
 
 ## Correções e funcionalidades avulsas (2026-12-24)
 
-Pendências fechadas fora de onda, antes da T2-O8. Sem migração.
+Entregas fora de onda, no mesmo PR da T2-O8. Migrações 014 (desfazer), 015 (teto) e 016 (lembretes).
+
+- **Acessibilidade e telas estreitas:** anel de foco inteiro nas listas, prazo do "Desfazer" parado enquanto o botão está em uso, título próprio em cada página da administração e nada deslizando para o lado em 360 px. O que ficou está no backlog de `melhorias.md`.
 
 - **Consulta simultânea no mesmo cliente do `pg`** (triagem da T2-O3): o aviso não vinha da subida da API. Eram cinco `Promise.all` sobre a conexão única da unidade de trabalho (`referencias.ts`, `contexto-geracao.ts`, `listar-cadastros-agente.ts`, `consultar-extrato.ts` e `saldos.ts`), que deixariam de funcionar no `pg` 9. As consultas passaram a ser aguardadas em sequência, sem perda de tempo, porque o driver já as enfileirava. Uma guarda carregada nos testes de integração (`apps/api/test/support/guarda-consulta-simultanea.ts`) falha se o padrão voltar.
 - **Limites por IP em IPv6** (RNF-04, RN-USR-14, D-10; era obrigatória antes de abrir o cadastro): as chaves dos limites por IP e do atraso de login usam o bloco /64, com `redeDoIp` no `shared-kernel`. IPv4 mapeado vale pelo IPv4. Auditoria e sessão continuam com o endereço completo.

@@ -9,7 +9,7 @@ Este arquivo contém **só** o que está planejado na temporada atual (T2) e o q
 - **Temporada** (T1, T2…): ciclo com tema próprio. **Onda** (`T2-O3`): grupo de itens entregue junto, com spec, plano e fechamento.
 - **Confirmado**: li o código e o caminho de execução está descrito. **A verificar**: depende de dado, volume ou ambiente que não medi.
 - **Esforço**: P (até meio dia), M (1 a 3 dias), G (mais de 3 dias). Estimativas com a premissa de uma pessoa desenvolvendo.
-- Migrações: a 013 é a última criada. A numeração abaixo (014 em diante) é provisória e segue a ordem de execução.
+- Migrações: a 017 é a última criada. A numeração abaixo (018 em diante) é provisória e segue a ordem de execução.
 
 ---
 
@@ -34,7 +34,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | ~~**T2-O2**~~ | Visão do dinheiro — encerrada (2026-12-19) | #2, #3 e #5 entregues; M-09, M-11, M-12 seguem condicionais ao O-03 | — | não |
 | ~~**T2-O3**~~ | Núcleo do lançamento — encerrada (2026-12-20) | Funcionalidade 7 F2 a F5, #10 divisão e #8 etiquetas entregues | — | 008, 009, 010 |
 | ~~**T2-O4**~~ | Fundação de plataforma — encerrada (2026-12-20) | B1, B2, D2, D4 entregues; E1 e B4 parciais (o restante vai à T2-O6 A1 e à T2-O7) | — | 011 |
-| **T2-O5** | Redesign das telas (UX) — encerrada (2026-12-21) | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
+| ~~**T2-O5**~~ | Redesign das telas (UX) — encerrada (2026-12-21) | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
 | ~~**T2-O6**~~ | Abertura controlada — encerrada (2026-12-24) | A1 a A5, E2 e E4 entregues; abrir depende de passos do autor | — | 012 |
 | ~~**T2-O7**~~ | Cobrança — encerrada (2026-12-24) | C1 a C4 e B3 a B6 entregues, com a venda desligada; ligar depende de passos do autor | — | 013 |
 | ~~**T2-O8**~~ | Administração madura — encerrada (2026-12-24) | D1 e D3 entregues; D5 e C5 no backlog | — | 017 |
@@ -147,7 +147,7 @@ Itens que não têm onda definida. Entram numa onda quando o autor decidir ou qu
 - **C-02. Confirmação sem mostrar o impacto** (a verificar o que a API já devolve): em cancelar parcelamento, excluir acerto e encerrar ou excluir recorrência, mostrar a consequência concreta ("12 parcelas futuras, R$ 960,00, serão removidas"). Esforço P a M.
 - **Lembretes por Web Push** (resto da funcionalidade 4): VAPID, assinaturas por aparelho. O e-mail já existe.
 - **Acessibilidade que o axe não vê** (auditoria de 2026-12-24, por leitura e medição no Chromium), da mais para a menos importante:
-  - Decidir se o aviso "Excluído. Desfazer" deve ficar até a pessoa agir: com teclado ou leitor de tela, 8 s é pouco para chegar ao botão. Muda a RN-LAN-13.
+  - Decidir se o aviso "Excluído. Desfazer" deve ficar até a pessoa agir: com teclado ou leitor de tela, 8 s é pouco para chegar ao botão (com o foco ou o ponteiro nele, o prazo já para). Muda a RN-LAN-13.
   - Foco que se perde quando o botão acionado some: confirmar ou cancelar exclusão, inativar cadastro, cancelar renovação, bloquear usuário, "Ver mais".
   - `DialogoPagamento`, `DialogoPlano` e `DialogoAssinatura` se declaram modais, mas não prendem o foco nem fecham com Escape: usar `Folha`.
   - Falha ao inativar ou reativar cadastro aparece atrás da folha (`ListaCadastro.tsx`).

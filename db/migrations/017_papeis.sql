@@ -1,6 +1,6 @@
 -- 017: T2-O8 (D1, ADR-21, D-14, RN-PAP): papéis administrativos SUPORTE e FINANCEIRO, ao lado de ADMIN e USER.
 -- Só troca dois CHECK por outros mais largos: nenhuma linha muda. As permissões de cada papel ficam no código
--- (`application/permissoes.ts`). O número 017 deixa um buraco de propósito: 014 a 016 são de outras entregas.
+-- (`application/permissoes.ts`).
 -- A versão anterior da API não conhece os papéis novos: antes de voltar, rebaixe-os.
 -- Caminho de volta (nenhuma conta nem convite se perde):
 --   UPDATE usuario SET papel = 'USER' WHERE papel IN ('SUPORTE', 'FINANCEIRO');
