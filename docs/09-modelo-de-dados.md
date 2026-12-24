@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 013). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
+Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 014). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
 
 ## Diagrama
 
@@ -164,6 +164,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `lancamento_divisao` | Parte de cada responsável num lançamento dividido (009) | FK composta `(lancamento_id, usuario_id)` e `(responsavel_id, usuario_id)` (RN-ISO-02); `ck_ldiv_valor` > 0; `uq_ldiv_lancamento_responsavel`; a visão `lancamento_parte` entrega uma linha por parte (ou o lançamento inteiro se não dividido) |
 | `etiqueta` | Etiqueta do usuário (010) | `nome` até 40 caracteres e `nome_normalizado`, únicos por usuário (`uq_etiqueta_nome`); `uq_etiqueta_id_usuario` serve às FKs compostas |
 | `lancamento_etiqueta` | Vínculo N:N entre lançamento e etiqueta (010) | PK `(lancamento_id, etiqueta_id)`; FKs compostas com `usuario_id` (RN-ISO-02) e `ON DELETE CASCADE` dos dois lados |
+| `lancamento_excluido` | Cópia temporária do lançamento excluído, para desfazer (014, RN-LAN-13 a 18) | PK `(usuario_id, lancamento_id)`; `dados` jsonb com lançamento, divisões, abastecimento e ids de etiquetas; sem FK para `lancamento`, que já não existe; cascata com o usuário; expurgo depois de 1 dia |
 | `recorrencia` | Lançamento fixo mensal | `fim_competencia` define o encerramento; pausar ou encerrar não altera o que já foi gerado (RN-REC-04) |
 | `parcelamento` | Compra parcelada | Guarda o valor da parcela; 2 a 120 parcelas; cancelar preenche `cancelado_em` (ADR-04) |
 | `importacao` | Registro de cada importação de planilha | `hash_arquivo` e `mapeamento`/`relatorio` em JSON; o arquivo em si não é guardado |
@@ -236,5 +237,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 011 | `plano`, `assinatura`, `envio_email`, `usuario.email_verificado_em`, índices de contagem de uso e plano `FUNDADOR` para todos os usuários existentes. Só aditiva; caminho de volta no cabeçalho |
 | 012 | Abertura controlada do cadastro (ADR-19). Caminho de volta no cabeçalho |
 | 013 | Cobrança (ADR-20): tabelas acima e colunas em `plano` e `assinatura`. Só aditiva; caminho de volta no cabeçalho (exporte `cobranca` antes) |
+| 014 | Tabela `lancamento_excluido` (C-01, desfazer a exclusão). Só aditiva; caminho de volta no cabeçalho |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.

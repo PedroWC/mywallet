@@ -66,6 +66,12 @@
 - **RN-LAN-10** A data não pode estar mais de 366 dias à frente de hoje. Parcelas futuras geradas pelo sistema ficam isentas.
 - **RN-LAN-12** Cada tipo aceita só os campos que fazem sentido; campo que não se aplica ao tipo é recusado com `422 LANCAMENTO_CAMPO_NAO_APLICAVEL`, nunca ignorado. Receita: sem categoria e sem cartão de crédito. Aporte à reserva: sem categoria e sem meio de pagamento; a descrição é "Reserva" e o responsável é o titular. Trocar o tipo de um lançamento existente exige limpar o que deixa de se aplicar (a interface limpa e avisa). O agente (token de API) registra só `DESPESA` e `ESTORNO` (`422 LANCAMENTO_TIPO_NAO_PERMITIDO`). Decisões Q-2 a Q-4 da T2-O3.
 - **RN-LAN-11** O estabelecimento é normalizado para busca e sugestão: minúsculas, sem acento, sem pontuação, sem espaços duplicados.
+- **RN-LAN-13** Excluir um lançamento permite desfazer por 10 minutos (`POST /lancamentos/:id/restaurar`, só com sessão); depois, `409 RESTAURACAO_EXPIRADA`. O aviso "Excluído. Desfazer" fica 8 s na tela; a folga cobre rede lenta e nova tentativa. Repetir o pedido devolve o lançamento atual. Vale para a exclusão de um lançamento, não para cancelar parcelamento nem para excluir fixo, acerto, cadastro ou fatura (C-01).
+- **RN-LAN-14** Desfazer devolve o lançamento com o mesmo id, competência, origem, data de criação, divisão, abastecimento e as etiquetas que ainda existirem.
+- **RN-LAN-15** O lançamento volta não conferido e sem vínculo com item de fatura: a exclusão já desfez a conferência (RN-LAN-08) e o item pode ter sido casado com outro.
+- **RN-LAN-16** Não volta, com `409 RESTAURACAO_INDISPONIVEL` e sem gravar nada, se algo de que depende sumiu (cartão, responsável, categoria, veículo, fixo, importação ou parcelamento cancelado depois da exclusão) ou se o lugar foi ocupado (fixo gerado de novo no mês, parcela ou importação repetida).
+- **RN-LAN-17** O lançamento restaurado conta na cota do mês pela data de criação original (RN-PLA-02). Se a cota encheu com lançamentos novos, `COTA_EXCEDIDA` e nada muda.
+- **RN-LAN-18** A cópia do excluído (`lancamento_excluido`) é apagada ao restaurar, pelo expurgo diário depois de 1 dia e junto com a conta. Enquanto existe, entra na exportação dos dados (seção `lancamentosExcluidos`, RF-CFG-02) e nunca vai a log nem a mensagem de erro.
 
 ## Divisão de lançamento (RN-DIV)
 

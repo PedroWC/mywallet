@@ -163,6 +163,7 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `lista_de_espera` | liberada há mais de 30 dias, ou sem liberação e com mais de 180 dias | quem ainda espera dentro do prazo |
 | `evento_gateway`, `tarefa_gateway` | concluídos há mais de 90 dias | o que ainda não foi concluído |
 | `aviso_cobranca` | há mais de 1 ano | |
+| `lancamento_excluido` | `excluido_em` há mais de 1 dia (cópia para "Desfazer", com valores do usuário; dura no máximo cerca de 2 dias) | |
 | `cobranca`, `assinatura_gateway` | nunca | registro contábil |
 | `limite_de_taxa` | janela vencida há mais de 7 dias | janela em curso |
 

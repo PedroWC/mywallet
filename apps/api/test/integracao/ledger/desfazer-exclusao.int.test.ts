@@ -368,7 +368,7 @@ describe('C-01: POST /lancamentos/:id/restaurar (HU-11 #5, RN-LAN-13 a RN-LAN-17
     expect(await itens()).toEqual(semPar);
   });
 
-  test('C-01 CA-03 (RN-ISO-03): cópia de outra pessoa, nunca excluído e inexistente respondem o mesmo 404', async () => {
+  test('C-01 CA-03 (RN-ISO-03): cópia de outra pessoa, id inexistente e id malformado respondem o mesmo 404', async () => {
     const m = await cenarioHttp();
     const outra = await m.novoUsuario('Bia Intrusa');
     const l = await m.criar();
