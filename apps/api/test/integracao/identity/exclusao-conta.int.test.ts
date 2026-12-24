@@ -155,6 +155,10 @@ async function povoarTudo(
     [a.usuario.id],
   );
   await pool.query(
+    `INSERT INTO lembrete_enviado (usuario_id, tipo, referencia_id, referente_a, criado_em) VALUES ($1, 'FATURA', 1, '2026-12-10', now())`,
+    [a.usuario.id],
+  );
+  await pool.query(
     `WITH c AS (INSERT INTO cupom (codigo, dias) VALUES ($2, 5) RETURNING id)
      INSERT INTO cupom_uso (usuario_id, cupom_id) SELECT $1, id FROM c`,
     [a.usuario.id, `EXCLUSAO-${a.usuario.id}`],

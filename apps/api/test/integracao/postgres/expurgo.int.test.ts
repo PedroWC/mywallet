@@ -9,6 +9,7 @@ import {
   expurgarEventosDoGateway,
   expurgarIdempotencia,
   expurgarLancamentosExcluidos,
+  expurgarLembretesEnviados,
   expurgarRefreshTokens,
   expurgarResetsSenha,
   expurgarTarefasDoGateway,
@@ -304,6 +305,34 @@ describe('expurgo de sessões, redefinições, convites e auditoria (M-01)', () 
       { a: a.id, b: b.id },
     );
     expect(sobra).toEqual([{ USUARIO_ID: a.id, LANCAMENTO_ID: 2 }]);
+  });
+
+  test('RN-LEM-04: o registro de lembrete com mais de 90 dias some; o de 89 fica', async () => {
+    const { pool, a, b } = await comUsuarios();
+    for (const [u, id, dias] of [
+      [a.id, 1, 91],
+      [a.id, 2, 89],
+      [b.id, 1, 91],
+    ] as const) {
+      await executar(
+        pool,
+        `INSERT INTO lembrete_enviado (usuario_id, tipo, referencia_id, referente_a, criado_em)
+         VALUES (:u, 'FATURA', :r, '2026-01-10', now() - make_interval(days => :d))`,
+        { u, r: id, d: dias },
+      );
+    }
+    const cx = await pool.connect();
+    try {
+      expect(await expurgarLembretesEnviados(cx, new Date())).toBeGreaterThanOrEqual(2);
+    } finally {
+      cx.release();
+    }
+    const sobra = await consultar(
+      pool,
+      'SELECT usuario_id, referencia_id FROM lembrete_enviado WHERE usuario_id IN (:a, :b)',
+      { a: a.id, b: b.id },
+    );
+    expect(sobra).toEqual([{ USUARIO_ID: a.id, REFERENCIA_ID: 2 }]);
   });
 
   test('CA-11: apaga em lotes até esgotar e devolve o total', async () => {

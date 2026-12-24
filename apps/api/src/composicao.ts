@@ -88,7 +88,12 @@ export function criarModulos(d: DepsModulos): {
 } {
   // ADR-18: uma só guarda de cota para todos os módulos.
   const guarda = new GuardaDeCotaPostgres(d.relogio);
-  const registry = criarModuloRegistry({ pool: d.pool, relogio: d.relogio, guarda });
+  const registry = criarModuloRegistry({
+    pool: d.pool,
+    relogio: d.relogio,
+    guarda,
+    temSmtp: () => d.mail.disponivel,
+  });
   const {
     faturaFechada,
     dadosDoUsuario,

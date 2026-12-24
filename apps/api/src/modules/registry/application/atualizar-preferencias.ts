@@ -33,6 +33,8 @@ export class AtualizarPreferencias<Cx> extends CasoDeUsoFinanceiro<
       pctNecessidades: entrada.preferencias.pctNecessidades ?? atual.pctNecessidades,
       pctDesejos: entrada.preferencias.pctDesejos ?? atual.pctDesejos,
       pctPoupanca: entrada.preferencias.pctPoupanca ?? atual.pctPoupanca,
+      lembrarFaturas: entrada.preferencias.lembrarFaturas ?? atual.lembrarFaturas,
+      lembrarFixos: entrada.preferencias.lembrarFixos ?? atual.lembrarFixos,
     });
     if (!v.ok) return v;
     await repos.parametros.salvar(v.valor);

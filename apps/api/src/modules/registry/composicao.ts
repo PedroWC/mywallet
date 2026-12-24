@@ -48,6 +48,7 @@ export function criarModuloRegistry(d: {
   pool: Pool;
   relogio?: Relogio;
   guarda?: GuardaDeCota<Conexao>;
+  temSmtp?: () => boolean;
 }): ModuloRegistry {
   const guarda = d.guarda ?? new GuardaDeCotaPostgres(d.relogio ?? relogioDoSistema());
   const uow = new UnitOfWorkComCota(new UnitOfWorkPostgres(d.pool), guarda);
@@ -88,6 +89,7 @@ export function criarModuloRegistry(d: {
         },
         consultarPreferencias: new ConsultarPreferencias(uow, deps),
         atualizarPreferencias: new AtualizarPreferencias(uow, deps),
+        temSmtp: d.temSmtp ?? (() => false),
       });
     },
   };

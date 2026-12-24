@@ -11,6 +11,8 @@ const base: Preferencias = {
   pctNecessidades: 50,
   pctDesejos: 30,
   pctPoupanca: 20,
+  lembrarFaturas: false,
+  lembrarFixos: false,
 };
 
 describe('validarPreferencias', () => {
