@@ -6,6 +6,7 @@
  * 3. API em :3100 com NODE_ENV=test e LIMITE_LOGIN_TESTE=1000 e LIMITE_REQUISICOES_TESTE=1000; Vite em :5174 com proxy para ela.
  *    Cadastro público (T2-O6): SMTP e verificador do hCaptcha falsos, só em 127.0.0.1, e termos de teste já
  *    aceitos pelo ADMIN. As mensagens recebidas ficam em `E2E_CAIXA_DE_EMAIL/<destinatário>`.
+ *    Cobrança (T2-O7): Mercado Pago falso em 127.0.0.1, com página de pagamento; a venda começa desligada.
  * 4. Roda o Playwright e sai com o código dele.
  * 5. Em `finally` (inclusive Ctrl+C) mata os processos, fecha o pool e para o contêiner.
  *
@@ -22,6 +23,7 @@ import { executarCriarAdmin } from '../apps/api/src/modules/identity/cli/criar-a
 import { AceitesRepositorioPostgres } from '../apps/api/src/modules/identity/infra/cadastro-repositorio-postgres';
 import { carregarTextosLegais } from '../apps/api/src/modules/identity/infra/textos-legais';
 import { relogioDoSistema } from '../apps/api/src/shared-kernel';
+import { iniciarMercadoPagoFalso, TOKEN_FALSO } from '../apps/api/test/support/mercado-pago-falso';
 import {
   consultar,
   IMAGEM_POSTGRES,
@@ -135,6 +137,7 @@ export async function main({
   process.on('SIGTERM', aoSinal);
 
   const smtp = iniciarSmtpFalso();
+  const mercadoPago = iniciarMercadoPagoFalso(relogioDoSistema('America/Campo_Grande'));
   // Só o e2e fala com ele: confere o token do hCaptcha e entrega o texto dos e-mails recebidos.
   const apoio = Bun.serve({
     hostname: '127.0.0.1',
@@ -204,6 +207,12 @@ export async function main({
         HCAPTCHA_URL_TESTE: `http://127.0.0.1:${apoio.port}/siteverify`,
         TERMOS_CONTROLADOR: TERMOS_DE_TESTE.controlador,
         TERMOS_CONTATO: TERMOS_DE_TESTE.contato,
+        MP_ACCESS_TOKEN: TOKEN_FALSO,
+        MP_WEBHOOK_SECRET: randomBytes(24).toString('hex'),
+        MP_URL_TESTE: mercadoPago.url,
+        FORNECEDOR_NOME: 'Extrato de teste',
+        FORNECEDOR_DOCUMENTO: '00.000.000/0001-00',
+        FORNECEDOR_ENDERECO: 'Rua de Teste, 1, Campo Grande/MS',
         PORT: String(PORTA_API),
         APP_URL: URL_WEB,
         LOG_LEVEL: 'warn',
@@ -252,6 +261,7 @@ export async function main({
       );
     }
     smtp.parar();
+    await mercadoPago.parar();
     await apoio.stop(true);
     await pararBancoDeTeste();
     process.off('SIGINT', aoSinal);

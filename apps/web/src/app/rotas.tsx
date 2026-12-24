@@ -68,6 +68,10 @@ const PaginaCadastros = lazy(() =>
   import('../features/cadastros/PaginaCadastros').then((m) => ({ default: m.PaginaCadastros })),
 );
 
+const PaginaPlanosPublica = lazy(() =>
+  import('../features/plano/PaginaPlanosPublica').then((m) => ({ default: m.PaginaPlanosPublica })),
+);
+
 const PaginaPlano = lazy(() =>
   import('../features/plano/PaginaPlano').then((m) => ({ default: m.PaginaPlano })),
 );
@@ -183,6 +187,14 @@ export function Rotas() {
         element={
           <Publica>
             <PaginaConfirmarCadastro />
+          </Publica>
+        }
+      />
+      <Route
+        path="planos"
+        element={
+          <Publica>
+            <PaginaPlanosPublica />
           </Publica>
         }
       />

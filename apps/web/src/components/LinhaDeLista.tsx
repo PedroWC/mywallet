@@ -7,7 +7,9 @@ export function GrupoDeLista({ titulo, children }: { titulo?: string; children: 
   return (
     <section className="flex flex-col gap-2">
       {titulo && <h2 className="px-1 text-sm font-semibold text-texto-2">{titulo}</h2>}
-      <ul className="overflow-hidden rounded-2xl bg-superficie">{children}</ul>
+      <ul aria-label={titulo} className="overflow-hidden rounded-2xl bg-superficie">
+        {children}
+      </ul>
     </section>
   );
 }
@@ -26,6 +28,8 @@ interface Props {
   para?: string;
   /** Conteúdo decorativo logo abaixo do subtítulo (uma barra de progresso, por exemplo). */
   extra?: ReactNode;
+  /** Mostra o subtítulo inteiro, em mais de uma linha, em vez de cortar. */
+  subtituloInteiro?: boolean;
   /** Quando o texto visível não basta para o leitor de tela. */
   rotuloAcessivel?: string;
 }
@@ -43,6 +47,7 @@ export function LinhaDeLista({
   onClick,
   para,
   extra,
+  subtituloInteiro,
   rotuloAcessivel,
 }: Props) {
   const conteudo = (
@@ -62,7 +67,9 @@ export function LinhaDeLista({
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{titulo}</span>
-        {subtitulo && <span className="truncate text-sm text-texto-2">{subtitulo}</span>}
+        {subtitulo && (
+          <span className={`${subtituloInteiro ? '' : 'truncate '}text-sm text-texto-2`}>{subtitulo}</span>
+        )}
         {extra}
       </span>
       {direita !== undefined && <span className="shrink-0 text-sm text-texto-2">{direita}</span>}

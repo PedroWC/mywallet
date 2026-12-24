@@ -1,9 +1,12 @@
+import { CODIGOS } from '@extrato/shared';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ErroApi } from '../lib/api';
 import { codigoDoErro } from '../lib/erros';
 import { textos } from '../lib/textos';
 import { Aviso } from './Aviso';
-import { BOTAO_SECUNDARIO } from './classes';
+import { BOTAO_SECUNDARIO, LINK } from './classes';
 import { Icone } from './Icone';
 
 function estaVazio(dados: unknown): boolean {
@@ -48,6 +51,17 @@ export function EstadoConsulta({ consulta, vazio, esqueleto, children }: EstadoC
               className="h-16 rounded-xl bg-superficie motion-safe:animate-pulse"
             />
           ))}
+      </div>
+    );
+  }
+  // RN-FUN-01: não é falha; tentar de novo não muda nada.
+  if (consulta.error instanceof ErroApi && consulta.error.code === CODIGOS.FUNCIONALIDADE_NAO_INCLUIDA) {
+    return (
+      <div className="flex flex-col items-start gap-1">
+        <Aviso tom="info">{consulta.error.detail}</Aviso>
+        <Link to="/mais/plano" className={LINK}>
+          {textos.plano.verMeuPlano}
+        </Link>
       </div>
     );
   }

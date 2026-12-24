@@ -13,6 +13,7 @@ import { textos } from '../../lib/textos';
 import { useContagemRegressiva } from '../../lib/useContagemRegressiva';
 import { useEstadoCadastro } from '../cadastro/api';
 import { LinksLegais } from '../cadastro/LinksLegais';
+import { usePlanosPublicos } from '../plano/api';
 import { useApi, useControleSessao, useSessao } from './ProvedorSessao';
 
 type Saida = { email: string; senha: string };
@@ -32,6 +33,7 @@ export function PaginaEntrar() {
   }, [motivoContaExcluida, sessao]);
   // Sem resposta (offline, erro), a entrada segue igual, só sem o atalho.
   const cadastro = useEstadoCadastro().data;
+  const comVenda = usePlanosPublicos().data?.vendaAtiva === true;
   const [mensagem, setMensagem] = useState<string | null>(null);
   const {
     register,
@@ -110,6 +112,11 @@ export function PaginaEntrar() {
         {cadastro && cadastro.modo !== 'FECHADO' && (
           <Link to="/cadastro" className={LINK}>
             {cadastro.modo === 'ABERTO' ? textos.auth.criarConta : textos.cadastro.entrarNaLista}
+          </Link>
+        )}
+        {comVenda && (
+          <Link to="/planos" className={LINK}>
+            {textos.planos.ver}
           </Link>
         )}
       </form>
