@@ -8849,6 +8849,9 @@
                       "INICIO_CICLO"
                     ]
                   },
+                  "tetoPorCategoria": {
+                    "type": "boolean"
+                  },
                   "pctNecessidades": {
                     "type": "integer",
                     "minimum": 0,

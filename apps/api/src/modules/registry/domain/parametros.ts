@@ -9,18 +9,24 @@ export interface Preferencias {
   usarLlm: boolean;
   /** Mês em que a fatura do cartão mora: o do fechamento ou o do início do ciclo (RN-LAN-03). */
   convencaoCompetencia: ConvencaoCompetencia;
+  /** RN-TET-01: mostra os tetos por categoria; nasce desligado. */
+  tetoPorCategoria: boolean;
   /** Percentuais 50/30/20 (RN-ORC-03): inteiros que somam 100. */
   pctNecessidades: number;
   pctDesejos: number;
   pctPoupanca: number;
 }
 
-/** Entrada de atualização: percentuais ausentes mantêm o gravado. */
-export type EntradaPreferencias = Omit<
-  Preferencias,
-  'pctNecessidades' | 'pctDesejos' | 'pctPoupanca' | 'convencaoCompetencia'
-> &
-  Partial<Pick<Preferencias, 'pctNecessidades' | 'pctDesejos' | 'pctPoupanca' | 'convencaoCompetencia'>>;
+type CamposOpcionais =
+  | 'pctNecessidades'
+  | 'pctDesejos'
+  | 'pctPoupanca'
+  | 'convencaoCompetencia'
+  | 'tetoPorCategoria';
+
+/** Entrada de atualização: os campos opcionais ausentes mantêm o gravado. */
+export type EntradaPreferencias = Omit<Preferencias, CamposOpcionais> &
+  Partial<Pick<Preferencias, CamposOpcionais>>;
 
 export function ehFusoValido(f: string): boolean {
   if (f.length < 1 || f.length > 40) return false;

@@ -46,6 +46,8 @@ export interface PreferenciasDto {
   incluirTerceirosNoSaldo: boolean;
   usarLlm: boolean;
   convencaoCompetencia: ConvencaoCompetencia;
+  /** RN-TET-01: recurso opcional, nasce desligado. */
+  tetoPorCategoria: boolean;
   pctNecessidades: number;
   pctDesejos: number;
   pctPoupanca: number;

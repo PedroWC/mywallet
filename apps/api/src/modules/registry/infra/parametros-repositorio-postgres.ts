@@ -11,6 +11,7 @@ type Linha = {
   incluir_terceiros_no_saldo: boolean;
   usar_llm: boolean;
   convencao_competencia: ConvencaoCompetencia;
+  teto_por_categoria: boolean;
   pct_necessidades: string;
   pct_desejos: string;
   pct_poupanca: string;
@@ -26,7 +27,7 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
     const [l] = await consultar<Linha>(
       this.cx,
       `SELECT tolerancia_dias, fuso, modo_orcamento, incluir_terceiros_no_saldo, usar_llm,
-              convencao_competencia, pct_necessidades, pct_desejos, pct_poupanca
+              convencao_competencia, teto_por_categoria, pct_necessidades, pct_desejos, pct_poupanca
        FROM parametro_usuario WHERE usuario_id = $1`,
       [this.usuarioId],
     );
@@ -38,6 +39,7 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
       incluirTerceirosNoSaldo: l.incluir_terceiros_no_saldo,
       usarLlm: l.usar_llm,
       convencaoCompetencia: l.convencao_competencia,
+      tetoPorCategoria: l.teto_por_categoria,
       pctNecessidades: Number(l.pct_necessidades),
       pctDesejos: Number(l.pct_desejos),
       pctPoupanca: Number(l.pct_poupanca),
@@ -50,8 +52,8 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
       `UPDATE parametro_usuario
        SET tolerancia_dias = $1, fuso = $2, modo_orcamento = $3, incluir_terceiros_no_saldo = $4,
            usar_llm = $5, pct_necessidades = $6, pct_desejos = $7, pct_poupanca = $8,
-           convencao_competencia = $9, atualizado_em = now()
-       WHERE usuario_id = $10`,
+           convencao_competencia = $9, teto_por_categoria = $10, atualizado_em = now()
+       WHERE usuario_id = $11`,
       [
         p.toleranciaDias,
         p.fuso,
@@ -62,6 +64,7 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
         p.pctDesejos,
         p.pctPoupanca,
         p.convencaoCompetencia,
+        p.tetoPorCategoria,
         this.usuarioId,
       ],
     );
