@@ -18,6 +18,8 @@ const PREFS = {
   pctNecessidades: 50,
   pctDesejos: 30,
   pctPoupanca: 20,
+  lembrarFaturas: false,
+  lembrarFixos: false,
 };
 const prefsFalsas = {
   'GET /api/v1/eu/plano': () => respostaJson(200, { funcionalidades: {} }),
@@ -250,6 +252,55 @@ describe('PaginaConfiguracoes', () => {
       expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
       const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
       expect(JSON.parse(await put.text())).toEqual({ ...PREFS, convencaoCompetencia: 'INICIO_CICLO' });
+    });
+
+    describe('lembretes de vencimento (RN-LEM-01)', () => {
+      const LEMBRETES = { lembrarFaturas: false, lembrarFixos: true, lembretesDisponiveis: true };
+      const abrir = (prefs: object) => {
+        const f = criarFetchFalso({
+          ...prefsFalsas,
+          'GET /api/v1/preferencias': () => respostaJson(200, prefs),
+          'PUT /api/v1/preferencias': () => respostaJson(200, prefs),
+        });
+        renderizarComApp(undefined, {
+          rota: '/mais/configuracoes/preferencias',
+          fetch: f.fetch,
+          sessaoInicial: sessaoDto('USER'),
+        });
+        return f;
+      };
+      const caixa = (nome: string) => screen.getByRole('checkbox', { name: nome }) as HTMLInputElement;
+      const salvarECorpo = async (f: ReturnType<typeof abrir>) => {
+        await act(async () => {
+          fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+        });
+        expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
+        return JSON.parse(await (f.chamadas.find((c) => c.method === 'PUT') as Request).text());
+      };
+
+      test('LEM CA-01: as duas caixas mostram o gravado, com a explicação, e salvar envia os dois campos', async () => {
+        const f = abrir({ ...PREFS, ...LEMBRETES });
+        const grupo = await screen.findByRole('group', { name: 'Lembretes por e-mail' });
+        const ajuda = document.getElementById(grupo.getAttribute('aria-describedby') ?? '');
+        expect(ajuda?.textContent).toBe('Avisamos 3 dias antes. O e-mail não mostra valores.');
+        await waitFor(() => expect(caixa('Contas fixas').checked).toBe(true));
+        expect(caixa('Faturas do cartão').checked).toBe(false);
+        expect(caixa('Faturas do cartão').disabled).toBe(false);
+        fireEvent.click(caixa('Faturas do cartão'));
+        expect(await salvarECorpo(f)).toEqual({ ...PREFS, lembrarFaturas: true, lembrarFixos: true });
+      });
+
+      test('LEM CA-13: sem envio de e-mail as caixas ficam desativadas, com o motivo ligado a elas, e salvar não muda a escolha', async () => {
+        const f = abrir({ ...PREFS, ...LEMBRETES, lembretesDisponiveis: false });
+        await aguardarPreferencias();
+        for (const nome of ['Faturas do cartão', 'Contas fixas']) {
+          expect(caixa(nome).disabled).toBe(true);
+          const motivo = document.getElementById(caixa(nome).getAttribute('aria-describedby') ?? '');
+          expect(motivo?.textContent).toBe('Indisponível: este servidor ainda não envia e-mails.');
+        }
+        const corpo = await salvarECorpo(f);
+        expect([corpo.lembrarFaturas ?? false, corpo.lembrarFixos ?? true]).toEqual([false, true]);
+      });
     });
 
     test('salvar invalida os lançamentos (padrões com o "hoje" no fuso novo)', async () => {

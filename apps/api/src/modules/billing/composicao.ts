@@ -9,6 +9,7 @@ import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario'
 import type { MailSender } from '../../application/mail';
 import type { VigenciaDaAssinatura } from '../../application/vigencia-da-assinatura';
 import type { Ambiente } from '../../config/ambiente';
+import { agendar, umDeCadaVez } from '../../infra/agendador';
 import type { RotasV1 } from '../../infra/http/app';
 import { criarChaveDoIp } from '../../infra/http/ip';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
@@ -42,7 +43,6 @@ import { gatewayIndisponivel } from './domain/erros';
 import { FalhaNoGateway, type GatewayDePagamento } from './domain/gateway';
 import { rotasBilling } from './http/rotas';
 import { rotasAssinatura } from './http/rotas-assinatura';
-import { agendar, umDeCadaVez } from './infra/agendador';
 import { DadosBillingPostgres } from './infra/dados-billing-postgres';
 import { GatewayMercadoPago } from './infra/mercado-pago';
 import { criarRepositoriosBilling } from './infra/repositorios-postgres';

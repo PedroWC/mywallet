@@ -164,6 +164,7 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `evento_gateway`, `tarefa_gateway` | concluídos há mais de 90 dias | o que ainda não foi concluído |
 | `aviso_cobranca` | há mais de 1 ano | |
 | `lancamento_excluido` | `excluido_em` há mais de 1 dia (cópia para "Desfazer", com valores do usuário; dura no máximo cerca de 2 dias) | |
+| `lembrete_enviado` | `criado_em` há mais de 90 dias | |
 | `cobranca`, `assinatura_gateway` | nunca | registro contábil |
 | `limite_de_taxa` | janela vencida há mais de 7 dias | janela em curso |
 
@@ -195,7 +196,8 @@ Cada caso de uso executado grava uma linha `info` `caso_de_uso` com `caso_de_uso
 
 ## E-mail e planos (T2-O4)
 
-- **SMTP:** convite e redefinição de senha dependem dele. Sem as variáveis `SMTP_*` a API sobe com um aviso no log e o painel do admin mostra o alerta "e-mail não configurado"; o link continua disponível para o admin copiar. Cada envio tenta 3 vezes e deixa um registro em `envio_email` (sem endereço nem conteúdo). Falhas das últimas 24 h aparecem no painel; o registro é apagado após 90 dias.
+- **SMTP:** convite, redefinição de senha e lembretes de vencimento dependem dele. Sem as variáveis `SMTP_*` a API sobe com um aviso no log e o painel do admin mostra o alerta "e-mail não configurado"; o link continua disponível para o admin copiar. Cada envio tenta 3 vezes e deixa um registro em `envio_email` (sem endereço nem conteúdo). Falhas das últimas 24 h aparecem no painel; o registro é apagado após 90 dias.
+- **Lembretes de vencimento (RN-LEM):** uma rotina de hora em hora dentro da API (a primeira 3 minutos depois de subir) avisa o que vence em até 3 dias, das 8h às 20h no fuso de cada pessoa. Só para quem ligou em Preferências; não há variável nova. Sem SMTP nada é enviado nem marcado como avisado, e a opção aparece desativada. Cada aviso grava `lembrete_enviado` **antes** do envio: se o servidor de e-mail recusar as 3 tentativas, o log mostra `falha no lembrete da conta` (só id e tipo do erro), a falha aparece no painel e o aviso não se repete. Falha da rotina inteira aparece como `falha na rotina agendada` com `rotina: lembretes`; a mesma mensagem vale para as rotinas da cobrança (antes, `falha na rotina de cobrança`). Para desligar para todos em emergência, sem perder a escolha de ninguém, remova o SMTP (também para convites e redefinições) ou volte a versão.
 - **Planos:** contas existentes entram no plano `FUNDADOR` (sem limite). O admin ajusta planos em `PUT /admin/planos/:id` e a assinatura de um usuário em `PUT /admin/usuarios/:id/assinatura`, sempre com motivo; as ações ficam na auditoria. Para folgar um usuário sem mudar de plano, use `limitesExtra`.
 
 ## Cadastro público (T2-O6, D-12)

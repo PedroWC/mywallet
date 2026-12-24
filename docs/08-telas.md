@@ -61,7 +61,7 @@ A aba "Admin" só aparece para `ADMIN`, `SUPORTE` e `FINANCEIRO`, e cada um vê 
 | S-17 | Reserva | Saldo, meta e evolução | RF-RES | HU-24 |
 | S-18 | Anual | Relatório por mês | RF-REL | HU-26 |
 | S-19 | Cadastros | Meios, responsáveis, categorias | RF-CAD | HU-06 a 08 |
-| S-20 | Configurações | Índice com subpáginas: preferências, meus dados, senha, sessões, agentes, importar | RF-CFG, RF-AUT-06 | HU-17, HU-27 |
+| S-20 | Configurações | Índice com subpáginas: preferências (com os lembretes de vencimento por e-mail, RN-LEM-01), meus dados, senha, sessões, agentes, importar | RF-CFG, RF-AUT-06 | HU-17, HU-27, HU-34 |
 | S-21 | Importar planilha | Mapear e importar | RF-IMP | HU-25 |
 | S-22 | Admin | Atalhos de administração, conforme o papel; o painel operacional é só do `ADMIN` | RF-USR | — |
 | S-23 | Usuários | Bloquear, desbloquear, alterar papel, excluir; ações conforme o papel de quem usa | RF-USR-04 a 10 | HU-05 |

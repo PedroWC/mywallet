@@ -164,8 +164,34 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect((await pedir('GET', '/categorias?incluirInativos=talvez')).status).toBe(400);
   });
 
+  test('LEM CA-01 e CA-14: lembretes nascem desligados; ligados, o app antigo salva sem os campos e nada muda', async () => {
+    const { pedir } = await montar();
+    const ler = async () => {
+      const p = await (await pedir('GET', '/preferencias')).json();
+      return [p.lembrarFaturas, p.lembrarFixos];
+    };
+    expect(await ler()).toEqual([false, false]);
+    const antigo = {
+      toleranciaDias: 2,
+      fuso: 'America/Campo_Grande',
+      modoOrcamento: false,
+      incluirTerceirosNoSaldo: false,
+      usarLlm: false,
+    };
+    const put = await pedir('PUT', '/preferencias', { ...antigo, lembrarFaturas: true, lembrarFixos: false });
+    expect(put.status).toBe(200);
+    expect(await put.json()).toMatchObject({ lembrarFaturas: true, lembrarFixos: false });
+    expect((await pedir('PUT', '/preferencias', antigo)).status).toBe(200);
+    expect(await ler()).toEqual([true, false]);
+    expect((await pedir('PUT', '/preferencias', { ...antigo, lembrarFixos: true })).status).toBe(200);
+    expect(await ler()).toEqual([true, true]);
+    expect((await pedir('PUT', '/preferencias', { ...antigo, lembrarFixos: 'sim' })).status).toBe(400);
+    expect(await ler()).toEqual([true, true]);
+  });
+
   test('RF-CFG-01: preferências padrão, atualização, fuso e tolerância inválidos', async () => {
     const { pedir } = await montar();
+    const lembretes = { lembrarFaturas: false, lembrarFixos: false, lembretesDisponiveis: true };
     const padrao = await pedir('GET', '/preferencias');
     expect(padrao.status).toBe(200);
     expect(await padrao.json()).toEqual({
@@ -178,6 +204,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
+      ...lembretes,
     });
     const novo = {
       toleranciaDias: 3,
@@ -194,6 +221,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
+      ...lembretes,
     });
     const pcts = { pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 };
     expect((await pedir('PUT', '/preferencias', { ...novo, ...pcts })).status).toBe(200);
@@ -201,6 +229,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
       ...pcts,
+      ...lembretes,
     });
     // Ausentes depois de gravar 60/30/10: mantém 60/30/10.
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: 4 })).status).toBe(200);
@@ -208,6 +237,7 @@ describe('HTTP de cadastros (Fase 2)', () => {
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
       ...pcts,
+      ...lembretes,
       toleranciaDias: 4,
     });
     // RN-LAN-03: a convenção é editável; ausente mantém a gravada; valor desconhecido é recusado.

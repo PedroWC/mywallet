@@ -53,7 +53,8 @@ extrato/
 │  │     │  ├─ statement/           # fatura, parsers, conferência
 │  │     │  ├─ settlement/          # a receber e acertos
 │  │     │  ├─ importing/           # planilha xlsx
-│  │     │  └─ billing/             # cobrança dos planos (ADR-20)
+│  │     │  ├─ billing/             # cobrança dos planos (ADR-20)
+│  │     │  └─ lembretes/           # avisos de vencimento por e-mail (RN-LEM)
 │  │     └─ infra/
 │  │        ├─ http/                # rotas, middlewares, erros, contrato OpenAPI
 │  │        ├─ postgres/             # pool, unit of work, migrações
@@ -95,9 +96,10 @@ Regra de dependência: `http → application → domain`; `infra → domain`. O 
 | settlement | Saldo a receber e acertos | Acerto |
 | importing | Importação da planilha | Importacao |
 | billing | Cobrança dos planos, teste, cupom e gateway de pagamento (ADR-20) | Cobranca, AssinaturaGateway, Cupom |
+| lembretes | Aviso por e-mail do que vence em 3 dias (RN-LEM); lê `registry`, `statement` e `ledger` pela porta `LeituraParaLembretes`, ligada na raiz de composição, e só escreve `lembrete_enviado`; sem rota própria | (sem agregado; rotina de hora em hora) |
 | telemetria | Relatos de falha do navegador (`erro_cliente`, M-14); rota pública, sem usuário nem IP | (sem agregado; só grava) |
 
-Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` só lê, por consultas SQL otimizadas.
+Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` só lê, por consultas SQL otimizadas. As rotinas periódicas de `billing` e `lembretes` usam o agendador comum (`apps/api/src/infra/agendador.ts`).
 
 ## 5. Padrões de projeto aplicados
 

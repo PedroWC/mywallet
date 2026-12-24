@@ -14,6 +14,8 @@ type Linha = {
   pct_necessidades: string;
   pct_desejos: string;
   pct_poupanca: string;
+  lembrar_faturas: boolean;
+  lembrar_fixos: boolean;
 };
 
 export class ParametrosRepositorioPostgres implements RepositorioParametros {
@@ -26,7 +28,7 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
     const [l] = await consultar<Linha>(
       this.cx,
       `SELECT tolerancia_dias, fuso, modo_orcamento, incluir_terceiros_no_saldo, usar_llm,
-              convencao_competencia, pct_necessidades, pct_desejos, pct_poupanca
+              convencao_competencia, pct_necessidades, pct_desejos, pct_poupanca, lembrar_faturas, lembrar_fixos
        FROM parametro_usuario WHERE usuario_id = $1`,
       [this.usuarioId],
     );
@@ -41,6 +43,8 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
       pctNecessidades: Number(l.pct_necessidades),
       pctDesejos: Number(l.pct_desejos),
       pctPoupanca: Number(l.pct_poupanca),
+      lembrarFaturas: l.lembrar_faturas,
+      lembrarFixos: l.lembrar_fixos,
     };
   }
 
@@ -50,8 +54,8 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
       `UPDATE parametro_usuario
        SET tolerancia_dias = $1, fuso = $2, modo_orcamento = $3, incluir_terceiros_no_saldo = $4,
            usar_llm = $5, pct_necessidades = $6, pct_desejos = $7, pct_poupanca = $8,
-           convencao_competencia = $9, atualizado_em = now()
-       WHERE usuario_id = $10`,
+           convencao_competencia = $9, lembrar_faturas = $10, lembrar_fixos = $11, atualizado_em = now()
+       WHERE usuario_id = $12`,
       [
         p.toleranciaDias,
         p.fuso,
@@ -62,6 +66,8 @@ export class ParametrosRepositorioPostgres implements RepositorioParametros {
         p.pctDesejos,
         p.pctPoupanca,
         p.convencaoCompetencia,
+        p.lembrarFaturas,
+        p.lembrarFixos,
         this.usuarioId,
       ],
     );

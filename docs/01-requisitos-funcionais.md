@@ -160,3 +160,4 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-CFG-01 | Preferências: tolerância de dias, fuso, modo 50/30/20, terceiros no saldo, uso de LLM. | M | 2 |
 | RF-CFG-02 | Exportar todos os dados do usuário em JSON. | S | 5 |
 | RF-CFG-03 | Excluir a própria conta. | S | 5 |
+| RF-CFG-04 | Lembretes por e-mail, desligados por padrão, do vencimento de faturas do cartão e de contas fixas (RN-LEM). | S | T2 |

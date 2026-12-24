@@ -79,6 +79,9 @@ export const preferenciasSchema = z
     pctNecessidades: pctSchema.optional(),
     pctDesejos: pctSchema.optional(),
     pctPoupanca: pctSchema.optional(),
+    // Opcionais: ausentes mantêm o gravado (clientes anteriores aos lembretes não os enviam, RN-LEM-01).
+    lembrarFaturas: z.boolean().optional(),
+    lembrarFixos: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     const pcts = [v.pctNecessidades, v.pctDesejos, v.pctPoupanca];

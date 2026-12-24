@@ -246,6 +246,8 @@ describe('repositórios do registry', () => {
         pctNecessidades: 50,
         pctDesejos: 30,
         pctPoupanca: 20,
+        lembrarFaturas: false,
+        lembrarFixos: false,
       });
       const novo = {
         toleranciaDias: 5,
@@ -257,6 +259,8 @@ describe('repositórios do registry', () => {
         pctNecessidades: 60,
         pctDesejos: 30,
         pctPoupanca: 10,
+        lembrarFaturas: true,
+        lembrarFixos: true,
       };
       await rep.salvar(novo);
       expect(await rep.obter()).toEqual(novo);

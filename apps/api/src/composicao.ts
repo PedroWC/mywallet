@@ -23,13 +23,23 @@ import {
 } from './modules/identity/composicao';
 import { criarModuloImporting, dadosDoUsuario as dadosImporting } from './modules/importing/composicao';
 import type { FaturaFechadaGateway } from './modules/ledger/application/fatura-gateways';
-import { criarModuloLedger, dadosDoUsuario as dadosLedger } from './modules/ledger/composicao';
-import { criarModuloRegistry, dadosDoUsuario as dadosRegistry } from './modules/registry/composicao';
+import {
+  criarModuloLedger,
+  dadosDoUsuario as dadosLedger,
+  leituraParaLembretes as leituraLedger,
+} from './modules/ledger/composicao';
+import { criarModuloLembretes, type ModuloLembretes, portasDeLembrete } from './modules/lembretes/composicao';
+import {
+  criarModuloRegistry,
+  dadosDoUsuario as dadosRegistry,
+  leituraParaLembretes as leituraRegistry,
+} from './modules/registry/composicao';
 import { criarModuloSettlement, dadosDoUsuario as dadosSettlement } from './modules/settlement/composicao';
 import {
   criarGatewaysFatura,
   criarModuloStatement,
   dadosDoUsuario as dadosStatement,
+  leituraParaLembretes as leituraStatement,
 } from './modules/statement/composicao';
 import { criarModuloTelemetria } from './modules/telemetria/composicao';
 import { type Relogio, relogioDoSistema } from './shared-kernel';
@@ -52,6 +62,10 @@ const portasDoIdentity = { vigencia: vigenciaDaAssinatura, planos: catalogoDePla
 
 /** T2-O7: o que o `identity` usa da cobrança. */
 export const cobrancaDasContas = () => cobrancaDaConta(portasDoIdentity);
+
+/** Lembretes de vencimento: cartões do `registry`, datas do `statement`, fixos e uso do `ledger` (RN-LEM). */
+export const portasDosLembretes = () =>
+  portasDeLembrete({ ...leituraRegistry, ...leituraStatement, ...leituraLedger });
 
 /**
  * Portas de exportação/remoção dos módulos financeiros, na **ordem de remoção** (filhos antes dos
@@ -85,10 +99,17 @@ export function criarModulos(d: DepsModulos): {
   montarRotasV1(v1: RotasV1): void;
   /** Rotinas da cobrança: quem sobe o processo as agenda. */
   cobranca: Pick<ModuloBilling, 'processarFila' | 'conferirTudo' | 'avisar' | 'agendar'>;
+  /** Lembretes de vencimento (RN-LEM): quem sobe o processo os agenda. */
+  lembretes: ModuloLembretes;
 } {
   // ADR-18: uma só guarda de cota para todos os módulos.
   const guarda = new GuardaDeCotaPostgres(d.relogio);
-  const registry = criarModuloRegistry({ pool: d.pool, relogio: d.relogio, guarda });
+  const registry = criarModuloRegistry({
+    pool: d.pool,
+    relogio: d.relogio,
+    guarda,
+    temSmtp: () => d.mail.disponivel,
+  });
   const {
     faturaFechada,
     dadosDoUsuario,
@@ -155,6 +176,14 @@ export function criarModulos(d: DepsModulos): {
     temTermos: identity.temTermos,
     appUrl: d.ambiente.APP_URL,
   });
+  const lembretes = criarModuloLembretes({
+    pool: d.pool,
+    relogio: d.relogio,
+    mail: d.mail,
+    logger: d.logger,
+    portas: portasDosLembretes(),
+    appUrl: d.ambiente.APP_URL,
+  });
   const telemetria = criarModuloTelemetria({
     pool: depsIdentity.pool,
     logger: depsIdentity.logger,
@@ -162,6 +191,7 @@ export function criarModulos(d: DepsModulos): {
   });
   return {
     cobranca: billing,
+    lembretes,
     montarRotasV1(v1) {
       identity.montarRotas(v1);
       billing.montarRotas(v1, identity);

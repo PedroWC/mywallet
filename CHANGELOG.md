@@ -8,6 +8,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Adicionado
 
+- **Lembretes de vencimento por e-mail** (RF-CFG-04, HU-34, RN-LEM-01 a RN-LEM-07): quem ligar em Configurações → Preferências recebe, 3 dias antes, um aviso com as faturas do cartão e as contas fixas que vão vencer. Desligados por padrão; o e-mail mostra só nome e data, nunca valores. A política de privacidade mudou de versão (2026-12-24.3) e pede novo aceite. Migração 016.
 - **Métricas do negócio** em Admin → Métricas (T2-O8, D3, RN-MET-01 a RN-MET-04): cadastros, ativação, conversão do teste, cancelamentos, pagantes, receita recorrente e recebido por mês, sem dado de pessoa.
 - **Papéis administrativos Suporte e Financeiro** (T2-O8, D1, RN-PAP-01 a RN-PAP-06, ADR-21, D-14), com permissões próprias, no convite e em Usuários. Migração 017.
 - **Desfazer a exclusão de lançamento** (C-01, HU-11, RN-LAN-13 a RN-LAN-18): depois de excluir, o aviso "Excluído. Desfazer" fica 8 s na tela e traz o lançamento de volta com o mesmo id, divisão, abastecimento e etiquetas. Volta não conferido. Se algo de que ele dependia mudou, o app explica e nada é gravado. A cópia temporária é apagada pelo expurgo diário depois de 1 dia e entra na exportação dos dados. Migração 014.

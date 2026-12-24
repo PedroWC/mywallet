@@ -353,6 +353,29 @@ RN-DIV-01..07 · critérios CA-D01 a CA-D23 de `docs/spec-divisao-de-lancamento.
 **Como** usuário, **quero** marcar lançamentos de uma viagem ou reforma com uma etiqueta **para** ver quanto o evento custou, em qualquer categoria e mês.
 RN-ETQ-01..05 · critérios CA-E01 a CA-E14 da seção 3 da spec da onda (testes `T2-O3 #8 CA-Exx`, e2e em `nucleo-do-lancamento.spec.ts`).
 
+### HU-34 — Ser lembrado do que vence
+**Como** usuário, **quero** receber um e-mail 3 dias antes de uma fatura ou conta fixa vencer **para** não esquecer de pagar.
+RF-CFG-04 · RN-LEM-01..07
+
+Todo teste tem o ID no nome (`LEM CA-xx`), em `apps/api/src/modules/lembretes`, `apps/api/test/integracao/{lembretes,postgres,registry}`, `PaginaConfiguracoes.test.tsx` e `apps/web/e2e/lembretes.spec.ts`.
+
+1. **CA-01** · **Dado** conta nova ou existente, **quando** nada é ligado, **então** nenhum lembrete é enviado.
+2. **CA-02** · **Dado** cartão que vence dia 10, **quando** é dia 7 às 8h no fuso da pessoa, **então** sai um e-mail com o nome e a data; nas horas e dias seguintes não sai outro.
+3. **CA-03** · **Dado** vencimento dia 31, **quando** o mês é mais curto, **então** vale o último dia, inclusive na virada do ano.
+4. **CA-04** · **Dado** fatura importada com vencimento dia 12 e cartão com dia 10, **então** o lembrete mostra dia 12 e não há segundo aviso; com a data do PDF no dia 7, o aviso sai até o dia 7, nunca depois.
+5. **CA-05** · **Dado** cartão inativo, sem dia de vencimento ou sem uso há mais de 60 dias, **então** não há lembrete.
+6. **CA-06** · **Dado** fixo no débito, no crédito, pausado, encerrado e receita fixa, **então** só o do débito é lembrado.
+7. **CA-07** · **Dado** fatura e dois fixos na mesma janela, **então** sai um e-mail com os três.
+8. **CA-08** · **Dado** duas instâncias rodando juntas, **então** sai um e-mail por conta.
+9. **CA-09** · **Dado** a API parada por 2 dias, **quando** volta, **então** o lembrete sai se ainda não venceu.
+10. **CA-10** · **Dado** conta bloqueada ou cancelada, **então** nada sai.
+11. **CA-11** · **Dado** qualquer lembrete, **então** não há valor nem estabelecimento na mensagem, no log ou em `envio_email`, nem nome ou endereço nos dois últimos; nome com quebra de linha não altera a mensagem.
+12. **CA-12** · **Dado** duas pessoas com cartões, **então** cada uma recebe só o que é seu.
+13. **CA-13** · **Dado** servidor sem SMTP, **então** a opção aparece desativada com o motivo e nada é registrado como enviado.
+14. **CA-14** · **Dado** o app antigo salvando preferências, **então** os lembretes continuam como estavam.
+15. **CA-15** · **Dado** um erro numa conta, **então** as outras recebem normalmente.
+16. **CA-16** · **Dado** um banco com dados na versão anterior, **quando** a migração é aplicada e desfeita, **então** nada se perde.
+
 ### Rastreabilidade da fila offline (HU-28..30)
 
 Cada critério tem pelo menos um teste automatizado com o ID no nome. Unidade e componente em `apps/web/src`, integração em `apps/api/test/integracao/identity`, e2e em `apps/web/e2e/fila-offline.spec.ts`.

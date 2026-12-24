@@ -47,6 +47,8 @@ export type DepsRotasRegistry = {
   veiculos: CasosRecurso<DadosVeiculo, Veiculo>;
   consultarPreferencias: Caso<Record<string, never>, Preferencias>;
   atualizarPreferencias: Caso<{ preferencias: EntradaPreferencias }, Preferencias>;
+  /** Sem envio de e-mail não há lembrete, e a tela mostra o motivo (RN-LEM-01). */
+  temSmtp: () => boolean;
 };
 
 /** `:id` malformado responde o mesmo 404 do inexistente (RN-ISO-03). */
@@ -114,13 +116,13 @@ export function rotasRegistry(v1: RotasV1, d: DepsRotasRegistry): void {
 
   v1.get('/preferencias', autenticado, async (c) => {
     const r = await d.consultarPreferencias.rodar({}, contextoDaRequisicao(c));
-    return responderResultado(c, r, (p) => c.json(paraPreferenciasDto(p)));
+    return responderResultado(c, r, (p) => c.json(paraPreferenciasDto(p, d.temSmtp())));
   });
   v1.put('/preferencias', autenticado, validar('json', preferenciasSchema, ganchoValidacao), async (c) => {
     const r = await d.atualizarPreferencias.rodar(
       { preferencias: c.req.valid('json') },
       contextoDaRequisicao(c),
     );
-    return responderResultado(c, r, (p) => c.json(paraPreferenciasDto(p)));
+    return responderResultado(c, r, (p) => c.json(paraPreferenciasDto(p, d.temSmtp())));
   });
 }

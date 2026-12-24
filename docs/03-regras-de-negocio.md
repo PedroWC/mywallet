@@ -173,6 +173,16 @@
 - **RN-PAR-04** Editar valor, categoria ou responsável de um parcelamento atualiza só as parcelas futuras não conferidas.
 - **RN-PAR-05** A descrição exibida da parcela segue o padrão `estabelecimento n/N`.
 
+## Lembretes de vencimento (RN-LEM)
+
+- **RN-LEM-01** Dois lembretes por e-mail independentes, faturas do cartão e contas fixas, **desligados** até a pessoa ligar em Preferências. Valem em todos os planos. Todo e-mail traz o link para desligar. Sem SMTP no servidor a opção aparece desativada, com o motivo.
+- **RN-LEM-02** **Fatura:** entra cartão de crédito ativo, com dia de vencimento e com lançamento datado dos últimos 60 dias em diante (parcela futura conta; cartão parado não gera aviso). Dia que o mês não tem vale o último dia. Se há fatura importada do mesmo cartão com vencimento a até 10 dias da data calculada, vale a data dela (a mais próxima). Não depende da convenção de competência (D-09).
+- **RN-LEM-03** **Conta fixa:** entra recorrência ativa, do tipo despesa, vigente no mês do vencimento, em meio que não é cartão de crédito (essas vencem com a fatura). O dia é `dia_mes`, como na RN-REC-02. O app não sabe se a conta foi paga, e o texto não afirma que falta pagar.
+- **RN-LEM-04** O aviso sai 3 dias antes, num e-mail só com tudo o que vence de hoje até daqui a 3 dias. Cada vencimento é avisado no máximo uma vez (`lembrete_enviado`, pela data do calendário), mesmo com duas instâncias da API ou reinício. Se o servidor de e-mail recusar as 3 tentativas, o aviso não se repete; três contas seguidas com falha interrompem a rodada, e as outras tentam na hora seguinte. O registro some depois de 90 dias.
+- **RN-LEM-05** Envio das 8h às 20h no fuso da pessoa. Se a API ficou parada, o aviso sai depois, até o próprio dia do vencimento, nunca com atraso.
+- **RN-LEM-06** Só conta `ATIVO`. Conta bloqueada ou com assinatura `CANCELADA` não recebe lembrete.
+- **RN-LEM-07** O e-mail leva só o nome do cartão ou da conta fixa e a data: nunca valor, saldo ou estabelecimento. Log e `envio_email` não levam nome nem endereço; o log leva só o id do usuário e a quantidade.
+
 ## A receber (RN-ARE)
 
 - **RN-ARE-01** Todo lançamento tem um responsável. Se o responsável não é o titular, o valor pertence a um terceiro.

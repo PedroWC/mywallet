@@ -25,7 +25,7 @@ export function CabecalhoSubpagina({
   useEffect(() => registrar(), [registrar]);
   return (
     <header className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
         <Link
           to={voltarPara}
           aria-label={textos.subpagina.voltarPara(rotuloVoltar)}
@@ -34,7 +34,7 @@ export function CabecalhoSubpagina({
           <Icone nome="voltar" className="size-5" />
           {rotuloVoltar}
         </Link>
-        <div className="flex gap-1">
+        <div className="ml-auto flex gap-1">
           <BotaoTema />
           <BotaoModoDiscreto />
         </div>
