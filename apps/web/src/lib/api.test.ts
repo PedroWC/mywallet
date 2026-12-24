@@ -121,7 +121,9 @@ describe('cliente api', () => {
     let limpezas = 0;
     const falso = criarFetchFalso({ 'POST /api/v1/auth/logout': () => respostaJson(204) });
     const sessao = criarSessao(falso.fetch, '/api/v1', () => limpezas++);
+    sessao.definir(sessaoDto('USER'));
     sessao.limpar();
+    sessao.definir(sessaoDto('USER'));
     await sessao.sair();
     expect(limpezas).toBe(2);
   });
