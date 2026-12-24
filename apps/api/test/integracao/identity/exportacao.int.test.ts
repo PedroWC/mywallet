@@ -22,6 +22,7 @@ const SECOES: SecaoExportacao[] = [
   'veiculos',
   'abastecimentos',
   'lancamentos',
+  'lancamentosExcluidos',
   'divisoes',
   'etiquetas',
   'vinculosEtiqueta',
@@ -98,6 +99,51 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     const itens = dto.dados.assinatura as unknown as { limitesExtra?: Record<string, number> }[];
     expect(itens).toHaveLength(1);
     expect(JSON.stringify(itens)).not.toContain('"etiquetas":7');
+  });
+
+  test('C-01 CA-10: a cópia de lançamento excluído que ainda existe entra na exportação, só a do próprio usuário', async () => {
+    const { app, pool, a, b } = await montar();
+    const p = await povoar(app, a);
+    const doB = await povoar(app, b);
+    for (const [u, id] of [
+      [a.usuario.id, p.simples],
+      [b.usuario.id, doB.simples],
+    ] as const) {
+      await pool.query(
+        `INSERT INTO lancamento_excluido (usuario_id, lancamento_id, dados, excluido_em)
+         SELECT l.usuario_id, l.id, jsonb_build_object('lancamento', to_jsonb(l), 'abastecimento', to_jsonb(ab),
+                  'divisoes', jsonb_build_array(jsonb_build_object('responsavel_id', l.responsavel_id, 'valor', 43.21)),
+                  'etiquetas', '[77]'::jsonb), '2026-12-07T15:00:00Z'
+           FROM lancamento l JOIN abastecimento ab ON ab.lancamento_id = l.id
+          WHERE l.id = $2 AND l.usuario_id = $1`,
+        [u, id],
+      );
+    }
+    const texto = await (await exportar(app, a.token)).text();
+    const dto = JSON.parse(texto) as ExportacaoDadosDto;
+    expect(dto.dados.lancamentosExcluidos).toEqual([
+      expect.objectContaining({
+        id: p.simples,
+        tipo: 'DESPESA',
+        data: '2026-12-05',
+        competencia: '2026-12',
+        estabelecimento: `Exporta ${p.sufixo}`,
+        valor: 4321,
+        excluidoEm: '2026-12-07T15:00:00.000Z',
+        divisoes: [{ responsavelId: p.responsavel, valor: 4321 }],
+        etiquetaIds: [77],
+        abastecimento: {
+          veiculoId: p.veiculo,
+          odometroKm: 45000,
+          precoLitroMilesimos: 5899,
+          litrosMl: 33904,
+          combustivel: 'GASOLINA',
+          tanqueCheio: true,
+        },
+      }),
+    ]);
+    expect(texto).not.toContain(doB.sufixo);
+    expect(texto).not.toContain('normalizado');
   });
 
   test('HU-27 #1: o JSON traz a conta e as seções do próprio usuário, em centavos e sem segredos', async () => {

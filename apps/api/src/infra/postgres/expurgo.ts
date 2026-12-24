@@ -28,6 +28,8 @@ export const RETENCAO_DIAS = {
   tarefaGateway: 90,
   /** Avisos de cobrança já dados; `cobranca` nunca é apagada (registro contábil). */
   avisoCobranca: 365,
+  /** Cópia para desfazer a exclusão (RN-LAN-18): só vale 10 minutos; sai na rotina seguinte a 1 dia. */
+  lancamentoExcluido: 1,
 } as const;
 /** Mantido por compatibilidade com quem já importava a constante. */
 export const DIAS_RETENCAO_IDEMPOTENCIA = RETENCAO_DIAS.idempotencia;
@@ -215,8 +217,15 @@ export function expurgarAvisosDeCobranca(cx: Conexao, agora: Date): Promise<numb
   ]);
 }
 
+/** Sem coluna `id`: a chave é composta, e só existem as exclusões do último dia. */
+export function expurgarLancamentosExcluidos(cx: Conexao, agora: Date): Promise<number> {
+  return executar(cx, 'DELETE FROM lancamento_excluido WHERE excluido_em < $1', [
+    antesDe(agora, RETENCAO_DIAS.lancamentoExcluido),
+  ]);
+}
+
 const TAREFAS: ReadonlyArray<{
-  tabela: TabelaExpurgavel | 'aviso_cobranca';
+  tabela: TabelaExpurgavel | 'aviso_cobranca' | 'lancamento_excluido';
   rodar: (cx: Conexao, agora: Date) => Promise<number>;
 }> = [
   { tabela: 'idempotencia', rodar: expurgarIdempotencia },
@@ -232,6 +241,7 @@ const TAREFAS: ReadonlyArray<{
   { tabela: 'evento_gateway', rodar: expurgarEventosDoGateway },
   { tabela: 'tarefa_gateway', rodar: expurgarTarefasDoGateway },
   { tabela: 'aviso_cobranca', rodar: expurgarAvisosDeCobranca },
+  { tabela: 'lancamento_excluido', rodar: expurgarLancamentosExcluidos },
 ];
 
 type LogExpurgo = {

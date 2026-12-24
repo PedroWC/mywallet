@@ -154,6 +154,7 @@ export type SecaoExportacao =
   | 'veiculos'
   | 'abastecimentos'
   | 'lancamentos'
+  | 'lancamentosExcluidos'
   | 'divisoes'
   | 'etiquetas'
   | 'vinculosEtiqueta'

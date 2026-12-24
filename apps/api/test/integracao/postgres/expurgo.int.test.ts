@@ -8,6 +8,7 @@ import {
   expurgarErrosCliente,
   expurgarEventosDoGateway,
   expurgarIdempotencia,
+  expurgarLancamentosExcluidos,
   expurgarRefreshTokens,
   expurgarResetsSenha,
   expurgarTarefasDoGateway,
@@ -275,6 +276,34 @@ describe('expurgo de sessões, redefinições, convites e auditoria (M-01)', () 
       {},
     );
     expect(abertos.map((l) => l.R)).toEqual(['aberta', 'aberto', 'recente']);
+  });
+
+  test('C-01 CA-10: a cópia do lançamento excluído há mais de 1 dia some; a de 23 h fica', async () => {
+    const { pool, a, b } = await comUsuarios();
+    for (const [u, id, horas] of [
+      [a.id, 1, 25],
+      [a.id, 2, 23],
+      [b.id, 1, 25],
+    ] as const) {
+      await executar(
+        pool,
+        `INSERT INTO lancamento_excluido (usuario_id, lancamento_id, dados, excluido_em)
+         VALUES (:u, :l, '{}', now() - make_interval(hours => :h))`,
+        { u, l: id, h: horas },
+      );
+    }
+    const cx = await pool.connect();
+    try {
+      expect(await expurgarLancamentosExcluidos(cx, new Date())).toBeGreaterThanOrEqual(2);
+    } finally {
+      cx.release();
+    }
+    const sobra = await consultar(
+      pool,
+      'SELECT usuario_id, lancamento_id FROM lancamento_excluido WHERE usuario_id IN (:a, :b)',
+      { a: a.id, b: b.id },
+    );
+    expect(sobra).toEqual([{ USUARIO_ID: a.id, LANCAMENTO_ID: 2 }]);
   });
 
   test('CA-11: apaga em lotes até esgotar e devolve o total', async () => {

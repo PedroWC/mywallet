@@ -133,6 +133,11 @@ async function povoarTudo(
     `INSERT INTO aceite_termos (usuario_id, tipo, versao) VALUES ($1, 'TERMOS', '1'), ($1, 'PRIVACIDADE', '1')`,
     [a.usuario.id],
   );
+  // C-01 CA-10: a cópia temporária de um lançamento excluído some com a conta.
+  await pool.query(
+    `INSERT INTO lancamento_excluido (usuario_id, lancamento_id, dados, excluido_em) VALUES ($1, 1, '{}', now())`,
+    [a.usuario.id],
+  );
   if (admin) await pool.query('UPDATE configuracao_cadastro SET atualizado_por = $1', [a.usuario.id]);
   // T2-O7: a cobrança e a assinatura do gateway ficam sem vínculo; o aviso e o uso do cupom somem.
   await pool.query(
@@ -222,7 +227,7 @@ const naoZeradas = (linhas: Record<string, number>) => Object.entries(linhas).fi
 
 describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
   for (const papel of ['USER', 'ADMIN'] as const) {
-    test(`T2-O7 CA-H05, HU-27 #2 (${papel}): remove tudo de A, sem resíduo em nenhuma tabela, e B fica intocado`, async () => {
+    test(`C-01 CA-10, T2-O7 CA-H05, HU-27 #2 (${papel}): remove tudo de A, sem resíduo em nenhuma tabela, e B fica intocado`, async () => {
       const m = await montar();
       const a = papel === 'ADMIN' ? await promover(m.pool, m.a) : m.a;
       const extras = await povoarTudo(m.app, m.pool, a, m.adminC.usuario.id, papel === 'ADMIN');
