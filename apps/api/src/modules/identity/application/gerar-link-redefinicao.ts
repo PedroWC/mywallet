@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { VALIDADE_REDEFINICAO_MS } from '../domain/convite';
 import { contaSuspensa } from '../domain/erros';
@@ -18,7 +18,7 @@ export class GerarLinkRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, 
   private readonly envios = new WeakMap<Saida, Promise<boolean>>();
 
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'CONTAS_ATENDER');
   }
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<Saida>> {

@@ -191,11 +191,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'GET /admin/usuarios': { resumo: 'Lista os usuários' },
   'POST /admin/usuarios/:id/bloquear': { resumo: 'Bloqueia um usuário' },
   'POST /admin/usuarios/:id/desbloquear': { resumo: 'Desbloqueia um usuário' },
-  'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN ou USER)' },
+  'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN, SUPORTE, FINANCEIRO ou USER)' },
   'PUT /admin/usuarios/:id/limites-token': {
     resumo: 'Ajusta os limites do token de API do usuário',
     descricao:
-      'Padrão por papel: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. `null` num campo volta ao padrão do papel.',
+      'Padrão por papel: administrador 100 por minuto e 1000 por dia; os outros, 20 por minuto e 300 por dia. `null` num campo volta ao padrão do papel.',
   },
   'GET /admin/planos': { resumo: 'Lista o catálogo de planos e seus limites' },
   'PUT /admin/planos/:id': {

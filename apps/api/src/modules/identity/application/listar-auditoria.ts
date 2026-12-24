@@ -1,5 +1,5 @@
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { ErroDeNegocio, falha, ok, type Result } from '../../../shared-kernel';
 import type { RegistroAuditoria } from '../domain/repositorios';
 import { CasoDeUsoIdentity } from './deps';
@@ -12,7 +12,7 @@ const TAMANHO_MAXIMO = 100;
 /** HU-05 #5. */
 export class ListarAuditoria<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(

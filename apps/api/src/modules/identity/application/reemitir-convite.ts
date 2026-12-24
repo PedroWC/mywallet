@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { expiracaoDoConvite, statusDoConvite } from '../domain/convite';
 import { conviteJaAceito, convitePendenteExistente, emailJaCadastrado } from '../domain/erros';
@@ -11,7 +11,7 @@ type Entrada = { conviteId: number; validadeDias: number };
 /** HU-03 #6: novo token no mesmo registro; o anterior deixa de valer. Um pendente por e-mail. */
 export class ReemitirConvite<Cx> extends EmissorDeConvite<Entrada, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx) {

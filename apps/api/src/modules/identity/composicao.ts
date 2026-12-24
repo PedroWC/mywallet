@@ -73,8 +73,9 @@ import { SolicitarAmpliacao } from './application/solicitar-ampliacao';
 import { SolicitarRedefinicao } from './application/solicitar-redefinicao';
 import { TrocarSenha } from './application/trocar-senha';
 import { LIMITES_PADRAO_TOKEN } from './domain/limites-token';
-import { autenticar, exigirPapel } from './http/autenticar';
+import { autenticar } from './http/autenticar';
 import { autenticarToken } from './http/autenticar-token';
+import { exigirPermissaoDaRota } from './http/permissao-da-rota';
 import { rotasAdmin } from './http/rotas-admin';
 import { rotasAuth } from './http/rotas-auth';
 import { rotasCadastro } from './http/rotas-cadastro';
@@ -183,7 +184,7 @@ export type ModuloIdentity = {
    * Só as rotas de `/agente` o recebem (CA-07, CA-12).
    */
   autenticadoPorToken: AutenticadoPorToken;
-  /** Sessão de ADMIN com o limite por usuário: a guarda única das rotas `/admin` de qualquer módulo. */
+  /** Sessão com a permissão da rota (RN-PAP-01) e o limite por usuário: a guarda única das rotas `/admin`. */
   admin: MiddlewareHandler;
   /** RN-COB-08: falta aceitar a versão vigente dos termos ou da privacidade? */
   faltaAceite(cx: Conexao, usuarioId: number): Promise<boolean>;
@@ -331,7 +332,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
       'token',
     );
 
-  const admin = marcarAcesso(every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')), 'admin');
+  const admin = marcarAcesso(every(autenticarReq, limiteUsuario, exigirPermissaoDaRota), 'admin');
 
   return {
     autenticado,

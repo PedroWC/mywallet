@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { exigirAdmin, exigirAutenticado, permitirAnonimo } from './autorizacao';
+import { exigirAutenticado, permitirAnonimo } from './autorizacao';
 import type { ContextoExecucao } from './contexto';
 
 const anonimo: ContextoExecucao = { usuarioId: null, papel: null, requestId: 'r' };
@@ -21,18 +21,5 @@ describe('autorizacao', () => {
     }
     expect(exigirAutenticado(user).ok).toBe(true);
     expect(exigirAutenticado(admin).ok).toBe(true);
-  });
-
-  test('exigirAdmin: anônimo → não autenticado; USER → proibido; ADMIN passa', () => {
-    const a = exigirAdmin(anonimo);
-    expect(!a.ok && a.erro.code).toBe('NAO_AUTENTICADO');
-    const u = exigirAdmin(user);
-    expect(u.ok).toBe(false);
-    if (!u.ok) {
-      expect(u.erro.tipo).toBe('PROIBIDO');
-      expect(u.erro.code).toBe('ACESSO_NEGADO');
-      expect(u.erro.mensagem).toBe('Acesso negado.');
-    }
-    expect(exigirAdmin(admin).ok).toBe(true);
   });
 });

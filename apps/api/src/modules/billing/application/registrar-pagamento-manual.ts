@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { type Centavos, ErroDeNegocio, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import type { Cobranca } from '../domain/cobranca';
 import { padraoTemLimites } from '../domain/condicoes-de-venda';
@@ -23,7 +23,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** C3: o admin recebeu por fora (Pix direto) e registra. Não depende do gateway nem da venda ligada. */
 export class RegistrarPagamentoManual<Cx> extends CasoDeUsoBilling<EntradaPagamentoManual, Cobranca, Cx> {
   protected override autorizar(_entrada: EntradaPagamentoManual, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'PAGAMENTO_REGISTRAR');
   }
 
   protected override async executar(

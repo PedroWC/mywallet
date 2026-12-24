@@ -1,12 +1,12 @@
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { ok, type Result } from '../../../shared-kernel';
 import { CasoDeUsoIdentity } from './deps';
 import { type ConviteResumo, resumoDoConvite } from './emissao-convite';
 
 export class ListarConvites<Cx> extends CasoDeUsoIdentity<undefined, ConviteResumo[], Cx> {
   protected override autorizar(_entrada: undefined, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(

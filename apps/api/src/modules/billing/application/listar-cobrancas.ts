@@ -1,5 +1,6 @@
-import { exigirAdmin, exigirAutenticado } from '../../../application/autorizacao';
+import { exigirAutenticado } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { ok, type Result } from '../../../shared-kernel';
 import type { CobrancaComUsuario, FiltroDeCobrancas } from '../domain/repositorios';
 import { CasoDeUsoBilling, type DepsBilling } from './deps';
@@ -35,7 +36,7 @@ export class ListarMinhasCobrancas<Cx> extends CasoDeUsoBilling<
 /** D-13: o admin vê a cobrança do serviço, nunca as finanças da pessoa. */
 export class ListarCobrancasAdmin<Cx> extends CasoDeUsoBilling<FiltroDeCobrancas, PaginaDeCobrancas, Cx> {
   protected override autorizar(_entrada: FiltroDeCobrancas, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'COBRANCAS_VER');
   }
 
   protected override async executar(e: FiltroDeCobrancas, _ctx: ContextoExecucao, cx: Cx) {

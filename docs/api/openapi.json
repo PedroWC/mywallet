@@ -392,7 +392,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -441,7 +441,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -535,7 +535,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -584,7 +584,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -685,7 +685,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -784,7 +784,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -833,7 +833,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -877,6 +877,8 @@
                     "type": "string",
                     "enum": [
                       "ADMIN",
+                      "SUPORTE",
+                      "FINANCEIRO",
                       "USER"
                     ]
                   },
@@ -924,7 +926,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1012,7 +1014,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1082,7 +1084,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1141,7 +1143,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1249,7 +1251,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1337,7 +1339,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1396,7 +1398,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1480,7 +1482,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1543,7 +1545,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1604,7 +1606,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1653,7 +1655,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1839,7 +1841,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1898,7 +1900,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2073,7 +2075,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2143,7 +2145,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2213,7 +2215,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2314,7 +2316,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2353,7 +2355,7 @@
           "Administração"
         ],
         "summary": "Ajusta os limites do token de API do usuário",
-        "description": "Padrão por papel: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. `null` num campo volta ao padrão do papel.",
+        "description": "Padrão por papel: administrador 100 por minuto e 1000 por dia; os outros, 20 por minuto e 300 por dia. `null` num campo volta ao padrão do papel.",
         "parameters": [
           {
             "name": "id",
@@ -2435,7 +2437,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2505,7 +2507,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2631,7 +2633,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2669,7 +2671,7 @@
         "tags": [
           "Administração"
         ],
-        "summary": "Altera o papel (ADMIN ou USER)",
+        "summary": "Altera o papel (ADMIN, SUPORTE, FINANCEIRO ou USER)",
         "parameters": [
           {
             "name": "id",
@@ -2692,6 +2694,8 @@
                     "type": "string",
                     "enum": [
                       "ADMIN",
+                      "SUPORTE",
+                      "FINANCEIRO",
                       "USER"
                     ]
                   }
@@ -2733,7 +2737,7 @@
             }
           },
           "403": {
-            "description": "Exige papel ADMIN (`ACESSO_NEGADO`).",
+            "description": "O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).",
             "content": {
               "application/problem+json": {
                 "schema": {

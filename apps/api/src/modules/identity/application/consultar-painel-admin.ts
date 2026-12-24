@@ -1,5 +1,5 @@
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { ErroDeNegocio, falha, ok, type Result } from '../../../shared-kernel';
 import type { PainelOperacional } from '../domain/repositorios';
 import { CasoDeUsoIdentity } from './deps';
@@ -30,7 +30,7 @@ const PRAZO_COPIA_EXTERNA_MS = 36 * 3_600_000;
 /** 9c: estado operacional do sistema, só com agregados (D-04, RN-USR-08). */
 export class ConsultarPainelAdmin<Cx> extends CasoDeUsoIdentity<Entrada, PainelAdmin, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(

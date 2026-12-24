@@ -56,6 +56,18 @@ describe('isolamento financeiro entre usuários (RNF-05, RN-ISO-01..03, RN-USR-0
     });
   }
 
+  for (const papel of ['SUPORTE', 'FINANCEIRO'] as const) {
+    test(`T2-O8 CA-P06: ${papel} recebe 404 em todo recurso financeiro de outra pessoa (D-04)`, async () => {
+      const { pool } = await obterBancoDeTeste();
+      const { app, a, b } = await montar();
+      await pool.query('UPDATE usuario SET papel = $1 WHERE id = $2', [papel, b.usuario.id]);
+      for (const recurso of RECURSOS_FINANCEIROS) {
+        const id = await recurso.criar(app, a.token);
+        await esperarNaoEncontradoIndistinguivel(app, b.token, (x) => recurso.rotas(x, b), id);
+      }
+    });
+  }
+
   for (const [nome, caminho] of [
     ['meio de pagamento', '/meios-pagamento?incluirInativos=true'],
     ['responsável', '/responsaveis?incluirInativos=true'],

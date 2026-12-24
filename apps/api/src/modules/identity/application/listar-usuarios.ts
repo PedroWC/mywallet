@@ -1,5 +1,5 @@
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { ok, prazoEfetivo, type Result } from '../../../shared-kernel';
 import { limitesDoToken } from '../domain/limites-token';
 import { CasoDeUsoIdentity } from './deps';
@@ -8,7 +8,7 @@ import { resumoDoUsuario, type UsuarioResumoAdmin } from './resumo-usuario';
 /** HU-05 #4 / RN-USR-08. */
 export class ListarUsuarios<Cx> extends CasoDeUsoIdentity<undefined, UsuarioResumoAdmin[], Cx> {
   protected override autorizar(_entrada: undefined, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'CONTAS_VER');
   }
 
   protected override async executar(

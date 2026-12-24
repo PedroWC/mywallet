@@ -1,7 +1,7 @@
 import type { LimitesTokenDto } from '@extrato/shared';
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { limitesDoToken } from '../domain/limites-token';
 import { CasoDeUsoIdentity } from './deps';
@@ -11,7 +11,7 @@ type Entrada = { usuarioId: number; porMinuto: number | null; porDia: number | n
 /** RN-USR-13: o admin ajusta o limite do token de API de um usuário; `null` volta ao padrão do papel. */
 export class AjustarLimitesToken<Cx> extends CasoDeUsoIdentity<Entrada, LimitesTokenDto, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(

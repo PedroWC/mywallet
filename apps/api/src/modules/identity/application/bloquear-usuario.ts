@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { verificarUltimoAdmin } from '../domain/ultimo-admin';
 import { CasoDeUsoIdentity } from './deps';
@@ -12,7 +12,7 @@ type Saida = { usuario: UsuarioResumoAdmin; alterado: boolean };
 /** HU-05 #1, #3, #5 / RN-USR-06, RN-USR-07. */
 export class BloquearUsuario<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'CONTAS_ATENDER');
   }
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<Saida>> {

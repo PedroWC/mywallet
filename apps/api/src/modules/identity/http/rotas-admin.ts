@@ -86,7 +86,7 @@ export type DepsRotasAdmin = {
   configurarCadastro: Caso<ConfigurarCadastro<unknown>>;
   listarEspera: Caso<ListarListaDeEspera<unknown>>;
   liberarEspera: Caso<LiberarListaDeEspera<unknown>>;
-  /** `autenticar` + limite por usuário + `exigirPapel('ADMIN')`. */
+  /** `autenticar` + limite por usuário + `exigirPermissaoDaRota`. */
   admin: MiddlewareHandler;
 };
 
