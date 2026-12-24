@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import { redeDoIp } from '../../shared-kernel';
 
 /** IP do cliente resolvido pelo nginx (set_real_ip_from); só confiamos em X-Real-IP. */
 export function ipDoCliente(c: Context): string | null {
@@ -7,7 +8,7 @@ export function ipDoCliente(c: Context): string | null {
 }
 
 /**
- * Fábrica da chave de limite de taxa por IP (`<prefixo>:<ip>`). Sem X-Real-IP (proxy mal configurado)
+ * Fábrica da chave de limite de taxa por IP (`<prefixo>:<ip>`; em IPv6, o bloco /64). Sem X-Real-IP (proxy mal configurado)
  * todos dividem o balde `sem-ip`: falha fechada; avisa uma vez por fábrica.
  */
 export function criarChaveDoIp(logger: { warn(mensagem: string): void }) {
@@ -18,6 +19,6 @@ export function criarChaveDoIp(logger: { warn(mensagem: string): void }) {
       avisouSemIp = true;
       logger.warn('requisicao sem X-Real-IP; limites por IP usam o balde compartilhado sem-ip');
     }
-    return `${prefixo}:${ip ?? 'sem-ip'}`;
+    return `${prefixo}:${ip === null ? 'sem-ip' : redeDoIp(ip)}`;
   };
 }

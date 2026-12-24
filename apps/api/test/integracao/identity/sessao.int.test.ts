@@ -192,6 +192,16 @@ describe('Entrar (HU-01)', () => {
     sessaoDe(await login(u, u.senha, ipAleatorio()));
   });
 
+  test('IPv6 CA-04: trocar de endereço dentro do /64 não escapa do atraso', async () => {
+    const { pool, login } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    for (let i = 1; i <= 4; i++) await login(u, 'senha-errada-123', `2001:db8:7:7::${i}`);
+    expect(codigoRecusado(await login(u, u.senha, '2001:db8:7:7::5'))).toBe(
+      'LOGIN_BLOQUEADO_TEMPORARIAMENTE',
+    );
+    sessaoDe(await login(u, u.senha, '2001:db8:7:8::5'));
+  });
+
   test('T2-O1 CA-06: e-mail inexistente e e-mail existente com senha errada têm respostas idênticas, inclusive no atraso', async () => {
     const { pool, login } = await montar();
     const u = await criarUsuarioDeTeste(pool);

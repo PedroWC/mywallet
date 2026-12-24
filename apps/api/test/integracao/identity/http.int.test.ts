@@ -13,7 +13,7 @@ import { OnboardingPostgres } from '../../../src/modules/registry/infra/onboardi
 import { aguardarAte } from '../../support/esperar';
 import { guardaDeTeste } from '../../support/guarda';
 import { MailFalso, SEGREDO_JWT_TESTE } from '../../support/identity';
-import { executar, obterBancoDeTeste } from '../../support/postgres';
+import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
 import { relogioAjustavel } from '../../support/relogio';
 import { criarUsuarioDeTeste, type UsuarioDeTeste } from '../../support/usuarios';
 
@@ -159,6 +159,31 @@ describe('HTTP de sessão', () => {
       ip: '192.0.2.250',
     });
     expect(outroIp.status).toBe(401);
+  });
+
+  test('IPv6 CA-01, CA-02: o /64 divide o limite de login; o /64 vizinho não', async () => {
+    const { pedir } = await montar();
+    const tentar = (i: number, ip: string) =>
+      pedir('POST', '/auth/login', { corpo: { email: `v6-${i}@teste.dev`, senha: 'qualquer-coisa' }, ip });
+    for (let i = 0; i < 10; i++) expect((await tentar(i, `2001:db8:1:2::${i + 1}`)).status).toBe(401);
+    expect((await tentar(10, '2001:db8:1:2:abcd::1')).status).toBe(429);
+    expect((await tentar(11, '2001:db8:1:3::1')).status).toBe(401);
+  });
+
+  test('IPv6 CA-05: sessão e auditoria guardam o endereço completo', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const { pedir } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    const ip = '2001:db8:1:9::7';
+    const res = await pedir('POST', '/auth/login', { corpo: { email: u.email, senha: u.senha }, ip });
+    expect(res.status).toBe(200);
+    const gravados = await consultar<{ IP: string }>(
+      pool,
+      `SELECT ip FROM refresh_token WHERE usuario_id = :id
+        UNION ALL SELECT ip FROM auditoria WHERE :id IN (ator_id, alvo_id) AND acao LIKE 'AUTH_LOGIN%'`,
+      { id: u.id },
+    );
+    expect(gravados.map((g) => g.IP)).toEqual([ip, ip]);
   });
 
   test('RNF-04: LIMITE_LOGIN_TESTE é ignorada fora de NODE_ENV=test (11º login → 429)', async () => {

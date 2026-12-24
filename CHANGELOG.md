@@ -29,6 +29,8 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Corrigido
 
+- **Limites por IP em IPv6** contam o bloco /64, e trocar de endereço dentro dele não escapa mais do limite (RNF-04, RN-USR-14).
+- Consultas em paralelo na mesma conexão do banco, que deixariam de funcionar na próxima versão do driver.
 - **Página pública presa em "Carregando…"** (T2-O7): sem sessão, a abertura limpava o cache com a consulta da página em curso. Atingia confirmação de cadastro, convite, redefinição de senha, termos e privacidade.
 - **Cortesia vencida virava permanente** (T2-O7): a lista do admin mostrava o plano gravado, e salvar outra mudança da conta apagava o fim do prazo. Agora mostra o plano que vale.
 - **Token dos links no log** (T2-O6): o token de convite, redefinição de senha e confirmação de cadastro não aparece mais no relato de erros do navegador nem no log de acesso do nginx.

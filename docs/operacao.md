@@ -220,8 +220,7 @@ O cadastro nasce **fechado** e só muda em Admin → Cadastro. A API recusa abri
 3. Plano padrão com limites (Admin → Planos). Convites novos também passam a receber esse plano.
 4. `bun run carga` sem falha, numa máquina parecida com o servidor: sobe banco e API descartáveis e mede leitura do mês, dos lançamentos e das faturas (p95 até 300 ms com 20 mil lançamentos e as faturas de 3 meios de pagamento, RNF-12) e 50 logins simultâneos.
 5. Triagem de `bun run erros:resumo` e do log de consulta lenta em produção.
-6. Limite por IP agrupado por /64 no IPv6 (pendência em `melhorias.md`).
-7. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
+6. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
 
 **Risco aceito:** com 3 pedidos e CAPTCHA resolvido alguém bloqueia por uma hora os cadastros de um domínio comum (60 num provedor público). Se acontecer, suba `LIMITE_CADASTRO_DOMINIO_HORA`.
 

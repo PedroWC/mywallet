@@ -216,3 +216,10 @@ Fora de onda (a T2-O8 segue planejada), a partir de uma auditoria de desempenho.
 - **Pacote inicial** (RNF-14): 174 para 143 KB gzip. O mês continua no pacote inicial de propósito: sob demanda, a ida a mais ao servidor deixava a abertura mais lenta. Login, Lançamentos e Faturas são adiantados quando são a rota de entrada (`adiantarPagina`).
 - **Medição** (RNF-12, RNF-14): `bun run carga` passou a cobrir `/faturas`, e `bun run lighthouse` mede a tela do mês com sessão, também na CI.
 - **Limites conhecidos:** abrir `/lancamentos` direto, sem cache, ficou cerca de 70 ms mais lento na rede simulada (150 ms de latência, 1,6 Mbps, CPU 4x). Lançamentos, Faturas, Mais e Configurações passam a ter o risco que as outras telas sob demanda já tinham: se o arquivo não baixar (deploy com a aba aberta, ou rede perdida antes de o service worker guardar tudo), aparece a tela de falha com "Recarregar".
+
+## Correções avulsas (2026-12-24)
+
+Pendências fechadas fora de onda, antes da T2-O8. Sem migração.
+
+- **Consulta simultânea no mesmo cliente do `pg`** (triagem da T2-O3): o aviso não vinha da subida da API. Eram cinco `Promise.all` sobre a conexão única da unidade de trabalho (`referencias.ts`, `contexto-geracao.ts`, `listar-cadastros-agente.ts`, `consultar-extrato.ts` e `saldos.ts`), que deixariam de funcionar no `pg` 9. As consultas passaram a ser aguardadas em sequência, sem perda de tempo, porque o driver já as enfileirava. Uma guarda carregada nos testes de integração (`apps/api/test/support/guarda-consulta-simultanea.ts`) falha se o padrão voltar.
+- **Limites por IP em IPv6** (RNF-04, RN-USR-14, D-10; era obrigatória antes de abrir o cadastro): as chaves dos limites por IP e do atraso de login usam o bloco /64, com `redeDoIp` no `shared-kernel`. IPv4 mapeado vale pelo IPv4. Auditoria e sessão continuam com o endereço completo.

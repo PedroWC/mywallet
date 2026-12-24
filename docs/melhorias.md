@@ -115,7 +115,6 @@ Entregue em `melhorias-implementadas.md`: A1 a A5, E2 e E4. O que falta para **a
 
 Pendências de código:
 
-- **Obrigatória antes de abrir:** agrupar IPv6 por /64 nas chaves de limite por IP (`infra/http/ip.ts`) e do atraso de login (`entrar.ts`), mantendo IPv4 mapeado como IPv4. Hoje quem tem um /64 troca de endereço e escapa do limite.
 - O log de erro do nginx mostra o caminho com o token do link quando a API está fora do ar.
 
 Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
@@ -165,7 +164,6 @@ Itens que não têm onda definida. Entram numa onda quando o autor decidir ou qu
 - **Funcionalidade 8, F4 além do consumo**: série e gráfico de preço do litro, km rodados e custo por km.
 - **Da cobrança (T2-O7), fora do escopo:** plano anual, cupom com desconto em dinheiro, reajuste de quem já assina e troca entre dois planos pagos.
 - **Registro de acesso (Marco Civil, art. 15):** definir com advogado se o log precisa guardar IP e hora por 6 meses, e a retenção. Hoje o log da API não grava IP.
-- **Aviso de depreciação do `pg`** (achado na triagem da T2-O3): na subida da API aparece "Calling client.query() when the client is already executing a query is deprecated", que deixa de funcionar no `pg@9`. Origem não identificada (executor de migrações ou consulta sem `await` no mesmo cliente); investigar com `bun --trace-warnings`. Esforço P.
 - **Verificação de UX**: `.claude/plano/decisoes.md:117` lista pendências conhecidas (por exemplo, o ramo `padroes.isError` esconde lista já carregada em refetch falho). Não reconferi cada uma; a verificar antes de priorizar.
 
 ## Propostas de funcionalidades (2026-12-20)
