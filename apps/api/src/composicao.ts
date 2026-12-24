@@ -23,13 +23,23 @@ import {
 } from './modules/identity/composicao';
 import { criarModuloImporting, dadosDoUsuario as dadosImporting } from './modules/importing/composicao';
 import type { FaturaFechadaGateway } from './modules/ledger/application/fatura-gateways';
-import { criarModuloLedger, dadosDoUsuario as dadosLedger } from './modules/ledger/composicao';
-import { criarModuloRegistry, dadosDoUsuario as dadosRegistry } from './modules/registry/composicao';
+import {
+  criarModuloLedger,
+  dadosDoUsuario as dadosLedger,
+  leituraParaLembretes as leituraLedger,
+} from './modules/ledger/composicao';
+import { portasDeLembrete } from './modules/lembretes/composicao';
+import {
+  criarModuloRegistry,
+  dadosDoUsuario as dadosRegistry,
+  leituraParaLembretes as leituraRegistry,
+} from './modules/registry/composicao';
 import { criarModuloSettlement, dadosDoUsuario as dadosSettlement } from './modules/settlement/composicao';
 import {
   criarGatewaysFatura,
   criarModuloStatement,
   dadosDoUsuario as dadosStatement,
+  leituraParaLembretes as leituraStatement,
 } from './modules/statement/composicao';
 import { criarModuloTelemetria } from './modules/telemetria/composicao';
 import { type Relogio, relogioDoSistema } from './shared-kernel';
@@ -52,6 +62,10 @@ const portasDoIdentity = { vigencia: vigenciaDaAssinatura, planos: catalogoDePla
 
 /** T2-O7: o que o `identity` usa da cobrança. */
 export const cobrancaDasContas = () => cobrancaDaConta(portasDoIdentity);
+
+/** Lembretes de vencimento: cartões do `registry`, datas do `statement`, fixos e uso do `ledger` (RN-LEM). */
+export const portasDosLembretes = () =>
+  portasDeLembrete({ ...leituraRegistry, ...leituraStatement, ...leituraLedger });
 
 /**
  * Portas de exportação/remoção dos módulos financeiros, na **ordem de remoção** (filhos antes dos

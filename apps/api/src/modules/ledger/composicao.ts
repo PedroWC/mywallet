@@ -172,3 +172,6 @@ export function criarModuloLedger(d: {
 export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
   return new DadosLedgerPostgres();
 }
+
+/** O que os lembretes de vencimento leem deste módulo (RN-LEM-02, RN-LEM-03). */
+export { leituraParaLembretes } from './infra/lembretes-gateway-postgres';
