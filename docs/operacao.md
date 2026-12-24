@@ -218,7 +218,7 @@ O cadastro nasce **fechado** e só muda em Admin → Cadastro. A API recusa abri
 1. Revisão jurídica de `docs/legal` e as variáveis acima no `.env`; SMTP funcionando (Admin sem alerta de e-mail).
 2. Cópia externa do backup ligada (acima) e painel sem o alerta.
 3. Plano padrão com limites (Admin → Planos). Convites novos também passam a receber esse plano.
-4. `bun run carga` sem falha, numa máquina parecida com o servidor: sobe banco e API descartáveis e mede leitura (p95 até 300 ms com 20 mil lançamentos, RNF-12) e 50 logins simultâneos.
+4. `bun run carga` sem falha, numa máquina parecida com o servidor: sobe banco e API descartáveis e mede leitura do mês, dos lançamentos e das faturas (p95 até 300 ms com 20 mil lançamentos e as faturas de 3 meios de pagamento, RNF-12) e 50 logins simultâneos.
 5. Triagem de `bun run erros:resumo` e do log de consulta lenta em produção.
 6. Limite por IP agrupado por /64 no IPv6 (pendência em `melhorias.md`).
 7. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
