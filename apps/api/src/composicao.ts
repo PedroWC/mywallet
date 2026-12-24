@@ -28,7 +28,7 @@ import {
   dadosDoUsuario as dadosLedger,
   leituraParaLembretes as leituraLedger,
 } from './modules/ledger/composicao';
-import { portasDeLembrete } from './modules/lembretes/composicao';
+import { criarModuloLembretes, type ModuloLembretes, portasDeLembrete } from './modules/lembretes/composicao';
 import {
   criarModuloRegistry,
   dadosDoUsuario as dadosRegistry,
@@ -99,6 +99,8 @@ export function criarModulos(d: DepsModulos): {
   montarRotasV1(v1: RotasV1): void;
   /** Rotinas da cobrança: quem sobe o processo as agenda. */
   cobranca: Pick<ModuloBilling, 'processarFila' | 'conferirTudo' | 'avisar' | 'agendar'>;
+  /** Lembretes de vencimento (RN-LEM): quem sobe o processo os agenda. */
+  lembretes: ModuloLembretes;
 } {
   // ADR-18: uma só guarda de cota para todos os módulos.
   const guarda = new GuardaDeCotaPostgres(d.relogio);
@@ -174,6 +176,14 @@ export function criarModulos(d: DepsModulos): {
     temTermos: identity.temTermos,
     appUrl: d.ambiente.APP_URL,
   });
+  const lembretes = criarModuloLembretes({
+    pool: d.pool,
+    relogio: d.relogio,
+    mail: d.mail,
+    logger: d.logger,
+    portas: portasDosLembretes(),
+    appUrl: d.ambiente.APP_URL,
+  });
   const telemetria = criarModuloTelemetria({
     pool: depsIdentity.pool,
     logger: depsIdentity.logger,
@@ -181,6 +191,7 @@ export function criarModulos(d: DepsModulos): {
   });
   return {
     cobranca: billing,
+    lembretes,
     montarRotasV1(v1) {
       identity.montarRotas(v1);
       billing.montarRotas(v1, identity);
