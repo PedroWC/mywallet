@@ -1,8 +1,11 @@
+import { createHmac } from 'node:crypto';
 import type { Pool } from '../../src/infra/postgres/pool';
 import type { Fornecedor } from '../../src/modules/billing/domain/condicoes-de-venda';
 import type { GatewayDePagamento } from '../../src/modules/billing/domain/gateway';
+import { GatewayMercadoPago } from '../../src/modules/billing/infra/mercado-pago';
 import { definirPlanoPadrao, pedir, restaurarCadastro } from './cadastro';
 import { cadastroPronto, MailFalso } from './identity';
+import { iniciarMercadoPagoFalso, TOKEN_FALSO } from './mercado-pago-falso';
 import { consultar, executar, obterBancoDeTeste } from './postgres';
 import { relogioAjustavel } from './relogio';
 import { criarModulosDeTeste, criarUsuarioDeTeste, emitirAccessToken, type UsuarioDeTeste } from './usuarios';
@@ -13,6 +16,8 @@ export const FORNECEDOR_DE_TESTE: Fornecedor = {
   endereco: 'Rua de Teste, 1, Campo Grande/MS',
   contato: 'contato@teste.dev',
 };
+
+export const SEGREDO_DO_WEBHOOK = 'w'.repeat(40);
 
 /** Gateway que recusa qualquer chamada: prova que o caminho testado não fala com ele. */
 export const gatewayProibido = new Proxy({} as GatewayDePagamento, {
@@ -75,6 +80,7 @@ export async function montarCobranca(
     cadastro: cadastroPronto(),
     cobranca: {
       gateway: o.gateway === undefined ? gatewayProibido : o.gateway,
+      segredoDoWebhook: SEGREDO_DO_WEBHOOK,
       fornecedor: o.fornecedor === undefined ? FORNECEDOR_DE_TESTE : o.fornecedor,
     },
   });
@@ -122,4 +128,126 @@ export async function montarCobranca(
       { 'Idempotency-Key': chave },
     );
   return { pool, app, modulos, relogio, mail, planos, admin, como, conta, pessoa, pagar };
+}
+
+/** A mesma montagem, com a venda ligada e o adaptador real falando com o Mercado Pago falso. */
+export async function montarVenda(o: { inicio?: string; appUrl?: string; prazoMs?: number } = {}) {
+  const inicio = relogioAjustavel(o.inicio ?? INICIO);
+  let agora = () => inicio.agora();
+  const mp = iniciarMercadoPagoFalso({ agora: () => agora() });
+  const m = await montarCobranca({
+    ...o,
+    gateway: new GatewayMercadoPago({
+      token: TOKEN_FALSO,
+      url: mp.url,
+      appUrl: o.appUrl ?? 'https://extrato.teste.dev',
+      prazoMs: o.prazoMs ?? 2_000,
+    }),
+  });
+  agora = () => m.relogio.agora();
+  await configurar(m.pool, { venda_ativa: true });
+
+  /** Aviso do gateway: assinado sobre o id da URL, como o real. O corpo não vale nada. */
+  const avisar = async (
+    tipo: string,
+    recursoId: string | number,
+    a: { requisicaoId?: string; assinatura?: string | null; corpo?: unknown } = {},
+  ) => {
+    const req = a.requisicaoId ?? crypto.randomUUID();
+    const ts = String(m.relogio.agora().getTime());
+    const v1 = createHmac('sha256', SEGREDO_DO_WEBHOOK)
+      .update(`id:${String(recursoId).toLowerCase()};request-id:${req};ts:${ts};`)
+      .digest('hex');
+    const assinatura = a.assinatura === undefined ? `ts=${ts},v1=${v1}` : a.assinatura;
+    const url = `/webhooks/mercado-pago?data.id=${encodeURIComponent(recursoId)}&type=${tipo}`;
+    return m.app.request(`/api/v1${url}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-request-id': req,
+        ...(assinatura === null ? {} : { 'x-signature': assinatura }),
+      },
+      body: JSON.stringify(a.corpo ?? {}),
+    });
+  };
+  const fila = () => m.modulos.cobranca.processarFila();
+  const avisarEProcessar = async (tipo: string, recursoId: string | number) => {
+    const r = await avisar(tipo, recursoId);
+    await fila();
+    return r.status;
+  };
+  const contratar = (u: UsuarioDeTeste, meio: 'CARTAO' | 'PIX', corpo: object = {}) =>
+    m.como(u, 'POST', '/eu/assinatura/contratar', {
+      planoId: m.planos.pessoal,
+      meio,
+      ...(meio === 'CARTAO' ? { emailPagador: 'pagador@teste.dev' } : {}),
+      ...corpo,
+    });
+  const cobrancas = (u: UsuarioDeTeste) =>
+    consultar<{
+      ID: number;
+      REFERENCIA: string;
+      STATUS: string;
+      MEIO: string;
+      DIVERGENCIA: string | null;
+      GATEWAY_PAGAMENTO_ID: string | null;
+      PERIODO_FIM: Date | null;
+    }>(
+      m.pool,
+      `SELECT id, referencia, status, meio, divergencia, gateway_pagamento_id, periodo_fim
+         FROM cobranca WHERE usuario_id = :u ORDER BY id`,
+      { u: u.id },
+    );
+  const assinaturas = (u: UsuarioDeTeste) =>
+    consultar<{ ID: number; STATUS: string; PREAPPROVAL_ID: string | null; REFERENCIA: string }>(
+      m.pool,
+      'SELECT id, status, preapproval_id, referencia FROM assinatura_gateway WHERE usuario_id = :u ORDER BY id',
+      { u: u.id },
+    );
+  const tarefas = () =>
+    consultar<{ TIPO: string; ALVO: string; CONCLUIDA_EM: Date | null; ERRO: string | null }>(
+      m.pool,
+      'SELECT tipo, alvo, concluida_em, erro FROM tarefa_gateway ORDER BY id',
+      {},
+    );
+  const eventos = () =>
+    consultar<{ TIPO: string; RECURSO_ID: string; STATUS: string; ERRO: string | null; AVISOS: number }>(
+      m.pool,
+      'SELECT tipo, recurso_id, status, erro, avisos FROM evento_gateway ORDER BY id',
+      {},
+    );
+  /** Pix do link ao pagamento confirmado. */
+  const pagarPix = async (u: UsuarioDeTeste) => {
+    await contratar(u, 'PIX');
+    const c = (await cobrancas(u)).at(-1);
+    const p = mp.pagarPix(c?.REFERENCIA as string);
+    await avisarEProcessar('payment', p.id);
+    return p;
+  };
+  /** Cartão autorizado, com o primeiro mês cobrado e confirmado. */
+  const assinarNoCartao = async (u: UsuarioDeTeste) => {
+    await contratar(u, 'CARTAO');
+    const id = (await assinaturas(u)).at(-1)?.PREAPPROVAL_ID as string;
+    mp.autorizar(id);
+    await avisarEProcessar('subscription_preapproval', id);
+    const { pagamento, fatura } = mp.cobrarCartao(id);
+    await avisarEProcessar('subscription_authorized_payment', fatura.id);
+    return { id, pagamento };
+  };
+  const excluir = (u: UsuarioDeTeste) => m.como(u, 'POST', '/auth/conta/excluir', { senha: u.senha });
+  return {
+    ...m,
+    mp,
+    excluir,
+    avisar,
+    avisarEProcessar,
+    fila,
+    contratar,
+    cobrancas,
+    assinaturas,
+    tarefas,
+    eventos,
+    pagarPix,
+    assinarNoCartao,
+  };
 }

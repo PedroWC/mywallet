@@ -20,10 +20,11 @@ type Linha = {
   link: string | null;
   expira_em: Date | null;
   versao_gateway: Date | null;
+  cancelada_em: Date | null;
 };
 
 const COLUNAS =
-  'id, referencia, usuario_id, plano_id, preapproval_id, valor, status, link, expira_em, versao_gateway';
+  'id, referencia, usuario_id, plano_id, preapproval_id, valor, status, link, expira_em, versao_gateway, cancelada_em';
 const VIVA = "status IN ('PENDENTE', 'AUTORIZADA', 'PAUSADA')";
 
 const COLUNA_DA_MUDANCA: Record<keyof MudancaDaAssinatura, string> = {
@@ -55,6 +56,10 @@ export class AssinaturaGatewayRepositorioPostgres implements RepositorioAssinatu
 
   porId(id: number): Promise<AssinaturaGateway | null> {
     return this.uma('id = $1', id);
+  }
+
+  porIdParaAtualizar(id: number): Promise<AssinaturaGateway | null> {
+    return this.uma('id = $1 FOR UPDATE', id);
   }
 
   porReferencia(referencia: string): Promise<AssinaturaGateway | null> {
@@ -94,6 +99,7 @@ export class AssinaturaGatewayRepositorioPostgres implements RepositorioAssinatu
       link: l.link,
       expiraEm: l.expira_em,
       versaoGateway: l.versao_gateway,
+      canceladaEm: l.cancelada_em,
     }));
   }
 }

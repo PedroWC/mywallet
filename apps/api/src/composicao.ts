@@ -11,6 +11,7 @@ import {
   configuracaoDoAmbiente,
   criarModuloBilling,
   dadosDoUsuario as dadosBilling,
+  type ModuloBilling,
 } from './modules/billing/composicao';
 import { criarModuloBudget, dadosDoUsuario as dadosBudget } from './modules/budget/composicao';
 import {
@@ -80,7 +81,11 @@ export function removerContaPorId(pool: Pool, usuarioId: number): Promise<boolea
 }
 
 /** Raiz de composição: liga os módulos entre si (identity recebe o onboarding do registry; ledger, settlement, budget e importing, a consulta de cadastros; settlement, o consumo por responsável do ledger; budget, o total a receber do settlement; importing, o gravador do ledger; statement, o gateway de lançamentos do ledger; ledger, os gateways de fatura do statement). */
-export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void } {
+export function criarModulos(d: DepsModulos): {
+  montarRotasV1(v1: RotasV1): void;
+  /** Rotinas da cobrança: quem sobe o processo as agenda. */
+  cobranca: Pick<ModuloBilling, 'processarFila' | 'conferirTudo' | 'avisar' | 'agendar'>;
+} {
   // ADR-18: uma só guarda de cota para todos os módulos.
   const guarda = new GuardaDeCotaPostgres(d.relogio);
   const registry = criarModuloRegistry({ pool: d.pool, relogio: d.relogio, guarda });
@@ -140,7 +145,7 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
   });
   const billing = criarModuloBilling({
     ...portasDoIdentity,
-    ...(cobranca ?? configuracaoDoAmbiente(d.ambiente)),
+    ...(cobranca ?? configuracaoDoAmbiente(d.ambiente, d.logger)),
     pool: d.pool,
     relogio: d.relogio,
     logger: d.logger,
@@ -148,6 +153,7 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
     mail: d.mail,
     faltaAceite: identity.faltaAceite,
     temTermos: identity.temTermos,
+    appUrl: d.ambiente.APP_URL,
   });
   const telemetria = criarModuloTelemetria({
     pool: depsIdentity.pool,
@@ -155,6 +161,7 @@ export function criarModulos(d: DepsModulos): { montarRotasV1(v1: RotasV1): void
     contador,
   });
   return {
+    cobranca: billing,
     montarRotasV1(v1) {
       identity.montarRotas(v1);
       billing.montarRotas(v1, identity);

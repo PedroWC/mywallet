@@ -32,6 +32,14 @@ export const assinaturaJaAtiva = () =>
     'Você já tem uma assinatura no cartão, que renova sozinha.',
   );
 
+/** Mesmo código da API de `identity` (RN-TER-02, RN-COB-08). */
+export const aceiteObrigatorio = () =>
+  new ErroDeNegocio(
+    'REGRA',
+    'ACEITE_OBRIGATORIO',
+    'É preciso aceitar a versão atual dos termos de uso e da política de privacidade.',
+  );
+
 export const gatewayIndisponivel = () =>
   new ErroDeNegocio(
     'INDISPONIVEL',

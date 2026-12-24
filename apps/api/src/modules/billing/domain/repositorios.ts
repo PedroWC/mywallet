@@ -13,10 +13,13 @@ import type { Periodo } from './periodo';
 
 export type NovaCobranca = {
   referencia: string;
-  usuarioId: number;
+  /** `null` = pagamento de conta já excluída (RN-COB-06). */
+  usuarioId: number | null;
   planoId: number;
   valor: Centavos;
   meio: MeioDeCobranca;
+  /** Padrão: `PENDENTE`. */
+  status?: StatusDaCobranca;
   assinaturaGatewayId?: number;
   expiraEm?: Date;
   registradoPor?: number;
@@ -50,6 +53,7 @@ export interface RepositorioCobrancas {
   mudar(id: number, m: MudancaDaCobranca): Promise<void>;
   gravarPeriodos(periodos: readonly Periodo[]): Promise<void>;
   porId(id: number): Promise<Cobranca | null>;
+  porIdParaAtualizar(id: number): Promise<Cobranca | null>;
   porReferencia(referencia: string): Promise<Cobranca | null>;
   porPagamento(gatewayPagamentoId: string): Promise<Cobranca | null>;
   /** Em ordem de pagamento, inclusive as estornadas e contestadas. */
@@ -83,6 +87,7 @@ export interface RepositorioAssinaturasGateway {
   criar(d: NovaAssinaturaGateway, agora: Date): Promise<number>;
   mudar(id: number, m: MudancaDaAssinatura): Promise<void>;
   porId(id: number): Promise<AssinaturaGateway | null>;
+  porIdParaAtualizar(id: number): Promise<AssinaturaGateway | null>;
   porReferencia(referencia: string): Promise<AssinaturaGateway | null>;
   porPreapproval(preapprovalId: string): Promise<AssinaturaGateway | null>;
   /** PENDENTE, AUTORIZADA ou PAUSADA: no máximo uma por conta (RN-COB-07). */

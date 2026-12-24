@@ -3,7 +3,7 @@ import type { Centavos } from '../../../shared-kernel';
 export type MeioDeCobranca = 'CARTAO' | 'PIX' | 'MANUAL';
 export type StatusDaCobranca = 'PENDENTE' | 'PAGA' | 'RECUSADA' | 'EXPIRADA' | 'ESTORNADA' | 'CONTESTADA';
 /** Por que uma cobrança precisa de conferência humana (RN-COB-05); vira alerta no painel. */
-export type Divergencia = 'VALOR' | 'STATUS_DESCONHECIDO' | 'CONTA_EXCLUIDA';
+export type Divergencia = 'VALOR' | 'STATUS_DESCONHECIDO' | 'CONTA_EXCLUIDA' | 'ASSINATURA_ENCERRADA';
 
 export interface Cobranca {
   readonly id: number;
@@ -45,6 +45,8 @@ export interface AssinaturaGateway {
   readonly link: string | null;
   readonly expiraEm: Date | null;
   readonly versaoGateway: Date | null;
+  /** Quando a pessoa, o admin ou a rotina a encerrou aqui. */
+  readonly canceladaEm: Date | null;
 }
 
 export interface ConfiguracaoDeCobranca {

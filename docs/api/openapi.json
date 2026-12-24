@@ -4784,6 +4784,210 @@
         }
       }
     },
+    "/api/v1/eu/assinatura/cancelar": {
+      "post": {
+        "operationId": "post_eu_assinatura_cancelar",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Cancela a renovação; o acesso segue até o fim do período pago",
+        "description": "Repetir não muda nada. O cancelamento no Mercado Pago é feito por uma fila.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/assinatura/conferir": {
+      "post": {
+        "operationId": "post_eu_assinatura_conferir",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Confere no Mercado Pago o pagamento pendente do próprio usuário",
+        "description": "Usada na volta da página de pagamento. Limite de 60 por hora.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/assinatura/contratar": {
+      "post": {
+        "operationId": "post_eu_assinatura_contratar",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Inicia a contratação e devolve o link do Mercado Pago",
+        "description": "Cartão renova sozinho e exige `emailPagador`; Pix vale um mês. O acesso só muda com o pagamento confirmado. Repetir o Pix devolve o mesmo link por 24 h. Recusas: `VENDA_INDISPONIVEL`, `ACEITE_OBRIGATORIO`, `CONTRATACAO_RECUSADA` (com `motivo`), `ASSINATURA_JA_ATIVA`, `GATEWAY_INDISPONIVEL`. Limite de 10 por hora.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "planoId": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "meio": {
+                    "type": "string",
+                    "enum": [
+                      "CARTAO",
+                      "PIX"
+                    ]
+                  },
+                  "emailPagador": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": [
+                  "planoId",
+                  "meio"
+                ]
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "400": {
+            "description": "Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/eu/assinatura/desistir": {
+      "post": {
+        "operationId": "post_eu_assinatura_desistir",
+        "tags": [
+          "Autenticação e conta"
+        ],
+        "summary": "Desiste em até 7 dias do primeiro pagamento, com devolução total",
+        "description": "Encerra na hora. Fora do prazo responde `DESISTENCIA_FORA_DO_PRAZO`.",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sem conteúdo."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/eu/cobrancas": {
       "get": {
         "operationId": "get_eu_cobrancas",
@@ -10896,6 +11100,32 @@
         }
       }
     },
+    "/api/v1/webhooks/mercado-pago": {
+      "post": {
+        "operationId": "post_webhooks_mercado_pago",
+        "tags": [
+          "Outros"
+        ],
+        "summary": "Recebe os avisos do Mercado Pago",
+        "description": "Sem sessão: exige o cabeçalho `x-signature` válido para o `data.id` da URL. O corpo não é lido; o estado vem de consulta à API.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "operationId": "get_health",
@@ -10984,6 +11214,7 @@
               "CONTA_SUSPENSA",
               "LOGIN_BLOQUEADO_TEMPORARIAMENTE",
               "SESSAO_INVALIDA",
+              "ASSINATURA_INVALIDA",
               "NAO_AUTENTICADO",
               "ACESSO_NEGADO",
               "ESCOPO_INSUFICIENTE",

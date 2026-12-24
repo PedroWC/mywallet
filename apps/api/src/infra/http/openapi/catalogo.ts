@@ -81,6 +81,30 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     resumo: 'Histórico de cobranças do próprio usuário, da mais nova para a mais antiga',
     descricao: 'Paginado por `antesDe` (o `proximo` da resposta). A pendente traz o link para pagar.',
   },
+  'POST /eu/assinatura/contratar': {
+    resumo: 'Inicia a contratação e devolve o link do Mercado Pago',
+    descricao:
+      'Cartão renova sozinho e exige `emailPagador`; Pix vale um mês. O acesso só muda com o pagamento confirmado. Repetir o Pix devolve o mesmo link por 24 h. Recusas: `VENDA_INDISPONIVEL`, `ACEITE_OBRIGATORIO`, `CONTRATACAO_RECUSADA` (com `motivo`), `ASSINATURA_JA_ATIVA`, `GATEWAY_INDISPONIVEL`. Limite de 10 por hora.',
+  },
+  'POST /eu/assinatura/conferir': {
+    resumo: 'Confere no Mercado Pago o pagamento pendente do próprio usuário',
+    descricao: 'Usada na volta da página de pagamento. Limite de 60 por hora.',
+  },
+  'POST /eu/assinatura/cancelar': {
+    resumo: 'Cancela a renovação; o acesso segue até o fim do período pago',
+    descricao: 'Repetir não muda nada. O cancelamento no Mercado Pago é feito por uma fila.',
+    status: 204,
+  },
+  'POST /eu/assinatura/desistir': {
+    resumo: 'Desiste em até 7 dias do primeiro pagamento, com devolução total',
+    descricao: 'Encerra na hora. Fora do prazo responde `DESISTENCIA_FORA_DO_PRAZO`.',
+    status: 204,
+  },
+  'POST /webhooks/mercado-pago': {
+    resumo: 'Recebe os avisos do Mercado Pago',
+    descricao:
+      'Sem sessão: exige o cabeçalho `x-signature` válido para o `data.id` da URL. O corpo não é lido; o estado vem de consulta à API.',
+  },
   'POST /eu/cupom': {
     resumo: 'Aplica um cupom de dias grátis',
     descricao:

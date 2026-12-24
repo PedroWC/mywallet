@@ -29,9 +29,10 @@ export class FilaDoGatewayPostgres implements RepositorioFilaDoGateway {
       this.cx,
       // O mesmo aviso repetido traz o mesmo id de requisição (ele entra na assinatura): não vira linha nova (CA-W09).
       `INSERT INTO evento_gateway (tipo, recurso_id, requisicao_id, criado_em, proxima_em)
-       SELECT $1, $2, $3, $4, $4
+       SELECT $1::varchar, $2::varchar, $3::varchar, $4::timestamptz, $4::timestamptz
         WHERE NOT EXISTS (
-          SELECT 1 FROM evento_gateway WHERE tipo = $1 AND recurso_id = $2 AND requisicao_id = $3)
+          SELECT 1 FROM evento_gateway
+           WHERE tipo = $1::varchar AND recurso_id = $2::varchar AND requisicao_id = $3::varchar)
        ON CONFLICT (tipo, recurso_id) WHERE status <> 'PROCESSADO'
        DO UPDATE SET avisos = evento_gateway.avisos + 1, requisicao_id = EXCLUDED.requisicao_id`,
       [d.tipo, d.recursoId, d.requisicaoId, agora],
@@ -151,7 +152,7 @@ export class AvisosDeCobrancaPostgres implements RepositorioAvisosDeCobranca {
                 WHERE enviado_em IS NULL AND criado_em > $2::timestamptz - interval '3 days'
                 ORDER BY criado_em LIMIT $1 FOR UPDATE SKIP LOCKED) f
         WHERE a.usuario_id = f.usuario_id AND a.tipo = f.tipo AND a.referente_a = f.referente_a
-        RETURNING a.usuario_id, a.tipo, a.referente_a`,
+        RETURNING a.usuario_id, a.tipo, a.referente_a::text AS referente_a`,
       [limite, agora],
     );
     return linhas.map((l) => ({ usuarioId: l.usuario_id, tipo: l.tipo, referenteA: l.referente_a }));

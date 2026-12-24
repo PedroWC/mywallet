@@ -1,8 +1,10 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Logger } from 'pino';
+import type { BaseUseCase } from '../../application/base-use-case';
 import type { CatalogoDePlanos } from '../../application/catalogo-de-planos';
 import type { CobrancaDaConta } from '../../application/cobranca-da-conta';
 import type { ContadorDeTaxa } from '../../application/contador-de-taxa';
+import type { ContextoExecucao } from '../../application/contexto';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { MailSender } from '../../application/mail';
 import type { VigenciaDaAssinatura } from '../../application/vigencia-da-assinatura';
@@ -14,15 +16,19 @@ import { AuditorPostgres } from '../../infra/postgres/auditor-postgres';
 import type { Conexao } from '../../infra/postgres/conexao';
 import type { Pool } from '../../infra/postgres/pool';
 import { UnitOfWorkPostgres } from '../../infra/postgres/unit-of-work';
-import type { Relogio } from '../../shared-kernel';
+import { falha, ok, type Relogio } from '../../shared-kernel';
+import { AvisadorDeCobranca } from './application/avisar-cobranca';
 import {
   ConfigurarCobranca,
   ConsultarConfiguracaoDeCobranca,
   ConsultarPlanosPublicos,
 } from './application/configurar-cobranca';
+import { ContratarPlano } from './application/contratar';
 import type { DepsBilling } from './application/deps';
+import { CancelarRenovacao, DesistirDaAssinatura } from './application/encerrar';
 import { ListarCobrancasAdmin, ListarMinhasCobrancas } from './application/listar-cobrancas';
 import { RegistrarPagamentoManual } from './application/registrar-pagamento-manual';
+import { SincronizadorDoGateway } from './application/sincronizar-gateway';
 import {
   AlterarCupom,
   AplicarCupom,
@@ -31,9 +37,13 @@ import {
   ListarCupons,
 } from './application/teste-e-cupom';
 import type { Fornecedor } from './domain/condicoes-de-venda';
-import type { GatewayDePagamento } from './domain/gateway';
+import { gatewayIndisponivel } from './domain/erros';
+import { FalhaNoGateway, type GatewayDePagamento } from './domain/gateway';
 import { rotasBilling } from './http/rotas';
+import { rotasAssinatura } from './http/rotas-assinatura';
+import { agendar, umDeCadaVez } from './infra/agendador';
 import { DadosBillingPostgres } from './infra/dados-billing-postgres';
+import { GatewayMercadoPago } from './infra/mercado-pago';
 import { criarRepositoriosBilling } from './infra/repositorios-postgres';
 
 /** Portas do `identity`, dono de `assinatura` e do catálogo de planos. */
@@ -43,7 +53,11 @@ export type PortasDoIdentity = {
 };
 
 /** Gateway e quem vende; `null` = não configurado, e a venda não liga (D-13). */
-export type ConfiguracaoDoAmbiente = { gateway: GatewayDePagamento | null; fornecedor: Fornecedor | null };
+export type ConfiguracaoDoAmbiente = {
+  gateway: GatewayDePagamento | null;
+  segredoDoWebhook: string | null;
+  fornecedor: Fornecedor | null;
+};
 
 export type DepsModuloBilling = PortasDoIdentity &
   ConfiguracaoDoAmbiente & {
@@ -54,20 +68,39 @@ export type DepsModuloBilling = PortasDoIdentity &
     mail: MailSender;
     faltaAceite: (cx: Conexao, usuarioId: number) => Promise<boolean>;
     temTermos: boolean;
+    appUrl: string;
   };
 
 export type ModuloBilling = {
   montarRotas(v1: RotasV1, guardas: { autenticado: MiddlewareHandler; admin: MiddlewareHandler }): void;
+  /** Aplica os avisos recebidos e faz os pedidos pendentes ao gateway. */
+  processarFila(): Promise<void>;
+  /** Conferência diária no gateway (CA-W07). */
+  conferirTudo(): Promise<void>;
+  /** Fim da carência no cartão e avisos por e-mail (C4). */
+  avisar(): Promise<void>;
+  /** Liga as rotinas acima, cada uma no seu ritmo. Só o processo da API chama. */
+  agendar(): { parar(): void };
 };
 
-const QUINZE_MIN_MS = 15 * 60_000;
-const UMA_HORA_MS = 60 * 60_000;
+const UM_MINUTO_MS = 60_000;
+const QUINZE_MIN_MS = 15 * UM_MINUTO_MS;
+const UMA_HORA_MS = 60 * UM_MINUTO_MS;
 
-export function configuracaoDoAmbiente(a: Ambiente): ConfiguracaoDoAmbiente {
+export function configuracaoDoAmbiente(a: Ambiente, logger: Logger): ConfiguracaoDoAmbiente {
+  const emTeste = a.NODE_ENV === 'test';
+  if (a.MP_URL_TESTE !== undefined && !emTeste) logger.warn('MP_URL_TESTE ignorada fora de NODE_ENV=test');
   const { FORNECEDOR_NOME: nome, FORNECEDOR_DOCUMENTO: documento, FORNECEDOR_ENDERECO: endereco } = a;
   const contato = a.TERMOS_CONTATO;
   return {
-    gateway: null,
+    gateway: a.MP_ACCESS_TOKEN
+      ? new GatewayMercadoPago({
+          token: a.MP_ACCESS_TOKEN,
+          appUrl: a.APP_URL,
+          ...(emTeste && a.MP_URL_TESTE ? { url: a.MP_URL_TESTE } : {}),
+        })
+      : null,
+    segredoDoWebhook: a.MP_WEBHOOK_SECRET ?? null,
     fornecedor: nome && documento && endereco && contato ? { nome, documento, endereco, contato } : null,
   };
 }
@@ -81,6 +114,8 @@ export function cobrancaDaConta(portas: PortasDoIdentity): CobrancaDaConta<Conex
       (await criarRepositoriosBilling(cx).assinaturas.viva(usuarioId))?.status === 'AUTORIZADA',
   };
 }
+
+const nomeDoErro = (erro: unknown) => (erro instanceof Error ? erro.name : 'desconhecido');
 
 export function criarModuloBilling(d: DepsModuloBilling): ModuloBilling {
   // Sem cota: conta bloqueada também consulta e cancela (decisão 18).
@@ -98,12 +133,7 @@ export function criarModuloBilling(d: DepsModuloBilling): ModuloBilling {
     temSmtp: () => d.mail.disponivel,
   };
   const { contador } = d;
-  const limitePublico = limitarTaxa({
-    contador,
-    janelaMs: QUINZE_MIN_MS,
-    maximo: 120,
-    chave: criarChaveDoIp(d.logger)('planos'),
-  });
+  const chaveDoIp = criarChaveDoIp(d.logger);
   const porUsuario = (prefixo: string, maximo: number) =>
     limitarTaxa({
       contador,
@@ -116,13 +146,85 @@ export function criarModuloBilling(d: DepsModuloBilling): ModuloBilling {
       },
     });
 
+  const aviso = (mensagem: string, extra: Record<string, unknown>) => d.logger.warn(extra, mensagem);
+  const sincronizador = d.gateway && new SincronizadorDoGateway(uow, deps, d.gateway, aviso);
+  const avisador = new AvisadorDeCobranca(uow, deps, d.mail, d.appUrl, aviso);
+  const processarFila = umDeCadaVez(async () => {
+    await sincronizador?.processarFila();
+    // A confirmação do pagamento não espera a rotina de cada hora.
+    await avisador.enviarPendentes();
+  });
+  const conferirTudo = umDeCadaVez(async () => sincronizador?.conferirTudo());
+  const avisar = umDeCadaVez(() => avisador.rodar());
+  /** Depois de responder, sem esperar: o que falhar aqui a rotina de cada minuto refaz. */
+  const acordar = () =>
+    void processarFila().catch((erro: unknown) =>
+      aviso('falha ao processar a fila do gateway', { erro: nomeDoErro(erro) }),
+    );
+  const eAcorda = <E, S>(caso: BaseUseCase<E, S, Conexao>) => ({
+    async rodar(entrada: E, ctx: ContextoExecucao) {
+      const r = await caso.rodar(entrada, ctx);
+      if (r.ok) acordar();
+      return r;
+    },
+  });
+
   return {
+    processarFila,
+    conferirTudo,
+    avisar,
+    agendar: () =>
+      agendar(
+        [
+          { nome: 'fila', aCadaMs: UM_MINUTO_MS, atrasoMs: UM_MINUTO_MS, rodar: processarFila },
+          { nome: 'avisos', aCadaMs: UMA_HORA_MS, atrasoMs: 2 * UM_MINUTO_MS, rodar: avisar },
+          { nome: 'conferencia', aCadaMs: 24 * UMA_HORA_MS, atrasoMs: 5 * UM_MINUTO_MS, rodar: conferirTudo },
+        ],
+        aviso,
+      ),
     montarRotas(v1, { autenticado, admin }) {
+      rotasAssinatura(v1, {
+        autenticado,
+        limiteContratar: porUsuario('contratar', 10),
+        limiteConferir: porUsuario('conferir', 60),
+        limiteWebhook: limitarTaxa({
+          contador,
+          janelaMs: UM_MINUTO_MS,
+          maximo: 300,
+          chave: chaveDoIp('webhook-mp'),
+        }),
+        contratar: new ContratarPlano(uow, auditor, deps, aviso),
+        conferir: {
+          async rodar(_entrada, ctx) {
+            if (!sincronizador) return ok({ aguardando: false });
+            try {
+              return ok(await sincronizador.conferirConta(ctx.usuarioId as number));
+            } catch (erro) {
+              if (erro instanceof FalhaNoGateway) return falha(gatewayIndisponivel());
+              throw erro;
+            }
+          },
+        },
+        cancelar: eAcorda(new CancelarRenovacao(uow, auditor, deps)),
+        desistir: eAcorda(new DesistirDaAssinatura(uow, auditor, deps)),
+        segredoDoWebhook: d.gateway ? d.segredoDoWebhook : null,
+        async receberAviso(e) {
+          await uow.executar(async (cx) =>
+            ok(await criarRepositoriosBilling(cx).fila.receber(e, d.relogio.agora())),
+          );
+          acordar();
+        },
+      });
       rotasBilling(v1, {
         relogio: d.relogio,
         autenticado,
         admin,
-        limitePublico,
+        limitePublico: limitarTaxa({
+          contador,
+          janelaMs: QUINZE_MIN_MS,
+          maximo: 120,
+          chave: chaveDoIp('planos'),
+        }),
         limiteCupom: porUsuario('cupom', 10),
         planosPublicos: new ConsultarPlanosPublicos(uow, auditor, deps),
         consultarConfiguracao: new ConsultarConfiguracaoDeCobranca(uow, auditor, deps),

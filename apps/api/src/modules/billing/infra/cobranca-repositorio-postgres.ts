@@ -97,8 +97,8 @@ export class CobrancaRepositorioPostgres implements RepositorioCobrancas {
     const [l] = await consultar<{ id: number }>(
       this.cx,
       `INSERT INTO cobranca (referencia, usuario_id, plano_id, valor, meio, assinatura_gateway_id, expira_em,
-                             registrado_por, observacao, criado_em)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+                             registrado_por, observacao, criado_em, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
        ON CONFLICT (referencia) DO NOTHING RETURNING id`,
       [
         d.referencia,
@@ -111,6 +111,7 @@ export class CobrancaRepositorioPostgres implements RepositorioCobrancas {
         d.registradoPor ?? null,
         d.observacao ?? null,
         agora,
+        d.status ?? 'PENDENTE',
       ],
     );
     return l?.id ?? null;
@@ -134,6 +135,10 @@ export class CobrancaRepositorioPostgres implements RepositorioCobrancas {
 
   porId(id: number): Promise<Cobranca | null> {
     return this.uma('c.id = $1', id);
+  }
+
+  porIdParaAtualizar(id: number): Promise<Cobranca | null> {
+    return this.uma('c.id = $1 FOR UPDATE OF c', id);
   }
 
   porReferencia(referencia: string): Promise<Cobranca | null> {

@@ -67,7 +67,7 @@ export interface CobrancaAdminDto extends CobrancaDto {
   /** `null` = conta excluída. */
   usuario: { id: string; nome: string } | null;
   observacao: string | null;
-  divergencia: 'VALOR' | 'STATUS_DESCONHECIDO' | 'CONTA_EXCLUIDA' | null;
+  divergencia: 'VALOR' | 'STATUS_DESCONHECIDO' | 'CONTA_EXCLUIDA' | 'ASSINATURA_ENCERRADA' | null;
 }
 
 export interface ConfiguracaoCobrancaDto {
