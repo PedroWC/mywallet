@@ -115,7 +115,8 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
               (SELECT jsonb_build_object('veiculoId', a.veiculo_id, 'odometroKm', a.odometro_km,
                         'precoLitroMilesimos', (a.preco_litro * 1000)::int, 'litrosMl', (a.litros * 1000)::int,
                         'combustivel', a.combustivel, 'tanqueCheio', a.tanque_cheio)
-                 FROM jsonb_populate_record(NULL::abastecimento, x.dados->'abastecimento') a
+                 FROM jsonb_populate_record(NULL::abastecimento,
+                        NULLIF(x.dados->'abastecimento', 'null'::jsonb)) a
                 WHERE a.lancamento_id IS NOT NULL) AS abastecimento,
               x.dados->'etiquetas' AS etiquetas
        FROM lancamento_excluido x, jsonb_populate_record(NULL::lancamento, x.dados->'lancamento') l

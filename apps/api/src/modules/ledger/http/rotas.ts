@@ -48,6 +48,7 @@ export type DepsRotasLedger = {
   criar: Caso<EntradaCriarLancamento, SaidaCriarLancamento>;
   atualizar: Caso<EntradaAtualizarLancamento, LancamentoDetalhado>;
   excluir: Caso<EntradaExcluirLancamento, void>;
+  restaurar: Caso<{ id: number }, LancamentoDetalhado>;
   consultar: Caso<{ id: number }, LancamentoDetalhado>;
   listar: Caso<EntradaListarLancamentos, SaidaListarLancamentos>;
   sugerir: Caso<{ prefixo: string }, SugestaoEstabelecimento[]>;
@@ -234,4 +235,10 @@ export function rotasLedger(v1: RotasV1, d: DepsRotasLedger): void {
       return responder(c, r, () => c.body(null, 204));
     },
   );
+
+  // HU-11 #5, RN-LAN-13: desfaz a exclusão. Só com sessão; não existe para o token de agente.
+  v1.post('/lancamentos/:id/restaurar', autenticado, idValido, async (c) => {
+    const r = await d.restaurar.rodar({ id: c.req.valid('param').id }, contextoDaRequisicao(c));
+    return responder(c, r, (l) => c.json(paraLancamentoDto(l)));
+  });
 }

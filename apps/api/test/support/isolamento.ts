@@ -183,6 +183,7 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
         corpo: { ids: [id], categoriaId: ctx.categoria },
       },
       { metodo: 'DELETE', caminho: `/lancamentos/${id}` },
+      { metodo: 'POST', caminho: `/lancamentos/${id}/restaurar` },
     ],
   },
   {

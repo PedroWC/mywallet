@@ -1,9 +1,22 @@
 import { describe, expect, test } from 'bun:test';
+import type { ConferenciaDto, LancamentoDto } from '@extrato/shared';
+import type { Conexao } from '../../../src/infra/postgres/conexao';
+import { GuardaDeCotaPostgres } from '../../../src/infra/postgres/guarda-de-cota-postgres';
 import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
+import { ExcluirLancamento } from '../../../src/modules/ledger/application/excluir-lancamento';
+import {
+  FaturaFechadaSempreAberta,
+  SemVinculoFatura,
+} from '../../../src/modules/ledger/application/fatura-gateways';
 import type { RepositoriosLedger } from '../../../src/modules/ledger/domain/repositorios';
 import { criarRepositoriosLedger } from '../../../src/modules/ledger/infra/repositorios-postgres';
 import { ok, type Result } from '../../../src/shared-kernel';
+import { formularioDaFatura, pdfDeFatura } from '../../support/fatura';
+import { ctxDe } from '../../support/identity';
+import { corpoDoProblema } from '../../support/isolamento';
 import { cadastrosBasicos, inserirLancamentoDireto } from '../../support/lancamentos';
+import { montarLedger } from '../../support/ledger-http';
+import { atribuirPlano } from '../../support/planos';
 import { consultar, executar, inserir, obterBancoDeTeste } from '../../support/postgres';
 import { criarUsuarioDeTeste } from '../../support/usuarios';
 
@@ -27,9 +40,9 @@ async function cenarioDoRepositorio() {
   };
   const lancar = (extra: Partial<Parameters<typeof inserirLancamentoDireto>[2]> = {}) =>
     inserirLancamentoDireto(pool, u.id, { meioId: c.contaPropriaId, responsavelId: c.titularId, ...extra });
-  const excluir = (id: number) =>
+  const excluir = (id: number, agora = new Date()) =>
     uow(async (r) => {
-      await r.lixeira.guardar(id, new Date());
+      await r.lixeira.guardar(id, agora);
       await r.lancamentos.excluir(id);
     });
   const restaurar = (id: number) => uow((r) => r.lixeira.restaurar(id));
@@ -201,10 +214,15 @@ describe('C-01: guardar e restaurar no repositório (RN-LAN-14 a RN-LAN-16)', ()
     };
     const futura = await parcela(3);
     const passada = await parcela(1);
-    await m.excluir(futura);
-    await executar(m.pool, 'UPDATE parcelamento SET cancelado_em = now() WHERE id = :p', { p: compra });
+    // Instantes explícitos: o relógio do banco de teste pode diferir do daqui por milissegundos.
+    const cancelada = Date.now();
+    await m.excluir(futura, new Date(cancelada - 1000));
+    await executar(m.pool, 'UPDATE parcelamento SET cancelado_em = :em WHERE id = :p', {
+      p: compra,
+      em: new Date(cancelada),
+    });
     await m.indisponivel(futura);
-    await m.excluir(passada);
+    await m.excluir(passada, new Date(cancelada + 1000));
     expect((await m.restaurar(passada)).ok).toBe(true);
   });
 
@@ -236,5 +254,256 @@ describe('C-01: guardar e restaurar no repositório (RN-LAN-14 a RN-LAN-16)', ()
     await m.uow((r) => r.lixeira.restaurar(id), intruso);
     expect(await m.retrato(id)).toEqual([]);
     expect(await m.copias(id)).toBe(1);
+  });
+});
+
+const json = async <T>(res: Response) => (await res.json()) as T;
+
+async function cenarioHttp() {
+  const l = await montarLedger();
+  const base = (extra: object = {}) => ({
+    valor: 10000,
+    estabelecimento: `Compra ${crypto.randomUUID().slice(0, 6)}`,
+    data: '2026-12-05',
+    meioPagamentoId: l.contaPropria,
+    responsavelId: l.titular,
+    ...extra,
+  });
+  const criar = async (extra: object = {}, cabecalhos: Record<string, string> = {}) => {
+    const res = await l.pedir('POST', '/lancamentos', base(extra), cabecalhos);
+    expect(res.status).toBe(201);
+    return json<LancamentoDto>(res);
+  };
+  const excluir = async (id: number, consulta = '') =>
+    expect((await l.pedir('DELETE', `/lancamentos/${id}${consulta}`)).status).toBe(204);
+  const restaurar = (id: number | string) => l.pedir('POST', `/lancamentos/${id}/restaurar`);
+  const novoId = async (caminho: string, corpo: object) => {
+    const res = await l.pedir('POST', caminho, corpo);
+    expect(res.status).toBe(201);
+    return (await json<{ id: number }>(res)).id;
+  };
+  const linhas = (id: number) =>
+    l.contar('SELECT count(*)::int AS n FROM lancamento WHERE id = :id AND usuario_id = :u', {
+      id,
+      u: l.u.id,
+    });
+  const problema = async (res: Response, status: number, code: string) => {
+    expect(res.status).toBe(status);
+    expect((await json<{ code: string }>(res)).code).toBe(code);
+  };
+  return { ...l, base, criar, excluir, restaurar, novoId, linhas, problema };
+}
+
+describe('C-01: POST /lancamentos/:id/restaurar (HU-11 #5, RN-LAN-13 a RN-LAN-17)', () => {
+  test('C-01 CA-01: volta igual, e os totais do mês, por responsável e do veículo voltam aos de antes', async () => {
+    const m = await cenarioHttp();
+    const mae = await m.novoId('/responsaveis', { nome: 'Mãe' });
+    const veiculo = await m.novoId('/veiculos', { nome: 'Civic' });
+    const etiqueta = await m.novoId('/etiquetas', { nome: 'Viagem' });
+    const combustivel = await m.novoId('/categorias', { nome: 'Gasolina', combustivel: true });
+    const dividido = await m.criar({
+      etiquetaIds: [etiqueta],
+      divisao: [
+        { responsavelId: m.titular, valor: 6000 },
+        { responsavelId: mae, valor: 4000 },
+      ],
+    });
+    const abastecido = await m.criar({
+      categoriaId: combustivel,
+      abastecimento: { veiculoId: veiculo, odometroKm: 45000, precoLitro: 5899 },
+    });
+    const telas = async () => {
+      const saida: unknown[] = [];
+      for (const caminho of [
+        '/mes/resumo?competencia=2026-12',
+        '/a-receber',
+        `/a-receber/${mae}`,
+        `/veiculos/${veiculo}/estatisticas`,
+        '/etiquetas',
+        '/lancamentos?competencia=2026-12',
+      ]) {
+        const res = await m.pedir('GET', caminho);
+        expect(res.status, caminho).toBe(200);
+        saida.push(await res.json());
+      }
+      return saida;
+    };
+    const antes = await telas();
+    for (const l of [dividido, abastecido]) await m.excluir(l.id);
+    expect(await telas()).not.toEqual(antes);
+    for (const l of [dividido, abastecido]) {
+      const res = await m.restaurar(l.id);
+      expect(res.status).toBe(200);
+      expect(await json<LancamentoDto>(res)).toEqual(l);
+    }
+    expect(await telas()).toEqual(antes);
+  });
+
+  test('C-01 CA-02: o conferido volta não conferido e o item da fatura segue sem par', async () => {
+    const m = await cenarioHttp();
+    const cartao = await m.novoId('/meios-pagamento', {
+      nome: 'Outro crédito',
+      tipo: 'CREDITO',
+      diaFechamento: 31,
+      diaVencimento: 7,
+    });
+    const l = await m.criar({ valor: 1234, estabelecimento: 'Comper', meioPagamentoId: cartao });
+    const res = await m.pedir(
+      'POST',
+      '/faturas/importar',
+      formularioDaFatura(pdfDeFatura(['05/12 COMPER 12,34'], '12,34'), { meioPagamentoId: cartao }),
+    );
+    expect(res.status).toBe(201);
+    const { fatura } = await json<ConferenciaDto>(res);
+    const itens = () =>
+      consultar(m.pool, 'SELECT lancamento_id, status FROM fatura_item WHERE fatura_id = :f', {
+        f: fatura.id,
+      });
+    expect(await itens()).toEqual([{ LANCAMENTO_ID: l.id, STATUS: 'CONFERIDO' }]);
+    await m.excluir(l.id, '?confirmarConferido=true');
+    const semPar = await itens();
+    expect(semPar).toEqual([{ LANCAMENTO_ID: null, STATUS: 'SO_NA_FATURA' }]);
+    const volta = await json<LancamentoDto>(await m.restaurar(l.id));
+    expect(volta).toMatchObject({ id: l.id, conferido: false });
+    expect(await itens()).toEqual(semPar);
+  });
+
+  test('C-01 CA-03 (RN-ISO-03): cópia de outra pessoa, nunca excluído e inexistente respondem o mesmo 404', async () => {
+    const m = await cenarioHttp();
+    const outra = await m.novoUsuario('Bia Intrusa');
+    const l = await m.criar();
+    await m.excluir(l.id);
+    const respostas = [
+      await outra.pedir('POST', `/lancamentos/${l.id}/restaurar`),
+      await outra.pedir('POST', '/lancamentos/999999999/restaurar'),
+      await m.restaurar('abc'),
+    ];
+    const corpos: unknown[] = [];
+    for (const r of respostas) {
+      expect(r.status).toBe(404);
+      corpos.push(await corpoDoProblema(r));
+    }
+    expect(corpos[1]).toEqual(corpos[0]);
+    expect(corpos[2]).toEqual(corpos[0]);
+    expect(await m.linhas(l.id)).toBe(0);
+    // A dona ainda consegue desfazer.
+    expect((await m.restaurar(l.id)).status).toBe(200);
+  });
+
+  test('C-01 CA-04: passados 10 minutos → 409 RESTAURACAO_EXPIRADA e nada muda', async () => {
+    const m = await cenarioHttp();
+    const l = await m.criar();
+    await m.excluir(l.id);
+    m.relogio.avancar(10 * 60_000 + 1000);
+    await m.problema(await m.restaurar(l.id), 409, 'RESTAURACAO_EXPIRADA');
+    expect(await m.linhas(l.id)).toBe(0);
+  });
+
+  test('C-01 CA-05: fixo gerado de novo no mês → 409 RESTAURACAO_INDISPONIVEL e nada gravado', async () => {
+    const m = await cenarioHttp();
+    await m.novoId('/recorrencias', {
+      descricao: 'Internet',
+      valorPadrao: 9990,
+      diaMes: 10,
+      meioPagamentoId: m.contaPropria,
+      responsavelId: m.titular,
+      inicioCompetencia: '2026-12',
+    });
+    const gerar = async () =>
+      expect((await m.pedir('POST', '/recorrencias/geracao', { competencia: '2026-12' })).status).toBe(200);
+    const doMes = async () =>
+      (await json<{ itens: LancamentoDto[] }>(await m.pedir('GET', '/lancamentos?competencia=2026-12')))
+        .itens;
+    await gerar();
+    const [fixo] = await doMes();
+    await m.excluir((fixo as LancamentoDto).id);
+    await gerar();
+    await m.problema(await m.restaurar((fixo as LancamentoDto).id), 409, 'RESTAURACAO_INDISPONIVEL');
+    expect(await doMes()).toHaveLength(1);
+  });
+
+  test('C-01 CA-06: dois pedidos simultâneos → dois 200 e uma linha; o terceiro também devolve o atual', async () => {
+    const m = await cenarioHttp();
+    const l = await m.criar();
+    await m.excluir(l.id);
+    const respostas = await Promise.all([m.restaurar(l.id), m.restaurar(l.id)]);
+    expect(respostas.map((r) => r.status)).toEqual([200, 200]);
+    for (const r of respostas) expect((await json<LancamentoDto>(r)).id).toBe(l.id);
+    expect(await m.linhas(l.id)).toBe(1);
+    expect((await m.restaurar(l.id)).status).toBe(200);
+  });
+
+  test('C-01 CA-08: falha ao guardar a cópia → o lançamento não é excluído', async () => {
+    const m = await cenarioHttp();
+    const l = await m.criar();
+    const caso = new ExcluirLancamento<Conexao>(new UnitOfWorkPostgres(m.pool), {
+      guarda: new GuardaDeCotaPostgres(m.relogio),
+      repos: (cx, u) => {
+        const reais = criarRepositoriosLedger(cx, u);
+        const lixeira = Object.assign(Object.create(Object.getPrototypeOf(reais.lixeira)), reais.lixeira, {
+          guardar: async () => {
+            throw new Error('falha simulada ao guardar');
+          },
+        });
+        return { ...reais, lixeira };
+      },
+      cadastros: () => {
+        throw new Error('não usado');
+      },
+      faturaFechada: () => new FaturaFechadaSempreAberta(),
+      vinculoFatura: () => new SemVinculoFatura(),
+      relogio: m.relogio,
+      sha256: (t) => t,
+    });
+    await expect(
+      caso.rodar({ id: l.id, confirmarConferido: false }, ctxDe({ id: m.u.id, papel: 'USER' })),
+    ).rejects.toThrow('falha simulada ao guardar');
+    expect(await m.linhas(l.id)).toBe(1);
+  });
+
+  test('C-01 CA-12: cota do mês cheia por lançamentos novos → COTA_EXCEDIDA e nada muda', async () => {
+    const m = await cenarioHttp();
+    await atribuirPlano(m.pool, m.u.id, { lancamentosPorMes: 2 });
+    const l = await m.criar();
+    await m.criar();
+    await m.excluir(l.id);
+    const novo = await m.criar();
+    await m.problema(await m.restaurar(l.id), 422, 'COTA_EXCEDIDA');
+    expect(await m.linhas(l.id)).toBe(0);
+    await m.excluir(novo.id);
+    expect((await m.restaurar(l.id)).status).toBe(200);
+  });
+
+  test('C-01 CA-06 (RNF-21): repetir o POST original com a mesma chave após restaurar → 404, sem duplicar', async () => {
+    const m = await cenarioHttp();
+    const corpo = m.base();
+    const chave = { 'Idempotency-Key': `k-${crypto.randomUUID()}` };
+    const l = await m.criar(corpo, chave);
+    await m.excluir(l.id);
+    expect((await m.pedir('POST', '/lancamentos', corpo, chave)).status).toBe(404);
+    expect((await m.restaurar(l.id)).status).toBe(200);
+    expect((await m.pedir('POST', '/lancamentos', corpo, chave)).status).toBe(404);
+    expect(
+      await m.contar('SELECT count(*)::int AS n FROM lancamento WHERE usuario_id = :u', { u: m.u.id }),
+    ).toBe(1);
+  });
+
+  test('C-01 CA-03: token de agente não restaura (401)', async () => {
+    const m = await cenarioHttp();
+    const l = await m.criar();
+    await m.excluir(l.id);
+    const { token } = await json<{ token: string }>(
+      await m.pedir('POST', '/tokens-api', {
+        nome: 'Agente',
+        validadeDias: 30,
+        escopos: ['lancamentos:criar'],
+      }),
+    );
+    const res = await m.app.request(`/api/v1/lancamentos/${l.id}/restaurar`, {
+      method: 'POST',
+      headers: { 'X-Real-IP': '198.51.100.88', Authorization: `Bearer ${token}` },
+    });
+    expect(res.status).toBe(401);
+    expect(await m.linhas(l.id)).toBe(0);
   });
 });

@@ -102,22 +102,19 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
   });
 
   test('C-01 CA-10: a cópia de lançamento excluído que ainda existe entra na exportação, só a do próprio usuário', async () => {
-    const { app, pool, a, b } = await montar();
+    const { app, a, b } = await montar();
     const p = await povoar(app, a);
     const doB = await povoar(app, b);
-    for (const [u, id] of [
-      [a.usuario.id, p.simples],
-      [b.usuario.id, doB.simples],
+    const antes = JSON.parse(await (await exportar(app, a.token)).text()) as ExportacaoDadosDto;
+    const dividido = (antes.dados.divisoes[0] as { lancamentoId: number }).lancamentoId;
+    for (const [token, id] of [
+      [a.token, p.simples],
+      [a.token, p.comReserva],
+      [a.token, dividido],
+      [b.token, doB.simples],
     ] as const) {
-      await pool.query(
-        `INSERT INTO lancamento_excluido (usuario_id, lancamento_id, dados, excluido_em)
-         SELECT l.usuario_id, l.id, jsonb_build_object('lancamento', to_jsonb(l), 'abastecimento', to_jsonb(ab),
-                  'divisoes', jsonb_build_array(jsonb_build_object('responsavel_id', l.responsavel_id, 'valor', 43.21)),
-                  'etiquetas', '[77]'::jsonb), '2026-12-07T15:00:00Z'
-           FROM lancamento l JOIN abastecimento ab ON ab.lancamento_id = l.id
-          WHERE l.id = $2 AND l.usuario_id = $1`,
-        [u, id],
-      );
+      const r = await pedir(app, token, { metodo: 'DELETE', caminho: `/lancamentos/${id}` });
+      expect(r.status).toBe(204);
     }
     const texto = await (await exportar(app, a.token)).text();
     const dto = JSON.parse(texto) as ExportacaoDadosDto;
@@ -129,9 +126,9 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
         competencia: '2026-12',
         estabelecimento: `Exporta ${p.sufixo}`,
         valor: 4321,
-        excluidoEm: '2026-12-07T15:00:00.000Z',
-        divisoes: [{ responsavelId: p.responsavel, valor: 4321 }],
-        etiquetaIds: [77],
+        excluidoEm: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+        divisoes: [],
+        etiquetaIds: [],
         abastecimento: {
           veiculoId: p.veiculo,
           odometroKm: 45000,
@@ -140,6 +137,21 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
           combustivel: 'GASOLINA',
           tanqueCheio: true,
         },
+      }),
+      expect.objectContaining({
+        id: p.comReserva,
+        pagoComReserva: true,
+        divisoes: [],
+        etiquetaIds: [p.etiqueta],
+        abastecimento: null,
+      }),
+      expect.objectContaining({
+        id: dividido,
+        valor: 1001,
+        divisoes: [
+          { responsavelId: p.responsavel, valor: 501 },
+          { responsavelId: a.titular, valor: 500 },
+        ],
       }),
     ]);
     expect(texto).not.toContain(doB.sufixo);

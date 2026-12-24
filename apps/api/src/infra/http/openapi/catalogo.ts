@@ -326,6 +326,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'PUT /lancamentos/:id/categoria': { resumo: 'Classifica um lançamento em uma categoria' },
   'PUT /lancamentos/:id/competencia': { resumo: 'Move um lançamento para outra competência' },
   'DELETE /lancamentos/:id': { resumo: 'Exclui um lançamento', status: 204 },
+  'POST /lancamentos/:id/restaurar': {
+    resumo: 'Desfaz a exclusão de um lançamento',
+    descricao:
+      'Vale por 10 minutos depois da exclusão. Devolve o lançamento com o mesmo id, não conferido. Repetir devolve o lançamento atual. Fora do prazo responde 409 RESTAURACAO_EXPIRADA; se algo de que ele depende sumiu ou o lugar foi ocupado, 409 RESTAURACAO_INDISPONIVEL.',
+  },
 
   // Etiquetas (#8)
   'GET /etiquetas': { resumo: 'Lista as etiquetas com quantidade de lançamentos e total do evento' },
