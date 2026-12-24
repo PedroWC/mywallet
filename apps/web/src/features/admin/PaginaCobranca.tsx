@@ -25,6 +25,7 @@ import {
   useCupons,
   usePlanos,
 } from './api';
+import { usePermissoes } from './permissoes';
 
 const T = textos.adminCobranca;
 const C = textos.cobranca;
@@ -280,21 +281,26 @@ function SecaoCobrancas() {
   );
 }
 
-/** B5, B6 e C3: liga a venda, define teste e carência, e mostra cupons e cobranças. */
-export function PaginaCobranca() {
+function SecaoVenda() {
   const config = useConfiguracaoCobranca();
   const planos = usePlanos();
   return (
+    <EstadoConsulta consulta={config} vazio={{ mensagem: textos.estado.vazio }}>
+      <EstadoConsulta consulta={planos} vazio={{ mensagem: textos.estado.vazio }}>
+        {config.data && planos.data && <FormularioCobranca config={config.data} planos={planos.data.itens} />}
+      </EstadoConsulta>
+    </EstadoConsulta>
+  );
+}
+
+/** B5, B6 e C3: as cobranças; e, para o ADMIN, a venda, o teste, a carência e os cupons (RN-PAP-01). */
+export function PaginaCobranca() {
+  const sistema = usePermissoes().pode('SISTEMA');
+  return (
     <section className="flex flex-col gap-4">
       <CabecalhoSubpagina titulo={T.titulo} voltarPara="/mais/admin" rotuloVoltar={textos.admin.titulo} />
-      <EstadoConsulta consulta={config} vazio={{ mensagem: textos.estado.vazio }}>
-        <EstadoConsulta consulta={planos} vazio={{ mensagem: textos.estado.vazio }}>
-          {config.data && planos.data && (
-            <FormularioCobranca config={config.data} planos={planos.data.itens} />
-          )}
-        </EstadoConsulta>
-      </EstadoConsulta>
-      <SecaoCupons />
+      {sistema && <SecaoVenda />}
+      {sistema && <SecaoCupons />}
       <SecaoCobrancas />
     </section>
   );

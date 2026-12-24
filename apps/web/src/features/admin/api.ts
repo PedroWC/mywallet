@@ -175,9 +175,10 @@ export function usePainelAdmin(dia: string | null) {
   });
 }
 
-export function usePlanos() {
+export function usePlanos({ ativa = true }: { ativa?: boolean } = {}) {
   const api = useApi();
   return useQuery({
+    enabled: ativa,
     queryKey: CHAVES.planos,
     queryFn: () => api.requisitar<ListaDto<PlanoDto>>('/admin/planos'),
   });

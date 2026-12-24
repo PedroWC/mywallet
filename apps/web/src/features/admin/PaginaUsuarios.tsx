@@ -1,4 +1,4 @@
-import { CODIGOS, type UsuarioAdminDto } from '@extrato/shared';
+import { CODIGOS, type LinkRedefinicaoDto, type UsuarioAdminDto } from '@extrato/shared';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
@@ -16,7 +16,9 @@ import { DialogoAssinatura } from './DialogoAssinatura';
 import { DialogoExcluirUsuario } from './DialogoExcluirUsuario';
 import { DialogoLimitesToken } from './DialogoLimitesToken';
 import { DialogoPagamento } from './DialogoPagamento';
+import { FormularioPapel } from './FormularioPapel';
 import { LinkCopiavel } from './LinkCopiavel';
+import { usePermissoes } from './permissoes';
 
 function mensagemDaAcao(e: unknown): string {
   if (e instanceof ErroApi && e.code === CODIGOS.ULTIMO_ADMIN) return textos.admin.ultimoAdmin;
@@ -48,12 +50,18 @@ function LinhaUsuario({
   const [planoAberto, setPlanoAberto] = useState(false);
   const [pagamentoAberto, setPagamentoAberto] = useState(false);
   const botaoMenu = useRef<HTMLButtonElement>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [papelAberto, setPapelAberto] = useState(false);
+  const [redefinicao, setRedefinicao] = useState<LinkRedefinicaoDto | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const ocupado =
     bloquear.isPending || desbloquear.isPending || alterarPapel.isPending || linkRedefinicao.isPending;
   const bloqueado = usuario.status === 'BLOQUEADO';
-  const admin = usuario.papel === 'ADMIN';
+  const { pode } = usePermissoes();
+  const sistema = pode('SISTEMA');
+  // RN-PAP-02: quem não é ADMIN só age sobre conta comum, e nunca sobre a própria.
+  const alcanca = sistema || usuario.papel === 'USER';
+  const atende = alcanca && pode('CONTAS_ATENDER');
+  const registra = alcanca && pode('PAGAMENTO_REGISTRAR');
 
   async function executar(acao: () => Promise<unknown>) {
     setErro(null);
@@ -64,6 +72,11 @@ function LinhaUsuario({
     } finally {
       setMenuAberto(false);
     }
+  }
+
+  function fecharPapel() {
+    setPapelAberto(false);
+    botaoMenu.current?.focus();
   }
 
   return (
@@ -98,126 +111,148 @@ function LinhaUsuario({
               : textos.admin.nunca}
           </p>
         </div>
-        <button
-          ref={botaoMenu}
-          type="button"
-          className={BOTAO_SECUNDARIO}
-          aria-label={textos.admin.acoesDe(usuario.nome)}
-          aria-expanded={menuAberto}
-          onClick={() => setMenuAberto((a) => !a)}
-        >
-          <span aria-hidden="true">⋯</span>
-        </button>
+        {(atende || registra) && (
+          <button
+            ref={botaoMenu}
+            type="button"
+            className={BOTAO_SECUNDARIO}
+            aria-label={textos.admin.acoesDe(usuario.nome)}
+            aria-expanded={menuAberto}
+            onClick={() => setMenuAberto((a) => !a)}
+          >
+            <span aria-hidden="true">⋯</span>
+          </button>
+        )}
       </div>
       {menuAberto && (
-        <ul className="flex flex-col items-start gap-1">
-          <li>
-            {bloqueado ? (
-              <button
-                type="button"
-                className={BOTAO_SECUNDARIO}
-                disabled={ocupado}
-                onClick={() => void executar(() => desbloquear.mutateAsync(usuario.id))}
-              >
-                {textos.admin.desbloquear}
-              </button>
-            ) : (
+        <ul aria-label={textos.admin.acoesDaConta} className="flex flex-col items-start gap-1">
+          {atende && (
+            <li>
+              {bloqueado ? (
+                <button
+                  type="button"
+                  className={BOTAO_SECUNDARIO}
+                  disabled={ocupado}
+                  onClick={() => void executar(() => desbloquear.mutateAsync(usuario.id))}
+                >
+                  {textos.admin.desbloquear}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={BOTAO_SECUNDARIO}
+                  disabled={ocupado}
+                  onClick={() => {
+                    setMenuAberto(false);
+                    setConfirmando(true);
+                  }}
+                >
+                  {textos.admin.bloquear}
+                </button>
+              )}
+            </li>
+          )}
+          {sistema && (
+            <li>
               <button
                 type="button"
                 className={BOTAO_SECUNDARIO}
                 disabled={ocupado}
                 onClick={() => {
                   setMenuAberto(false);
-                  setConfirmando(true);
+                  setPapelAberto(true);
                 }}
               >
-                {textos.admin.bloquear}
+                {textos.admin.alterarPapel}
               </button>
-            )}
-          </li>
-          <li>
-            <button
-              type="button"
-              className={BOTAO_SECUNDARIO}
-              disabled={ocupado}
-              onClick={() =>
-                void executar(() =>
-                  alterarPapel.mutateAsync({ id: usuario.id, papel: admin ? 'USER' : 'ADMIN' }),
-                )
-              }
-            >
-              {admin ? textos.admin.tornarUsuario : textos.admin.tornarAdmin}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className={BOTAO_SECUNDARIO}
-              disabled={ocupado}
-              onClick={() => {
-                setLink(null);
-                void executar(async () => {
-                  const r = await linkRedefinicao.mutateAsync(usuario.id);
-                  setLink(r.link ?? null);
-                });
-              }}
-            >
-              {textos.admin.linkRedefinicao}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className={BOTAO_SECUNDARIO}
-              disabled={ocupado}
-              onClick={() => {
-                setMenuAberto(false);
-                setLimitesAberto(true);
-              }}
-            >
-              {textos.admin.limitesToken}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className={BOTAO_SECUNDARIO}
-              disabled={ocupado}
-              onClick={() => {
-                setMenuAberto(false);
-                setPlanoAberto(true);
-              }}
-            >
-              {textos.adminPlanos.menuPlano}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className={BOTAO_SECUNDARIO}
-              disabled={ocupado}
-              onClick={() => {
-                setMenuAberto(false);
-                setPagamentoAberto(true);
-              }}
-            >
-              {textos.adminCobranca.registrar}
-            </button>
-          </li>
-          <li>
-            <button
-              type="button"
-              className={BOTAO_SECUNDARIO}
-              disabled={ocupado}
-              onClick={() => {
-                setMenuAberto(false);
-                onAlternarExclusao(true);
-              }}
-            >
-              {textos.admin.excluir}
-            </button>
-          </li>
+            </li>
+          )}
+          {atende && (
+            <li>
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                disabled={ocupado}
+                onClick={() => {
+                  setRedefinicao(null);
+                  void executar(async () => setRedefinicao(await linkRedefinicao.mutateAsync(usuario.id)));
+                }}
+              >
+                {sistema ? textos.admin.linkRedefinicao : textos.admin.enviarRedefinicao}
+              </button>
+            </li>
+          )}
+          {sistema && (
+            <li>
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                disabled={ocupado}
+                onClick={() => {
+                  setMenuAberto(false);
+                  setLimitesAberto(true);
+                }}
+              >
+                {textos.admin.limitesToken}
+              </button>
+            </li>
+          )}
+          {sistema && (
+            <li>
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                disabled={ocupado}
+                onClick={() => {
+                  setMenuAberto(false);
+                  setPlanoAberto(true);
+                }}
+              >
+                {textos.adminPlanos.menuPlano}
+              </button>
+            </li>
+          )}
+          {registra && (
+            <li>
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                disabled={ocupado}
+                onClick={() => {
+                  setMenuAberto(false);
+                  setPagamentoAberto(true);
+                }}
+              >
+                {textos.adminCobranca.registrar}
+              </button>
+            </li>
+          )}
+          {sistema && (
+            <li>
+              <button
+                type="button"
+                className={BOTAO_SECUNDARIO}
+                disabled={ocupado}
+                onClick={() => {
+                  setMenuAberto(false);
+                  onAlternarExclusao(true);
+                }}
+              >
+                {textos.admin.excluir}
+              </button>
+            </li>
+          )}
         </ul>
+      )}
+      {papelAberto && (
+        <FormularioPapel
+          usuario={usuario}
+          ocupado={ocupado}
+          onSalvar={(papel) =>
+            void executar(() => alterarPapel.mutateAsync({ id: usuario.id, papel })).then(fecharPapel)
+          }
+          onFechar={fecharPapel}
+        />
       )}
       {planoAberto && (
         <DialogoAssinatura
@@ -276,13 +311,21 @@ function LinhaUsuario({
           </div>
         </div>
       )}
-      {link && <LinkCopiavel key={link} link={link} />}
+      {redefinicao?.link && <LinkCopiavel key={redefinicao.link} link={redefinicao.link} />}
+      {redefinicao && !redefinicao.link && (
+        <Aviso tom={redefinicao.emailEnviado ? 'sucesso' : 'erro'}>
+          {redefinicao.emailEnviado
+            ? textos.admin.redefinicaoEnviada(usuario.email)
+            : textos.admin.redefinicaoNaoEnviada}
+        </Aviso>
+      )}
       {erro && <Aviso tom="erro">{erro}</Aviso>}
     </li>
   );
 }
 
 export function PaginaUsuarios() {
+  const { pode } = usePermissoes();
   const consulta = useUsuarios();
   const titulo = useRef<HTMLHeadingElement>(null);
   const sessao = useControleSessao();
@@ -316,9 +359,11 @@ export function PaginaUsuarios() {
         <h1 ref={titulo} tabIndex={-1} className="text-xl font-bold">
           {textos.admin.usuarios}
         </h1>
-        <Link to="/mais/admin/convites" className={LINK} aria-label={textos.admin.adicionarConvite}>
-          <span aria-hidden="true">[+]</span>
-        </Link>
+        {pode('SISTEMA') && (
+          <Link to="/mais/admin/convites" className={LINK} aria-label={textos.admin.adicionarConvite}>
+            <span aria-hidden="true">[+]</span>
+          </Link>
+        )}
       </div>
       <Aviso tom="info">{textos.admin.avisoPrivacidade}</Aviso>
       <CampoTexto

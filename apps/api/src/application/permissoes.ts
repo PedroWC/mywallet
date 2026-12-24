@@ -1,26 +1,10 @@
+import { PERMISSOES, type Permissao } from '@extrato/shared';
 import { ErroDeNegocio, falha, ok, type Result } from '../shared-kernel';
 import type { EventoAuditoria } from './auditoria';
 import { exigirAutenticado } from './autorizacao';
 import type { ContextoExecucao, Papel } from './contexto';
 
-export type Permissao =
-  | 'CONTAS_VER'
-  | 'CONTAS_ATENDER'
-  | 'COBRANCAS_VER'
-  | 'PAGAMENTO_REGISTRAR'
-  | 'METRICAS_VER'
-  | 'SISTEMA';
-
-/**
- * RN-PAP-01 (ADR-21, D-14): o que cada papel faz na administração. Nenhuma permissão dá acesso a dado financeiro de
- * outra pessoa (D-04). `SISTEMA` cobre tudo o que não tem permissão própria e é só do ADMIN.
- */
-export const PERMISSOES: Readonly<Record<Papel, readonly Permissao[]>> = {
-  ADMIN: ['CONTAS_VER', 'CONTAS_ATENDER', 'COBRANCAS_VER', 'PAGAMENTO_REGISTRAR', 'METRICAS_VER', 'SISTEMA'],
-  SUPORTE: ['CONTAS_VER', 'CONTAS_ATENDER', 'COBRANCAS_VER'],
-  FINANCEIRO: ['CONTAS_VER', 'COBRANCAS_VER', 'PAGAMENTO_REGISTRAR', 'METRICAS_VER'],
-  USER: [],
-};
+export { PERMISSOES, type Permissao };
 
 export const acessoNegado = () => new ErroDeNegocio('PROIBIDO', 'ACESSO_NEGADO', 'Acesso negado.');
 

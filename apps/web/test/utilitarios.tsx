@@ -1,4 +1,4 @@
-import type { SessaoDto } from '@extrato/shared';
+import type { Papel, SessaoDto } from '@extrato/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -73,7 +73,7 @@ export function renderizarComApp(ui: ReactElement | undefined, opcoes: OpcoesRen
   return { ...resultado, sessao, cliente, queryClient };
 }
 
-export function sessaoDto(papel: 'ADMIN' | 'USER', accessToken = 't1'): SessaoDto {
+export function sessaoDto(papel: Papel, accessToken = 't1'): SessaoDto {
   return {
     accessToken,
     expiraEm: '2026-12-07T12:15:00Z',
