@@ -15,13 +15,16 @@ import { ConsultarRelatorioAnual } from './application/consultar-relatorio-anual
 import { ConsultarReserva } from './application/consultar-reserva';
 import { ConsultarResumoMes } from './application/consultar-resumo-mes';
 import { DefinirMetaReserva } from './application/definir-meta-reserva';
+import { DefinirTeto } from './application/definir-teto';
 import type { DepsBudget } from './application/deps';
+import { ListarTetos } from './application/listar-tetos';
 import { rotasBudget } from './http/rotas';
 import { ConsultaAnualPostgres } from './infra/consulta-anual-postgres';
 import { ConsultaReservaPostgres } from './infra/consulta-reserva-postgres';
 import { ConsultaResumoPostgres } from './infra/consulta-resumo-postgres';
 import { DadosBudgetPostgres } from './infra/dados-do-usuario-postgres';
 import { RepositorioMetasPostgres } from './infra/meta-repositorio-postgres';
+import { RepositorioTetosPostgres } from './infra/teto-repositorio-postgres';
 
 export type ModuloBudget = { montarRotas(v1: RotasV1, autenticado: MiddlewareHandler): void };
 
@@ -43,6 +46,7 @@ export function criarModuloBudget(d: {
     reserva: (cx, usuarioId) => new ConsultaReservaPostgres(cx, usuarioId),
     anual: (cx, usuarioId) => new ConsultaAnualPostgres(cx, usuarioId),
     metas: (cx, usuarioId) => new RepositorioMetasPostgres(cx, usuarioId),
+    tetos: (cx, usuarioId) => new RepositorioTetosPostgres(cx, usuarioId),
     relogio: d.relogio,
   };
   return {
@@ -54,6 +58,8 @@ export function criarModuloBudget(d: {
         relatorioAnual: new ConsultarRelatorioAnual(uow, deps),
         categoriasDoAno: new ConsultarCategoriasDoAno(uow, deps),
         definirMeta: new DefinirMetaReserva(uow, deps),
+        tetos: new ListarTetos(uow, deps),
+        definirTeto: new DefinirTeto(uow, deps),
       });
     },
   };

@@ -283,7 +283,7 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
       consulta: () => {
         throw new Error('não usado');
       },
-      cadastros: () => ({ preferencias: async () => ({ fuso: 'America/Campo_Grande' }) as never }),
+      cadastros: () => ({ preferencias: async () => ({ fuso: 'America/Campo_Grande' }) }) as never,
       aReceber: () => {
         throw new Error('não usado');
       },
@@ -294,6 +294,9 @@ describe('reserva (HU-24, RF-RES-01..03, RN-RES-01/02/05)', () => {
         throw new Error('não usado');
       },
       metas: (cx, usuarioId) => new RepositorioMetasPostgres(cx, usuarioId),
+      tetos: () => {
+        throw new Error('não usado');
+      },
       relogio: relogioFixo('2026-12-15T15:00:00Z'),
     });
     const ctx = { usuarioId: l.u.id, papel: 'USER', requestId: 't' } as never;

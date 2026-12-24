@@ -257,8 +257,12 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect(((await ligar.json()) as Record<string, unknown>).tetoPorCategoria).toBe(true);
     expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, toleranciaDias: 5 })).status).toBe(200);
     expect(await ler()).toMatchObject({ tetoPorCategoria: true, toleranciaDias: 5 });
-    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: 'sim' })).status).toBe(400);
-    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: false })).status).toBe(200);
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: 'sim' })).status).toBe(
+      400,
+    );
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: false })).status).toBe(
+      200,
+    );
     expect((await ler()).tetoPorCategoria).toBe(false);
   });
 

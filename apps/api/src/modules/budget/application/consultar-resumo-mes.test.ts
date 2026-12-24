@@ -42,6 +42,8 @@ describe('ConsultarResumoMes', () => {
         throw new Error('não usado');
       },
       cadastros: () => ({
+        categoria: async () => null,
+        categorias: async () => [],
         preferencias: async () => {
           ordem.push('preferencias');
           return {
@@ -72,6 +74,9 @@ describe('ConsultarResumoMes', () => {
           },
         }) as never,
       metas: () => ({ definir: async () => {} }),
+      tetos: () => {
+        throw new Error('não usado');
+      },
       relogio: relogioFixo('2026-12-07T15:00:00Z'),
     });
     const r = await caso.rodar({ competencia: '2026-12' }, { usuarioId: 1, papel: 'USER', requestId: 't' });

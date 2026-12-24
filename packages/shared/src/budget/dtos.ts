@@ -52,6 +52,15 @@ export type MetaReservaDto = (
   | { tipo: 'PERCENTUAL'; percentual: number }
 ) & { desde: string };
 
+/** Teto vigente hoje de uma categoria ativa (RN-TET-03); `valor` e `desde` nulos = sem teto. */
+export interface TetoCategoriaDto {
+  categoriaId: number;
+  nome: string;
+  valor: Centavos | null;
+  /** `AAAA-MM` em que o teto vigente foi definido. */
+  desde: string | null;
+}
+
 export interface MesReservaDto {
   competencia: string;
   aportes: Centavos;

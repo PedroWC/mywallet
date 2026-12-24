@@ -138,6 +138,12 @@ export async function povoar(app: App, u: UsuarioComToken): Promise<Povoado> {
     corpo: { tipo: 'VALOR', valor: 50000 },
   });
   expect(meta.status).toBe(200);
+  const teto = await pedir(app, token, {
+    metodo: 'PUT',
+    caminho: `/tetos/${categoria}`,
+    corpo: { valor: 80000 },
+  });
+  expect(teto.status).toBe(200);
   return {
     sufixo,
     responsavel,
