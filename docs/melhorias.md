@@ -57,7 +57,7 @@ Decisão fiscal ──► C5      Decisão sobre D-04 ──► D5
 
 - A1 exige E1 (sem e-mail confiável não há verificação) e A4 e A5 (nunca abrir sem proteção contra abuso e sem termos).
 - B2 exige B1 e a decisão do que cada plano limita. B5 exige B1 e C3. C1 exige ADR, sandbox do gateway e C3 já validado.
-- D2 exige B1. D3 exige dados de assinatura e cobrança. E2 só é obrigatório com mais de uma instância.
+- D2 exige B1. D3 exige dados de assinatura e cobrança.
 
 ## Custo e impacto (escala de 1 a 5)
 
