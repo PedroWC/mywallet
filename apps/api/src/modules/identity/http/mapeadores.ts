@@ -5,9 +5,11 @@ import type {
   EventoAuditoriaDto,
   MeuPlanoDto,
   PlanoDto,
+  PrazoDoPlanoDto,
   SessaoDto,
   UsuarioAdminDto,
 } from '@extrato/shared';
+import type { PrazoEfetivo } from '../../../shared-kernel';
 import type { SituacaoDoCadastro } from '../application/configurar-cadastro';
 import type { MeuPlano } from '../application/consultar-meu-plano';
 import type { ConviteEmitido, ConviteResumo } from '../application/emissao-convite';
@@ -46,6 +48,15 @@ export function paraConviteCriadoDto(e: ConviteEmitido): ConviteCriadoDto {
   return { convite: paraConviteDto(e.convite), link: e.link, emailEnviado: e.emailEnviado };
 }
 
+const paraPrazoDto = (p: PrazoEfetivo): PrazoDoPlanoDto => ({
+  origem: p.origem,
+  cortesiaAte: p.cortesiaAte?.toISOString() ?? null,
+  testeAte: p.testeAte?.toISOString() ?? null,
+  pagoAte: p.pagoAte?.toISOString() ?? null,
+  emCarencia: p.emCarencia,
+  renovacaoCancelada: p.renovacaoCancelada,
+});
+
 export function paraUsuarioAdminDto(u: UsuarioResumoAdmin): UsuarioAdminDto {
   return {
     id: String(u.id),
@@ -63,7 +74,7 @@ export function paraUsuarioAdminDto(u: UsuarioResumoAdmin): UsuarioAdminDto {
             plano: { ...u.assinatura.plano, id: String(u.assinatura.plano.id) },
             status: u.assinatura.status,
             limitesExtra: u.assinatura.limitesExtra,
-            cortesiaAte: u.assinatura.cortesiaAte?.toISOString() ?? null,
+            ...paraPrazoDto(u.assinatura.prazo),
             uso: u.assinatura.uso,
           },
         }),
@@ -90,6 +101,8 @@ export function paraPlanoDto(p: Plano): PlanoDto {
     ativo: p.ativo,
     padrao: p.padrao,
     limites: p.limites,
+    funcionalidades: p.funcionalidades,
+    precoMensalCentavos: p.precoMensal,
     atualizadoEm: p.atualizadoEm.toISOString(),
   };
 }
@@ -98,8 +111,10 @@ export function paraMeuPlanoDto(p: MeuPlano): MeuPlanoDto {
   return {
     plano: p.plano,
     status: p.status,
-    cortesiaAte: p.cortesiaAte?.toISOString() ?? null,
+    ...paraPrazoDto(p.prazo),
     limites: p.limites,
+    funcionalidades: p.funcionalidades,
+    renovaSozinho: p.renovaSozinho,
     uso: p.uso,
   };
 }

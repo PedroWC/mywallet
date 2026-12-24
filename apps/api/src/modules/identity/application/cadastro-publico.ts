@@ -126,6 +126,7 @@ export class ConfirmarCadastro<Cx> extends CasoDeUsoIdentity<Confirmacao, Sessao
       return falha(criado.erro.code === 'EMAIL_JA_CADASTRADO' ? tokenDeCadastroInvalido() : criado.erro);
     }
     await this.deps.onboarding.garantir(cx, criado.valor, nome);
+    await this.deps.cobranca.iniciarTeste(cx, criado.valor, agora);
     await repos.aceites.registrar(criado.valor, pendente.versoes, pendente.criadoEm);
     const sessao = await emitirSessao(
       repos,

@@ -2,7 +2,7 @@ import type { Auditor } from '../../src/application/auditoria';
 import type { BaseUseCase, UnidadeDeTrabalho } from '../../src/application/base-use-case';
 import type { ContextoAnonimo, ContextoAutenticado } from '../../src/application/contexto';
 import type { MailSender } from '../../src/application/mail';
-import { dadosDoUsuarioDosModulos } from '../../src/composicao';
+import { cobrancaDasContas, dadosDoUsuarioDosModulos } from '../../src/composicao';
 import { ContadorDeTaxaEmMemoria } from '../../src/infra/contador-de-taxa-memoria';
 import { AuditorPostgres } from '../../src/infra/postgres/auditor-postgres';
 import type { Conexao } from '../../src/infra/postgres/conexao';
@@ -80,6 +80,7 @@ export function montarDepsDeTeste(
     falhasDeLogin: (cx) => new FalhasDeLoginPostgres(cx),
     mail: opcoes.mail ?? new MailFalso(),
     onboarding: new OnboardingPostgres(),
+    cobranca: cobrancaDasContas(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),
     cadastro: { ...cadastroDeTeste(), contador: new ContadorDeTaxaEmMemoria(), ...opcoes.cadastro },
     appUrl: 'http://app.teste',

@@ -1,6 +1,14 @@
 import { exigirAutenticado } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
-import { falha, type Limites, ok, type Result, type StatusAssinatura } from '../../../shared-kernel';
+import {
+  type Funcionalidades,
+  falha,
+  type Limites,
+  ok,
+  type PrazoEfetivo,
+  type Result,
+  type StatusAssinatura,
+} from '../../../shared-kernel';
 import { sessaoInvalida } from '../domain/erros';
 import type { UsoDeCota } from '../domain/plano';
 import { CasoDeUsoIdentity } from './deps';
@@ -8,8 +16,10 @@ import { CasoDeUsoIdentity } from './deps';
 export type MeuPlano = {
   plano: { codigo: string; nome: string };
   status: StatusAssinatura;
-  cortesiaAte: Date | null;
+  prazo: PrazoEfetivo;
   limites: Limites;
+  funcionalidades: Funcionalidades;
+  renovaSozinho: boolean;
   uso: UsoDeCota;
 };
 
@@ -30,8 +40,10 @@ export class ConsultarMeuPlano<Cx> extends CasoDeUsoIdentity<undefined, MeuPlano
     return ok({
       plano: { codigo: s.planoCodigo, nome: s.planoNome },
       status: s.status,
-      cortesiaAte: s.cortesiaAte,
+      prazo: s.prazo,
       limites: s.limites,
+      funcionalidades: s.funcionalidades,
+      renovaSozinho: await this.deps.cobranca.renovaSozinho(cx, ctx.usuarioId),
       uso: await repo.usoDoUsuario(ctx.usuarioId),
     });
   }

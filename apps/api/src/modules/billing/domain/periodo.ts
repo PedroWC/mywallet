@@ -2,12 +2,15 @@ import { adicionarDias, dataNoFuso, diasEntre, FUSO_PADRAO, ultimoDiaDoMes } fro
 
 const MS_DIA = 86_400_000;
 
-/** O que o cálculo precisa de uma cobrança `PAGA`. `carenciaDias` e `inicioMinimo` são fotos do momento do pagamento. */
+/** O que o cálculo precisa de uma cobrança `PAGA`. O resto é foto do momento do pagamento. */
 export type PagamentoNaSequencia = {
   id: number;
   planoId: number;
   pagoEm: Date;
+  /** Carência depois do fim deste período. */
   carenciaDias: number;
+  /** Carência que valia sobre o período anterior ao pagar: zero se a renovação estava cancelada. */
+  toleranciaDias: number;
   /** Fim do teste ou da cortesia do mesmo plano, quando ainda não tinha passado; `null` = não havia. */
   inicioMinimo: Date | null;
 };
@@ -47,7 +50,7 @@ export function calcularPeriodos(pagamentos: readonly PagamentoNaSequencia[]): P
     const continua =
       anterior !== undefined &&
       anterior.planoId === p.planoId &&
-      p.pagoEm.getTime() <= somarDias(anterior.fim, p.carenciaDias).getTime();
+      p.pagoEm.getTime() <= somarDias(anterior.fim, p.toleranciaDias).getTime();
     if (!continua) {
       ancora = p.inicioMinimo && p.inicioMinimo > p.pagoEm ? p.inicioMinimo : p.pagoEm;
       meses = 0;

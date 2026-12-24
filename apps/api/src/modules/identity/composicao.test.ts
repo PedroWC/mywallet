@@ -36,6 +36,7 @@ function montar() {
     contador: new ContadorDeTaxaEmMemoria(),
     onboarding: { garantir: async () => ({ criado: false }) },
     dadosDoUsuario: [],
+    cobranca: { iniciarTeste: async () => {}, renovaSozinho: async () => false },
     logger,
   });
   const app = criarApp({

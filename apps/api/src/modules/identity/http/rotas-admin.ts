@@ -143,8 +143,9 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
   });
 
   v1.put('/admin/planos/:id', idParam, validar('json', atualizarPlanoSchema, ganchoValidacao), async (c) => {
+    const { precoMensalCentavos, ...dados } = c.req.valid('json');
     const r = await d.atualizarPlano.rodar(
-      { id: c.req.valid('param').id, ...c.req.valid('json') },
+      { id: c.req.valid('param').id, ...dados, precoMensal: precoMensalCentavos },
       contextoDaRequisicao(c),
     );
     return responderResultado(c, r, (p) => c.json(paraPlanoDto(p)));

@@ -62,6 +62,8 @@ export async function executarCriarAdmin(args: string[], d: DepsCriarAdmin): Pro
     // O bootstrap não cria tokens de API; a guarda só existe para satisfazer as dependências.
     guarda: new GuardaDeCotaPostgres(d.relogio),
     onboarding: new OnboardingPostgres(),
+    // O primeiro ADMIN não passa por teste nem cobrança.
+    cobranca: { iniciarTeste: async () => {}, renovaSozinho: async () => false },
     // O bootstrap não exporta nem remove dados financeiros.
     dadosDoUsuario: [],
     // O bootstrap não passa pelo cadastro público.

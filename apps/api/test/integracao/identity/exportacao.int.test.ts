@@ -33,6 +33,7 @@ const SECOES: SecaoExportacao[] = [
   'importacoes',
   'tokensApi',
   'assinatura',
+  'cobrancas',
   'aceitesTermos',
 ];
 
@@ -99,7 +100,7 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     expect(JSON.stringify(itens)).not.toContain('"etiquetas":7');
   });
 
-  test('HU-27 #1: o JSON traz a conta e as 18 seções do próprio usuário, em centavos e sem segredos', async () => {
+  test('HU-27 #1: o JSON traz a conta e as seções do próprio usuário, em centavos e sem segredos', async () => {
     const { app, a } = await montar();
     const p = await povoar(app, a);
     await importarPlanilha(app, a);

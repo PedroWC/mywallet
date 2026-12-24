@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Auditor, EventoAuditoria } from '../../../application/auditoria';
 import { BaseUseCase, type UnidadeDeTrabalho } from '../../../application/base-use-case';
+import type { CobrancaDaConta } from '../../../application/cobranca-da-conta';
 import type { ContadorDeTaxa } from '../../../application/contador-de-taxa';
 import type { ContextoExecucao } from '../../../application/contexto';
 import type { GuardaDeCota } from '../../../application/cota';
@@ -41,6 +42,8 @@ export interface DepsIdentity<Cx> {
   /** ADR-18: cota de tokens de API. */
   guarda: GuardaDeCota<Cx>;
   onboarding: OnboardingFinanceiro<Cx>;
+  /** T2-O7: teste da conta nova e situação da renovação, do módulo `billing`. */
+  cobranca: CobrancaDaConta<Cx>;
   /** Portas dos módulos financeiros, na ordem de remoção (filhos antes dos pais). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Cx>[];
   cadastro: DepsCadastro;

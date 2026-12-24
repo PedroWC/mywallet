@@ -1,11 +1,14 @@
 import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
+import type { CatalogoDePlanos } from '../../application/catalogo-de-planos';
+import type { CobrancaDaConta } from '../../application/cobranca-da-conta';
 import type { ContadorDeTaxa } from '../../application/contador-de-taxa';
 import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo, RemovedorDeDados } from '../../application/dados-do-usuario';
 import type { MailSender } from '../../application/mail';
 import type { OnboardingFinanceiro } from '../../application/onboarding';
+import type { VigenciaDaAssinatura } from '../../application/vigencia-da-assinatura';
 import type { Ambiente } from '../../config/ambiente';
 import type { RotasV1 } from '../../infra/http/app';
 import { criarChaveDoIp, type ipDoCliente } from '../../infra/http/ip';
@@ -42,7 +45,7 @@ import { DesbloquearUsuario } from './application/desbloquear-usuario';
 import { EncerrarOutrasSessoes } from './application/encerrar-outras-sessoes';
 import { EncerrarSessao } from './application/encerrar-sessao';
 import { Entrar } from './application/entrar';
-import { ConsultarEstadoCadastro } from './application/estado-do-cadastro';
+import { ConsultarEstadoCadastro, faltaAceite } from './application/estado-do-cadastro';
 import { ExcluirMinhaConta } from './application/excluir-minha-conta';
 import { ExcluirUsuario } from './application/excluir-usuario';
 import { ExportarMeusDados } from './application/exportar-meus-dados';
@@ -83,10 +86,17 @@ import { FalhasDeLoginPostgres } from './infra/falhas-de-login-postgres';
 import { HasherArgon2 } from './infra/hasher-argon2';
 import { VerificadorHCaptcha } from './infra/hcaptcha';
 import { EmissorJwt } from './infra/jwt-jose';
+import { PlanoRepositorioPostgres } from './infra/plano-repositorio-postgres';
 import { criarRepositoriosPostgres } from './infra/repositorios-postgres';
 import { carregarTextosLegais } from './infra/textos-legais';
 import { criarAcessoTokenApi } from './infra/token-api-acesso';
 import { TokensOpacos } from './infra/tokens-opacos';
+import { VigenciaDaAssinaturaPostgres } from './infra/vigencia-da-assinatura-postgres';
+
+/** T2-O7: `identity` é dono de `assinatura` e de `plano`; `billing` os alcança só por estas portas. */
+export const vigenciaDaAssinatura = (cx: Conexao): VigenciaDaAssinatura =>
+  new VigenciaDaAssinaturaPostgres(cx);
+export const catalogoDePlanos = (cx: Conexao): CatalogoDePlanos => new PlanoRepositorioPostgres(cx);
 
 export type DepsModuloIdentity = {
   pool: Pool;
@@ -97,6 +107,8 @@ export type DepsModuloIdentity = {
   /** E2: contador dos limites de taxa, o mesmo para todos os módulos. */
   contador: ContadorDeTaxa;
   onboarding: OnboardingFinanceiro<Conexao>;
+  /** T2-O7: teste da conta nova e situação da renovação. */
+  cobranca: CobrancaDaConta<Conexao>;
   /** Portas dos módulos financeiros na ordem de remoção (montadas pela raiz de composição). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Conexao>[];
   logger: Logger;
@@ -170,6 +182,11 @@ export type ModuloIdentity = {
    * Só as rotas de `/agente` o recebem (CA-07, CA-12).
    */
   autenticadoPorToken: AutenticadoPorToken;
+  /** Sessão de ADMIN com o limite por usuário: a guarda única das rotas `/admin` de qualquer módulo. */
+  admin: MiddlewareHandler;
+  /** RN-COB-08: falta aceitar a versão vigente dos termos ou da privacidade? */
+  faltaAceite(cx: Conexao, usuarioId: number): Promise<boolean>;
+  temTermos: boolean;
 };
 
 export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
@@ -187,6 +204,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     mail: d.mail,
     guarda: d.guarda,
     onboarding: d.onboarding,
+    cobranca: d.cobranca,
     dadosDoUsuario: d.dadosDoUsuario,
     cadastro: { ...criarDepsCadastro(d), ...d.cadastro },
     appUrl: d.ambiente.APP_URL,
@@ -304,9 +322,14 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
       'token',
     );
 
+  const admin = marcarAcesso(every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')), 'admin');
+
   return {
     autenticado,
     autenticadoPorToken,
+    admin,
+    faltaAceite: (cx, usuarioId) => faltaAceite(deps.repos(cx), deps, usuarioId),
+    temTermos: deps.cadastro.textosLegais !== null,
     montarRotas(v1) {
       rotasAuth(v1, {
         entrar: new Entrar(uow, auditor, deps),
@@ -380,7 +403,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
         listarPlanos: new ListarPlanos(uow, auditor, deps),
         atualizarPlano: new AtualizarPlano(uow, auditor, deps),
         alterarAssinatura: new AlterarAssinatura(uow, auditor, deps),
-        admin: marcarAcesso(every(autenticarReq, limiteUsuario, exigirPapel('ADMIN')), 'admin'),
+        admin,
       });
     },
   };

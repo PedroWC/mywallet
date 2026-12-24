@@ -14,6 +14,7 @@ export const STATUS_POR_TIPO: Record<TipoErro, number> = {
   BLOQUEADO: 423,
   LIMITE: 429,
   MUITO_GRANDE: 413,
+  INDISPONIVEL: 503,
 };
 
 function montarProblema(c: Context, status: number, code: string, detail: string, extra?: object): Response {

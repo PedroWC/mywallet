@@ -93,6 +93,7 @@ CREATE TABLE cobranca (
   periodo_fim            timestamptz,
   -- Foto do momento do pagamento: o recálculo da vigência não depende da configuração de hoje.
   carencia_dias          smallint,
+  tolerancia_dias        smallint,
   inicio_minimo          timestamptz,
   gateway_pagamento_id   varchar(64),
   versao_gateway         timestamptz,

@@ -4,11 +4,16 @@ import { calcularPeriodos, type PagamentoNaSequencia, somarMeses } from './perio
 
 const DIA = 86_400_000;
 const d = (iso: string) => new Date(iso);
-const pagamento = (id: number, pagoEm: string, o: Partial<PagamentoNaSequencia> = {}): PagamentoNaSequencia => ({
+const pagamento = (
+  id: number,
+  pagoEm: string,
+  o: Partial<PagamentoNaSequencia> = {},
+): PagamentoNaSequencia => ({
   id,
   planoId: 1,
   pagoEm: d(pagoEm),
   carenciaDias: 7,
+  toleranciaDias: 7,
   inicioMinimo: null,
   ...o,
 });
@@ -42,17 +47,17 @@ describe('T2-O7 CA-V01: um pagamento vale um mês civil (RN-COB-02)', () => {
   });
 
   test('T2-O7 CA-V02: pagar dentro da carência não escorrega a data', () => {
-    expect(limites([pagamento(1, '2026-03-10T15:00:00Z'), pagamento(2, '2026-04-15T09:00:00Z')])[1]?.[0]).toBe(
-      '2026-04-10T15:00:00.000Z',
-    );
+    expect(
+      limites([pagamento(1, '2026-03-10T15:00:00Z'), pagamento(2, '2026-04-15T09:00:00Z')])[1]?.[0],
+    ).toBe('2026-04-10T15:00:00.000Z');
   });
 
-  test('T2-O7 CA-V02: depois da carência, ou com a renovação cancelada (carência 0), recomeça no pagamento', () => {
+  test('T2-O7 CA-V02: depois da carência, ou com a renovação cancelada (tolerância 0), recomeça no pagamento', () => {
     const tarde = [pagamento(1, '2026-03-10T15:00:00Z'), pagamento(2, '2026-04-18T09:00:00Z')];
     expect(limites(tarde)[1]?.[0]).toBe('2026-04-18T09:00:00.000Z');
     const cancelada = [
       pagamento(1, '2026-03-10T15:00:00Z'),
-      pagamento(2, '2026-04-12T09:00:00Z', { carenciaDias: 0 }),
+      pagamento(2, '2026-04-12T09:00:00Z', { toleranciaDias: 0 }),
     ];
     expect(limites(cancelada)[1]?.[0]).toBe('2026-04-12T09:00:00.000Z');
   });
@@ -102,7 +107,7 @@ describe('T2-O7 CA-V02: propriedades da sequência', () => {
         const ps: PagamentoNaSequencia[] = [];
         let pagoEm = i;
         for (let k = 0; k < n; k++) {
-          ps.push({ id: k, planoId: 1, pagoEm, carenciaDias: 7, inicioMinimo: null });
+          ps.push({ id: k, planoId: 1, pagoEm, carenciaDias: 7, toleranciaDias: 7, inicioMinimo: null });
           pagoEm = new Date(somarMeses(i, k + 1).getTime() + atraso * DIA);
         }
         const r = calcularPeriodos(ps);
@@ -116,7 +121,14 @@ describe('T2-O7 CA-V02: propriedades da sequência', () => {
   test('T2-O7 CA-V02: a ordem de chegada não muda o resultado', () => {
     fc.assert(
       fc.property(fc.array(inicio, { minLength: 1, maxLength: 12 }), (datas) => {
-        const ps = datas.map((pagoEm, id) => ({ id, planoId: 1, pagoEm, carenciaDias: 7, inicioMinimo: null }));
+        const ps = datas.map((pagoEm, id) => ({
+          id,
+          planoId: 1,
+          pagoEm,
+          carenciaDias: 7,
+          toleranciaDias: 7,
+          inicioMinimo: null,
+        }));
         expect(calcularPeriodos([...ps].reverse())).toEqual(calcularPeriodos(ps));
       }),
     );

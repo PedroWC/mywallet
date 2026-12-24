@@ -73,6 +73,20 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
       'Registra o pedido na auditoria (recurso e mensagem opcionais); o admin atende em Plano e cota.',
     status: 204,
   },
+  'GET /planos': {
+    resumo: 'Planos à venda, dias de teste e dados de quem vende',
+    descricao: 'Pública. Com a venda desligada (D-13), `planos` vem vazio e nenhum preço aparece.',
+  },
+  'GET /eu/cobrancas': {
+    resumo: 'Histórico de cobranças do próprio usuário, da mais nova para a mais antiga',
+    descricao: 'Paginado por `antesDe` (o `proximo` da resposta). A pendente traz o link para pagar.',
+  },
+  'POST /eu/cupom': {
+    resumo: 'Aplica um cupom de dias grátis',
+    descricao:
+      'Um cupom por conta, só para quem nunca pagou (RN-TES-02). Qualquer recusa responde `CUPOM_INVALIDO`. Limite de 10 por hora.',
+    status: 204,
+  },
   'GET /eu/exportacao': {
     resumo: 'Exporta todos os dados do usuário em JSON',
     descricao: 'Limitado a 5 por hora.',
@@ -186,6 +200,25 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     descricao:
       'Vale na próxima requisição. Sem as pré-condições responde `ABERTURA_BLOQUEADA`, com `faltas` (D-12).',
   },
+  'GET /admin/cobranca': { resumo: 'Venda ligada, teste, carência e o que falta para vender (D-13)' },
+  'PUT /admin/cobranca': {
+    resumo: 'Liga ou desliga a venda e define teste e carência',
+    descricao: 'Ligar sem todas as condições da D-13 responde `VENDA_INDISPONIVEL`, com a lista em `faltas`.',
+  },
+  'GET /admin/cobrancas': {
+    resumo: 'Cobranças do serviço, com filtro por usuário e situação',
+    descricao: 'Só plano, valor, meio e situação (D-13): nunca as finanças da pessoa.',
+  },
+  'POST /admin/usuarios/:id/pagamentos': {
+    resumo: 'Registra um pagamento recebido por fora e estende o plano por um mês',
+    descricao:
+      'Exige `Idempotency-Key` em formato UUID: repetir devolve o mesmo registro; com outros dados responde `IDEMPOTENCIA_CONFLITO`.',
+    status: 201,
+    idempotente: true,
+  },
+  'GET /admin/cupons': { resumo: 'Lista os cupons e quantas vezes foram usados' },
+  'POST /admin/cupons': { resumo: 'Cria um cupom de dias grátis', status: 201 },
+  'PATCH /admin/cupons/:id': { resumo: 'Ativa ou desativa um cupom' },
   'GET /admin/lista-de-espera': { resumo: 'Quem aguarda na lista de espera, do mais antigo ao mais novo' },
   'POST /admin/lista-de-espera/liberar': {
     resumo: 'Libera e-mails da lista de espera (até 50) e cria os convites',

@@ -172,6 +172,15 @@ export const limitesSchema = z
   })
   .strict();
 
+export const funcionalidadesSchema = z
+  .object({
+    importacaoPdf: z.boolean().optional(),
+    relatorioAnual: z.boolean().optional(),
+    tokenApi: z.boolean().optional(),
+    modo503020: z.boolean().optional(),
+  })
+  .strict();
+
 /** Todo ajuste do admin leva motivo; o caso de uso recusa vazio com `MOTIVO_OBRIGATORIO` (RN-PLA-05). */
 const motivoSchema = z.string().trim().max(200, 'O motivo pode ter no máximo 200 caracteres.');
 
@@ -180,6 +189,15 @@ export const atualizarPlanoSchema = z.object({
   ativo: z.boolean(),
   padrao: z.boolean(),
   limites: limitesSchema,
+  /** Ausentes = não mexer. */
+  funcionalidades: funcionalidadesSchema.optional(),
+  precoMensalCentavos: z
+    .number()
+    .int()
+    .min(1, 'O preço precisa ser maior que zero.')
+    .max(1_000_000, 'Preço alto demais.')
+    .nullable()
+    .optional(),
   motivo: motivoSchema,
 });
 

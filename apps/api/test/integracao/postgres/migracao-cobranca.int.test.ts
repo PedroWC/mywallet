@@ -63,8 +63,11 @@ describe('T2-O7: migração 013 sobre dados da 012 e caminho de volta', () => {
         { preco_mensal: null, funcionalidades: '{}' },
       ]);
       expect(
-        (await alvo.query('SELECT venda_ativa, dias_teste, dias_carencia, plano_teste_id FROM configuracao_cobranca'))
-          .rows,
+        (
+          await alvo.query(
+            'SELECT venda_ativa, dias_teste, dias_carencia, plano_teste_id FROM configuracao_cobranca',
+          )
+        ).rows,
       ).toEqual([{ venda_ativa: false, dias_teste: 14, dias_carencia: 7, plano_teste_id: null }]);
       const existentes = async () =>
         (
@@ -76,7 +79,9 @@ describe('T2-O7: migração 013 sobre dados da 012 e caminho de volta', () => {
       expect(await existentes()).toEqual(TABELAS);
 
       const cabecalho = (await readFile(join(MIGRACOES, arquivo), 'utf8')).split('CREATE TABLE')[0] as string;
-      const volta = [...cabecalho.matchAll(/^--\s+((?:DROP|ALTER|DELETE)[^;]*;)$/gm)].map((m) => m[1]).join('\n');
+      const volta = [...cabecalho.matchAll(/^--\s+((?:DROP|ALTER|DELETE)[^;]*;)$/gm)]
+        .map((m) => m[1])
+        .join('\n');
       await alvo.query(volta);
       expect(await existentes()).toEqual([]);
       expect(await retrato()).toEqual(antes);

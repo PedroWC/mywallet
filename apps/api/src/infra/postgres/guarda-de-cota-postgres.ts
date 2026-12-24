@@ -3,11 +3,16 @@ import {
   contaSomenteLeitura,
   cotaExcedida,
   FUSO_PADRAO,
+  type Funcionalidades,
   falha,
   type Limites,
+  lerFuncionalidades,
   lerLimites,
   limitesEfetivos,
+  type OrigemDaAssinatura,
   ok,
+  type PrazoGravado,
+  prazoEfetivo,
   type RecursoLimitado,
   type Relogio,
   type Result,
@@ -21,12 +26,17 @@ type LinhaAssinatura = {
   status: StatusAssinatura;
   limites_extra: Limites;
   fim_em: Date | null;
+  origem: OrigemDaAssinatura;
+  pago_ate: Date | null;
+  renovacao_cancelada_em: Date | null;
   codigo: string;
   nome: string;
   limites: Limites;
+  funcionalidades: Funcionalidades;
   codigo_fim: string | null;
   nome_fim: string | null;
   limites_fim: Limites | null;
+  funcionalidades_fim: Funcionalidades | null;
 };
 
 /**
@@ -57,6 +67,14 @@ export async function contarUso(
   return linha?.n ?? 0;
 }
 
+const SEM_PRAZO: PrazoGravado = {
+  origem: 'PADRAO',
+  fimEm: null,
+  pagoAte: null,
+  renovacaoCanceladaEm: null,
+  temVolta: false,
+};
+
 /**
  * Situação do usuário: plano efetivo (cortesia vencida volta ao plano de antes, calculado na leitura,
  * decisão 11), status e limites já somados à cota extra. Sem assinatura vale o plano padrão (RN-PLA-01).
@@ -68,8 +86,10 @@ export async function lerSituacaoDeCota(
 ): Promise<SituacaoDeCota> {
   const [a] = await consultar<LinhaAssinatura>(
     cx,
-    `SELECT a.status, a.limites_extra, a.fim_em, p.codigo, p.nome, p.limites,
-            pf.codigo AS codigo_fim, pf.nome AS nome_fim, pf.limites AS limites_fim
+    `SELECT a.status, a.limites_extra, a.fim_em, a.origem, a.pago_ate, a.renovacao_cancelada_em,
+            p.codigo, p.nome, p.limites, p.funcionalidades,
+            pf.codigo AS codigo_fim, pf.nome AS nome_fim, pf.limites AS limites_fim,
+            pf.funcionalidades AS funcionalidades_fim
        FROM assinatura a
        JOIN plano p ON p.id = a.plano_id
        LEFT JOIN plano pf ON pf.id = a.plano_apos_fim_id
@@ -77,27 +97,41 @@ export async function lerSituacaoDeCota(
     [usuarioId],
   );
   if (!a) {
-    const [padrao] = await consultar<{ codigo: string; nome: string; limites: Limites }>(
-      cx,
-      'SELECT codigo, nome, limites FROM plano WHERE padrao',
-    );
+    const [padrao] = await consultar<{
+      codigo: string;
+      nome: string;
+      limites: Limites;
+      funcionalidades: Funcionalidades;
+    }>(cx, 'SELECT codigo, nome, limites, funcionalidades FROM plano WHERE padrao');
     return {
       planoCodigo: padrao?.codigo ?? 'FUNDADOR',
       planoNome: padrao?.nome ?? 'Fundador',
-      cortesiaAte: null,
+      prazo: prazoEfetivo(SEM_PRAZO, agora),
       status: 'ATIVA',
       limites: lerLimites(padrao?.limites),
+      funcionalidades: lerFuncionalidades(padrao?.funcionalidades),
     };
   }
-  const venceu = a.fim_em !== null && a.fim_em.getTime() <= agora.getTime() && a.codigo_fim !== null;
+  const prazo = prazoEfetivo(
+    {
+      origem: a.origem,
+      fimEm: a.fim_em,
+      pagoAte: a.pago_ate,
+      renovacaoCanceladaEm: a.renovacao_cancelada_em,
+      temVolta: a.codigo_fim !== null,
+    },
+    agora,
+  );
+  const { venceu } = prazo;
   const codigo = venceu ? (a.codigo_fim as string) : a.codigo;
   const limitesDoPlano = lerLimites(venceu ? a.limites_fim : a.limites);
   return {
     planoCodigo: codigo,
     planoNome: venceu ? (a.nome_fim as string) : a.nome,
-    cortesiaAte: a.fim_em !== null && !venceu ? a.fim_em : null,
+    prazo,
     status: a.status,
     limites: limitesEfetivos(limitesDoPlano, lerLimites(a.limites_extra)),
+    funcionalidades: lerFuncionalidades(venceu ? a.funcionalidades_fim : a.funcionalidades),
   };
 }
 
