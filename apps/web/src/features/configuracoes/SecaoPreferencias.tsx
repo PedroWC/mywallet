@@ -14,13 +14,14 @@ import { BOTAO_PRIMARIO, LINK } from '../../components/classes';
 import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { aplicarErrosDosCampos, mensagemDoErro } from '../../lib/erros';
 import { textos } from '../../lib/textos';
+import { useMeuPlano } from '../plano/api';
 import { usePreferencias, useSalvarPreferencias } from './api';
 
 const FUSOS = textos.preferencias.fusos;
 
 const CAIXA = 'flex min-h-11 items-center gap-3';
 
-function Formulario({ atuais }: { atuais: PreferenciasDto }) {
+function Formulario({ atuais, comOrcamento }: { atuais: PreferenciasDto; comOrcamento: boolean }) {
   const salvar = useSalvarPreferencias();
   const [salvas, setSalvas] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -65,52 +66,54 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
     <form noValidate onSubmit={handleSubmit(enviar)} className="flex max-w-sm flex-col gap-8">
       {salvas && <Aviso tom="sucesso">{textos.preferencias.salvas}</Aviso>}
       {mensagem && <Aviso tom="erro">{mensagem}</Aviso>}
-      <section aria-labelledby="titulo-orcamento">
-        <h2 id="titulo-orcamento" className="text-xl font-bold">
-          {textos.preferencias.orcamento}
-        </h2>
-        <label className={`${CAIXA} mt-2`}>
-          <input
-            type="checkbox"
-            className="size-5"
-            {...modo}
-            onChange={(e) => {
-              if (!e.target.checked) restaurarPercentuais();
-              return modo.onChange(e);
-            }}
-          />
-          {textos.preferencias.modo503020}
-        </label>
-        {ligado && (
-          <div className="mt-3 flex flex-col gap-3">
-            <CampoTexto
-              rotulo={textos.orcamento.percentual(textos.orcamento.grupos.NECESSIDADES)}
-              type="number"
-              inputMode="numeric"
-              erro={errors.pctNecessidades?.message}
-              {...register('pctNecessidades', pct)}
+      {comOrcamento && (
+        <section aria-labelledby="titulo-orcamento">
+          <h2 id="titulo-orcamento" className="text-xl font-bold">
+            {textos.preferencias.orcamento}
+          </h2>
+          <label className={`${CAIXA} mt-2`}>
+            <input
+              type="checkbox"
+              className="size-5"
+              {...modo}
+              onChange={(e) => {
+                if (!e.target.checked) restaurarPercentuais();
+                return modo.onChange(e);
+              }}
             />
-            <CampoTexto
-              rotulo={textos.orcamento.percentual(textos.orcamento.grupos.DESEJOS)}
-              type="number"
-              inputMode="numeric"
-              erro={errors.pctDesejos?.message}
-              {...register('pctDesejos', pct)}
-            />
-            <CampoTexto
-              rotulo={textos.orcamento.percentual(textos.orcamento.grupos.POUPANCA_DIVIDAS)}
-              type="number"
-              inputMode="numeric"
-              erro={errors.pctPoupanca?.message}
-              {...register('pctPoupanca', pct)}
-            />
-            <p className="text-sm">{textos.orcamento.soma(soma)}</p>
-            <Link to="/mais/cadastros?aba=categorias" className={LINK}>
-              {textos.orcamento.classificarCategorias}
-            </Link>
-          </div>
-        )}
-      </section>
+            {textos.preferencias.modo503020}
+          </label>
+          {ligado && (
+            <div className="mt-3 flex flex-col gap-3">
+              <CampoTexto
+                rotulo={textos.orcamento.percentual(textos.orcamento.grupos.NECESSIDADES)}
+                type="number"
+                inputMode="numeric"
+                erro={errors.pctNecessidades?.message}
+                {...register('pctNecessidades', pct)}
+              />
+              <CampoTexto
+                rotulo={textos.orcamento.percentual(textos.orcamento.grupos.DESEJOS)}
+                type="number"
+                inputMode="numeric"
+                erro={errors.pctDesejos?.message}
+                {...register('pctDesejos', pct)}
+              />
+              <CampoTexto
+                rotulo={textos.orcamento.percentual(textos.orcamento.grupos.POUPANCA_DIVIDAS)}
+                type="number"
+                inputMode="numeric"
+                erro={errors.pctPoupanca?.message}
+                {...register('pctPoupanca', pct)}
+              />
+              <p className="text-sm">{textos.orcamento.soma(soma)}</p>
+              <Link to="/mais/cadastros?aba=categorias" className={LINK}>
+                {textos.orcamento.classificarCategorias}
+              </Link>
+            </div>
+          )}
+        </section>
+      )}
       <section aria-labelledby="titulo-preferencias" className="flex flex-col gap-4">
         <h2 id="titulo-preferencias" className="text-xl font-bold">
           {textos.preferencias.titulo}
@@ -176,9 +179,12 @@ function Formulario({ atuais }: { atuais: PreferenciasDto }) {
 
 export function SecaoPreferencias() {
   const consulta = usePreferencias();
+  const plano = useMeuPlano();
+  // RN-FUN-01, D-03: fora do plano o modo não é mencionado. Se a consulta falhar, a seção aparece e o servidor decide.
+  const comOrcamento = !plano.isPending && plano.data?.funcionalidades.modo503020 !== false;
   return (
     <EstadoConsulta consulta={consulta} vazio={{ mensagem: textos.estado.vazio }}>
-      {consulta.data && <Formulario atuais={consulta.data} />}
+      {consulta.data && <Formulario atuais={consulta.data} comOrcamento={comOrcamento} />}
     </EstadoConsulta>
   );
 }
