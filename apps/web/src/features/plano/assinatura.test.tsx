@@ -275,6 +275,19 @@ describe('T2-O7 Meu plano: contratar, cobranças e encerrar (B4, C1, C4)', () =>
     expect(screen.queryByRole('button', { name: 'Ver mais' })).toBeNull();
   });
 
+  test('T2-O7 CA-X01: comprar plano diferente do que está em teste avisa que os dias restantes acabam', async () => {
+    const aviso = /encerra os dias grátis/;
+    await abrir({
+      plano: conta({ origem: 'TESTE', testeAte: emDias(9), plano: { codigo: 'X', nome: 'Outro' } }),
+    });
+    expect(screen.getByText(aviso)).toBeTruthy();
+    document.body.innerHTML = '';
+    await abrir({
+      plano: conta({ origem: 'TESTE', testeAte: emDias(9), plano: { codigo: 'PESSOAL', nome: 'Pessoal' } }),
+    });
+    expect(screen.queryByText(aviso)).toBeNull();
+  });
+
   test('T2-O7 CA-T03: sem plano de teste configurado, nenhum cupom valeria: o campo não aparece', async () => {
     await abrir({ venda: { ...VENDA, diasTeste: null } });
     expect(titulo('Assinar o Pessoal')).toBeTruthy();

@@ -197,6 +197,9 @@ function Contratar({ plano, opcoes, meios }: { plano: MeuPlanoDto; opcoes: Ofert
             <p className="text-sm text-texto-2">{T.emailPagadorAjuda}</p>
           </>
         )}
+        {(plano.origem === 'TESTE' || plano.origem === 'CORTESIA') && escolhido.nome !== plano.plano.nome && (
+          <Aviso tom="info">{T.trocaPerdeDias}</Aviso>
+        )}
         {contratar.isError && <Aviso tom="erro">{mensagemDoErroOuDoGateway(contratar.error)}</Aviso>}
         <button type="submit" className={BOTAO_PRIMARIO} disabled={contratar.isPending}>
           {T.irPagar}

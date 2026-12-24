@@ -393,6 +393,8 @@ export const textos = {
     forma: 'Forma de pagamento',
     assinar: (nome: string) => `Assinar o ${nome}`,
     renovar: (nome: string) => `Pagar mais um mês do ${nome}`,
+    trocaPerdeDias:
+      'O novo plano começa na confirmação do pagamento e encerra os dias grátis do plano atual.',
     escolhaPlano: 'Plano',
     porMes: (valor: string) => `${valor} por mês`,
     comoPagar: 'Como você quer pagar',
