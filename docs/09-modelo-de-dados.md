@@ -178,7 +178,7 @@ A tabela `auditoria` não tem chave estrangeira (`ator_id` e `alvo_id` são núm
 | `fatura_item` | Itens extraídos do PDF e o resultado do casamento | `lancamento_id` único: um lançamento casa com no máximo um item; recebeu `usuario_id` desde o baseline 001 |
 | `acerto` | Pagamento ou recebimento entre o usuário e um responsável | `sentido` RECEBIDO ou PAGO; o "a receber" é calculado, não gravado |
 | `meta_mensal` | Meta da reserva por competência | Em valor **ou** em percentual da receita, nunca os dois (`ck_meta_tipo`) |
-| `meta_categoria` | Teto mensal por categoria, por competência em que passa a valer (015, RN-TET-03) | `valor` nulo = sem teto daí em diante; FK composta com `usuario_id` (RN-ISO-02); excluir a categoria apaga os tetos |
+| `meta_categoria` | Teto mensal por categoria, por competência em que passa a valer (015, RN-TET-03) | `valor_teto` nulo = sem teto daí em diante; `uq_meta_categoria` (usuário, categoria, competência); a categoria ser do próprio usuário é conferida na aplicação (404, RN-ISO-02); excluir a categoria apaga os tetos |
 
 ### Telemetria
 

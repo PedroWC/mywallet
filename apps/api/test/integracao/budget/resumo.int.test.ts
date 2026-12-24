@@ -404,7 +404,7 @@ describe('tetos do mês no resumo (RN-TET-01, RN-TET-04 a 06)', () => {
     };
     let mes = 0;
     await fc.assert(
-      fc.asyncProperty(fc.array(lancamento, { minLength: 1, maxLength: 8 }), async (itens) => {
+      fc.asyncProperty(fc.array(lancamento, { minLength: 1, maxLength: 5 }), async (itens) => {
         mes += 1;
         const texto = `${2010 + Math.floor(mes / 12)}-${String((mes % 12) + 1).padStart(2, '0')}`;
         for (const { valor, categoriaId, forma } of itens) {
@@ -435,7 +435,8 @@ describe('tetos do mês no resumo (RN-TET-01, RN-TET-04 a 06)', () => {
           expect(somas).toEqual(grupos);
         }
       }),
-      { numRuns: 25 },
+      // 5 × 16 = 80 lançamentos no pior caso: abaixo do limite de 100 pedidos por minuto por usuário.
+      { numRuns: 16 },
     );
   });
 });
