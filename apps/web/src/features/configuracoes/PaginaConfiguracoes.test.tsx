@@ -15,6 +15,7 @@ const PREFS = {
   incluirTerceirosNoSaldo: true,
   usarLlm: false,
   convencaoCompetencia: 'FIM_CICLO',
+  tetoPorCategoria: false,
   pctNecessidades: 50,
   pctDesejos: 30,
   pctPoupanca: 20,
@@ -250,6 +251,31 @@ describe('PaginaConfiguracoes', () => {
       expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
       const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
       expect(JSON.parse(await put.text())).toEqual({ ...PREFS, convencaoCompetencia: 'INICIO_CICLO' });
+    });
+
+    test('TETO CA-01: "Teto por categoria" liga e desliga; ligado, leva às categorias', async () => {
+      const f = criarFetchFalso({
+        ...prefsFalsas,
+        'PUT /api/v1/preferencias': async (req) => respostaJson(200, await req.json()),
+      });
+      renderizarComApp(undefined, {
+        rota: '/mais/configuracoes/preferencias',
+        fetch: f.fetch,
+        sessaoInicial: sessaoDto('USER'),
+      });
+      const caixa = (await screen.findByLabelText('Teto por categoria')) as HTMLInputElement;
+      expect(caixa.checked).toBe(false);
+      expect(screen.queryByRole('link', { name: 'Definir tetos' })).toBeNull();
+      fireEvent.click(caixa);
+      expect(screen.getByRole('link', { name: 'Definir tetos' }).getAttribute('href')).toBe(
+        '/mais/cadastros?aba=categorias',
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Salvar preferências' }));
+      });
+      expect(await screen.findByText('Preferências salvas.')).toBeTruthy();
+      const put = f.chamadas.find((c) => c.method === 'PUT') as Request;
+      expect(JSON.parse(await put.clone().text())).toEqual({ ...PREFS, tetoPorCategoria: true });
     });
 
     test('salvar invalida os lançamentos (padrões com o "hoje" no fuso novo)', async () => {

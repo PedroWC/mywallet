@@ -165,6 +165,25 @@ function Formulario({ atuais, comOrcamento }: { atuais: PreferenciasDto; comOrca
           <input type="checkbox" className="size-5" {...register('incluirTerceirosNoSaldo')} />
           {textos.preferencias.terceirosNoSaldo}
         </label>
+        <div>
+          <label className={CAIXA}>
+            <input
+              type="checkbox"
+              className="size-5"
+              aria-describedby="pref-teto-ajuda"
+              {...register('tetoPorCategoria')}
+            />
+            {textos.preferencias.tetoPorCategoria}
+          </label>
+          <p id="pref-teto-ajuda" className="text-sm">
+            {textos.preferencias.tetoAjuda}
+          </p>
+          {watch('tetoPorCategoria') && (
+            <Link to="/mais/cadastros?aba=categorias" className={LINK}>
+              {textos.preferencias.definirTetos}
+            </Link>
+          )}
+        </div>
         <label className={CAIXA}>
           <input type="checkbox" className="size-5" {...register('usarLlm')} />
           {textos.preferencias.usarLlm}
