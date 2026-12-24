@@ -1,25 +1,69 @@
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RotaAdmin, RotaProtegida, RotaPublica } from '../features/auth/guardas';
-import { PaginaAceitarConvite } from '../features/auth/PaginaAceitarConvite';
-import { PaginaEntrar } from '../features/auth/PaginaEntrar';
-import { PaginaEsqueciSenha } from '../features/auth/PaginaEsqueciSenha';
-import { PaginaRedefinirSenha } from '../features/auth/PaginaRedefinirSenha';
-import { PaginaConfiguracoes } from '../features/configuracoes/PaginaConfiguracoes';
-import { SecaoAcessoAgentes } from '../features/configuracoes/SecaoAcessoAgentes';
-import { SecaoMeusDados } from '../features/configuracoes/SecaoMeusDados';
-import { SecaoPreferencias } from '../features/configuracoes/SecaoPreferencias';
-import { SecaoSenha } from '../features/configuracoes/SecaoSenha';
-import { SecaoSessoes } from '../features/configuracoes/SecaoSessoes';
-import { SubpaginaConfiguracao } from '../features/configuracoes/SubpaginaConfiguracao';
-import { PaginaFaturas } from '../features/faturas/PaginaFaturas';
-import { PaginaLancamentos } from '../features/lancamentos/PaginaLancamentos';
-import { PaginaMais } from '../features/mais/PaginaMais';
 import { PaginaMes } from '../features/mes/PaginaMes';
 import { textos } from '../lib/textos';
 import { useTituloDaRota } from '../lib/useTitulo';
 import { AppShell } from './layout/AppShell';
 
+const importarEntrar = () => import('../features/auth/PaginaEntrar');
+const importarLancamentos = () => import('../features/lancamentos/PaginaLancamentos');
+const importarFaturas = () => import('../features/faturas/PaginaFaturas');
+
+const PAGINAS_DE_ENTRADA: Record<string, () => Promise<unknown>> = {
+  // Quem abre a raiz sem sessão cai no login; com sessão, o mês já está no pacote principal.
+  '/': importarEntrar,
+  '/entrar': importarEntrar,
+  '/lancamentos': importarLancamentos,
+  '/faturas': importarFaturas,
+};
+
+/**
+ * Baixa a tela de entrada junto com a renovação da sessão. Sem isto o `lazy` só pediria o arquivo depois da
+ * resposta do servidor, uma ida a mais na rede do celular (medido: ~170 ms a 150 ms de latência). A do mês,
+ * que é a inicial do app, vem no pacote principal pelo mesmo motivo. Falha aqui não importa: o `lazy` pede de
+ * novo e, se falhar também, o `ErrorBoundary` mostra a tela com "Recarregar".
+ */
+export async function adiantarPagina(caminho: string): Promise<void> {
+  await PAGINAS_DE_ENTRADA[caminho]?.().catch(() => {});
+}
+
+const PaginaAceitarConvite = lazy(() =>
+  import('../features/auth/PaginaAceitarConvite').then((m) => ({ default: m.PaginaAceitarConvite })),
+);
+const PaginaEntrar = lazy(() => importarEntrar().then((m) => ({ default: m.PaginaEntrar })));
+const PaginaEsqueciSenha = lazy(() =>
+  import('../features/auth/PaginaEsqueciSenha').then((m) => ({ default: m.PaginaEsqueciSenha })),
+);
+const PaginaRedefinirSenha = lazy(() =>
+  import('../features/auth/PaginaRedefinirSenha').then((m) => ({ default: m.PaginaRedefinirSenha })),
+);
+const PaginaConfiguracoes = lazy(() =>
+  import('../features/configuracoes/PaginaConfiguracoes').then((m) => ({ default: m.PaginaConfiguracoes })),
+);
+const SecaoAcessoAgentes = lazy(() =>
+  import('../features/configuracoes/SecaoAcessoAgentes').then((m) => ({ default: m.SecaoAcessoAgentes })),
+);
+const SecaoMeusDados = lazy(() =>
+  import('../features/configuracoes/SecaoMeusDados').then((m) => ({ default: m.SecaoMeusDados })),
+);
+const SecaoPreferencias = lazy(() =>
+  import('../features/configuracoes/SecaoPreferencias').then((m) => ({ default: m.SecaoPreferencias })),
+);
+const SecaoSenha = lazy(() =>
+  import('../features/configuracoes/SecaoSenha').then((m) => ({ default: m.SecaoSenha })),
+);
+const SecaoSessoes = lazy(() =>
+  import('../features/configuracoes/SecaoSessoes').then((m) => ({ default: m.SecaoSessoes })),
+);
+const SubpaginaConfiguracao = lazy(() =>
+  import('../features/configuracoes/SubpaginaConfiguracao').then((m) => ({
+    default: m.SubpaginaConfiguracao,
+  })),
+);
+const PaginaFaturas = lazy(() => importarFaturas().then((m) => ({ default: m.PaginaFaturas })));
+const PaginaLancamentos = lazy(() => importarLancamentos().then((m) => ({ default: m.PaginaLancamentos })));
+const PaginaMais = lazy(() => import('../features/mais/PaginaMais').then((m) => ({ default: m.PaginaMais })));
 const PaginaAdmin = lazy(() =>
   import('../features/admin/PaginaAdmin').then((m) => ({ default: m.PaginaAdmin })),
 );
@@ -158,7 +202,9 @@ export function Rotas() {
         path="entrar"
         element={
           <RotaPublica>
-            <PaginaEntrar />
+            <Publica>
+              <PaginaEntrar />
+            </Publica>
           </RotaPublica>
         }
       />
@@ -166,12 +212,28 @@ export function Rotas() {
         path="esqueci-senha"
         element={
           <RotaPublica>
-            <PaginaEsqueciSenha />
+            <Publica>
+              <PaginaEsqueciSenha />
+            </Publica>
           </RotaPublica>
         }
       />
-      <Route path="redefinir-senha/:token" element={<PaginaRedefinirSenha />} />
-      <Route path="convite/:token" element={<PaginaAceitarConvite />} />
+      <Route
+        path="redefinir-senha/:token"
+        element={
+          <Publica>
+            <PaginaRedefinirSenha />
+          </Publica>
+        }
+      />
+      <Route
+        path="convite/:token"
+        element={
+          <Publica>
+            <PaginaAceitarConvite />
+          </Publica>
+        }
+      />
       <Route
         path="cadastro"
         element={
@@ -218,7 +280,14 @@ export function Rotas() {
       >
         <Route index element={<Navigate to="/mes" replace />} />
         <Route path="mes" element={<PaginaMes />} />
-        <Route path="lancamentos" element={<PaginaLancamentos />} />
+        <Route
+          path="lancamentos"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaLancamentos />
+            </Suspense>
+          }
+        />
         <Route
           path="lancamentos/pendentes"
           element={
@@ -235,7 +304,14 @@ export function Rotas() {
             </Suspense>
           }
         />
-        <Route path="faturas" element={<PaginaFaturas />} />
+        <Route
+          path="faturas"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaFaturas />
+            </Suspense>
+          }
+        />
         <Route
           path="faturas/importar"
           element={
@@ -260,7 +336,14 @@ export function Rotas() {
             </Suspense>
           }
         />
-        <Route path="mais" element={<PaginaMais />} />
+        <Route
+          path="mais"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaMais />
+            </Suspense>
+          }
+        />
         <Route
           path="mais/cadastros"
           element={
@@ -341,15 +424,24 @@ export function Rotas() {
             </Suspense>
           }
         />
-        <Route path="mais/configuracoes" element={<PaginaConfiguracoes />} />
+        <Route
+          path="mais/configuracoes"
+          element={
+            <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+              <PaginaConfiguracoes />
+            </Suspense>
+          }
+        />
         {SUBROTAS_DE_CONFIGURACOES.map(({ caminho, titulo, Secao }) => (
           <Route
             key={caminho}
             path={`mais/configuracoes/${caminho}`}
             element={
-              <SubpaginaConfiguracao titulo={titulo}>
-                <Secao />
-              </SubpaginaConfiguracao>
+              <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>
+                <SubpaginaConfiguracao titulo={titulo}>
+                  <Secao />
+                </SubpaginaConfiguracao>
+              </Suspense>
             }
           />
         ))}
