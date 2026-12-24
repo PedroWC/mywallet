@@ -36,6 +36,7 @@ A pessoa que administra o Extrato vê dados de conta e contagens de uso, nunca o
 - Conta e finanças: enquanto a conta existir. Ao excluir a conta, os dados são apagados do sistema.
 - Cópias de segurança: os dados apagados somem delas conforme as cópias antigas são substituídas.
 - Pedido de cadastro não confirmado: até 8 dias.
+- Lista de espera: até 30 dias depois do convite; sem convite, até 180 dias depois da entrada. Para continuar na lista, inscreva-se de novo.
 - Registros de segurança: ficam sem o seu nome, e-mail e endereço IP depois da exclusão da conta.
 
 ## 6. Seus direitos

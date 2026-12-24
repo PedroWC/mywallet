@@ -18,6 +18,9 @@ export const RETENCAO_DIAS = {
   envioEmail: 90,
   /** Pedido de cadastro não confirmado (T2-O6), contado a partir de `expira_em`. */
   cadastroPendente: 7,
+  /** Lista de espera (T2-O6): `liberada` conta da liberação; `aguardando`, da entrada na lista. */
+  listaDeEsperaLiberada: 30,
+  listaDeEsperaAguardando: 180,
   /** Contador de taxa: a maior janela é de 1 dia. */
   limiteDeTaxa: 7,
 } as const;
@@ -36,6 +39,7 @@ type TabelaExpurgavel =
   | 'erro_cliente'
   | 'envio_email'
   | 'cadastro_pendente'
+  | 'lista_de_espera'
   | 'limite_de_taxa';
 
 const antesDe = (agora: Date, dias: number): Date => new Date(agora.getTime() - dias * DIA_MS);
@@ -145,6 +149,25 @@ export function expurgarCadastrosPendentes(cx: Conexao, agora: Date, lote = LOTE
   );
 }
 
+/** Lista de espera: quem foi liberado sai em 30 dias; quem não foi, em 180 (decisão do autor, T2-O6). */
+export async function expurgarListaDeEspera(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
+  const liberadas = await apagarEmLotes(
+    cx,
+    'lista_de_espera',
+    'liberado_em < $1',
+    antesDe(agora, RETENCAO_DIAS.listaDeEsperaLiberada),
+    lote,
+  );
+  const aguardando = await apagarEmLotes(
+    cx,
+    'lista_de_espera',
+    'liberado_em IS NULL AND criado_em < $1',
+    antesDe(agora, RETENCAO_DIAS.listaDeEsperaAguardando),
+    lote,
+  );
+  return liberadas + aguardando;
+}
+
 /** Contador de taxa sem uso há mais de 7 dias (E2). */
 export function expurgarLimiteDeTaxa(cx: Conexao, agora: Date, lote = LOTE): Promise<number> {
   return apagarEmLotes(
@@ -170,6 +193,7 @@ const TAREFAS: ReadonlyArray<{
   { tabela: 'erro_cliente', rodar: expurgarErrosCliente },
   { tabela: 'envio_email', rodar: expurgarEnviosDeEmail },
   { tabela: 'cadastro_pendente', rodar: expurgarCadastrosPendentes },
+  { tabela: 'lista_de_espera', rodar: expurgarListaDeEspera },
   { tabela: 'limite_de_taxa', rodar: expurgarLimiteDeTaxa },
 ];
 

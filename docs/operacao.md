@@ -104,7 +104,7 @@ docker compose run --rm backup sh -c 'apk add --no-cache openssh-client-default 
 5. No `.env`: `BACKUP_COPIA_CMD='/copia-rsync.sh "$1"'`, `COPIA_DESTINO=usuario@destino:/`, `COPIA_PORTA=22`, e remova `BACKUP_EXIGE_COPIA=false`.
 6. Suba e teste: `docker compose up -d backup && docker compose run --rm backup /backup.sh agora` (código 0) e confira o arquivo no destino.
 
-O dump tem todos os dados financeiros e chega ao destino sem cifra própria: o destino precisa de disco cifrado ou acesso tão restrito quanto o do servidor. A cópia não apaga nada lá; a retenção do destino é por conta dele. O painel do admin alerta quando a última cópia tem mais de 36 h ou nunca aconteceu: a API lê só o marcador, no volume `backup_estado`, e nunca enxerga os dumps. Com a cópia desligada o alerta fica aceso, de propósito.
+O dump tem todos os dados financeiros e chega ao destino sem cifra própria: o destino precisa de disco cifrado ou acesso tão restrito quanto o do servidor. A cópia não apaga nada lá; a retenção do destino é por conta dele. O painel do admin alerta quando a última cópia tem mais de 36 h ou nunca aconteceu: a API lê só o marcador, no volume `backup_estado`, e nunca enxerga os dumps. Com a cópia desligada por decisão (acima) o alerta também fica aceso, de propósito: ele só apaga com uma cópia externa recente. A API não exige a cópia para abrir o cadastro; é um passo da lista "Antes de abrir".
 
 **Marcadores em `/backups`** (segundos desde a época), lidos pelo `healthcheck` (`docker/backup/saude.sh`, a cada 5 min):
 
@@ -160,6 +160,7 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `erro_cliente` | `criado_em` há mais de 30 dias | |
 | `envio_email` | `criado_em` há mais de 90 dias | Registro de envio de e-mail, sem endereço nem conteúdo |
 | `cadastro_pendente` | `expira_em` há mais de 7 dias | |
+| `lista_de_espera` | liberada há mais de 30 dias, ou sem liberação e com mais de 180 dias | quem ainda espera dentro do prazo |
 | `limite_de_taxa` | janela vencida há mais de 7 dias | janela em curso |
 
 Cada limpeza apaga em lotes de 1.000 e roda em sequência; se uma tabela falhar, a API registra um aviso com o nome da tabela e segue com as outras (o comando sai com código 1). **Pendência:** as demais ações de auditoria ainda não expiram; definir o prazo (LGPD, mínimo necessário).
@@ -216,7 +217,12 @@ O cadastro nasce **fechado** e só muda em Admin → Cadastro. A API recusa abri
 3. Plano padrão com limites (Admin → Planos). Convites novos também passam a receber esse plano.
 4. `bun run carga` sem falha, numa máquina parecida com o servidor: sobe banco e API descartáveis e mede leitura (p95 até 300 ms com 20 mil lançamentos, RNF-12) e 50 logins simultâneos.
 5. Triagem de `bun run erros:resumo` e do log de consulta lenta em produção.
-6. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
+6. Limite por IP agrupado por /64 no IPv6 (pendência em `melhorias.md`).
+7. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
+
+**Risco aceito:** com 3 pedidos e CAPTCHA resolvido alguém bloqueia por uma hora os cadastros de um domínio comum (60 num provedor público). Se acontecer, suba `LIMITE_CADASTRO_DOMINIO_HORA`.
+
+**Token dos links no log:** o log de acesso do nginx e o relato de erros trocam o token por `:token`. O log de **erro** do nginx ainda mostra o caminho completo quando a API está fora do ar: trate-o como sensível.
 
 Para fechar numa emergência: Admin → Cadastro → Fechado. Vale na requisição seguinte.
 

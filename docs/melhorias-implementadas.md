@@ -168,7 +168,7 @@ Fora de onda (a T2-O6 segue planejada). O app seguia só `prefers-color-scheme`,
 
 ## T2-O6: abertura controlada (2026-12-24) — encerrada (2026-12-24)
 
-Spec: `docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md` (emendas 18 a 31). Plano: `docs/superpowers/plans/2026-12-20-t2-o6.md`. ADR-19 e D-12. Migração 012. Branch `feat/t2-o6-abertura-controlada`. **O cadastro segue fechado:** abrir depende dos passos do autor listados em `melhorias.md`.
+Spec: `docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md` (emendas 18 a 32). Plano: `docs/superpowers/plans/2026-12-20-t2-o6.md`. ADR-19 e D-12. Migração 012. Branch `feat/t2-o6-abertura-controlada`. **O cadastro segue fechado:** abrir depende dos passos do autor listados em `melhorias.md`.
 
 - **E2, limite de taxa compartilhado** (M-13, RN-USR-14, `T2-O6 CA-E01..E03`): limites e atraso de login contam em `limite_de_taxa`, no PostgreSQL. Banco fora do ar libera os limites gerais e recusa login e cadastro.
 - **A2, modo do cadastro** (RN-ABE-01, RN-ABE-06, `T2-O6 CA-C01..C04`): fechado, lista de espera ou aberto em Admin → Cadastro (`GET/PUT /admin/cadastro`), com auditoria e recusa que diz o que falta.
@@ -180,4 +180,8 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md` (e
 - **Carga leve** (RNF-12, M-09): `bun run carga`. Medido em 2026-12-24 na máquina do autor: leitura com p95 de 74 ms e 20 mil lançamentos, 50 logins simultâneos sem erro.
 - **Achado no e2e:** ao liberar o último e-mail da lista, os links dos convites sumiam da tela; corrigido, com teste.
 
-@@REVISAO@@
+- **Achados das revisões tratados:** token dos links de uso único mascarado no relato de erros e no log de acesso do nginx (valia também para convite e redefinição de senha); domínio com ponto sobrando recusado; `+tag` e pontos do Gmail na mesma cota; expurgo da lista de espera (30 e 180 dias, também na política de privacidade); `Retry-After` em todo 429 do cadastro; aviso na confirmação para continuar só se o e-mail for da pessoa.
+- **Verificação:** imagens de produção no Docker, com o hCaptcha real e a CSP do nginx (`/cadastro` em lista de espera); cópia por SSH entre dois contêineres, com chave restrita por `rrsync`.
+- **Pendências:** em `melhorias.md` (T2-O6).
+
+**Retrospectiva.** Funcionou: levar ao autor as duas decisões que mudavam a spec (senha na confirmação, teto dos provedores) antes de escrever o A1, e o e2e, que achou os links de convite sumindo da tela. Atrasou: a spec usou IDs de regra que já existiam (`RN-CAD`) e a revisão de segurança só rodou no fim. Para a próxima onda: conferir os prefixos de regra livres ao escrever a spec e rodar o revisor de segurança depois de cada fatia pública.

@@ -103,7 +103,7 @@ Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por 
 Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo, condicional a medida.
 
 **M-09, M-11, M-12: só se o log de consulta lenta (O-03) mostrar número ruim.**
-- **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medido com `bun run carga` em 2026-12-24 (máquina do autor): 50 logins simultâneos no mesmo e-mail, p95 de 1,4 s, sem erro, e leitura com p95 de 97 ms durante os logins; não justifica mexer. Repetir no servidor; se ruim, verificar a senha fora da transação.
+- **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medido com `bun run carga` em 2026-12-24 (máquina do autor): 50 logins simultâneos no mesmo e-mail, p95 de 1,2 s, e 200, p95 de 4,8 s, sem erro, e leitura com p95 de 97 ms durante os logins; não justifica mexer. Repetir no servidor; se ruim, verificar a senha fora da transação.
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
 
@@ -117,6 +117,11 @@ Entregue em `melhorias-implementadas.md`: A1 a A5, E2 e E4. O que falta para **a
 - Plano padrão com limites no lugar do `FUNDADOR`.
 - Triagem de `erro_cliente` e do log de consulta lenta em produção, que não foi possível nesta onda.
 - Beta fechado com poucos convidados.
+
+Pendências de código:
+
+- **Obrigatória antes de abrir:** agrupar IPv6 por /64 nas chaves de limite por IP (`infra/http/ip.ts`) e do atraso de login (`entrar.ts`), mantendo IPv4 mapeado como IPv4. Hoje quem tem um /64 troca de endereço e escapa do limite.
+- O log de erro do nginx mostra o caminho com o token do link quando a API está fora do ar.
 
 Ficou para a T2-O7: alerta de webhook de pagamento (parte do E4) e reaceite dos termos exigido também pela API (com B5). Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
 

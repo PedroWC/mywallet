@@ -3052,7 +3052,14 @@
                   "email": {
                     "type": "string",
                     "maxLength": 254,
-                    "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                    "allOf": [
+                      {
+                        "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                      },
+                      {
+                        "pattern": "@[^\\s@.]+(\\.[^\\s@.]+)+$"
+                      }
+                    ]
                   },
                   "versaoPrivacidade": {
                     "type": "string",
@@ -3117,7 +3124,14 @@
                   "email": {
                     "type": "string",
                     "maxLength": 254,
-                    "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                    "allOf": [
+                      {
+                        "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+                      },
+                      {
+                        "pattern": "@[^\\s@.]+(\\.[^\\s@.]+)+$"
+                      }
+                    ]
                   },
                   "versaoPrivacidade": {
                     "type": "string",

@@ -2,7 +2,11 @@ import { describe, expect, test } from 'bun:test';
 import { Hono } from 'hono';
 import { limitarTaxa } from '../../../src/infra/http/limite-de-taxa';
 import { ContadorDeTaxaPostgres } from '../../../src/infra/postgres/contador-de-taxa-postgres';
-import { expurgarCadastrosPendentes, expurgarLimiteDeTaxa } from '../../../src/infra/postgres/expurgo';
+import {
+  expurgarCadastrosPendentes,
+  expurgarLimiteDeTaxa,
+  expurgarListaDeEspera,
+} from '../../../src/infra/postgres/expurgo';
 import { criarPool, type Pool } from '../../../src/infra/postgres/pool';
 import { FalhasDeLoginPostgres } from '../../../src/modules/identity/infra/falhas-de-login-postgres';
 import { consultar, emTransacao, executar, obterBancoDeTeste } from '../../support/postgres';
@@ -102,6 +106,30 @@ describe('E2: limite de taxa em PostgreSQL', () => {
       await f.registrarFalha(chave, depois);
       expect(await f.segundosRestantes(chave, depois)).toBe(0);
     });
+  });
+
+  test('T2-O6 CA-E03: a lista de espera perde os liberados há mais de 30 dias e os demais após 180', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const s = unico();
+    const naLista = (rotulo: string, entrou: number, liberado: number | null) =>
+      executar(
+        pool,
+        `INSERT INTO lista_de_espera (email, aceite_versao, criado_em, liberado_em)
+         VALUES (:e, '1', now() - make_interval(days => :c), now() - make_interval(days => :l::int))`,
+        { e: `${rotulo}-${s}@x.com`, c: entrou, l: liberado },
+      );
+    await naLista('liberado-velho', 40, 31);
+    await naLista('liberado-recente', 200, 29);
+    await naLista('espera-velha', 181, null);
+    await naLista('espera-recente', 179, null);
+    await emTransacao(pool, async (cx) => {
+      expect(await expurgarListaDeEspera(cx, new Date())).toBeGreaterThanOrEqual(2);
+    });
+    expect(
+      await consultar(pool, 'SELECT email FROM lista_de_espera WHERE strpos(email, :s) > 0 ORDER BY email', {
+        s,
+      }),
+    ).toEqual([{ EMAIL: `espera-recente-${s}@x.com` }, { EMAIL: `liberado-recente-${s}@x.com` }]);
   });
 
   test('T2-O6 CA-E03: o expurgo apaga contador e cadastro pendente vencidos há mais de 7 dias e mantém os vigentes', async () => {
