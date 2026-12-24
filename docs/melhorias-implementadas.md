@@ -209,7 +209,7 @@ Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs
 
 ## T2-O8: administração madura (2026-12-24) — encerrada (2026-12-24)
 
-Spec: `docs/superpowers/specs/2026-12-24-t2-o8-administracao-design.md`. Plano: `docs/superpowers/plans/2026-12-24-t2-o8.md`. ADR-21 e D-14. Migração 017. PR #NUMERO. Testes nomeados `T2-O8 CA-M01` a `CA-M08` e `CA-P01` a `CA-P09`.
+Spec: `docs/superpowers/specs/2026-12-24-t2-o8-administracao-design.md`. Plano: `docs/superpowers/plans/2026-12-24-t2-o8.md`. ADR-21 e D-14. Migração 017. PR #46. Testes nomeados `T2-O8 CA-M01` a `CA-M08` e `CA-P01` a `CA-P09`.
 
 - **D3, métricas do negócio** (RN-MET-01 a RN-MET-04, RF-USR-11, S-35): `GET /admin/metricas?meses=1..24` e página com um quadro por métrica. Só contagens e valores do serviço. Mês civil de Campo Grande, com o atual parcial. Ativação é 5 lançamentos em 7 dias; ativação e conversão deixam em observação quem ainda está no prazo.
 - **D1, papéis SUPORTE e FINANCEIRO** (RN-PAP-01 a RN-PAP-06, RF-USR-10): tabela fixa de permissões, conferida na rota e no caso de uso; rota não declarada fica só para o ADMIN. Só o ADMIN age sobre conta administrativa e vê o link de redefinição; sem SMTP, os demais recebem `EMAIL_NAO_CONFIGURADO`. O último ADMIN fica protegido em qualquer mudança de papel.
@@ -232,7 +232,7 @@ Fora de onda, a partir de uma auditoria de desempenho. Sem migração, sem depen
 
 ## Correções e funcionalidades avulsas (2026-12-24)
 
-Entregas fora de onda, no mesmo PR da T2-O8. Migrações 014 (desfazer), 015 (teto) e 016 (lembretes).
+Entregas fora de onda, no mesmo PR da T2-O8 (#46). Migrações 014 (desfazer), 015 (teto) e 016 (lembretes).
 
 - **Acessibilidade e telas estreitas:** anel de foco inteiro nas listas, prazo do "Desfazer" parado enquanto o botão está em uso, título próprio em cada página da administração e nada deslizando para o lado em 360 px. O que ficou está no backlog de `melhorias.md`.
 
