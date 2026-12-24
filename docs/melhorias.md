@@ -99,8 +99,8 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 
 **M-09, M-11, M-12: só se o log de consulta lenta (O-03) mostrar número ruim.**
 - **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medido com `bun run carga` em 2026-12-24 (máquina do autor): 50 logins simultâneos no mesmo e-mail, p95 de 1,2 s, e 200, p95 de 4,8 s, sem erro, e leitura com p95 de 97 ms durante os logins; não justifica mexer. Repetir no servidor; se ruim, verificar a senha fora da transação.
-- **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
-- **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
+- **M-11** (sugestão de estabelecimento, `lancamento-repositorio-postgres.ts`, `sugerir`): medido em 2026-12-24 com 50 mil lançamentos, 43 ms quando o prefixo casa com todos e 5 ms com um prefixo específico. Abaixo do limite de 50 ms: **não mexer**. Rever se uma conta passar de 50 mil; a saída é `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
+- **M-12** (contagem e `OFFSET` da listagem, `listar`): na mesma medição, menos de 2 ms na contagem, na primeira e na última página do mês. **Não mexer.**
 
 ## T2-O6: abertura controlada — encerrada (2026-12-24), com o cadastro ainda fechado
 
