@@ -60,6 +60,13 @@ export const conviteJaAceito = () =>
 export const ultimoAdmin = () =>
   new ErroDeNegocio('REGRA', 'ULTIMO_ADMIN', 'O sistema precisa de ao menos um administrador ativo.');
 
+export const emailNaoConfigurado = () =>
+  new ErroDeNegocio(
+    'CONFLITO',
+    'EMAIL_NAO_CONFIGURADO',
+    'O envio de e-mail não está configurado. Peça a um administrador para gerar o link.',
+  );
+
 export const adminJaExiste = () =>
   new ErroDeNegocio('REGRA', 'ADMIN_JA_EXISTE', 'Já existe um administrador. Use --forcar para criar outro.');
 

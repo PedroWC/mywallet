@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import type { Papel } from '../../../src/application/contexto';
 import { PERMISSOES } from '../../../src/application/permissoes';
 import type { AppComRotas } from '../../../src/infra/http/openapi/gerar';
-import { restaurarCobranca } from '../../support/billing';
+import { prepararCatalogo, restaurarCobranca } from '../../support/billing';
 import { pedir } from '../../support/cadastro';
 import { linkDoUltimoEmail, MailFalso } from '../../support/identity';
 import { consultar, executar, obterBancoDeTeste } from '../../support/postgres';
@@ -97,5 +97,63 @@ describe('T2-O8 papéis administrativos (D1, RN-PAP)', () => {
       e: email,
     });
     expect(conta?.PAPEL).toBe('SUPORTE');
+  });
+
+  test('T2-O8 CA-P03: a resposta HTTP ao SUPORTE traz só emailEnviado e expiraEm; ao ADMIN, também o link', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const app = await criarAppDeTeste({ mail: new MailFalso() });
+    const alvo = await criarUsuarioDeTeste(pool);
+    const chaves = async (papel: Papel) => {
+      const token = await emitirAccessToken(await criarUsuarioDeTeste(pool, { papel }));
+      const r = await pedir(app, 'POST', `/admin/usuarios/${alvo.id}/link-redefinicao`, { token });
+      expect(r.status).toBe(201);
+      return Object.keys(r.corpo).sort();
+    };
+    expect(await chaves('SUPORTE')).toEqual(['emailEnviado', 'expiraEm']);
+    expect(await chaves('ADMIN')).toEqual(['emailEnviado', 'expiraEm', 'link']);
+  });
+
+  test('T2-O8 CA-P05: com a sessão aberta, a troca de papel vale no pedido seguinte', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const app = await criarAppDeTeste();
+    const conta = await criarUsuarioDeTeste(pool, { papel: 'SUPORTE' });
+    const token = await emitirAccessToken(conta);
+    const status = async (caminho: string) => (await pedir(app, 'GET', caminho, { token })).status;
+    const mudar = (papel: Papel) =>
+      executar(pool, 'UPDATE usuario SET papel = :papel WHERE id = :id', { papel, id: conta.id });
+    expect([await status('/admin/usuarios'), await status('/admin/metricas')]).toEqual([200, 403]);
+    await mudar('FINANCEIRO');
+    expect([await status('/admin/usuarios'), await status('/admin/metricas')]).toEqual([200, 200]);
+    await mudar('USER');
+    expect([await status('/admin/usuarios'), await status('/admin/metricas')]).toEqual([403, 403]);
+  });
+
+  test('T2-O8 RN-PAP-02: FINANCEIRO registra pagamento só em conta USER, nunca na própria', async () => {
+    const { pool } = await obterBancoDeTeste();
+    const app = await criarAppDeTeste();
+    const { pessoal } = await prepararCatalogo(pool);
+    const financeiro = await criarUsuarioDeTeste(pool, { papel: 'FINANCEIRO' });
+    const token = await emitirAccessToken(financeiro);
+    const registrar = (id: number) =>
+      pedir(app, 'POST', `/admin/usuarios/${id}/pagamentos`, {
+        token,
+        corpo: { planoId: pessoal, valorCentavos: 1500, recebidoEm: '2026-12-01T12:00:00Z' },
+        cabecalhos: { 'Idempotency-Key': crypto.randomUUID() },
+      });
+    const cobrancas = async (id: number) =>
+      (await consultar(pool, 'SELECT id FROM cobranca WHERE usuario_id = :id', { id })).length;
+    for (const id of [
+      financeiro.id,
+      (await criarUsuarioDeTeste(pool, { papel: 'ADMIN' })).id,
+      (await criarUsuarioDeTeste(pool, { papel: 'SUPORTE' })).id,
+    ]) {
+      const r = await registrar(id);
+      expect([r.status, r.corpo.code]).toEqual([403, 'ACESSO_NEGADO']);
+      expect(await cobrancas(id)).toBe(0);
+    }
+    const comum = await criarUsuarioDeTeste(pool);
+    const r = await registrar(comum.id);
+    expect(r.status, JSON.stringify(r.corpo)).toBe(201);
+    expect(await cobrancas(comum.id)).toBe(1);
   });
 });

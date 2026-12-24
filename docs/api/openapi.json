@@ -11295,6 +11295,7 @@
               "CONVITE_NAO_PENDENTE",
               "CONVITE_JA_ACEITO",
               "ULTIMO_ADMIN",
+              "EMAIL_NAO_CONFIGURADO",
               "ADMIN_JA_EXISTE",
               "NOME_INVALIDO",
               "EMAIL_INVALIDO",

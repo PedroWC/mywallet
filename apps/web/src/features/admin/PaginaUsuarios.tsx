@@ -158,7 +158,7 @@ function LinhaUsuario({
                 setLink(null);
                 void executar(async () => {
                   const r = await linkRedefinicao.mutateAsync(usuario.id);
-                  setLink(r.link);
+                  setLink(r.link ?? null);
                 });
               }}
             >

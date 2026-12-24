@@ -8,6 +8,7 @@ import type { GuardaDeCota } from '../../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../../application/dados-do-usuario';
 import type { MailSender } from '../../../application/mail';
 import type { OnboardingFinanceiro } from '../../../application/onboarding';
+import { comPapelDoAtor } from '../../../application/permissoes';
 import type { Relogio, Result } from '../../../shared-kernel';
 import type { TextosLegais } from '../domain/cadastro';
 import type {
@@ -104,7 +105,10 @@ export abstract class CasoDeUsoIdentity<Entrada, Saida, Cx> extends BaseUseCase<
   /** Registra o evento com o IP do contexto. `atorId` é sempre explícito. */
   protected async auditar(cx: Cx, ctx: ContextoExecucao, evento: EventoAuditoria): Promise<void> {
     const ip = evento.ip ?? ctx.ip;
-    await this.auditorDe(cx).registrar({ ...evento, ...(ip === undefined ? {} : { ip }) });
+    await this.auditorDe(cx).registrar({
+      ...comPapelDoAtor(ctx, evento),
+      ...(ip === undefined ? {} : { ip }),
+    });
   }
 
   /**

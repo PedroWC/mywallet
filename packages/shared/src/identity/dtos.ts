@@ -62,7 +62,8 @@ export interface LimitesTokenDto {
 }
 
 export interface LinkRedefinicaoDto {
-  link: string;
+  /** Só para ADMIN (RN-PAP-03). */
+  link?: string;
   expiraEm: string;
   emailEnviado: boolean;
 }

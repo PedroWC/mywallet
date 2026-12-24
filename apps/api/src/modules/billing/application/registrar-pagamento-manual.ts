@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
 import type { ContextoExecucao } from '../../../application/contexto';
-import { exigirPermissao } from '../../../application/permissoes';
+import { exigirAlvoPermitido, exigirPermissao } from '../../../application/permissoes';
 import { type Centavos, ErroDeNegocio, falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import type { Cobranca } from '../domain/cobranca';
 import { padraoTemLimites } from '../domain/condicoes-de-venda';
@@ -20,7 +20,7 @@ export type EntradaPagamentoManual = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** C3: o admin recebeu por fora (Pix direto) e registra. Não depende do gateway nem da venda ligada. */
+/** C3: a administração recebeu por fora (Pix direto) e registra. Não depende do gateway nem da venda ligada. */
 export class RegistrarPagamentoManual<Cx> extends CasoDeUsoBilling<EntradaPagamentoManual, Cobranca, Cx> {
   protected override autorizar(_entrada: EntradaPagamentoManual, ctx: ContextoExecucao): Result<void> {
     return exigirPermissao(ctx, 'PAGAMENTO_REGISTRAR');
@@ -39,6 +39,8 @@ export class RegistrarPagamentoManual<Cx> extends CasoDeUsoBilling<EntradaPagame
     if (!padraoTemLimites(planos)) return falha(vendaIndisponivel(['PLANO_PADRAO']));
     const conta = await this.deps.vigencia(cx).travar(entrada.usuarioId);
     if (!conta) return falha(naoEncontrado());
+    const podeAgir = exigirAlvoPermitido(ctx, conta.papel);
+    if (!podeAgir.ok) return podeAgir;
 
     // Com a conta travada, a segunda requisição só chega aqui depois do commit da primeira (CA-C02).
     const repetida = await repos.cobrancas.porReferencia(entrada.chave);

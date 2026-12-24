@@ -10,7 +10,7 @@ import { resumoDoUsuario, type UsuarioResumoAdmin } from './resumo-usuario';
 type Entrada = { usuarioId: number; papel: Papel };
 type Saida = { usuario: UsuarioResumoAdmin; alterado: boolean };
 
-/** HU-05 #3 / RN-USR-07. */
+/** HU-05 #3 / RN-USR-07, RN-PAP-04: o último ADMIN não vira nenhum outro papel. */
 export class AlterarPapel<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
     return exigirPermissao(ctx, 'SISTEMA');
@@ -23,7 +23,7 @@ export class AlterarPapel<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
     if (!alvo) return falha(naoEncontrado());
     if (alvo.papel === entrada.papel) return ok({ usuario: resumoDoUsuario(alvo), alterado: false });
 
-    if (entrada.papel === 'USER') {
+    if (entrada.papel !== 'ADMIN') {
       const permitido = verificarUltimoAdmin(alvo, adminsAtivos);
       if (!permitido.ok) return permitido;
     }

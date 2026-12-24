@@ -208,7 +208,7 @@ export function rotasAdmin(v1: RotasV1, d: DepsRotasAdmin): void {
     );
     return responderResultado(c, r, (s) => {
       const dto: LinkRedefinicaoDto = {
-        link: s.link,
+        ...(s.link === null ? {} : { link: s.link }),
         expiraEm: s.expiraEm.toISOString(),
         emailEnviado: s.emailEnviado,
       };

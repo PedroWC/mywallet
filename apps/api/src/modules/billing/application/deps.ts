@@ -2,6 +2,7 @@ import type { Auditor, EventoAuditoria } from '../../../application/auditoria';
 import { BaseUseCase, type UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { CatalogoDePlanos, PlanoDoCatalogo } from '../../../application/catalogo-de-planos';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { comPapelDoAtor } from '../../../application/permissoes';
 import type { VigenciaDaAssinatura } from '../../../application/vigencia-da-assinatura';
 import type { Relogio } from '../../../shared-kernel';
 import { type CondicaoDeVenda, type Fornecedor, faltasParaVender } from '../domain/condicoes-de-venda';
@@ -49,6 +50,9 @@ export abstract class CasoDeUsoBilling<Entrada, Saida, Cx> extends BaseUseCase<E
   }
 
   protected async auditar(cx: Cx, ctx: ContextoExecucao, evento: EventoAuditoria): Promise<void> {
-    await this.auditorDe(cx).registrar({ ...evento, ...(ctx.ip === undefined ? {} : { ip: ctx.ip }) });
+    await this.auditorDe(cx).registrar({
+      ...comPapelDoAtor(ctx, evento),
+      ...(ctx.ip === undefined ? {} : { ip: ctx.ip }),
+    });
   }
 }

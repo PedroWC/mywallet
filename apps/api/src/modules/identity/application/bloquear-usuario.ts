@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
 import type { ContextoExecucao } from '../../../application/contexto';
-import { exigirPermissao } from '../../../application/permissoes';
+import { exigirAlvoPermitido, exigirPermissao } from '../../../application/permissoes';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { verificarUltimoAdmin } from '../domain/ultimo-admin';
 import { CasoDeUsoIdentity } from './deps';
@@ -23,6 +23,8 @@ export class BloquearUsuario<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
     const adminsAtivos = await repos.usuarios.travarAdminsAtivos();
     const alvo = await repos.usuarios.buscarPorIdParaAtualizar(entrada.usuarioId);
     if (!alvo) return falha(naoEncontrado());
+    const podeAgir = exigirAlvoPermitido(ctx, alvo.papel);
+    if (!podeAgir.ok) return podeAgir;
     if (alvo.status === 'BLOQUEADO') return ok({ usuario: resumoDoUsuario(alvo), alterado: false });
 
     const permitido = verificarUltimoAdmin(alvo, adminsAtivos);
