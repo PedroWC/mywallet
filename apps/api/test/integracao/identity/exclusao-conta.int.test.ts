@@ -222,7 +222,7 @@ const naoZeradas = (linhas: Record<string, number>) => Object.entries(linhas).fi
 
 describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
   for (const papel of ['USER', 'ADMIN'] as const) {
-    test(`HU-27 #2 (${papel}): remove tudo de A, sem resíduo em nenhuma tabela, e B fica intocado`, async () => {
+    test(`T2-O7 CA-H05, HU-27 #2 (${papel}): remove tudo de A, sem resíduo em nenhuma tabela, e B fica intocado`, async () => {
       const m = await montar();
       const a = papel === 'ADMIN' ? await promover(m.pool, m.a) : m.a;
       const extras = await povoarTudo(m.app, m.pool, a, m.adminC.usuario.id, papel === 'ADMIN');
