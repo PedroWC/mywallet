@@ -230,7 +230,10 @@ export function gerarOpenApi(app: AppComRotas): Json {
     if (corpo)
       respostas['400'] = resposta('Dados inválidos (`ENTRADA_INVALIDA` e códigos de regra de entrada).');
     if (nivel) respostas['401'] = resposta('Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).');
-    if (nivel === 'admin') respostas['403'] = resposta('Exige papel ADMIN (`ACESSO_NEGADO`).');
+    if (nivel === 'admin')
+      respostas['403'] = resposta(
+        'O papel não tem a permissão da rota, ou não pode agir sobre a conta (`ACESSO_NEGADO`, RN-PAP).',
+      );
     if (nivel === 'token')
       respostas['403'] = resposta(
         'O token não tem o escopo da rota (`ESCOPO_INSUFICIENTE`) ou o plano da conta não inclui o acesso por token (`FUNCIONALIDADE_NAO_INCLUIDA`).',

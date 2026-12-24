@@ -22,7 +22,7 @@ export const nomeSchema = z
   .min(1, 'Informe o nome.')
   .max(120, 'O nome pode ter no máximo 120 caracteres.');
 
-export const papelSchema = z.enum(['ADMIN', 'USER'], 'Papel inválido.');
+export const papelSchema = z.enum(['ADMIN', 'SUPORTE', 'FINANCEIRO', 'USER'], 'Papel inválido.');
 
 export const tokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Link ou código inválido.');
 
@@ -87,6 +87,10 @@ export const painelAdminQuerySchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o dia no formato AAAA-MM-DD.')
     .optional(),
+});
+
+export const metricasQuerySchema = z.object({
+  meses: z.coerce.number().int().min(1).max(24).default(6),
 });
 
 export const paginacaoSchema = z.object({

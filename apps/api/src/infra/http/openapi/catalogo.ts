@@ -191,11 +191,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
   'GET /admin/usuarios': { resumo: 'Lista os usuários' },
   'POST /admin/usuarios/:id/bloquear': { resumo: 'Bloqueia um usuário' },
   'POST /admin/usuarios/:id/desbloquear': { resumo: 'Desbloqueia um usuário' },
-  'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN ou USER)' },
+  'PUT /admin/usuarios/:id/papel': { resumo: 'Altera o papel (ADMIN, SUPORTE, FINANCEIRO ou USER)' },
   'PUT /admin/usuarios/:id/limites-token': {
     resumo: 'Ajusta os limites do token de API do usuário',
     descricao:
-      'Padrão por papel: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. `null` num campo volta ao padrão do papel.',
+      'Padrão por papel: administrador 100 por minuto e 1000 por dia; os outros, 20 por minuto e 300 por dia. `null` num campo volta ao padrão do papel.',
   },
   'GET /admin/planos': { resumo: 'Lista o catálogo de planos e seus limites' },
   'PUT /admin/planos/:id': {
@@ -256,6 +256,11 @@ export const CATALOGO: Record<string, EntradaCatalogo> = {
     resumo: 'Painel operacional do administrador',
     descricao:
       'Só agregados: usuários e convites por situação, importações e erros do navegador por dia (30 dias), erros agrupados e pontos de atenção. Nenhum dado financeiro nem de pessoa (D-04). Com `dia`, os grupos de erro são só daquele dia.',
+  },
+  'GET /admin/metricas': {
+    resumo: 'Cadastros, ativação, conversão do teste, cancelamentos e receita por mês',
+    descricao:
+      'Só contagens e valores do serviço (RN-MET): nenhum nome, e-mail, id nem dado financeiro de pessoa. `meses` de 1 a 24 (padrão 6); fora disso responde 422 `ENTRADA_INVALIDA`. O último mês é parcial. Proporção com `de` igual a zero não tem percentual.',
   },
   'GET /admin/auditoria': { resumo: 'Lista a auditoria de ações de conta e segurança' },
 

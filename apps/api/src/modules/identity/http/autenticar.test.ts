@@ -7,8 +7,9 @@ import { relogioFixo } from '../../../shared-kernel';
 import type { EmissorDeAccessToken } from '../domain/portas';
 import type { TokenApi } from '../domain/token-api';
 import type { Papel, StatusUsuario } from '../domain/usuario';
-import { autenticar, exigirPapel } from './autenticar';
+import { autenticar } from './autenticar';
 import { autenticarToken } from './autenticar-token';
+import { exigirPermissaoDaRota } from './permissao-da-rota';
 
 const jwt: EmissorDeAccessToken = {
   emitir: async () => ({ token: 'x', expiraEm: new Date(0) }),
@@ -16,7 +17,7 @@ const jwt: EmissorDeAccessToken = {
     token === 'valido-7' ? { usuarioId: 7, papel: 'ADMIN', jti: 'j', emitidoEm: new Date(0) } : null,
 };
 
-function app(acesso: { status: StatusUsuario; papel: Papel } | null, papelExigido?: Papel) {
+function app(acesso: { status: StatusUsuario; papel: Papel } | null) {
   const consultas: number[] = [];
   const a = criarApp({
     logger: pino({ level: 'silent' }),
@@ -30,8 +31,10 @@ function app(acesso: { status: StatusUsuario; papel: Papel } | null, papelExigid
           return acesso;
         },
       });
-      if (papelExigido) v1.get('/p', mw, exigirPapel(papelExigido), (c) => c.json(c.get('contexto')));
-      else v1.get('/p', mw, (c) => c.json(c.get('contexto')));
+      v1.get('/p', mw, (c) => c.json(c.get('contexto')));
+      v1.use('/admin/*', mw, exigirPermissaoDaRota);
+      v1.get('/admin/usuarios', (c) => c.json({}));
+      v1.get('/admin/rota-nova', (c) => c.json({}));
     },
   });
   return { a, consultas };
@@ -155,18 +158,25 @@ describe('autenticar', () => {
   });
 });
 
-describe('exigirPapel', () => {
-  test('papel diferente → 403 ACESSO_NEGADO', async () => {
-    const res = await pedir(app({ status: 'ATIVO', papel: 'USER' }, 'ADMIN').a, 'Bearer valido-7');
-    expect(res.status).toBe(403);
-    const corpo = await res.json();
-    expect(corpo.code).toBe('ACESSO_NEGADO');
-    expect(corpo.detail).toBe('Acesso negado.');
+describe('T2-O8 exigirPermissaoDaRota (RN-PAP-01)', () => {
+  const status = async (papel: Papel, caminho: string) => {
+    const res = await app({ status: 'ATIVO', papel }).a.request(`/api/v1${caminho}`, {
+      headers: { Authorization: 'Bearer valido-7' },
+    });
+    return [res.status, ((await res.json()) as { code?: string }).code];
+  };
+
+  test('T2-O8 CA-P01: rota declarada abre para o papel com a permissão e fecha para o USER', async () => {
+    expect(await status('SUPORTE', '/admin/usuarios')).toEqual([200, undefined]);
+    expect(await status('USER', '/admin/usuarios')).toEqual([403, 'ACESSO_NEGADO']);
   });
 
-  test('papel igual → segue', async () => {
-    const res = await pedir(app({ status: 'ATIVO', papel: 'ADMIN' }, 'ADMIN').a, 'Bearer valido-7');
-    expect(res.status).toBe(200);
+  test('T2-O8 CA-P01: rota administrativa não declarada, ou inexistente, exige SISTEMA', async () => {
+    expect(await status('ADMIN', '/admin/rota-nova')).toEqual([200, undefined]);
+    for (const papel of ['SUPORTE', 'FINANCEIRO', 'USER'] as const) {
+      expect(await status(papel, '/admin/rota-nova')).toEqual([403, 'ACESSO_NEGADO']);
+      expect(await status(papel, '/admin/nao-existe')).toEqual([403, 'ACESSO_NEGADO']);
+    }
   });
 });
 

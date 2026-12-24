@@ -51,4 +51,5 @@ export const ROTAS_AUDITADAS: readonly RotaAuditada[] = [
   com('mais/admin/planos'),
   com('mais/admin/cobranca'),
   com('mais/admin/auditoria'),
+  com('mais/admin/metricas'),
 ];

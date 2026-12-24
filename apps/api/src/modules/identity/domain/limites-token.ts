@@ -5,9 +5,13 @@ export interface LimitesDoToken {
   porDia: number;
 }
 
-/** Padrão por papel (RN-USR-13). O administrador tem teto maior; o ajuste individual vale sobre ambos. */
+const LIMITES_COMUNS: LimitesDoToken = { porMinuto: 20, porDia: 300 };
+
+/** Padrão por papel (RN-USR-13, RN-PAP-06). Só o ADMIN tem teto maior; o ajuste individual vale sobre todos. */
 export const LIMITES_PADRAO_TOKEN: Record<Papel, LimitesDoToken> = {
-  USER: { porMinuto: 20, porDia: 300 },
+  USER: LIMITES_COMUNS,
+  SUPORTE: LIMITES_COMUNS,
+  FINANCEIRO: LIMITES_COMUNS,
   ADMIN: { porMinuto: 100, porDia: 1000 },
 };
 

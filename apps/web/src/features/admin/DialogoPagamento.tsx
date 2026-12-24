@@ -8,16 +8,30 @@ import { EstadoConsulta } from '../../components/EstadoConsulta';
 import { mensagemDoErro } from '../../lib/erros';
 import { hojeNoFuso } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
+import { usePlanosPublicos } from '../plano/api';
 import { usePlanos, useRegistrarPagamento } from './api';
+import { usePermissoes } from './permissoes';
 
 const T = textos.adminCobranca;
 
+/** O catálogo inteiro é do ADMIN; o FINANCEIRO usa a tabela pública de preços (RN-PAP-01). */
+function usePlanosParaPagamento() {
+  const catalogo = usePermissoes().pode('SISTEMA');
+  const doAdmin = usePlanos({ ativa: catalogo });
+  const publicos = usePlanosPublicos({ ativa: !catalogo });
+  if (catalogo) {
+    const vendidos = (doAdmin.data?.itens ?? []).filter((p) => p.ativo && p.precoMensalCentavos !== null);
+    return { planos: doAdmin, vendidos, semPlano: T.semPlanoComPreco };
+  }
+  const vendidos = (publicos.data?.planos ?? []).filter((p) => p.precoMensalCentavos !== null);
+  return { planos: publicos, vendidos, semPlano: T.semPlanoAVenda };
+}
+
 /** B6: registra um pagamento recebido por fora (Pix direto, por exemplo). Vale um mês do plano. */
 export function DialogoPagamento({ usuario, onFechar }: { usuario: UsuarioAdminDto; onFechar(): void }) {
-  const planos = usePlanos();
+  const { planos, vendidos, semPlano } = usePlanosParaPagamento();
   const registrar = useRegistrarPagamento();
   const { anunciar } = useAvisos();
-  const vendidos = (planos.data?.itens ?? []).filter((p) => p.ativo && p.precoMensalCentavos !== null);
   const [chave] = useState(() => crypto.randomUUID());
   const [planoId, setPlanoId] = useState('');
   const [valor, setValor] = useState('');
@@ -60,7 +74,7 @@ export function DialogoPagamento({ usuario, onFechar }: { usuario: UsuarioAdminD
         <form noValidate onSubmit={(e) => void enviar(e)} className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">{T.tituloRegistrar(usuario.nome)}</h2>
           <p className="text-sm text-texto-2">{T.ajudaRegistrar}</p>
-          {vendidos.length === 0 && <Aviso tom="info">{T.semPlanoComPreco}</Aviso>}
+          {vendidos.length === 0 && <Aviso tom="info">{semPlano}</Aviso>}
           <div className="flex flex-col gap-1">
             <label htmlFor={`pagamento-plano-${usuario.id}`} className="text-sm font-medium">
               {T.plano}

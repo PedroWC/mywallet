@@ -100,6 +100,7 @@ describe('Convites (HU-03)', () => {
       email: emitido.convite.email,
       papel: 'USER',
       validadeDias: 7,
+      papelDoAtor: 'ADMIN',
     });
   });
 

@@ -1,7 +1,10 @@
+import type { Permissao } from '@extrato/shared';
 import { type ReactNode, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { AcessoNegado } from '../../components/AcessoNegado';
 import { BOTAO_PRIMARIO } from '../../components/classes';
 import { textos } from '../../lib/textos';
+import { usePermissoes } from '../admin/permissoes';
 import { AceiteDosTermos, ROTA_MEUS_DADOS } from '../cadastro/AceiteDosTermos';
 import { useControleSessao, useSessao } from './ProvedorSessao';
 
@@ -41,13 +44,14 @@ export function RotaProtegida({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-export function RotaAdmin({ children }: { children: ReactNode }) {
+/** RN-PAP-01: sem papel administrativo volta ao Mês; com ele, mas sem a permissão da rota, vê "Acesso negado". */
+export function RotaAdmin({ permissao, children }: { permissao?: Permissao; children: ReactNode }) {
   const sessao = useSessao();
+  const { administra, pode } = usePermissoes();
   if (sessao.status === 'carregando') return <p role="status">{textos.estado.carregando}</p>;
   if (sessao.status === 'erro') return <ErroDeSessao />;
-  if (sessao.status !== 'autenticado' || sessao.usuario.papel !== 'ADMIN') {
-    return <Navigate to="/mes" replace />;
-  }
+  if (!administra) return <Navigate to="/mes" replace />;
+  if (permissao && !pode(permissao)) return <AcessoNegado titulo="h1" />;
   return <>{children}</>;
 }
 

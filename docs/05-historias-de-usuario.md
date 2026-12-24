@@ -64,6 +64,7 @@ Fase 1 · 5 pontos · RF-USR-04, 05, 06, 08, 09 · UC-04
 4. **Dado** a tela de um usuário, **quando** a abro, **então** vejo apenas nome, e-mail, papel, status e último acesso, sem nenhum dado financeiro.
 5. **Dado** uma ação administrativa, **quando** ela termina, **então** aparece na auditoria com ator, alvo, data e IP.
 6. **Dado** a ação "Excluir", **quando** confirmo digitando o e-mail do usuário, **então** todos os dados dele são removidos de forma definitiva.
+7. **Dado** que sou suporte ou financeiro, **quando** abro a Administração, **então** vejo só o que meu papel permite, e não ajo sobre contas administrativas (T2-O8, RN-PAP).
 
 ---
 

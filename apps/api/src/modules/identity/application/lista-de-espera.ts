@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { EmailAddress, falha, ok, type Result } from '../../../shared-kernel';
 import type { EntradaNaLista } from '../domain/cadastro';
 import { expiracaoDoConvite } from '../domain/convite';
@@ -34,7 +34,7 @@ export class EntrarNaListaDeEspera<Cx> extends PedidoPublicoDeCadastro<PedidoPub
 
 export class ListarListaDeEspera<Cx> extends CasoDeUsoIdentity<undefined, EntradaNaLista[], Cx> {
   protected override autorizar(_entrada: undefined, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(_entrada: undefined, _ctx: ContextoExecucao, cx: Cx) {
@@ -55,7 +55,7 @@ export type LiberacaoDaLista = {
  */
 export class LiberarListaDeEspera<Cx> extends CasoDeUsoIdentity<{ ids: number[] }, LiberacaoDaLista, Cx> {
   protected override autorizar(_entrada: { ids: number[] }, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(

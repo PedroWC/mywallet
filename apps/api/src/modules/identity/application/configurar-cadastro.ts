@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import {
   type ConfiguracaoCadastro,
@@ -24,7 +24,7 @@ export type SituacaoDoCadastro = ConfiguracaoCadastro & {
 
 abstract class CasoDeConfiguracao<Entrada, Cx> extends CasoDeUsoIdentity<Entrada, SituacaoDoCadastro, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected async situacao(

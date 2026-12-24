@@ -29,6 +29,8 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-USR-07 | Excluir usuário e todos os dados dele, com confirmação. | S | 5 |
 | RF-USR-08 | Trilha de auditoria das ações administrativas. | S | 1 |
 | RF-USR-09 | Impedir bloqueio ou exclusão do último administrador. | M | 1 |
+| RF-USR-10 | Papéis administrativos `SUPORTE` e `FINANCEIRO`, com permissões próprias (RN-PAP). | S | T2-O8 |
+| RF-USR-11 | Métricas do negócio por mês, só com números do serviço (RN-MET). | S | T2-O8 |
 
 ## Cadastros (CAD)
 

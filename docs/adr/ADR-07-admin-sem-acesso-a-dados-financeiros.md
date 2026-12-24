@@ -12,6 +12,8 @@ O app guarda a vida financeira de pessoas. Quem administra o servidor ou as cont
 
 O papel `ADMIN` só alcança dados de **conta**: usuários, convites, auditoria. Os casos de uso financeiros nunca consultam o papel; só o `usuarioId` que vem do token, e toda consulta filtra por ele. Recurso de outro usuário responde **404**, igual ao inexistente, para não revelar existência.
 
+> **Emenda (2026-12-24, ADR-21, D-14):** a decisão vale igual para `SUPORTE` e `FINANCEIRO`. O link de redefinição de senha só volta para o `ADMIN`, porque quem o tem entra na conta. As métricas do negócio contam lançamentos, sem ler valor nem descrição, e saem só agregadas (RN-MET-01).
+
 ## Alternativas consideradas
 
 - **Admin com visão total:** facilita suporte, mas contradiz a premissa de privacidade entre usuários.
@@ -32,4 +34,4 @@ O papel `ADMIN` só alcança dados de **conta**: usuários, convites, auditoria.
 
 - `apps/api/src/application/caso-de-uso-financeiro.ts` ("nunca olha `papel`")
 - `apps/api/src/modules/identity/http/rotas-admin.ts`
-- `apps/api/test/integracao/isolamento/` e `apps/api/src/infra/http/openapi/gerar.test.ts` (toda rota `/admin` exige ADMIN; só 10 rotas são públicas)
+- `apps/api/test/integracao/isolamento/` e `apps/api/src/infra/http/openapi/gerar.test.ts` (toda rota `/admin` exige permissão administrativa; só 10 rotas são públicas)

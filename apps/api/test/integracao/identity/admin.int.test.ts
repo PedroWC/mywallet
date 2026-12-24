@@ -34,6 +34,12 @@ function valor<T>(r: Result<T>): T {
   return r.valor;
 }
 
+/** O link que volta para o ADMIN; para os outros papéis ele é nulo (RN-PAP-03). */
+function linkDe(r: { link: string | null }): string {
+  if (r.link === null) throw new Error('resposta sem link');
+  return r.link;
+}
+
 async function montar() {
   const { pool } = await obterBancoDeTeste();
   const relogio = relogioAjustavel('2026-12-07T12:00:00Z');
@@ -78,7 +84,7 @@ describe('Bloquear e desbloquear (HU-05)', () => {
     const u = await criarUsuarioDeTeste(m.pool);
     const sessao = desfecho(await login(m, u));
     expect(sessao.tipo).toBe('SUCESSO');
-    const link = valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin)).link;
+    const link = linkDe(valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin)));
 
     const r = valor(await m.bloquear.rodar({ usuarioId: u.id }, m.ctxAdmin));
     expect(r.alterado).toBe(true);
@@ -154,7 +160,11 @@ describe('Último administrador (RN-USR-07)', () => {
       "SELECT detalhe FROM auditoria WHERE acao = 'USUARIO_PAPEL_ALTERADO' AND alvo_id = :id",
       { id: outro.id },
     );
-    expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({ de: 'ADMIN', para: 'USER' });
+    expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({
+      de: 'ADMIN',
+      para: 'USER',
+      papelDoAtor: 'ADMIN',
+    });
 
     const mesmo = valor(await m.papel.rodar({ usuarioId: outro.id, papel: 'USER' }, m.ctxAdmin));
     expect(mesmo.alterado).toBe(false);
@@ -180,6 +190,108 @@ describe('Último administrador (RN-USR-07)', () => {
       );
       expect(ativos?.N).toBe(1);
     }
+  });
+});
+
+describe('T2-O8 papéis: sobre quem se age (RN-PAP-02 a 05)', () => {
+  const estado = async (m: Awaited<ReturnType<typeof montar>>, id: number) => ({
+    conta: await sql(m.pool, 'SELECT papel, status, falhas_login FROM usuario WHERE id = :id', { id }),
+    tokens: await sql(m.pool, 'SELECT id, usado_em FROM reset_senha_token WHERE usuario_id = :id', { id }),
+    eventos: await sql(m.pool, 'SELECT id FROM auditoria WHERE alvo_id = :id', { id }),
+  });
+
+  test('T2-O8 CA-P02: SUPORTE não age sobre conta administrativa, nem a própria, e nada muda', async () => {
+    const m = await montar();
+    const suporte = await criarUsuarioDeTeste(m.pool, { papel: 'SUPORTE' });
+    const alvos = [
+      { ...suporte, rotulo: 'a própria' },
+      { ...m.admin, rotulo: 'ADMIN' },
+      { ...(await criarUsuarioDeTeste(m.pool, { papel: 'SUPORTE' })), rotulo: 'SUPORTE' },
+      { ...(await criarUsuarioDeTeste(m.pool, { papel: 'FINANCEIRO' })), rotulo: 'FINANCEIRO' },
+      // Já no estado pedido: o atalho "nada a fazer" não pode responder no lugar da recusa.
+      {
+        ...(await criarUsuarioDeTeste(m.pool, { papel: 'FINANCEIRO', status: 'BLOQUEADO' })),
+        rotulo: 'FINANCEIRO bloqueado',
+      },
+    ];
+    for (const alvo of alvos) {
+      const antes = await estado(m, alvo.id);
+      for (const acao of [m.bloquear, m.desbloquear, m.link]) {
+        const r = await acao.rodar({ usuarioId: alvo.id }, ctxDe(suporte));
+        expect(codigo(r), `${acao.constructor.name} em ${alvo.rotulo}`).toBe('ACESSO_NEGADO');
+      }
+      expect(await estado(m, alvo.id), alvo.rotulo).toEqual(antes);
+    }
+    expect(m.mail.enviados).toHaveLength(0);
+  });
+
+  test('T2-O8 CA-P02: SUPORTE bloqueia e desbloqueia um USER; conta inexistente segue 404', async () => {
+    const m = await montar();
+    const ctx = ctxDe(await criarUsuarioDeTeste(m.pool, { papel: 'SUPORTE' }));
+    const u = await criarUsuarioDeTeste(m.pool);
+    expect(valor(await m.bloquear.rodar({ usuarioId: u.id }, ctx)).usuario.status).toBe('BLOQUEADO');
+    expect(valor(await m.desbloquear.rodar({ usuarioId: u.id }, ctx)).usuario.status).toBe('ATIVO');
+    expect(codigo(await m.bloquear.rodar({ usuarioId: 999_999_999 }, ctx))).toBe('RECURSO_NAO_ENCONTRADO');
+  });
+
+  test('T2-O8 CA-P03: a redefinição pedida pelo SUPORTE vai por e-mail e o link não volta', async () => {
+    const m = await montar();
+    const suporte = await criarUsuarioDeTeste(m.pool, { papel: 'SUPORTE' });
+    const u = await criarUsuarioDeTeste(m.pool);
+    const r = valor(await m.link.rodar({ usuarioId: u.id }, ctxDe(suporte)));
+    expect(r.emailEnviado).toBe(true);
+    expect(r.link).toBeNull();
+    expect(JSON.stringify(r)).not.toContain('redefinir-senha');
+    expect(m.mail.enviados.at(-1)).toMatchObject({ para: u.email });
+    expect(m.mail.enviados.at(-1)?.texto).toContain('/redefinir-senha/');
+  });
+
+  test('T2-O8 CA-P03: sem SMTP, o SUPORTE recebe 409, nenhum token nasce e o pendente continua valendo', async () => {
+    const m = await montar();
+    const suporte = await criarUsuarioDeTeste(m.pool, { papel: 'SUPORTE' });
+    const u = await criarUsuarioDeTeste(m.pool);
+    valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin));
+    const antes = await estado(m, u.id);
+    m.mail.disponivel = false;
+    const r = await m.link.rodar({ usuarioId: u.id }, ctxDe(suporte));
+    expect(!r.ok && [r.erro.tipo, r.erro.code]).toEqual(['CONFLITO', 'EMAIL_NAO_CONFIGURADO']);
+    expect(await estado(m, u.id)).toEqual(antes);
+  });
+
+  test('T2-O8 CA-P04: o último ADMIN não vira nenhum outro papel', async () => {
+    const m = await montar();
+    for (const papel of ['SUPORTE', 'FINANCEIRO', 'USER'] as const) {
+      expect(codigo(await m.papel.rodar({ usuarioId: m.admin.id, papel }, m.ctxAdmin)), papel).toBe(
+        'ULTIMO_ADMIN',
+      );
+    }
+  });
+
+  test('T2-O8 CA-P04: dois rebaixamentos simultâneos dos dois últimos deixam um ADMIN', async () => {
+    const m = await montar();
+    for (let i = 0; i < 5; i++) {
+      await sql(m.pool, "UPDATE usuario SET status = 'BLOQUEADO' WHERE papel = 'ADMIN'");
+      const a = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
+      const b = await criarUsuarioDeTeste(m.pool, { papel: 'ADMIN' });
+      const rs = await Promise.all([
+        m.papel.rodar({ usuarioId: b.id, papel: 'SUPORTE' }, ctxDe(a)),
+        m.papel.rodar({ usuarioId: a.id, papel: 'FINANCEIRO' }, ctxDe(b)),
+      ]);
+      expect(rs.map(codigo).sort()).toEqual(['ULTIMO_ADMIN', null].sort());
+    }
+  });
+
+  test('T2-O8 CA-P08: a auditoria guarda o papel de quem agiu', async () => {
+    const m = await montar();
+    const suporte = await criarUsuarioDeTeste(m.pool, { papel: 'SUPORTE' });
+    const u = await criarUsuarioDeTeste(m.pool);
+    valor(await m.bloquear.rodar({ usuarioId: u.id }, ctxDe(suporte)));
+    const [evento] = await sql<{ DETALHE: string }>(
+      m.pool,
+      "SELECT detalhe FROM auditoria WHERE acao = 'USUARIO_BLOQUEADO' AND alvo_id = :id",
+      { id: u.id },
+    );
+    expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({ papelDoAtor: 'SUPORTE' });
   });
 });
 
@@ -257,7 +369,7 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
       await casoDeUso(GerarLinkRedefinicao, m.pool, deps).rodar({ usuarioId: u.id }, m.ctxAdmin),
     );
     expect(r.emailEnviado).toBe(false);
-    expect(r.link.startsWith('http://app.teste/redefinir-senha/')).toBe(true);
+    expect(linkDe(r).startsWith('http://app.teste/redefinir-senha/')).toBe(true);
     expect(performance.now() - inicio).toBeLessThan(10_000);
   });
 
@@ -265,13 +377,15 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     const m = await montar();
     const u = await criarUsuarioDeTeste(m.pool);
     const r = valor(await m.link.rodar({ usuarioId: u.id }, m.ctxAdmin));
-    expect(r.link.startsWith('http://app.teste/redefinir-senha/')).toBe(true);
+    expect(linkDe(r).startsWith('http://app.teste/redefinir-senha/')).toBe(true);
     expect(r.expiraEm.toISOString()).toBe('2026-12-07T13:00:00.000Z');
     expect(r.emailEnviado).toBe(true);
     expect(m.mail.enviados.at(-1)).toMatchObject({ para: u.email });
 
     const nova = 'nova-senha-valida-1';
-    valor(await m.redefinir.rodar({ token: r.link.split('/').at(-1) ?? '', novaSenha: nova }, ctxAnonimo()));
+    valor(
+      await m.redefinir.rodar({ token: linkDe(r).split('/').at(-1) ?? '', novaSenha: nova }, ctxAnonimo()),
+    );
     expect(desfecho(await login(m, { email: u.email, senha: nova })).tipo).toBe('SUCESSO');
   });
 
@@ -285,7 +399,7 @@ describe('Listagem, auditoria e link (HU-05, RF-USR-05)', () => {
     expect(b.emailEnviado).toBe(false);
     expect(m.mail.enviados).toHaveLength(antes);
     const velho = await m.redefinir.rodar(
-      { token: a.link.split('/').at(-1) ?? '', novaSenha: 'nova-senha-valida-1' },
+      { token: linkDe(a).split('/').at(-1) ?? '', novaSenha: 'nova-senha-valida-1' },
       ctxAnonimo(),
     );
     expect(codigo(velho)).toBe('LINK_INVALIDO');
@@ -391,6 +505,7 @@ describe('Limites do token de API por usuário (RN-USR-13)', () => {
     expect(JSON.parse(evento?.DETALHE ?? '{}')).toEqual({
       de: { porMinuto: null, porDia: null },
       para: { porMinuto: 40, porDia: null },
+      papelDoAtor: 'ADMIN',
     });
   });
 

@@ -349,7 +349,7 @@ describe('PaginaFixos', () => {
     ]);
     const nomes = screen
       .getAllByRole('button', { name: /^Ações de / })
-      .map((b) => b.textContent?.match(/^Ações de (\p{L}+?)Dia/u)?.[1]);
+      .map((b) => b.textContent?.match(/^Ações de (\p{L}+?)dia/u)?.[1]);
     expect(nomes).toEqual(['Água', 'Luz', 'Pausado']);
   });
 

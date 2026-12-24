@@ -18,7 +18,7 @@ Ao concluir um item, **mova** o texto de `melhorias.md` para cá (não copie), s
 | Temporada | Tema | Período | Situação |
 |---|---|---|---|
 | T1 | Robustez, operação e produto pessoal | 2026-12-17 a 2026-12-19 | Encerrada, com pendências transferidas para a T2 |
-| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Em andamento: T2-O1 a T2-O7 encerradas; demais ondas em `melhorias.md` |
+| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Em andamento: T2-O1 a T2-O8 encerradas |
 
 ---
 
@@ -207,6 +207,14 @@ Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs
 
 **Retrospectiva.** Funcionou: gateway falso no formato da documentação, usado na integração e no e2e, e revisores de segurança e de regras antes das telas, que acharam os casos em que alguém pagaria sem usar. Atrasou: a prova com o gateway real, que o plano punha primeiro, dependia de credenciais que não foram pedidas na abertura. Para a próxima onda: listar na abertura o que depende de conta externa e obter antes do código.
 
+## T2-O8: administração madura (2026-12-24) — encerrada (2026-12-24)
+
+ADR-21 e D-14. Migração 017. Testes nomeados `T2-O8 CA-M01` a `CA-M08` e `CA-P01` a `CA-P09`.
+
+- **D3, métricas do negócio** (RN-MET-01 a RN-MET-04, RF-USR-11, S-35): `GET /admin/metricas?meses=1..24` e página com um quadro por métrica. Só contagens e valores do serviço. Mês civil de Campo Grande, com o atual parcial. Ativação é 5 lançamentos em 7 dias; ativação e conversão deixam em observação quem ainda está no prazo.
+- **D1, papéis SUPORTE e FINANCEIRO** (RN-PAP-01 a RN-PAP-06, RF-USR-10): tabela fixa de permissões, conferida na rota e no caso de uso; rota não declarada fica só para o ADMIN. Só o ADMIN age sobre conta administrativa e vê o link de redefinição; sem SMTP, os demais recebem `EMAIL_NAO_CONFIGURADO`. O último ADMIN fica protegido em qualquer mudança de papel.
+- **Fora da onda, no backlog com o motivo:** D5 (acesso com consentimento) e C5 (nota fiscal e conciliação).
+
 ## Desempenho: faturas e abertura do app (2026-12-24)
 
 Fora de onda (a T2-O8 segue planejada), a partir de uma auditoria de desempenho. Sem migração, sem dependência nova e sem mudança de contrato.
@@ -217,7 +225,7 @@ Fora de onda (a T2-O8 segue planejada), a partir de uma auditoria de desempenho.
 - **Medição** (RNF-12, RNF-14): `bun run carga` passou a cobrir `/faturas`, e `bun run lighthouse` mede a tela do mês com sessão, também na CI.
 - **Limites conhecidos:** abrir `/lancamentos` direto, sem cache, ficou cerca de 70 ms mais lento na rede simulada (150 ms de latência, 1,6 Mbps, CPU 4x). Lançamentos, Faturas, Mais e Configurações passam a ter o risco que as outras telas sob demanda já tinham: se o arquivo não baixar (deploy com a aba aberta, ou rede perdida antes de o service worker guardar tudo), aparece a tela de falha com "Recarregar".
 
-## Correções avulsas (2026-12-24)
+## Correções e funcionalidades avulsas (2026-12-24)
 
 Pendências fechadas fora de onda, antes da T2-O8. Sem migração.
 

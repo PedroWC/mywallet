@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 8 (T2-O8) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 8 (T2-O8) · status: encerrada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -37,7 +37,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | **T2-O5** | Redesign das telas (UX) — encerrada (2026-12-21) | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
 | ~~**T2-O6**~~ | Abertura controlada — encerrada (2026-12-24) | A1 a A5, E2 e E4 entregues; abrir depende de passos do autor | — | 012 |
 | ~~**T2-O7**~~ | Cobrança — encerrada (2026-12-24) | C1 a C4 e B3 a B6 entregues, com a venda desligada; ligar depende de passos do autor | — | 013 |
-| **T2-O8** | Administração madura | D1, D3, D5 (se decidido), C5 (se houver decisão fiscal) | 1 a 3 semanas | 014 |
+| ~~**T2-O8**~~ | Administração madura — encerrada (2026-12-24) | D1 e D3 entregues; D5 e C5 no backlog | — | 017 |
 
 Alternativa a considerar: se a #10 for mais urgente que a visão do dinheiro, a T2-O3 pode vir antes da T2-O2. O custo é que a #10 só passa pelo `GuardaDeCota` depois.
 
@@ -138,17 +138,6 @@ Pendências de código, nenhuma impede a venda:
 - Mudanças vindas do gateway não entram na auditoria, só em `cobranca` e na fila.
 - Limite de cupom por IP e índice de `evento_gateway` por requisição, se o volume pedir. O limite por IP do webhook depende de o proxy enviar `X-Real-IP`, como o nginx do projeto faz.
 
-## T2-O8: administração madura (migração 014)
-
-| # | Item | Esforço |
-|---|---|---|
-| D1 | Papéis administrativos separados, por exemplo `SUPORTE` (conta e assinatura, bloqueio, link de redefinição) e `FINANCEIRO` (cobranças), além do `ADMIN`; nenhum vê dado financeiro de usuário | M |
-| D3 | Métricas de negócio no painel, agregadas e sem dado financeiro: cadastros, ativação, conversão de teste em pago, cancelamentos, receita recorrente mensal | M |
-| D5 | Acesso de suporte com consentimento: o usuário autoriza por tempo limitado e o admin vê só diagnóstico, nunca lançamentos. Conflita com D-04; só entra com decisão explícita | M |
-| C5 | Recibo e nota fiscal, e conciliação; depende da decisão fiscal | G |
-
----
-
 # Backlog sem onda (T1)
 
 Itens que não têm onda definida. Entram numa onda quando o autor decidir ou quando uma medida justificar.
@@ -158,6 +147,9 @@ Itens que não têm onda definida. Entram numa onda quando o autor decidir ou qu
 - **Funcionalidade 3, teto por categoria**: tabela `meta_categoria`, consumo por categoria (o resumo já agrega) e destaque no mês. Só aparece se o usuário ligar (D-03). Esforço M. A #3 prepara o terreno.
 - **Funcionalidade 4, lembretes** (vencimento da fatura e fixos a confirmar): por e-mail (SMTP, custo P) ou Web Push (VAPID, assinaturas e agendador, custo M). Nunca por mensageria externa.
 - **Funcionalidade 8, F4 além do consumo**: série e gráfico de preço do litro, km rodados e custo por km.
+- **D5, acesso de suporte com consentimento:** contradiz a D-04, que é promessa aos usuários e está na política de privacidade. Só entra com decisão explícita do autor. Alternativa: a própria pessoa gera um diagnóstico sem valores.
+- **C5, nota fiscal e conciliação:** depende de definir com contador o enquadramento e o emissor. Até lá, a emissão é manual.
+- **Pagamento manual pelo papel Financeiro com a venda desligada:** a tela usa `GET /planos`, vazia nesse caso, e pede que um administrador registre. Resolver exige dar ao papel acesso à lista de planos do admin.
 - **Da cobrança (T2-O7), fora do escopo:** plano anual, cupom com desconto em dinheiro, reajuste de quem já assina e troca entre dois planos pagos.
 - **Registro de acesso (Marco Civil, art. 15):** definir com advogado se o log precisa guardar IP e hora por 6 meses, e a retenção. Hoje o log da API não grava IP.
 - **Verificação de UX**: `.claude/plano/decisoes.md:117` lista pendências conhecidas (por exemplo, o ramo `padroes.isError` esconde lista já carregada em refetch falho). Não reconferi cada uma; a verificar antes de priorizar.

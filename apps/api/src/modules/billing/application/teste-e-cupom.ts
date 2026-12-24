@@ -1,7 +1,8 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin, exigirAutenticado } from '../../../application/autorizacao';
+import { exigirAutenticado } from '../../../application/autorizacao';
 import type { PlanoDoCatalogo } from '../../../application/catalogo-de-planos';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import type { VigenciaDaConta } from '../../../application/vigencia-da-assinatura';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import type { Cupom } from '../domain/cobranca';
@@ -129,7 +130,7 @@ function comDiasAMais(
 
 abstract class CasoDeAdmin<E, S, Cx> extends CasoDeUsoBilling<E, S, Cx> {
   protected override autorizar(_entrada: E, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 }
 

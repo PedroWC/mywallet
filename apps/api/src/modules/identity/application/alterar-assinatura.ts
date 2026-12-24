@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import {
   falha,
   type Limites,
@@ -50,7 +50,7 @@ export class AlterarAssinatura<Cx> extends CasoDeUsoIdentity<
   Cx
 > {
   protected override autorizar(_entrada: EntradaAlterarAssinatura, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(

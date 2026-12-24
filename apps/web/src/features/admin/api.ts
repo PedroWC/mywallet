@@ -13,6 +13,7 @@ import type {
   LimitesTokenDto,
   LinkRedefinicaoDto,
   ListaDto,
+  MetricasDto,
   ModoCadastroDto,
   PaginaDeCobrancasDto,
   PaginaDto,
@@ -35,6 +36,7 @@ const CHAVES = {
   planos: ['admin', 'planos'],
   cadastro: ['admin', 'cadastro'],
   cobranca: ['admin', 'cobranca'],
+  metricas: ['admin', 'metricas'],
 } as const;
 
 export function useUsuarios() {
@@ -42,6 +44,14 @@ export function useUsuarios() {
   return useQuery({
     queryKey: CHAVES.usuarios,
     queryFn: () => api.requisitar<ListaDto<UsuarioAdminDto>>('/admin/usuarios'),
+  });
+}
+
+export function useMetricas() {
+  const api = useApi();
+  return useQuery({
+    queryKey: CHAVES.metricas,
+    queryFn: () => api.requisitar<MetricasDto>('/admin/metricas'),
   });
 }
 
@@ -175,9 +185,10 @@ export function usePainelAdmin(dia: string | null) {
   });
 }
 
-export function usePlanos() {
+export function usePlanos({ ativa = true }: { ativa?: boolean } = {}) {
   const api = useApi();
   return useQuery({
+    enabled: ativa,
     queryKey: CHAVES.planos,
     queryFn: () => api.requisitar<ListaDto<PlanoDto>>('/admin/planos'),
   });

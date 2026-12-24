@@ -36,7 +36,7 @@ flowchart TD
   AD --> AA[S-25 Auditoria]
 ```
 
-A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-25 ficam dentro de "Mais".
+A aba "Admin" só aparece para `ADMIN`, `SUPORTE` e `FINANCEIRO`, e cada um vê nela só o que pode usar (RN-PAP-01). O endereço direto do resto mostra "Acesso negado", com link de volta; `USER` vai para o Mês. As telas S-15 a S-18 e S-22 a S-25 ficam dentro de "Mais".
 
 ## 2. Catálogo de telas
 
@@ -63,8 +63,8 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-19 | Cadastros | Meios, responsáveis, categorias | RF-CAD | HU-06 a 08 |
 | S-20 | Configurações | Índice com subpáginas: preferências, meus dados, senha, sessões, agentes, importar | RF-CFG, RF-AUT-06 | HU-17, HU-27 |
 | S-21 | Importar planilha | Mapear e importar | RF-IMP | HU-25 |
-| S-22 | Admin | Atalhos de administração | RF-USR | — |
-| S-23 | Usuários | Bloquear, desbloquear, excluir | RF-USR-04 a 09 | HU-05 |
+| S-22 | Admin | Atalhos de administração, conforme o papel; o painel operacional é só do `ADMIN` | RF-USR | — |
+| S-23 | Usuários | Bloquear, desbloquear, alterar papel, excluir; ações conforme o papel de quem usa | RF-USR-04 a 10 | HU-05 |
 | S-24 | Convites | Criar, revogar, reemitir | RF-USR-01, 03 | HU-03 |
 | S-25 | Auditoria | Eventos administrativos | RF-USR-08 | HU-05 |
 | S-27 | Etiquetas (Mais → Etiquetas) | Cadastro, quantidade e total de cada evento; o nome leva à lista filtrada | RF-LAN-16 | HU-33 |
@@ -75,6 +75,7 @@ A aba "Admin" só aparece para o papel `ADMIN`. As telas S-15 a S-18 e S-22 a S-
 | S-32 | Planos (`/planos`) | Pública: comparação dos planos com preço, teste, desistência e quem vende; sem venda, só diz que não está disponível | RN-COB-01, D-13 | — |
 | S-33 | Meu plano (`/mais/plano`) | Plano, prazo e uso; contratar por cartão ou Pix, cupom, cobranças, cancelar renovação e desistir | RN-PLA-05, RN-COB, RN-TES-02 | — |
 | S-34 | Admin → Cobrança | Ligar a venda e o que falta, teste, carência, cupons e cobranças do serviço; o pagamento manual fica em Usuários | RN-COB, D-13 | — |
+| S-35 | Admin → Métricas (`/mais/admin/metricas`) | Pagantes e receita recorrente de hoje; cadastros, cancelamentos, ativação, conversão do teste e recebido em 6 meses, um quadro por métrica | RF-USR-11, RN-MET | — |
 | S-26 | Falha inesperada | Tela de último recurso do `ErrorBoundary`: mensagem em pt-BR, código da ocorrência e botão "Recarregar" (sem texto técnico) | RNF-31 | — |
 
 ## 3. Wireframes das telas principais
@@ -220,6 +221,7 @@ Regras: o botão "Fechar fatura" só habilita sem pendências; os chips filtram 
 │ Ana    · USER  · Ativo        ⋮  │
 │ Léo    · USER  · Bloqueado    ⋮  │
 │ ⋮ → Bloquear / Desbloquear /     │
+│     Alterar papel /              │
 │     Link de redefinição /        │
 │     Limites do token de API /    │
 │     Excluir                      │
@@ -227,6 +229,8 @@ Regras: o botão "Fechar fatura" só habilita sem pendências; os chips filtram 
 │ ficam visíveis ao administrador. │
 └──────────────────────────────────┘
 ```
+
+Alterar papel (RN-PAP): abre as quatro opções com a explicação de cada uma; Esc cancela e o foco volta ao botão de ações. Quem não é `ADMIN` não tem ações em conta administrativa. O `SUPORTE` vê "Enviar redefinição de senha" e a confirmação de envio, nunca o link.
 
 Limites do token de API (RN-USR-13): o item do menu abre um diálogo inline modal com o limite de hoje ("Hoje: 20 por minuto e 300 por dia."), os campos "Por minuto" e "Por dia" (vazio = padrão do papel) e "Salvar limites". Foco no primeiro campo, foco preso, Esc cancela e o foco volta ao botão de ações.
 

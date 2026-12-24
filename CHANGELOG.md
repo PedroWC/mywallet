@@ -8,6 +8,8 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Adicionado
 
+- **Métricas do negócio** em Admin → Métricas (T2-O8, D3, RN-MET-01 a RN-MET-04): cadastros, ativação, conversão do teste, cancelamentos, pagantes, receita recorrente e recebido por mês, sem dado de pessoa.
+- **Papéis administrativos Suporte e Financeiro** (T2-O8, D1, RN-PAP-01 a RN-PAP-06, ADR-21, D-14), com permissões próprias, no convite e em Usuários. Migração 017.
 - **Desfazer a exclusão de lançamento** (C-01, HU-11, RN-LAN-13 a RN-LAN-18): depois de excluir, o aviso "Excluído. Desfazer" fica 8 s na tela e traz o lançamento de volta com o mesmo id, divisão, abastecimento e etiquetas. Volta não conferido. Se algo de que ele dependia mudou, o app explica e nada é gravado. A cópia temporária é apagada pelo expurgo diário depois de 1 dia e entra na exportação dos dados. Migração 014.
 - **Cobrança dos planos** (T2-O7, B3 a B6, C1 a C4, ADR-20, D-13): assinatura no cartão, que renova sozinha, ou Pix por mês, sempre na página do Mercado Pago; nenhum dado de cartão passa pelo servidor. Mais → Meu plano ganha contratação, cupom, histórico de cobranças, cancelamento da renovação e desistência com devolução em 7 dias. Página pública `/planos` com a comparação e os dados de quem vende. Teste grátis e cupom de dias, avisos por e-mail, carência de 7 dias e volta ao Gratuito sem apagar nada. O admin define preço, recursos de cada plano, teste, carência e cupons, vê as cobranças do serviço e registra pagamento recebido por fora. **A venda nasce desligada** e a API recusa ligá-la enquanto faltar uma condição; antes de ligar, falta provar o fluxo com contas de teste do Mercado Pago. Migração 013.
 - **Recursos por plano** (T2-O7, B3): importar fatura em PDF, relatórios do ano, acesso para agentes e modo 50/30/20 podem ser desligados por plano; nascem todos liberados. Exportar os dados nunca depende do plano.
@@ -21,6 +23,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Alterado
 
+- A auditoria registra o papel de quem fez cada ação administrativa. `link` em `POST /admin/usuarios/:id/link-redefinicao` passa a ser opcional: só o administrador o recebe (T2-O8).
 - **Termos de uso e política de privacidade** com as condições de cobrança e o Mercado Pago como destinatário (T2-O7): versão nova, então quem já tinha aceitado verá a tela de aceite de novo.
 - **Conta bloqueada pelo admin** deixa de ser cobrada no cartão (T2-O7).
 - **Limites de taxa e atraso de login no banco** (T2-O6, E2, M-13): sobrevivem ao deploy e valem com mais de uma instância.
@@ -41,6 +44,10 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 - **Tema claro/escuro no PWA** (hotfix): o app só seguia o sistema, sem opção na interface. Agora um botão (acima do conteúdo e no cabeçalho das subpáginas) alterna Automático → Claro → Escuro; a escolha fica no aparelho e é aplicada antes da primeira pintura (`/tema-inicial.js`, sem script inline por causa da CSP). Sem migração e sem endpoint novo.
 - Rolagem lateral da página em 390 px (Anual, Reserva, Parcelas, Conferência, Lançamentos).
 - Povoamento de `apps/web/telas/capturar.spec.ts` respeita as regras de lançamento por tipo.
+
+### Segurança
+
+- Só o administrador age sobre contas administrativas, e o último administrador não pode ser passado a nenhum outro papel (T2-O8).
 
 ## [2.2.0] - 2026-12-20
 

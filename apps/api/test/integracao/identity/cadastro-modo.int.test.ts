@@ -42,6 +42,7 @@ describe('A2: modo do cadastro (RN-ABE-01, RN-ABE-05, RN-ABE-06)', () => {
     expect(JSON.parse(evento?.DETALHE ?? 'null')).toEqual({
       antes: { modo: 'FECHADO', limiteUsuarios: null },
       depois: { modo: 'ABERTO', limiteUsuarios: 100_000 },
+      papelDoAtor: 'ADMIN',
     });
     expect((await m.configurar('FECHADO')).status).toBe(200);
     expect(await m.estado()).toBe('FECHADO');

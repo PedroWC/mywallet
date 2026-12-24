@@ -27,4 +27,11 @@ describe('limitesDoToken', () => {
       porDia: 50,
     });
   });
+
+  test('T2-O8 RN-PAP-06: SUPORTE e FINANCEIRO têm os limites do usuário comum', () => {
+    const usuario = limitesDoToken({ papel: 'USER', limiteTokenMinuto: null, limiteTokenDia: null });
+    for (const papel of ['SUPORTE', 'FINANCEIRO'] as const) {
+      expect(limitesDoToken({ papel, limiteTokenMinuto: null, limiteTokenDia: null })).toEqual(usuario);
+    }
+  });
 });

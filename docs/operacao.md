@@ -260,6 +260,19 @@ Endereço dos avisos, a cadastrar na aplicação do Mercado Pago: `https://<dom�
 
 **Para voltar a versão**, desligue a venda e não edite assinaturas enquanto a versão antiga estiver no ar. Depois da primeira cobrança real, exporte a tabela `cobranca` antes de desfazer a migração 013.
 
+## Papéis administrativos (T2-O8, D-14, ADR-21)
+
+- Dê o papel em Admin → Usuários → Alterar papel, ou já no convite. Vale no pedido seguinte da pessoa, sem novo login. Só o `ADMIN` muda papéis, e o último `ADMIN` ativo não pode mudar.
+- `SUPORTE` só redefine senha com SMTP configurado: o link vai direto ao e-mail da pessoa.
+- A auditoria mostra, em cada ação administrativa, o papel de quem agiu.
+
+**Para voltar a versão**, rebaixe antes os papéis novos: a versão anterior não os conhece. Enquanto a API antiga estiver no ar, a migração 017 pode ficar. Para desfazê-la também, use o roteiro do cabeçalho de `db/migrations/017_papeis.sql`, que começa por:
+
+```sql
+UPDATE usuario SET papel = 'USER' WHERE papel IN ('SUPORTE', 'FINANCEIRO');
+UPDATE convite SET papel = 'USER' WHERE papel IN ('SUPORTE', 'FINANCEIRO');
+```
+
 ## Importar a planilha antiga
 
 Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.

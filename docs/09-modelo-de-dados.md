@@ -1,6 +1,6 @@
 # Modelo de dados
 
-Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 014). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
+Banco PostgreSQL 18 (ADR-13). Fonte da verdade: as migrações em [`db/migrations/`](../db/migrations) (hoje, `001_schema.sql` e as seguintes até a 017). Este documento resume o que elas criam; em caso de divergência, vale o SQL.
 
 ## Diagrama
 
@@ -48,7 +48,7 @@ erDiagram
     usuario {
         int id PK
         varchar email UK "minúsculo"
-        varchar papel "ADMIN ou USER"
+        varchar papel "ADMIN, SUPORTE, FINANCEIRO ou USER"
         varchar status "ATIVO ou BLOQUEADO"
         int falhas_login
         timestamp bloqueado_ate
@@ -238,5 +238,6 @@ O esquema antecipou recursos que ficaram fora do MVP. Elas existem, mas nada as 
 | 012 | Abertura controlada do cadastro (ADR-19). Caminho de volta no cabeçalho |
 | 013 | Cobrança (ADR-20): tabelas acima e colunas em `plano` e `assinatura`. Só aditiva; caminho de volta no cabeçalho (exporte `cobranca` antes) |
 | 014 | Tabela `lancamento_excluido` (C-01, desfazer a exclusão). Só aditiva; caminho de volta no cabeçalho |
+| 017 | Papéis `SUPORTE` e `FINANCEIRO` nos `CHECK` de `usuario` e `convite` (ADR-21). Nenhuma linha muda; antes de voltar a versão, rebaixe os papéis novos (cabeçalho) |
 
 Regra: nunca edite uma migração já aplicada; crie a próxima.
