@@ -1,0 +1,161 @@
+/**
+ * `bun run carga`: teste de carga leve (T2-O6, RNF-12, M-09). Sobe um PostgreSQL descartável e a API real em outro
+ * processo, semeia 20 mil lançamentos e mede p50, p95 e p99 de leituras, de logins simultâneos e de leituras
+ * enquanto há logins. Sai com 1 se houver resposta inesperada ou se o p95 de leitura passar de 300 ms.
+ * Fora da CI de propósito: o número depende da máquina.
+ */
+import { randomBytes } from 'node:crypto';
+import { join } from 'node:path';
+import { executar, obterBancoDeTeste, pararBancoDeTeste } from '../apps/api/test/support/postgres';
+import { criarUsuarioDeTeste } from '../apps/api/test/support/usuarios';
+
+const PORTA = 3101;
+const API = `http://localhost:${PORTA}/api/v1`;
+const META_P95_MS = 300;
+const COMPETENCIA = '2026-06';
+const LEITURAS = [`/lancamentos?competencia=${COMPETENCIA}`, `/mes/resumo?competencia=${COMPETENCIA}`];
+
+type Medida = { tempos: number[]; erros: number };
+
+/** `total` chamadas com até `simultaneas` em voo; cada `chamar` devolve se a resposta foi a esperada. */
+async function medir(
+  total: number,
+  simultaneas: number,
+  chamar: (i: number) => Promise<boolean>,
+): Promise<Medida> {
+  const tempos: number[] = [];
+  let erros = 0;
+  let proxima = 0;
+  await Promise.all(
+    Array.from({ length: simultaneas }, async () => {
+      while (proxima < total) {
+        const i = proxima++;
+        const inicio = performance.now();
+        const certo = await chamar(i).catch(() => false);
+        tempos.push(performance.now() - inicio);
+        if (!certo) erros++;
+      }
+    }),
+  );
+  return { tempos: tempos.sort((a, b) => a - b), erros };
+}
+
+const percentil = (tempos: number[], p: number) => tempos[Math.ceil(tempos.length * p) - 1] ?? 0;
+
+function relatar(nome: string, m: Medida): number {
+  const [p50, p95, p99] = [0.5, 0.95, 0.99].map((p) => Math.round(percentil(m.tempos, p))) as [
+    number,
+    number,
+    number,
+  ];
+  console.log(
+    `${nome.padEnd(44)} n=${String(m.tempos.length).padStart(4)}  p50=${p50} ms  p95=${p95} ms  p99=${p99} ms  erros=${m.erros}`,
+  );
+  return p95;
+}
+
+async function semear(): Promise<{ url: string; credenciais: { email: string; senha: string } }> {
+  const { url, pool } = await obterBancoDeTeste();
+  const u = await criarUsuarioDeTeste(pool);
+  await executar(
+    pool,
+    `INSERT INTO meio_pagamento (usuario_id, nome, tipo) VALUES (:u::integer, 'Conta da carga', 'DEBITO')`,
+    { u: u.id },
+  );
+  await executar(
+    pool,
+    `INSERT INTO responsavel (usuario_id, nome) VALUES (:u::integer, 'Titular da carga')`,
+    { u: u.id },
+  );
+  await executar(
+    pool,
+    `INSERT INTO lancamento (usuario_id, tipo, data_lancamento, competencia, estabelecimento,
+       estabelecimento_normalizado, valor, meio_pagamento_id, responsavel_id)
+     SELECT :u::integer, 'DESPESA', DATE '2025-01-01' + MOD(g, 700),
+       date_trunc('month', DATE '2025-01-01' + MOD(g, 700))::date,
+       'Loja ' || MOD(g, 300), 'loja ' || MOD(g, 300), 12.34,
+       (SELECT min(id) FROM meio_pagamento WHERE usuario_id = :u::integer),
+       (SELECT min(id) FROM responsavel WHERE usuario_id = :u::integer)
+     FROM generate_series(1, 20000) AS g`,
+    { u: u.id },
+  );
+  await executar(pool, 'ANALYZE lancamento', {});
+  return { url, credenciais: { email: u.email, senha: u.senha } };
+}
+
+async function main(): Promise<number> {
+  let api: ReturnType<typeof Bun.spawn> | undefined;
+  try {
+    const { url, credenciais } = await semear();
+    api = Bun.spawn([process.execPath, '--no-env-file', 'apps/api/src/main.ts'], {
+      cwd: join(import.meta.dir, '..'),
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        DATABASE_URL: url,
+        JWT_SECRET: randomBytes(36).toString('base64url'),
+        NODE_ENV: 'test',
+        LIMITE_LOGIN_TESTE: '100000',
+        LIMITE_REQUISICOES_TESTE: '100000',
+        PORT: String(PORTA),
+        LOG_LEVEL: 'error',
+      },
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
+    const limite = Date.now() + 60_000;
+    while (
+      !(await fetch(`http://localhost:${PORTA}/ready`)
+        .then((r) => r.ok)
+        .catch(() => false))
+    ) {
+      if (api.exitCode !== null || Date.now() > limite) throw new Error('A API não ficou pronta.');
+      await Bun.sleep(200);
+    }
+
+    const entrar = () =>
+      fetch(`${API}/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'X-Real-IP': '192.0.2.10' },
+        body: JSON.stringify(credenciais),
+      });
+    const { accessToken } = (await (await entrar()).json()) as { accessToken: string };
+    const ler = async (i: number) => {
+      const r = await fetch(`${API}${LEITURAS[i % LEITURAS.length]}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      await r.arrayBuffer();
+      return r.status === 200;
+    };
+    const login = async () => {
+      const r = await entrar();
+      await r.arrayBuffer();
+      return r.status === 200;
+    };
+
+    await medir(40, 4, ler); // aquecimento: conexões e cache do banco
+    const leitura = await medir(600, 10, ler);
+    const p95 = relatar('Leitura, 10 simultâneas', leitura);
+    const logins = await medir(50, 50, login);
+    relatar('Login, 50 simultâneos no mesmo e-mail (M-09)', logins);
+    const [misto, loginsNoMisto] = await Promise.all([medir(300, 10, ler), medir(50, 10, login)]);
+    const p95Misto = relatar('Leitura durante 10 logins simultâneos', misto);
+    relatar('Login durante as leituras', loginsNoMisto);
+
+    const erros = leitura.erros + logins.erros + misto.erros + loginsNoMisto.erros;
+    if (erros > 0) console.error(`FALHOU: ${erros} resposta(s) inesperada(s).`);
+    if (p95 > META_P95_MS)
+      console.error(`FALHOU: p95 de leitura de ${p95} ms (meta ${META_P95_MS} ms, RNF-12).`);
+    if (p95Misto > META_P95_MS)
+      console.warn(`AVISO: durante os logins o p95 de leitura foi ${p95Misto} ms (M-09).`);
+    return erros > 0 || p95 > META_P95_MS ? 1 : 0;
+  } catch (e) {
+    console.error('carga falhou:', e instanceof Error ? e.message : e);
+    return 1;
+  } finally {
+    api?.kill('SIGTERM');
+    await api?.exited;
+    await pararBancoDeTeste();
+  }
+}
+
+process.exit(await main());
