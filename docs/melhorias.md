@@ -153,7 +153,7 @@ Pendências de código, nenhuma impede a venda:
 
 Itens que não têm onda definida. Entram numa onda quando o autor decidir ou quando uma medida justificar.
 
-- **C-01. Nenhuma exclusão pode ser desfeita** (só a conferência de fatura tem "Desfazer"). Mostrar "Excluído. Desfazer" por cerca de 8 s, começando por lançamento. Decisão pendente: (a) exclusão lógica no servidor, mais segura, com migração e filtro em toda consulta; ou (b) recriar o item pelo cliente, mais simples, mas o `id` muda e vínculos como acerto ou conferência se perdem. Depende de C-03 concluído. Esforço M.
+- **C-01 (restante). Desfazer outras exclusões**: cancelamento de parcelamento, exclusão de fixo, acerto, cadastro e fatura, e a edição em lote. O lançamento já tem "Excluído. Desfazer" (`melhorias-implementadas.md`).
 - **C-02. Confirmação sem mostrar o impacto** (a verificar o que a API já devolve): em cancelar parcelamento, excluir acerto e encerrar ou excluir recorrência, mostrar a consequência concreta ("12 parcelas futuras, R$ 960,00, serão removidas"). Esforço P a M.
 - **Funcionalidade 3, teto por categoria**: tabela `meta_categoria`, consumo por categoria (o resumo já agrega) e destaque no mês. Só aparece se o usuário ligar (D-03). Esforço M. A #3 prepara o terreno.
 - **Funcionalidade 4, lembretes** (vencimento da fatura e fixos a confirmar): por e-mail (SMTP, custo P) ou Web Push (VAPID, assinaturas e agendador, custo M). Nunca por mensageria externa.
