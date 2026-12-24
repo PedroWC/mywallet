@@ -173,6 +173,14 @@ const SQL_POR_CATEGORIA = `
   GROUP BY c.id, c.nome
   ORDER BY total DESC, c.nome NULLS LAST`;
 
+/** RN-TET-04: mesmas condições dos grupos em `SQL_TOTAIS` (`conta = 1 AND NOT pago_com_reserva`). */
+const SQL_CONSUMO_POR_CATEGORIA = `
+  SELECT l.categoria_id AS id, ${CONSUMO} AS total
+  FROM lancamento_parte l JOIN responsavel r ON r.id = l.responsavel_id AND r.usuario_id = $1
+  WHERE ${DA_COMPETENCIA}
+    AND l.categoria_id IS NOT NULL AND NOT l.pago_com_reserva AND (r.titular OR $3::boolean)
+  GROUP BY l.categoria_id`;
+
 /** HU-14 #1: fixos que cobrem a competência e ainda não foram gerados; RN-LAN-06: sem categoria, todos os meses. */
 const SQL_PENDENCIAS = `
   SELECT
@@ -197,6 +205,15 @@ export class ConsultaResumoPostgres implements ConsultaResumoMes {
   /** Primeira instrução da transação na UoW: preferências e as 5 consultas leem o mesmo retrato. */
   async iniciarRetrato(): Promise<void> {
     await this.cx.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+  }
+
+  async consumoPorCategoria(c: Competencia, incluirTerceiros: boolean): Promise<Map<number, Centavos>> {
+    const linhas = await consultar<{ id: number; total: Decimal }>(this.cx, SQL_CONSUMO_POR_CATEGORIA, [
+      this.usuarioId,
+      c.primeiroDia(),
+      incluirTerceiros,
+    ]);
+    return new Map(linhas.map((l) => [l.id, cent(l.total)]));
   }
 
   async agregar(c: Competencia, o: { hoje: DataCivil; incluirTerceiros: boolean }): Promise<AgregadosDoMes> {

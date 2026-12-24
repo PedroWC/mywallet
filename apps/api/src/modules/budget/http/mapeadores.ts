@@ -50,6 +50,15 @@ export const paraResumoMesDto = (r: SaidaResumoMes): ResumoMesDto => ({
   pendentesClassificacao: r.pendentesClassificacao,
   orcamento: r.orcamento === null ? null : paraOrcamentoDto(r.orcamento),
   metaReserva: r.metaReserva,
+  tetos:
+    r.tetos?.map((t) => ({
+      categoriaId: t.categoriaId,
+      nome: t.nome,
+      teto: t.teto,
+      consumo: t.consumo,
+      uso: t.uso,
+      situacao: t.situacao,
+    })) ?? null,
 });
 
 const paraMetaDto = (m: MetaVigente): MetaReservaDto =>

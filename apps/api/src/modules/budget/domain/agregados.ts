@@ -35,4 +35,6 @@ export interface ConsultaResumoMes {
   /** Abre o retrato único da transação (somente leitura): as consultas seguintes veem o mesmo instante. */
   iniciarRetrato(): Promise<void>;
   agregar(c: Competencia, o: { hoje: DataCivil; incluirTerceiros: boolean }): Promise<AgregadosDoMes>;
+  /** RN-TET-04: DESPESA − ESTORNO por categoria, com as exclusões do 50/30/20; só categorias com lançamento. */
+  consumoPorCategoria(c: Competencia, incluirTerceiros: boolean): Promise<Map<number, Centavos>>;
 }

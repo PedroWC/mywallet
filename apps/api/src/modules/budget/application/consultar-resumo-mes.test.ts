@@ -23,7 +23,7 @@ const AGREGADOS: AgregadosDoMes = {
 };
 
 describe('ConsultarResumoMes', () => {
-  test('revisão final #12: abre o retrato único (somente leitura) antes de qualquer consulta', async () => {
+  test('revisão final #12, TETO CA-01: com os tetos desligados nada deles é consultado; abre o retrato único (somente leitura) antes de qualquer consulta', async () => {
     const ordem: string[] = [];
     const uow: UnidadeDeTrabalho<'cx'> = { executar: (fn) => fn('cx') };
     const consulta: ConsultaResumoMes = {
@@ -33,6 +33,9 @@ describe('ConsultarResumoMes', () => {
       agregar: async () => {
         ordem.push('agregar');
         return AGREGADOS;
+      },
+      consumoPorCategoria: async () => {
+        throw new Error('não usado com o recurso desligado');
       },
     };
     const caso = new ConsultarResumoMes(uow, {
@@ -82,6 +85,6 @@ describe('ConsultarResumoMes', () => {
     const r = await caso.rodar({ competencia: '2026-12' }, { usuarioId: 1, papel: 'USER', requestId: 't' });
     expect(r.ok).toBe(true);
     expect(ordem).toEqual(['retrato', 'preferencias', 'agregar', 'aReceber', 'metas']);
-    if (r.ok) expect(r.valor.aReceber).toBe(8290);
+    if (r.ok) expect(r.valor).toMatchObject({ aReceber: 8290, tetos: null });
   });
 });

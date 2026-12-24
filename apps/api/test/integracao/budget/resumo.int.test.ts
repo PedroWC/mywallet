@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import type { ResumoMesDto } from '@extrato/shared';
+import * as fc from 'fast-check';
+import { UnitOfWorkPostgres } from '../../../src/infra/postgres/unit-of-work';
+import { ConsultaResumoPostgres } from '../../../src/modules/budget/infra/consulta-resumo-postgres';
+import { Competencia, ok } from '../../../src/shared-kernel';
 import { montarLedger } from '../../support/ledger-http';
 
 type Ledger = Awaited<ReturnType<typeof montarLedger>>;
@@ -301,5 +305,137 @@ describe('GET /mes/resumo (HU-16, HU-17, UC-09, UC-15)', () => {
   test('competência inválida responde 400', async () => {
     const l = await montarLedger({ comCredito: false });
     expect((await l.pedir('GET', '/mes/resumo?competencia=2026-13')).status).toBe(400);
+  });
+});
+
+describe('tetos do mês no resumo (RN-TET-01, RN-TET-04 a 06)', () => {
+  const definirTeto = async (l: Ledger, categoriaId: number, valor: number | null) =>
+    expect((await l.pedir('PUT', `/tetos/${categoriaId}`, { valor })).status).toBe(200);
+
+  test('TETO CA-01: desligado, `tetos` é null mesmo com tetos gravados; ligado sem teto é []; religar traz de volta', async () => {
+    const l = await montarLedger({ comCredito: false });
+    await definirTeto(l, l.mercado, 10000);
+    expect((await resumo(l)).tetos).toBeNull();
+    await preferencias(l, { tetoPorCategoria: true });
+    expect((await resumo(l)).tetos).toEqual([
+      { categoriaId: l.mercado, nome: 'Mercado', teto: 10000, consumo: 0, uso: 0, situacao: 'NEUTRO' },
+    ]);
+    // O teto vale a partir do mês em que foi definido: o anterior continua sem nenhum.
+    expect((await resumo(l, '?competencia=2026-11')).tetos).toEqual([]);
+    await preferencias(l, { tetoPorCategoria: false });
+    expect((await resumo(l)).tetos).toBeNull();
+    await preferencias(l, { tetoPorCategoria: true });
+    expect((await resumo(l)).tetos).toHaveLength(1);
+    await definirTeto(l, l.mercado, null);
+    expect((await resumo(l)).tetos).toEqual([]);
+  });
+
+  test('TETO CA-04: conta só a minha parte da divisão, sem reserva e com estorno abatido; "incluir terceiros" soma a parte deles', async () => {
+    const l = await montarLedger({ comCredito: false });
+    const mae = await criarMae(l);
+    await preferencias(l, { tetoPorCategoria: true });
+    await definirTeto(l, l.mercado, 6000);
+    await lancar(l, {
+      valor: 10000,
+      categoriaId: l.mercado,
+      divisao: [
+        { responsavelId: l.titular, valor: 6000 },
+        { responsavelId: mae, valor: 4000 },
+      ],
+    });
+    await lancar(l, { valor: 5000, categoriaId: l.mercado, pagoComReserva: true });
+    await lancar(l, { tipo: 'ESTORNO', valor: 1000, categoriaId: l.mercado });
+    await lancar(l, { valor: 7000, categoriaId: l.restaurantes });
+
+    expect((await resumo(l)).tetos).toEqual([
+      { categoriaId: l.mercado, nome: 'Mercado', teto: 6000, consumo: 5000, uso: 83, situacao: 'ATENCAO' },
+    ]);
+    await preferencias(l, { incluirTerceirosNoSaldo: true });
+    expect((await resumo(l)).tetos?.[0]).toMatchObject({ consumo: 9000, uso: 150, situacao: 'EXCEDIDO' });
+  });
+
+  test('RN-TET-06: categoria inativada mantém o teto e só aparece no mês em que houve consumo', async () => {
+    const l = await montarLedger({ comCredito: false });
+    await preferencias(l, { tetoPorCategoria: true });
+    await definirTeto(l, l.mercado, 10000);
+    await lancar(l, { valor: 2500, categoriaId: l.mercado });
+    expect((await l.pedir('POST', `/categorias/${l.mercado}/inativar`)).status).toBe(200);
+    expect((await resumo(l)).tetos?.map((t) => [t.nome, t.consumo])).toEqual([['Mercado', 2500]]);
+    expect((await resumo(l, '?competencia=2027-01')).tetos).toEqual([]);
+  });
+
+  test('RN-ISO-01: os tetos e o consumo de uma pessoa não aparecem no resumo de outra', async () => {
+    const l = await montarLedger({ comCredito: false });
+    const outra = { ...l, ...(await l.novoUsuario('Outra Pessoa')) };
+    await definirTeto(l, l.mercado, 10000);
+    await lancar(l, { valor: 2500, categoriaId: l.mercado });
+    await preferencias(outra, { tetoPorCategoria: true });
+    expect((await resumo(outra)).tetos).toEqual([]);
+  });
+
+  test('propriedade: a soma do consumo das categorias de um grupo é o consumo do grupo no 50/30/20', async () => {
+    const l = await montarLedger({ comCredito: false });
+    const mae = await criarMae(l);
+    const nova = async (nome: string, grupoOrcamento: string) =>
+      (await corpo<Item>(await l.pedir('POST', '/categorias', { nome, grupoOrcamento }))).id;
+    const grupoDe = new Map([
+      [await nova('N1', 'NECESSIDADES'), 'NECESSIDADES'],
+      [await nova('N2', 'NECESSIDADES'), 'NECESSIDADES'],
+      [await nova('D1', 'DESEJOS'), 'DESEJOS'],
+      [await nova('P1', 'POUPANCA_DIVIDAS'), 'POUPANCA_DIVIDAS'],
+    ] as const);
+    const lancamento = fc.record({
+      valor: fc.integer({ min: 2, max: 500_000 }),
+      categoriaId: fc.constantFrom(...grupoDe.keys()),
+      forma: fc.constantFrom('minha', 'da mãe', 'dividida', 'reserva', 'estorno'),
+    });
+    const extras = (forma: string, valor: number) => {
+      if (forma === 'da mãe') return { responsavelId: mae };
+      if (forma === 'reserva') return { pagoComReserva: true };
+      if (forma === 'estorno') return { tipo: 'ESTORNO' };
+      if (forma === 'dividida') {
+        const divisao = [
+          { responsavelId: l.titular, valor: valor - 1 },
+          { responsavelId: mae, valor: 1 },
+        ];
+        return { divisao };
+      }
+      return {};
+    };
+    let mes = 0;
+    await fc.assert(
+      fc.asyncProperty(fc.array(lancamento, { minLength: 1, maxLength: 8 }), async (itens) => {
+        mes += 1;
+        const texto = `${2010 + Math.floor(mes / 12)}-${String((mes % 12) + 1).padStart(2, '0')}`;
+        for (const { valor, categoriaId, forma } of itens) {
+          await lancar(l, {
+            valor,
+            categoriaId,
+            data: `${texto}-05`,
+            competencia: texto,
+            ...extras(forma, valor),
+          });
+        }
+        const c = Competencia.parse(texto);
+        if (!c.ok) throw c.erro;
+        const lido = await new UnitOfWorkPostgres(l.pool).executar(async (cx) => {
+          const consulta = new ConsultaResumoPostgres(cx, l.u.id);
+          const saida = [];
+          for (const incluirTerceiros of [false, true]) {
+            const agregados = await consulta.agregar(c.valor, { hoje: '2026-12-07', incluirTerceiros });
+            const porCategoria = await consulta.consumoPorCategoria(c.valor, incluirTerceiros);
+            saida.push({ grupos: agregados.consumoPorGrupo, porCategoria });
+          }
+          return ok(saida);
+        });
+        if (!lido.ok) throw lido.erro;
+        for (const { grupos, porCategoria } of lido.valor) {
+          const somas = { NECESSIDADES: 0, DESEJOS: 0, POUPANCA_DIVIDAS: 0 };
+          for (const [id, g] of grupoDe) somas[g] += porCategoria.get(id) ?? 0;
+          expect(somas).toEqual(grupos);
+        }
+      }),
+      { numRuns: 25 },
+    );
   });
 });
