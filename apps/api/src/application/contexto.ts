@@ -1,4 +1,4 @@
-export type Papel = 'ADMIN' | 'USER';
+export type Papel = 'ADMIN' | 'SUPORTE' | 'FINANCEIRO' | 'USER';
 
 export interface ContextoAnonimo {
   readonly usuarioId: null;

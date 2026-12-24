@@ -1,6 +1,6 @@
 import type { LancamentoDto } from '../ledger/dtos';
 
-export type Papel = 'ADMIN' | 'USER';
+export type Papel = 'ADMIN' | 'SUPORTE' | 'FINANCEIRO' | 'USER';
 export type StatusUsuario = 'ATIVO' | 'BLOQUEADO';
 export type StatusConvite = 'PENDENTE' | 'ACEITO' | 'EXPIRADO' | 'REVOGADO';
 

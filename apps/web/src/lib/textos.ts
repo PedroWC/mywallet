@@ -1335,7 +1335,7 @@ export const textos = {
       EXPIRADO: 'Expirado',
       REVOGADO: 'Revogado',
     },
-    papeis: { ADMIN: 'Administrador', USER: 'Usuário' },
+    papeis: { ADMIN: 'Administrador', SUPORTE: 'Suporte', FINANCEIRO: 'Financeiro', USER: 'Usuário' },
     acoes: {
       AUTH_LOGIN_OK: 'Login realizado',
       AUTH_LOGIN_FALHA: 'Falha de login',
