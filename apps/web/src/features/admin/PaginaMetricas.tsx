@@ -196,7 +196,7 @@ function Conteudo({ m }: { m: MetricasDto }) {
   );
 }
 
-/** S-32 (D3): números do negócio, sem dado de pessoa (RN-MET-01 a RN-MET-04). */
+/** S-35 (D3): números do negócio, sem dado de pessoa (RN-MET-01 a RN-MET-04). */
 export function PaginaMetricas() {
   const consulta = useMetricas();
   return (
