@@ -52,7 +52,8 @@ extrato/
 │  │     │  ├─ budget/              # visão do mês, 50/30/20, reserva
 │  │     │  ├─ statement/           # fatura, parsers, conferência
 │  │     │  ├─ settlement/          # a receber e acertos
-│  │     │  └─ importing/           # planilha xlsx
+│  │     │  ├─ importing/           # planilha xlsx
+│  │     │  └─ billing/             # cobrança dos planos (ADR-20)
 │  │     └─ infra/
 │  │        ├─ http/                # rotas, middlewares, erros, contrato OpenAPI
 │  │        ├─ postgres/             # pool, unit of work, migrações
@@ -93,6 +94,7 @@ Regra de dependência: `http → application → domain`; `infra → domain`. O 
 | statement | Importação de PDF, extração, casamento, fechamento | Fatura (com FaturaItem) |
 | settlement | Saldo a receber e acertos | Acerto |
 | importing | Importação da planilha | Importacao |
+| billing | Cobrança dos planos, teste, cupom e gateway de pagamento (ADR-20) | Cobranca, AssinaturaGateway, Cupom |
 | telemetria | Relatos de falha do navegador (`erro_cliente`, M-14); rota pública, sem usuário nem IP | (sem agregado; só grava) |
 
 Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` só lê, por consultas SQL otimizadas.

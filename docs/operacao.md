@@ -251,7 +251,8 @@ Endereço dos avisos, a cadastrar na aplicação do Mercado Pago: `https://<dom�
 
 **Se algo falhar:**
 
-- O painel mostra "pagamento falhando" quando um aviso ou pedido ao Mercado Pago está há mais de 1 h sem conclusão. A fila tenta de novo sozinha (1, 2, 4… minutos, até 6 h), e uma conferência diária busca o que o aviso perdeu.
+- O painel mostra "pagamento falhando" quando um aviso ou pedido ao Mercado Pago está há mais de 1 h sem conclusão, ou quando, nos últimos 7 dias, um aviso terminou com erro ou uma cobrança ficou com divergência. A fila tenta de novo sozinha (1, 2, 4… minutos, até 6 h), e uma conferência diária busca o que o aviso perdeu.
+- O webhook responde 200 a todo aviso com assinatura válida, mesmo com o Mercado Pago fora do ar, porque a fila assume dali. Responde 401 (`ASSINATURA_INVALIDA`) quando a assinatura ou os ids não conferem; muitos 401 seguidos indicam `MP_WEBHOOK_SECRET` errado.
 - Cobrança com divergência aparece em Admin → Cobrança com o motivo. Valor diferente não libera acesso: confira no Mercado Pago e devolva por lá, ou registre o pagamento em Usuários.
 - Estorno feito no painel do Mercado Pago retira o mês e encerra a assinatura do cartão.
 - Pagamento manual não é devolvido pelo app: devolva por fora.

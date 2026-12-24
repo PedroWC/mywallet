@@ -199,3 +199,30 @@ flowchart TD
   F -- sim --> G[Transação: grava lançamentos<br/>com chave de idempotência]
   G --> H([Relatório final])
 ```
+
+## 11. Pagamento do plano (T2-O7, ADR-20)
+
+```mermaid
+sequenceDiagram
+    actor P as Pessoa
+    participant W as Web
+    participant A as API
+    participant M as Mercado Pago
+    P->>W: escolhe cartão ou Pix
+    W->>A: POST /eu/assinatura/contratar
+    A->>A: grava a cobrança ou assinatura PENDENTE
+    A->>M: cria o checkout (fora de transação)
+    A-->>W: link
+    P->>M: paga na página dele
+    par aviso
+        M->>A: webhook assinado (só ids)
+        A->>A: confere a assinatura, enfileira e responde 200
+        A->>M: consulta o recurso
+        A->>A: trava a conta, marca PAGA e recalcula o prazo
+    and volta ao app
+        M-->>W: /mais/plano?retorno=pagamento
+        W->>A: POST /eu/assinatura/conferir
+        A->>M: consulta a pendência da pessoa
+    end
+    Note over A,M: falha na consulta adia e tenta de novo, e a conferência diária cobre aviso perdido
+```
