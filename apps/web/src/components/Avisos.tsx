@@ -5,6 +5,8 @@ export interface OpcoesDeAviso {
   /** Botão no aviso (por exemplo, "Desfazer"); o aviso fica mais tempo na tela. */
   acao?: { rotulo: string; aoClicar(): void };
   duracaoMs?: number;
+  /** `erro` troca o ícone e a borda; o padrão é sucesso. */
+  tom?: 'sucesso' | 'erro';
 }
 
 interface ContextoAvisos {
@@ -44,9 +46,9 @@ export function ProvedorAvisos({ children }: { children: ReactNode }) {
         {aviso && (
           <p
             key={aviso.n}
-            className="flex items-center gap-2 rounded-xl border-l-4 border-ok-texto bg-superficie px-4 py-3 text-sm font-medium text-texto shadow-lg"
+            className={`flex items-center gap-2 rounded-xl border-l-4 ${aviso.opcoes?.tom === 'erro' ? 'border-perigo' : 'border-ok-texto'} bg-superficie px-4 py-3 text-sm font-medium text-texto shadow-lg`}
           >
-            <Icone nome="check" className="size-4" />
+            <Icone nome={aviso.opcoes?.tom === 'erro' ? 'alerta' : 'check'} className="size-4" />
             <span>{aviso.texto}</span>
             {aviso.opcoes?.acao && (
               <button

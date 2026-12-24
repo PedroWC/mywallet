@@ -168,7 +168,7 @@ Regras: foco inicial no valor; "Salvar" desabilitado até haver valor e estabele
 └──────────────────────────────────┘
 ```
 
-Indicadores: ✓ conferido; ⏳ "a confirmar"; 🔒 em fatura fechada. Deslizar revela editar e excluir.
+Indicadores: ✓ conferido; ⏳ "a confirmar"; 🔒 em fatura fechada. Deslizar revela editar e excluir. Depois de excluir (aqui ou no detalhe), o aviso "Excluído. Desfazer" fica 8 s na tela; ao desfazer, "Lançamento de volta."; se não der mais, "Não dá mais para desfazer esta exclusão." (HU-11 #5, RN-LAN-13).
 
 ### S-12 — Conferência da fatura
 

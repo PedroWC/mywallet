@@ -6,7 +6,7 @@ import type { DepsLedger } from './deps';
 
 export type EntradaExcluirLancamento = { id: number; confirmarConferido: boolean };
 
-/** HU-11 #2/#3/#4: RN-LAN-08 e RN-LAN-09. */
+/** HU-11 #2/#3/#4: RN-LAN-08 e RN-LAN-09. Guarda uma cópia para desfazer (RN-LAN-13). */
 export class ExcluirLancamento<Cx> extends CasoDeUsoFinanceiro<EntradaExcluirLancamento, void, Cx> {
   constructor(
     uow: UnidadeDeTrabalho<Cx>,
@@ -33,6 +33,8 @@ export class ExcluirLancamento<Cx> extends CasoDeUsoFinanceiro<EntradaExcluirLan
     const fechada = (await faturas.travarEVerificar([id])).has(id);
     if (fechada) return falha(faturaFechada());
     if (atual.conferido && !confirmarConferido) return falha(confirmacaoConferidoNecessaria());
+    // Antes de desfazer o vínculo: a cópia é do estado original. Se falhar, nada é excluído.
+    await repos.lixeira.guardar(id, this.deps.relogio.agora());
     // RN-LAN-08: sem isto o FK (ON DELETE SET NULL) deixaria o item CONFERIDO sem lançamento.
     await this.deps.vinculoFatura(cx, usuarioId).desvincular([id]);
     await repos.lancamentos.excluir(id);

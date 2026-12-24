@@ -120,12 +120,13 @@ Fase 2 · 5 pontos · RF-LAN-05, 06, 07
 
 ### HU-11 — Editar e excluir lançamentos
 **Como** usuário, **quero** corrigir ou apagar um lançamento **para** manter os dados certos.
-Fase 2 · 3 pontos · RF-LAN-03 · RN-LAN-08, 09
+Fase 2 · 3 pontos · RF-LAN-03 · RN-LAN-08, 09, 13 a 18
 
 1. **Dado** um lançamento, **quando** altero valor, data ou categoria, **então** os totais do mês se atualizam.
 2. **Dado** um lançamento conferido, **quando** altero valor, data ou meio, **então** o app pede confirmação e informa que o vínculo com a fatura será desfeito.
 3. **Dado** um lançamento de fatura fechada, **quando** tento alterar valor, data ou meio, **então** o app informa que é preciso reabrir a fatura.
 4. **Dado** a exclusão, **quando** confirmo, **então** o lançamento some e o resumo do mês se atualiza.
+5. **Dado** um lançamento recém-excluído, **quando** toco em "Desfazer" no aviso "Excluído.", **então** ele volta como era (não conferido) e o mês se atualiza; se não der mais para voltar, o app explica.
 
 ### HU-12 — Consultar e filtrar lançamentos
 **Como** usuário, **quero** filtrar a lista **para** achar qualquer gasto.

@@ -22,6 +22,7 @@ const SECOES: SecaoExportacao[] = [
   'veiculos',
   'abastecimentos',
   'lancamentos',
+  'lancamentosExcluidos',
   'divisoes',
   'etiquetas',
   'vinculosEtiqueta',
@@ -98,6 +99,63 @@ describe('exportação dos meus dados (HU-27 #1, RF-CFG-02)', () => {
     const itens = dto.dados.assinatura as unknown as { limitesExtra?: Record<string, number> }[];
     expect(itens).toHaveLength(1);
     expect(JSON.stringify(itens)).not.toContain('"etiquetas":7');
+  });
+
+  test('C-01 CA-10: a cópia de lançamento excluído que ainda existe entra na exportação, só a do próprio usuário', async () => {
+    const { app, a, b } = await montar();
+    const p = await povoar(app, a);
+    const doB = await povoar(app, b);
+    const antes = JSON.parse(await (await exportar(app, a.token)).text()) as ExportacaoDadosDto;
+    const dividido = (antes.dados.divisoes[0] as { lancamentoId: number }).lancamentoId;
+    for (const [token, id] of [
+      [a.token, p.simples],
+      [a.token, p.comReserva],
+      [a.token, dividido],
+      [b.token, doB.simples],
+    ] as const) {
+      const r = await pedir(app, token, { metodo: 'DELETE', caminho: `/lancamentos/${id}` });
+      expect(r.status).toBe(204);
+    }
+    const texto = await (await exportar(app, a.token)).text();
+    const dto = JSON.parse(texto) as ExportacaoDadosDto;
+    expect(dto.dados.lancamentosExcluidos).toEqual([
+      expect.objectContaining({
+        id: p.simples,
+        tipo: 'DESPESA',
+        data: '2026-12-05',
+        competencia: '2026-12',
+        estabelecimento: `Exporta ${p.sufixo}`,
+        valor: 4321,
+        excluidoEm: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+        divisoes: [],
+        etiquetaIds: [],
+        abastecimento: {
+          veiculoId: p.veiculo,
+          odometroKm: 45000,
+          precoLitroMilesimos: 5899,
+          litrosMl: 33904,
+          combustivel: 'GASOLINA',
+          tanqueCheio: true,
+        },
+      }),
+      expect.objectContaining({
+        id: p.comReserva,
+        pagoComReserva: true,
+        divisoes: [],
+        etiquetaIds: [p.etiqueta],
+        abastecimento: null,
+      }),
+      expect.objectContaining({
+        id: dividido,
+        valor: 1001,
+        divisoes: [
+          { responsavelId: p.responsavel, valor: 501 },
+          { responsavelId: a.titular, valor: 500 },
+        ],
+      }),
+    ]);
+    expect(texto).not.toContain(doB.sufixo);
+    expect(texto).not.toContain('normalizado');
   });
 
   test('HU-27 #1: o JSON traz a conta e as seções do próprio usuário, em centavos e sem segredos', async () => {

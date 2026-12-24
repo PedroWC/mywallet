@@ -7405,6 +7405,67 @@
         }
       }
     },
+    "/api/v1/lancamentos/{id}/restaurar": {
+      "post": {
+        "operationId": "post_lancamentos_por_id_restaurar",
+        "tags": [
+          "Lançamentos"
+        ],
+        "summary": "Desfaz a exclusão de um lançamento",
+        "description": "Vale por 10 minutos depois da exclusão. Devolve o lançamento com o mesmo id, não conferido. Repetir devolve o lançamento atual. Fora do prazo responde 409 RESTAURACAO_EXPIRADA; se algo de que ele depende sumiu ou o lugar foi ocupado, 409 RESTAURACAO_INDISPONIVEL.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso."
+          },
+          "401": {
+            "description": "Sem sessão válida (`NAO_AUTENTICADO`, `SESSAO_INVALIDA`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Não existe ou pertence a outro usuário (`RECURSO_NAO_ENCONTRADO`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erro de negócio ou de infraestrutura, sempre em Problem Details.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/lancamentos/exportar": {
       "get": {
         "operationId": "get_lancamentos_exportar",
@@ -11274,6 +11335,8 @@
               "POSSIVEL_DUPLICIDADE",
               "CONFIRMACAO_CONFERIDO_NECESSARIA",
               "FATURA_FECHADA",
+              "RESTAURACAO_EXPIRADA",
+              "RESTAURACAO_INDISPONIVEL",
               "IDEMPOTENCIA_CONFLITO",
               "IDEMPOTENCIA_CHAVE_INVALIDA",
               "RECORRENCIA_COM_LANCAMENTOS",

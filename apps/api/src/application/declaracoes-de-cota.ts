@@ -15,6 +15,7 @@ export const DECLARACOES_DE_COTA: Readonly<Record<string, DeclaracaoDeCota>> = {
   ImportarFatura: { ...consome(['faturasPorMes'], true), funcionalidade: 'importacaoPdf' },
   ImportarPlanilha: consome(['lancamentosPorMes'], true),
   ResolverItem: consome(['lancamentosPorMes']),
+  RestaurarLancamento: consome(['lancamentosPorMes']),
   MoverCompetencia: consome([], true),
   CriarMeio: consome(['meiosPagamento']),
   CriarResponsavel: consome(['responsaveis']),
