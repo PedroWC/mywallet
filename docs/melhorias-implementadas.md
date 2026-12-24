@@ -200,7 +200,8 @@ Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs
 - **E4, alerta** (`T2-O7 CA-I03`): painel avisa quando um aviso ou pedido ao gateway está há mais de 1 h sem conclusão, ou quando, nos últimos 7 dias, um pagamento não pôde ser aplicado.
 - **Aceite dos termos ao contratar** (RN-COB-08), exigido pela API.
 
-- **Achados das revisões tratados:** assinatura que sobrou no gateway cancelava a que valia; renovação do Pix barrada com a venda desligada; cartão cobrado de conta bloqueada, ou depois de devolver o dinheiro; cupom apagava cortesia de outro plano; aviso que chega antes de o pagamento poder ser consultado era descartado; mudar a carência quebrava a sequência de quem pagou no prazo antigo.
+- **Achados das revisões tratados:** assinatura que sobrou no gateway cancelava a que valia; renovação do Pix barrada com a venda desligada; cartão cobrado de conta bloqueada, ou depois de devolver o dinheiro; cupom apagava cortesia de outro plano; aviso que chega antes de o pagamento poder ser consultado era descartado; mudar a carência quebrava a sequência de quem pagou no prazo antigo; a rotina encerrava a assinatura nova de quem volta pelo cartão; cartão autorizado sem período pago não tinha como ser cancelado; checkout abandonado tirava a carência de quem paga por Pix.
+- **Achado no e2e:** páginas públicas abertas sem sessão podiam ficar presas em "Carregando…"; corrigido em `sessao.ts`, com teste. O defeito vinha de antes da onda.
 - **Verificação:** app real com PostgreSQL e um Mercado Pago falso, no navegador: contratar, voltar sem pagar, pagar, cancelar e desistir. **Não verificado:** o Mercado Pago de verdade, por falta de contas de teste.
 - **Pendências:** em `melhorias.md` (T2-O7).
 

@@ -132,6 +132,12 @@ Pendências de código, nenhuma impede a venda:
 
 - Pix aberto antes de o admin bloquear a conta ainda pode ser pago por até 24 h.
 - Quem recebeu do admin um plano limitado sem prazo e depois paga por ele cai no Gratuito ao vencer, em vez de voltar ao plano dado.
+- **Decisão do autor:** quem está na carência com o cartão recusado precisa cancelar, perdendo o plano na hora, para depois pagar por Pix. Deixar o Pix substituir o cartão nesse caso muda a RN-COB-07.
+- Pix aberto continua "aguardando" por até 24 h se a pessoa mudar de ideia e pagar no cartão; pago também, vale um mês a mais.
+- Assinatura que o Mercado Pago pausar não mostra o botão de cancelar.
+- Conta com acesso bloqueado ainda recebe os lembretes de pagamento.
+- Se faltar uma condição da venda (SMTP, termos ou dados de quem vende), quem já paga vê a renovação por Pix e ela é recusada.
+- Corrigir o e-mail do pagador depois de uma falha repete a chave de idempotência: conferir na prova com contas de teste.
 - Conferência diária do cartão lê só a primeira página de cobranças de cada assinatura.
 - Aviso por e-mail sai no máximo uma vez: se o servidor de e-mail recusar as 3 tentativas, ele não é reenviado.
 - Mudanças vindas do gateway não entram na auditoria, só em `cobranca` e na fila.
