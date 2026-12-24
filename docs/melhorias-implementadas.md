@@ -18,7 +18,7 @@ Ao concluir um item, **mova** o texto de `melhorias.md` para cá (não copie), s
 | Temporada | Tema | Período | Situação |
 |---|---|---|---|
 | T1 | Robustez, operação e produto pessoal | 2026-12-17 a 2026-12-19 | Encerrada, com pendências transferidas para a T2 |
-| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Em andamento: T2-O1 encerrada; demais ondas em `melhorias.md` |
+| T2 | Aprofundar o produto e abrir para o público | a partir de 2026-12-19 | Em andamento: T2-O1 a T2-O6 encerradas; demais ondas em `melhorias.md` |
 
 ---
 
@@ -166,3 +166,18 @@ Spec: `docs/superpowers/specs/2026-12-20-t2-o5-redesign-das-telas-design.md`. Pl
 
 Fora de onda (a T2-O6 segue planejada). O app seguia só `prefers-color-scheme`, sem controle na interface. **Entregue:** `BotaoTema` (Automático → Claro → Escuro) ao lado do modo discreto, em `AppShell` e `CabecalhoSubpagina`; `ProvedorTema` (`apps/web/src/lib/tema.tsx`, chave `extrato.tema` no `localStorage`, `data-tema` no `<html>`, `theme-color` da barra acompanha); tokens em `styles.css` por `data-tema`; `public/tema-inicial.js` aplica o tema salvo antes da pintura (a CSP do nginx tem `script-src 'self'`, então não pode ser inline). Testes: `apps/web/src/lib/tema.test.tsx`. Sem migração e sem endpoint novo. **Fora do escopo:** campo de tema em Configurações (preferência é só do aparelho, não sincroniza entre aparelhos).
 
+## T2-O6: abertura controlada (2026-12-24) — encerrada (2026-12-24)
+
+Spec: `docs/superpowers/specs/2026-12-20-t2-o6-abertura-controlada-design.md` (emendas 18 a 31). Plano: `docs/superpowers/plans/2026-12-20-t2-o6.md`. ADR-19 e D-12. Migração 012. Branch `feat/t2-o6-abertura-controlada`. **O cadastro segue fechado:** abrir depende dos passos do autor listados em `melhorias.md`.
+
+- **E2, limite de taxa compartilhado** (M-13, RN-USR-14, `T2-O6 CA-E01..E03`): limites e atraso de login contam em `limite_de_taxa`, no PostgreSQL. Banco fora do ar libera os limites gerais e recusa login e cadastro.
+- **A2, modo do cadastro** (RN-ABE-01, RN-ABE-06, `T2-O6 CA-C01..C04`): fechado, lista de espera ou aberto em Admin → Cadastro (`GET/PUT /admin/cadastro`), com auditoria e recusa que diz o que falta.
+- **A3, teto e lista de espera** (RN-ABE-05, `T2-O6 CA-L01..L03`): teto atingido vira lista de espera; o admin libera até 50 e-mails por vez, e cada um recebe um convite comum.
+- **A4, proteção contra abuso** (RN-ABE-02, `T2-O6 CA-A01..A04`): hCaptcha verificado no servidor, domínios descartáveis recusados, limites por IP, e-mail e domínio, com teto próprio para provedores públicos. CSP ampliada só para `hcaptcha.com`.
+- **A5, termos e privacidade** (RN-TER-01, RN-TER-02, `T2-O6 CA-T01..T03`): textos em `docs/legal`, servidos em `/termos` e `/privacidade`; aceite por versão, na exportação dos dados, e novo aceite quando o texto muda.
+- **A1, cadastro com confirmação de e-mail** (RN-ABE-03, RN-ABE-04, `T2-O6 CA-U01..U05, CA-W01`): `POST /cadastro/solicitar` e `/cadastro/confirmar`; nome e senha só na confirmação. Telas públicas com e2e em 390×844 e axe.
+- **E4, cópia externa e alerta** (`T2-O6 CA-B01, CA-B02`): `copia-rsync.sh` com teste na CI, e o painel do admin avisa quando a cópia passa de 36 h ou não existe.
+- **Carga leve** (RNF-12, M-09): `bun run carga`. Medido em 2026-12-24 na máquina do autor: leitura com p95 de 74 ms e 20 mil lançamentos, 50 logins simultâneos sem erro.
+- **Achado no e2e:** ao liberar o último e-mail da lista, os links dos convites sumiam da tela; corrigido, com teste.
+
+@@REVISAO@@

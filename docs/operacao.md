@@ -48,7 +48,7 @@ Um agente externo (por exemplo, o Claude no terminal) lança gastos com um token
 - **Revogar:** na mesma tela, "Revogar". Vale na hora.
 - **Revisar o que o agente criou:** `GET /lancamentos?origem=AGENTE`.
 - **Emergência (suspeita de vazamento, sem acesso ao app):** `docker compose exec postgres psql -U postgres -d extrato -c "UPDATE token_api SET revogado_em = now() WHERE revogado_em IS NULL"`. Revoga todos os tokens de todos os usuários.
-- Limites: 20 requisições por minuto e 300 por dia por token. Ficam em memória e zeram a cada deploy.
+- Limites: 20 requisições por minuto e 300 por dia por token (contados no banco, sobrevivem ao deploy).
 - Mensagens de log `token de API recusado` trazem só o motivo (`desconhecido`, `expirado`, `revogado`, `usuario_inativo`, `formato`), nunca o token.
 
 ## CI em pull request só de documentação
@@ -87,6 +87,24 @@ O serviço `backup` grava um `pg_dump` em formato custom no volume `backups`, ma
 **Cópia fora do servidor é exigida** (`BACKUP_EXIGE_COPIA`, padrão `true`; use `false` só em desenvolvimento local). Sem `BACKUP_COPIA_CMD`, ou se o comando falhar, o `backup.sh agora` sai com **código 3** (o dump local existe; código 1 é falha do `pg_dump`) e o serviço fica `unhealthy` em `docker compose ps`. O deploy **não é bloqueado**: o backup antes do deploy tolera o código 3 e o resumo final imprime `AVISO: backup com pendência (...)`.
 
 **Decisão em produção (2026-12-18): cópia externa desligada.** Em produção, `BACKUP_EXIGE_COPIA=false` e `BACKUP_COPIA_CMD` não está definida, por escolha do dono. O dump diário e a restauração semanal testada seguem valendo, mas o dump fica no mesmo servidor e no mesmo disco do banco: perder o disco ou a máquina perde o banco e os backups juntos. É um risco aceito, não uma pendência esquecida. Antes de mudança grande, baixe um dump para outra máquina (`docker compose run --rm -T backup /backup.sh agora`, depois `docker compose cp` do arquivo mais recente de `/backups` e `scp`). Para voltar a exigir a cópia, defina `BACKUP_COPIA_CMD` e remova `BACKUP_EXIGE_COPIA=false`.
+
+**Cópia para outro servidor por SSH** (T2-O6, E4): `docker/backup/copia-rsync.sh` envia cada dump por `rsync` e só fala com servidor já conhecido. Passo a passo:
+
+1. No servidor de destino, crie um usuário só para isso e um diretório (ex.: `/backups/extrato`).
+2. No servidor do Extrato, gere a chave no volume `backup_ssh` (o deploy não mexe nele) e registre o destino:
+
+```sh
+docker compose run --rm backup sh -c 'apk add --no-cache openssh-client-default openssh-keygen &&
+  ssh-keygen -t ed25519 -N "" -f /ssh/id_ed25519 &&
+  ssh-keyscan -p 22 DESTINO > /ssh/known_hosts && ssh-keygen -lf /ssh/known_hosts && cat /ssh/id_ed25519.pub'
+```
+
+3. Compare a impressão digital mostrada com a do destino (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` lá).
+4. Em `~/.ssh/authorized_keys` do destino, restrinja a chave a gravar naquele diretório: `restrict,command="rrsync -wo /backups/extrato" ssh-ed25519 AAAA...`. Com `rrsync`, o caminho em `COPIA_DESTINO` é relativo a ele (`usuario@destino:/`).
+5. No `.env`: `BACKUP_COPIA_CMD='/copia-rsync.sh "$1"'`, `COPIA_DESTINO=usuario@destino:/`, `COPIA_PORTA=22`, e remova `BACKUP_EXIGE_COPIA=false`.
+6. Suba e teste: `docker compose up -d backup && docker compose run --rm backup /backup.sh agora` (código 0) e confira o arquivo no destino.
+
+O dump tem todos os dados financeiros e chega ao destino sem cifra própria: o destino precisa de disco cifrado ou acesso tão restrito quanto o do servidor. A cópia não apaga nada lá; a retenção do destino é por conta dele. O painel do admin alerta quando a última cópia tem mais de 36 h ou nunca aconteceu: a API lê só o marcador, no volume `backup_estado`, e nunca enxerga os dumps. Com a cópia desligada o alerta fica aceso, de propósito.
 
 **Marcadores em `/backups`** (segundos desde a época), lidos pelo `healthcheck` (`docker/backup/saude.sh`, a cada 5 min):
 
@@ -141,6 +159,8 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `auditoria` | só `AUTH_LOGIN_FALHA`, com mais de 90 dias | as demais ações (conta e segurança) |
 | `erro_cliente` | `criado_em` há mais de 30 dias | |
 | `envio_email` | `criado_em` há mais de 90 dias | Registro de envio de e-mail, sem endereço nem conteúdo |
+| `cadastro_pendente` | `expira_em` há mais de 7 dias | |
+| `limite_de_taxa` | janela vencida há mais de 7 dias | janela em curso |
 
 Cada limpeza apaga em lotes de 1.000 e roda em sequência; se uma tabela falhar, a API registra um aviso com o nome da tabela e segue com as outras (o comando sai com código 1). **Pendência:** as demais ações de auditoria ainda não expiram; definir o prazo (LGPD, mínimo necessário).
 
@@ -173,6 +193,33 @@ Cada caso de uso executado grava uma linha `info` `caso_de_uso` com `caso_de_uso
 - **SMTP:** convite e redefinição de senha dependem dele. Sem as variáveis `SMTP_*` a API sobe com um aviso no log e o painel do admin mostra o alerta "e-mail não configurado"; o link continua disponível para o admin copiar. Cada envio tenta 3 vezes e deixa um registro em `envio_email` (sem endereço nem conteúdo). Falhas das últimas 24 h aparecem no painel; o registro é apagado após 90 dias.
 - **Planos:** contas existentes entram no plano `FUNDADOR` (sem limite). O admin ajusta planos em `PUT /admin/planos/:id` e a assinatura de um usuário em `PUT /admin/usuarios/:id/assinatura`, sempre com motivo; as ações ficam na auditoria. Para folgar um usuário sem mudar de plano, use `limitesExtra`.
 
+## Cadastro público (T2-O6, D-12)
+
+O cadastro nasce **fechado** e só muda em Admin → Cadastro. A API recusa abrir enquanto faltar alguma condição, e a tela diz qual.
+
+| Variável | Para quê | Padrão |
+|---|---|---|
+| `HCAPTCHA_SITE_KEY`, `HCAPTCHA_SECRET` | Chaves do hCaptcha (as duas ou nenhuma) | vazio: cadastro não abre |
+| `TERMOS_CONTROLADOR`, `TERMOS_CONTATO` | Quem oferece o serviço e o contato, nos textos legais | vazio: não há termo vigente |
+| `LIMITE_CADASTRO_IP_HORA` | Pedidos por IP por hora | 5 |
+| `LIMITE_CADASTRO_DOMINIO_HORA` | Pedidos por domínio de e-mail por hora | 3 |
+| `LIMITE_CADASTRO_PROVEDOR_HORA` | O mesmo, para provedores públicos (gmail.com, outlook.com…) | 60 |
+| `LIMITE_CADASTRO_EMAIL_DIA` | Pedidos por e-mail por dia | 3 |
+| `LIMITE_CONFIRMACAO_IP_HORA` | Confirmações por IP por hora | 10 |
+
+**Ao preencher `TERMOS_*`, todas as contas existentes passam a ver a tela de aceite** no próximo acesso. O mesmo acontece quando a linha `Versão:` de um arquivo de `docs/legal` muda.
+
+**Antes de abrir**, nesta ordem:
+
+1. Revisão jurídica de `docs/legal` e as variáveis acima no `.env`; SMTP funcionando (Admin sem alerta de e-mail).
+2. Cópia externa do backup ligada (acima) e painel sem o alerta.
+3. Plano padrão com limites (Admin → Planos). Convites novos também passam a receber esse plano.
+4. `bun run carga` sem falha, numa máquina parecida com o servidor: sobe banco e API descartáveis e mede leitura (p95 até 300 ms com 20 mil lançamentos, RNF-12) e 50 logins simultâneos.
+5. Triagem de `bun run erros:resumo` e do log de consulta lenta em produção.
+6. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
+
+Para fechar numa emergência: Admin → Cadastro → Fechado. Vale na requisição seguinte.
+
 ## Importar a planilha antiga
 
 Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
@@ -184,3 +231,4 @@ Limites: 5 MB, 5.000 linhas por aba e 20.000 linhas no total; arquivos com conte
 
 `LIMITE_REQUISICOES_TESTE` (inteiro ≥ 1) amplia o limite de 100 requisições por usuário por minuto apenas quando `NODE_ENV=test`; em qualquer outro ambiente é ignorada e a API registra um aviso.
 
+`HCAPTCHA_URL_TESTE` é o endereço do verificador falso usado pelo e2e: ignorada, com aviso no log, fora de `NODE_ENV=test`.

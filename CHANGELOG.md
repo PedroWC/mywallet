@@ -6,7 +6,16 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ## [Não lançado]
 
+### Adicionado
+
+- **Cadastro público controlado** (T2-O6, A1 a A5, ADR-19, D-12): o admin escolhe em Admin → Cadastro entre fechado (padrão), lista de espera e aberto, sem deploy, com teto de contas. Quem se cadastra informa o e-mail, aceita os termos, passa pelo hCaptcha e recebe um link de 24 h para definir nome e senha; só então a conta existe. A lista de espera é liberada em lotes, como convites. A API recusa abrir sem hCaptcha, SMTP, termos vigentes e plano padrão com limites. Limites por IP, e-mail e domínio (provedores públicos com teto próprio) e recusa de e-mail descartável. Migração 012.
+- **Termos de uso e política de privacidade** (T2-O6, A5): páginas públicas `/termos` e `/privacidade`, aceite registrado por versão e novo aceite quando o texto muda. Os textos ainda dependem de revisão jurídica.
+- **Cópia do backup para outro servidor** (T2-O6, E4): `docker/backup/copia-rsync.sh` por SSH, e alerta no painel do admin quando a cópia externa está atrasada ou desligada.
+- **`bun run carga`** (T2-O6): teste de carga leve de leitura e login (RNF-12, M-09).
+
 ### Alterado
+
+- **Limites de taxa e atraso de login no banco** (T2-O6, E2, M-13): sobrevivem ao deploy e valem com mais de uma instância.
 
 - **Redesign das telas** (T2-O5, UX-01 a UX-11): `Folha` genérica e componentes base (lista, cabeçalho de subpágina, seletor de opções, interruptor, seletor de mês, campo de arquivo, desfazer); Cadastros, Fixos, Configurações (índice e subpáginas), importação, Anual, Reserva, Parcelas, Lançamentos (por dia, detalhe em leitura, Pendentes com categorias rápidas), Mais, A receber, Faturas, Item da fatura, Etiquetas, Veículo e Admin em nova apresentação. Sem migração e sem endpoint novo.
 

@@ -2,7 +2,7 @@
 
 ## Acesso e contas (RN-USR)
 
-- **RN-USR-01** Não existe cadastro público. A conta nasce de um convite.
+- **RN-USR-01** Enquanto o modo do cadastro for `FECHADO` (padrão), não existe cadastro público: a conta nasce de um convite. Os outros modos seguem as RN-ABE (D-12).
 - **RN-USR-02** O convite tem e-mail, papel (`ADMIN` ou `USER`) e validade (padrão 7 dias, entre 1 e 30). O token tem 32 bytes aleatórios, uso único, e o banco guarda só o hash.
 - **RN-USR-03** A conta criada pelo convite usa o e-mail do convite. O convidado não altera o e-mail.
 - **RN-USR-04** Convite expirado, revogado ou usado não aceita novo uso. O administrador pode reemitir.
@@ -13,7 +13,7 @@
 - **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail.
 - **RN-USR-10** *(login: substituída pela RN-USR-14, D-10)* Cinco falhas de senha seguidas na **troca de senha** e na **exclusão da própria conta** (usuário já autenticado) bloqueiam a troca e o login da conta por 15 minutos; o login correto zera o contador. Falhas no próprio login já não travam a conta.
 - **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão, **salvo** se o mesmo token for reapresentado em até 20 s do consumo (`JANELA_REUSO_REFRESH_MS`): é retentativa legítima (resposta de renovação perdida, abas renovando juntas) e emite um token novo na mesma família, sem revogar e sem auditar reuso. Token revogado (logout) continua recusado.
-- **RN-USR-12** Excluir a conta (pelo próprio usuário, com senha, ou pelo administrador, com o e-mail) remove todos os dados financeiros, sessões, links e o convite aceito; convites criados pela conta ficam sem autor. A auditoria guarda só ids: o e-mail no detalhe dos eventos de convite é anulado, e o IP é anulado onde a conta excluída é a autora ou o alvo de evento sem autor (o IP do administrador é preservado) (decisão da Fase 5).
+- **RN-USR-12** Excluir a conta (pelo próprio usuário, com senha, ou pelo administrador, com o e-mail) remove todos os dados financeiros, sessões, links e o convite aceito; convites criados pela conta ficam sem autor; a linha da lista de espera e os pedidos de cadastro do e-mail também saem. A auditoria guarda só ids: o e-mail no detalhe dos eventos de convite é anulado, e o IP é anulado onde a conta excluída é a autora ou o alvo de evento sem autor (o IP do administrador é preservado) (decisão da Fase 5).
 - **RN-USR-13** Token de API (RF-AUT-09, ADR-15): só o dono, com sessão de pessoa, cria, lista e revoga os seus; o token claro (`ext_...`) aparece uma única vez e o servidor guarda só o hash. Validade obrigatória de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`. Vale apenas nas rotas de `/agente`, nunca em rota de sessão, de conta ou de admin, e nunca gere tokens. Token desconhecido, expirado, revogado ou de usuário não ativo responde o mesmo 401; escopo insuficiente, 403. Limites por token, conforme o dono: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. O admin pode ajustar o limite de um usuário (`PUT /admin/usuarios/:id/limites-token`, auditado como `USUARIO_LIMITES_TOKEN_ALTERADOS`); o ajuste prevalece sobre o padrão do papel e `null` volta ao padrão. Lançamento criado por token leva `origem = AGENTE` e segue todas as regras do lançamento (competência, duplicidade, idempotência, isolamento). Excluir a conta apaga os tokens.
 - **RN-USR-14** Atraso progressivo no login (D-10, M-06): as falhas de senha contam por par (e-mail normalizado, IP), exista a conta ou não. Até a 3ª falha seguida não há atraso; a partir da 4ª o par espera 1, 2, 4, 8… segundos (teto de 15 min) e a tentativa durante a espera responde `423 LOGIN_BLOQUEADO_TEMPORARIAMENTE` com `segundosRestantes`, sem consultar a conta. Login correto zera o par; 1 h sem falhas também. A resposta e o tempo são iguais para e-mail inexistente e existente, e a conta de ninguém é travada por terceiros. Ressalva: conta com bloqueio de 15 min vindo da RN-USR-10 responde 423 `LOGIN_BLOQUEADO` (só se provoca com sessão da própria conta). Sem IP resolvido, a chave usa `sem-ip`: a premissa é que o proxy sempre repassa `X-Real-IP`. O contador é por par; quem rotaciona IPs é contido só pelo limite de 10 logins por IP em 15 min (risco residual aceito). Desde a T2-O6 (E2, ADR-19) o estado fica no PostgreSQL (`limite_de_taxa`): vale entre instâncias e sobrevive ao deploy.
 
@@ -22,6 +22,20 @@
 - **RN-ISO-01** Toda tabela de dados financeiros tem `usuario_id`. Toda consulta e toda escrita filtram por ele.
 - **RN-ISO-02** Referências cruzadas (meio, responsável, categoria) devem pertencer ao mesmo usuário do lançamento. A camada de aplicação valida.
 - **RN-ISO-03** Recurso inexistente ou de outro usuário responde com 404 igual, sem distinção.
+
+## Abertura do cadastro (RN-ABE, T2-O6, ADR-19)
+
+- **RN-ABE-01** O cadastro público só existe no modo efetivo `ABERTO`. Em `LISTA_DE_ESPERA` a pessoa deixa só o e-mail; em `FECHADO` os dois pedidos respondem `403 CADASTRO_FECHADO` e nada é gravado. O modo muda em Admin → Cadastro, sem deploy, e fica na auditoria.
+- **RN-ABE-02** Todo pedido (cadastro ou lista) exige hCaptcha válido e e-mail não descartável, e passa pelos limites: 5 por hora por IP, 3 por dia por e-mail e, por hora, 3 por domínio ou 60 quando o domínio é de um provedor público (gmail.com, outlook.com…). O CAPTCHA vem antes dos limites por e-mail e domínio, para ninguém gastar a cota de outra pessoa sem resolvê-lo. Com o hCaptcha ou o contador fora do ar, o pedido é recusado.
+- **RN-ABE-03** A conta só é criada na confirmação, pelo link enviado ao e-mail (uso único, 24 h, só o hash guardado). É nela que a pessoa define nome e senha. Conta, assinatura no plano padrão, cadastros iniciais, aceites e sessão nascem na mesma transação. Link usado, vencido, adulterado ou de e-mail que já virou conta responde `422 TOKEN_INVALIDO`.
+- **RN-ABE-04** A resposta ao pedido é a mesma exista ou não conta com o e-mail (RN-USR-05 preservada). Quem já tem conta recebe só um aviso por e-mail.
+- **RN-ABE-05** O teto conta contas ativas e bloqueadas. Atingido, o modo efetivo vira `LISTA_DE_ESPERA` sem mudar o configurado; subir o teto devolve o `ABERTO`. Confirmar com o teto cheio responde `CADASTRO_FECHADO` sem gastar o link. Convite do admin vale acima do teto.
+- **RN-ABE-06** Não se muda o modo para `ABERTO` sem hCaptcha, SMTP, termos vigentes e plano padrão com limites, nem para `LISTA_DE_ESPERA` sem hCaptcha e termos vigentes: `422 ABERTURA_BLOQUEADA` com `faltas` (D-12).
+
+## Termos e privacidade (RN-TER, T2-O6)
+
+- **RN-TER-01** Pedir o cadastro exige aceitar a versão vigente dos termos e da política de privacidade; entrar na lista, só a da política (`422 ACEITE_OBRIGATORIO`). O aceite guarda tipo, versão e data, nunca o texto nem o IP, e entra na exportação dos dados.
+- **RN-TER-02** Mudou a versão, a sessão traz `aceiteNecessario` e o app bloqueia o uso até a pessoa aceitar; Meus dados continua acessível, para exportar ou excluir a conta. A API não recusa chamadas por falta de aceite (risco aceito, a reavaliar na T2-O7). Sem `TERMOS_CONTROLADOR` e `TERMOS_CONTATO` não há termo vigente e ninguém é cobrado.
 
 ## Cadastros (RN-CAD)
 

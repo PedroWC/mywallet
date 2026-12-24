@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 6 (T2-O6) · status: em andamento
+**Estado atual:** Temporada 2 · Onda 7 (T2-O7) · status: planejada, não iniciada
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -9,7 +9,7 @@ Este arquivo contém **só** o que está planejado na temporada atual (T2) e o q
 - **Temporada** (T1, T2…): ciclo com tema próprio. **Onda** (`T2-O3`): grupo de itens entregue junto, com spec, plano e fechamento.
 - **Confirmado**: li o código e o caminho de execução está descrito. **A verificar**: depende de dado, volume ou ambiente que não medi.
 - **Esforço**: P (até meio dia), M (1 a 3 dias), G (mais de 3 dias). Estimativas com a premissa de uma pessoa desenvolvendo.
-- Migrações: a 010 é a última aplicada. A numeração abaixo (011 em diante) é provisória e segue a ordem de execução.
+- Migrações: a 012 é a última criada. A numeração abaixo (013 em diante) é provisória e segue a ordem de execução.
 
 ---
 
@@ -35,7 +35,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | ~~**T2-O3**~~ | Núcleo do lançamento — encerrada (2026-12-20) | Funcionalidade 7 F2 a F5, #10 divisão e #8 etiquetas entregues | — | 008, 009, 010 |
 | ~~**T2-O4**~~ | Fundação de plataforma — encerrada (2026-12-20) | B1, B2, D2, D4 entregues; E1 e B4 parciais (o restante vai à T2-O6 A1 e à T2-O7) | — | 011 |
 | **T2-O5** | Redesign das telas (UX) — encerrada (2026-12-21) | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
-| **T2-O6** | Abertura controlada — em andamento | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
+| ~~**T2-O6**~~ | Abertura controlada — encerrada (2026-12-24) | A1 a A5, E2 e E4 entregues; abrir depende de passos do autor | — | 012 |
 | **T2-O7** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
 | **T2-O8** | Administração madura | D1, D3, D5 (se decidido), C5 (se houver decisão fiscal) | 1 a 3 semanas | 014 |
 
@@ -103,23 +103,22 @@ Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por 
 Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo, condicional a medida.
 
 **M-09, M-11, M-12: só se o log de consulta lenta (O-03) mostrar número ruim.**
-- **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medir com `bun run carga`, 50 logins simultâneos no mesmo e-mail. Se ruim, verificar a senha fora da transação.
+- **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medido com `bun run carga` em 2026-12-24 (máquina do autor): 50 logins simultâneos no mesmo e-mail, p95 de 1,4 s, sem erro, e leitura com p95 de 97 ms durante os logins; não justifica mexer. Repetir no servidor; se ruim, verificar a senha fora da transação.
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
 
-## T2-O6: abertura controlada (migração 012) — em andamento
+## T2-O6: abertura controlada — encerrada (2026-12-24), com o cadastro ainda fechado
 
-| # | Item | Esforço |
-|---|---|---|
-| A2 | Modo de cadastro configurável pelo admin: `fechado` (como hoje), `lista de espera` ou `aberto`, sem novo deploy | P a M |
-| A3 | Limite global de usuários configurável pelo admin; ao atingir o teto o cadastro vira lista de espera e o admin libera em lotes | P |
-| A4 | Proteção contra abuso no cadastro: CAPTCHA, limite de taxa por IP e por domínio de e-mail, bloqueio de e-mail descartável | M |
-| A5 | Termos de uso e política de privacidade com aceite registrado (versão e data) e reaceite quando mudarem (LGPD) | M |
-| A1 | Cadastro público com verificação de e-mail: formulário, link de confirmação de uso único, conta criada só depois de confirmar. O estado `usuario.email_verificado_em` já existe (T2-O4): o cadastro público grava nulo até confirmar | M |
-| E2 | Limite de taxa compartilhado em banco ou Redis (M-13), para valer com mais de uma instância e sobreviver a deploy | M |
-| E4 | Backup externo obrigatório e monitoramento com alerta (disponibilidade, fila de e-mail, webhook de pagamento falhando) | M |
+Entregue em `melhorias-implementadas.md`: A1 a A5, E2 e E4. O que falta para **abrir** depende do autor, não de código (lista em `docs/operacao.md`, "Cadastro público"):
 
-Ordem interna (revista na abertura: E2 antes de A4, que usa o contador compartilhado): E2, A2, A3, A5, A4, A1, E4. Decisões em ADR-19 e D-12; spec e plano em `docs/superpowers/`. O modo `fechado` é o padrão até tudo estar pronto. Antes de abrir: teste de carga leve com `bun run carga` (login simultâneo, p95 de leitura, RNF-12) e um beta fechado com poucos convidados. Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
+- Revisão jurídica de `docs/legal` e preenchimento de `TERMOS_CONTROLADOR` e `TERMOS_CONTATO`.
+- Chaves do hCaptcha e SMTP em produção.
+- Destino e chave SSH da cópia externa do backup.
+- Plano padrão com limites no lugar do `FUNDADOR`.
+- Triagem de `erro_cliente` e do log de consulta lenta em produção, que não foi possível nesta onda.
+- Beta fechado com poucos convidados.
+
+Ficou para a T2-O7: alerta de webhook de pagamento (parte do E4) e reaceite dos termos exigido também pela API (com B5). Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
 
 ## T2-O7: cobrança (migração 013)
 

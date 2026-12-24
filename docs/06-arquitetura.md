@@ -211,7 +211,7 @@ Pontuação: `0,6·valor + 0,25·data + 0,15·descrição`, usada só para desem
 - Todo repositório recebe `usuarioId` no construtor do caso de uso e o aplica em cada consulta.
 - Proteção contra CSRF: `SameSite=Strict` no cookie de refresh, e o access token vai no cabeçalho `Authorization`.
 - Access token tem corte por usuário (M-07): `usuario.tokens_validos_apos` é atualizado em logout, troca e redefinição de senha, encerrar sessões e bloqueio, e o `autenticar` recusa o token com `iat` anterior (resolução de segundos).
-- **Estado em memória por processo (premissa M-13).** Os limites de taxa (`infra/http/limite-de-taxa.ts`) e o atraso progressivo de login por e-mail e IP (RN-USR-14) guardam contadores na memória do processo. Consequências: reiniciar a API zera os contadores, e duas instâncias da API somariam limites separados. A premissa é uma só instância, como na implantação de hoje (seção 11); mover os contadores para armazenamento compartilhado é o item E2 da T2-O6, obrigatório antes de qualquer segunda instância.
+- **Contadores no PostgreSQL (E2, ADR-19).** Os limites de taxa (`infra/http/limite-de-taxa.ts`, porta `ContadorDeTaxa`) e o atraso progressivo de login (RN-USR-14) contam na tabela `limite_de_taxa`: valem entre instâncias e sobrevivem ao deploy. A tabela é `UNLOGGED` (uma queda do servidor do banco zera as janelas) e guarda o SHA-256 do IP ou do e-mail, que é pseudônimo. Banco lento (2 s) ou fora do ar: os limites gerais liberam com aviso no log; login e cadastro recusam.
 
 ## 9. Tratamento de erros
 
