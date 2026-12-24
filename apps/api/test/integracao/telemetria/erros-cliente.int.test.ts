@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { dadosDoUsuarioDosModulos } from '../../../src/composicao';
 import { carregarAmbiente } from '../../../src/config/ambiente';
+import { ContadorDeTaxaEmMemoria } from '../../../src/infra/contador-de-taxa-memoria';
 import { criarApp } from '../../../src/infra/http/app';
 import { criarLogger } from '../../../src/infra/logger';
 import type { Pool } from '../../../src/infra/postgres/pool';
@@ -35,11 +36,16 @@ async function montar(opcoes: { pool?: Pool } = {}) {
     relogio,
     mail: new MailFalso(),
     guarda: guardaDeTeste,
+    contador: new ContadorDeTaxaEmMemoria(),
     onboarding: new OnboardingPostgres(),
     dadosDoUsuario: dadosDoUsuarioDosModulos(),
     logger,
   });
-  const telemetria = criarModuloTelemetria({ pool: opcoes.pool ?? pool, logger });
+  const telemetria = criarModuloTelemetria({
+    pool: opcoes.pool ?? pool,
+    logger,
+    contador: new ContadorDeTaxaEmMemoria(),
+  });
   const app = criarApp({
     logger,
     prontidao: async () => true,

@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono';
+import type { ContadorDeTaxa } from '../../application/contador-de-taxa';
 import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
@@ -73,11 +74,14 @@ export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
   };
 }
 
-export function criarModuloStatement(d: DepsExternas & { pool: Pool }): ModuloStatement {
+export function criarModuloStatement(
+  d: DepsExternas & { pool: Pool; contador: ContadorDeTaxa },
+): ModuloStatement {
   const deps = criarDepsStatement(d);
   const uow = new UnitOfWorkComCota(new UnitOfWorkPostgres(d.pool), deps.guarda);
   // RNF-08: 6 importações por minuto por usuário (o PDF custa CPU), além dos 100/min gerais.
   const limiteImportacao = limitarTaxa({
+    contador: d.contador,
     janelaMs: 60_000,
     maximo: LIMITE_IMPORTACOES_POR_MINUTO,
     chave: (c) => {

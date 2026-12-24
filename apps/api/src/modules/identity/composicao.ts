@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 import type { Logger } from 'pino';
+import type { ContadorDeTaxa } from '../../application/contador-de-taxa';
 import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo, RemovedorDeDados } from '../../application/dados-do-usuario';
 import type { MailSender } from '../../application/mail';
@@ -63,7 +64,7 @@ import { rotasConvites } from './http/rotas-convites';
 import { rotasPlano } from './http/rotas-plano';
 import { rotasTokensApi } from './http/rotas-tokens-api';
 import { consultarAcesso } from './infra/consultar-acesso';
-import { FalhasDeLoginEmMemoria } from './infra/falhas-de-login-memoria';
+import { FalhasDeLoginPostgres } from './infra/falhas-de-login-postgres';
 import { HasherArgon2 } from './infra/hasher-argon2';
 import { EmissorJwt } from './infra/jwt-jose';
 import { criarRepositoriosPostgres } from './infra/repositorios-postgres';
@@ -76,6 +77,8 @@ export type DepsModuloIdentity = {
   relogio: Relogio;
   mail: MailSender;
   guarda: GuardaDeCota<Conexao>;
+  /** E2: contador dos limites de taxa, o mesmo para todos os módulos. */
+  contador: ContadorDeTaxa;
   onboarding: OnboardingFinanceiro<Conexao>;
   /** Portas dos módulos financeiros na ordem de remoção (montadas pela raiz de composição). */
   dadosDoUsuario: readonly DadosDoUsuarioDoModulo<Conexao>[];
@@ -131,7 +134,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     hasher: new HasherArgon2(),
     tokens: new TokensOpacos(),
     jwt,
-    falhasDeLogin: new FalhasDeLoginEmMemoria(),
+    falhasDeLogin: (cx) => new FalhasDeLoginPostgres(cx),
     mail: d.mail,
     guarda: d.guarda,
     onboarding: d.onboarding,
@@ -148,15 +151,29 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
   if (d.ambiente.LIMITE_REQUISICOES_TESTE !== undefined && d.ambiente.NODE_ENV !== 'test') {
     d.logger.warn('LIMITE_REQUISICOES_TESTE ignorada fora de NODE_ENV=test');
   }
+  const { contador } = d;
   const limiteLogin = limitarTaxa({
+    contador,
+    naFalha: 'FECHAR',
     janelaMs: QUINZE_MIN_MS,
     maximo: limiteDeLoginEfetivo(d.ambiente),
     chave: chaveDoIp('login'),
   });
-  const limitePublico = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 30, chave: chaveDoIp('pub') });
-  // Instância própria: renovação acontece a cada carga de aba e não pode consumir a cota pública.
-  const limiteRefresh = limitarTaxa({ janelaMs: QUINZE_MIN_MS, maximo: 300, chave: chaveDoIp('refresh') });
+  const limitePublico = limitarTaxa({
+    contador,
+    janelaMs: QUINZE_MIN_MS,
+    maximo: 30,
+    chave: chaveDoIp('pub'),
+  });
+  // Prefixo próprio: renovação acontece a cada carga de aba e não pode consumir a cota pública.
+  const limiteRefresh = limitarTaxa({
+    contador,
+    janelaMs: QUINZE_MIN_MS,
+    maximo: 300,
+    chave: chaveDoIp('refresh'),
+  });
   const limiteUsuario = limitarTaxa({
+    contador,
     janelaMs: 60_000,
     maximo: limiteDeRequisicoesEfetivo(d.ambiente),
     chave: (c) => {
@@ -165,6 +182,7 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     },
   });
   const limiteExportacao = limitarTaxa({
+    contador,
     janelaMs: UMA_HORA_MS,
     maximo: LIMITE_EXPORTACAO,
     chave: (c) => {
@@ -187,20 +205,23 @@ export function criarModuloIdentity(d: DepsModuloIdentity): ModuloIdentity {
     const id = c.get('tokenApiId');
     return id === undefined ? null : `${prefixo}:${id}`;
   };
-  // Limite por token vindo do dono (`limitesToken`: padrão do papel ou ajuste do admin). Um balde por token, em memória (zera a cada deploy; mesma limitação de M-13). Os dois baldes são
-  // instâncias próprias: a cota do token não consome a do usuário no app.
+  // Limite por token vindo do dono (`limitesToken`: padrão do papel ou ajuste do admin). Os dois baldes têm
+  // prefixos próprios: a cota do token não consome a do usuário no app.
   const limiteTokenMinuto = limitarTaxa({
+    contador,
     janelaMs: 60_000,
     maximo: (c) => c.get('limitesToken')?.porMinuto ?? LIMITES_PADRAO_TOKEN.USER.porMinuto,
     chave: chaveDoToken('ta-min'),
   });
   const limiteTokenDia = limitarTaxa({
+    contador,
     janelaMs: UM_DIA_MS,
     maximo: (c) => c.get('limitesToken')?.porDia ?? LIMITES_PADRAO_TOKEN.USER.porDia,
     chave: chaveDoToken('ta-dia'),
   });
-  // Barra quem tenta credenciais ao acaso: conta por IP antes de tocar o banco.
+  // Barra quem tenta credenciais ao acaso: conta por IP antes de procurar o token.
   const limiteTentativasToken = limitarTaxa({
+    contador,
     janelaMs: QUINZE_MIN_MS,
     maximo: 300,
     chave: chaveDoIp('ta-ip'),

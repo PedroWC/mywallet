@@ -1,6 +1,6 @@
 # Melhorias planejadas
 
-**Estado atual:** Temporada 2 · Onda 6 (T2-O6) · status: planejada, não iniciada
+**Estado atual:** Temporada 2 · Onda 6 (T2-O6) · status: em andamento
 
 Este arquivo contém **só** o que está planejado na temporada atual (T2) e o que ficou pendente da anterior (T1). Tudo que já foi entregue está em [`melhorias-implementadas.md`](melhorias-implementadas.md). Ao concluir um item, ele sai daqui e entra lá (skill `fechar-onda`). As regras de manutenção estão em `.claude/rules/temporadas-e-ondas.md`.
 
@@ -35,7 +35,7 @@ Dois objetivos: (1) melhorar o que o autor usa todo dia (visão do dinheiro, div
 | ~~**T2-O3**~~ | Núcleo do lançamento — encerrada (2026-12-20) | Funcionalidade 7 F2 a F5, #10 divisão e #8 etiquetas entregues | — | 008, 009, 010 |
 | ~~**T2-O4**~~ | Fundação de plataforma — encerrada (2026-12-20) | B1, B2, D2, D4 entregues; E1 e B4 parciais (o restante vai à T2-O6 A1 e à T2-O7) | — | 011 |
 | **T2-O5** | Redesign das telas (UX) — encerrada (2026-12-21) | UX-01 a UX-11: rolagem lateral, componentes base e as telas pior avaliadas (Cadastros, Fixos, Configurações, Importação, Anual, Detalhe do lançamento) | 3 a 4 semanas | não |
-| **T2-O6** | Abertura controlada — planejada (aguarda a T2-O5) | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
+| **T2-O6** | Abertura controlada — em andamento | A2, A3, A4, A5, A1, E2, E4; beta fechado com poucos convidados | 2 a 3 semanas | 012 |
 | **T2-O7** | Cobrança | C3, B6, B3, B4, B5; depois C1, C2, C4 | 3 a 5 semanas | 013 |
 | **T2-O8** | Administração madura | D1, D3, D5 (se decidido), C5 (se houver decisão fiscal) | 1 a 3 semanas | 014 |
 
@@ -103,11 +103,11 @@ Os mínimos estão em `.claude/rules/testes.md` (seção "Cobertura mínima por 
 Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo, condicional a medida.
 
 **M-09, M-11, M-12: só se o log de consulta lenta (O-03) mostrar número ruim.**
-- **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medir com `autocannon`, 50 logins simultâneos no mesmo e-mail. Se ruim, verificar a senha fora da transação.
+- **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medir com `bun run carga`, 50 logins simultâneos no mesmo e-mail. Se ruim, verificar a senha fora da transação.
 - **M-11**: sugestão de estabelecimento usa `ROW_NUMBER() OVER (PARTITION BY ...)` antes do `LIMIT` (`lancamento-repositorio-postgres.ts:345-373`). `EXPLAIN (ANALYZE, BUFFERS)` com 50 mil lançamentos; se passar de ~50 ms, trocar por `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12**: listagem de lançamentos faz `COUNT`/`SUM` e `OFFSET` a cada página (`lancamento-repositorio-postgres.ts:322-345`). Só mexer se o `EXPLAIN` mostrar custo relevante.
 
-## T2-O6: abertura controlada (migração 012) — planejada, aguarda a T2-O5
+## T2-O6: abertura controlada (migração 012) — em andamento
 
 | # | Item | Esforço |
 |---|---|---|
@@ -119,7 +119,7 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 | E2 | Limite de taxa compartilhado em banco ou Redis (M-13), para valer com mais de uma instância e sobreviver a deploy | M |
 | E4 | Backup externo obrigatório e monitoramento com alerta (disponibilidade, fila de e-mail, webhook de pagamento falhando) | M |
 
-Ordem interna (revista na abertura: E2 antes de A4, que usa o contador compartilhado): E2, A2, A3, A5, A4, A1, E4. Decisões em ADR-19 e D-12; spec e plano em `docs/superpowers/`. O modo `fechado` é o padrão até tudo estar pronto. Antes de abrir: teste de carga leve com `autocannon` (login simultâneo, p95 de leitura, RNF-12) e um beta fechado com poucos convidados. Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
+Ordem interna (revista na abertura: E2 antes de A4, que usa o contador compartilhado): E2, A2, A3, A5, A4, A1, E4. Decisões em ADR-19 e D-12; spec e plano em `docs/superpowers/`. O modo `fechado` é o padrão até tudo estar pronto. Antes de abrir: teste de carga leve com `bun run carga` (login simultâneo, p95 de leitura, RNF-12) e um beta fechado com poucos convidados. Não escolhidos por ora: rotina LGPD completa por plano e dimensionamento por plano.
 
 ## T2-O7: cobrança (migração 013)
 

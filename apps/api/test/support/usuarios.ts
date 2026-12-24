@@ -1,8 +1,10 @@
 import type { Logger } from 'pino';
+import type { ContadorDeTaxa } from '../../src/application/contador-de-taxa';
 import type { DadosDoUsuarioDoModulo } from '../../src/application/dados-do-usuario';
 import type { MailSender } from '../../src/application/mail';
 import { criarModulos } from '../../src/composicao';
 import { carregarAmbiente } from '../../src/config/ambiente';
+import { ContadorDeTaxaEmMemoria } from '../../src/infra/contador-de-taxa-memoria';
 import { type AppHono, criarApp } from '../../src/infra/http/app';
 import { criarLogger } from '../../src/infra/logger';
 import type { Conexao } from '../../src/infra/postgres/conexao';
@@ -116,6 +118,8 @@ export async function criarAppDeTeste(
     faturaFechada?: (cx: Conexao, usuarioId: number) => FaturaFechadaGateway;
     /** Portas de dados dos módulos (ex.: um removedor que falha, para o rollback). */
     dadosDoUsuario?: readonly DadosDoUsuarioDoModulo<Conexao>[];
+    /** Padrão: contador próprio de cada app, para um teste não gastar a cota do outro. */
+    contador?: ContadorDeTaxa;
     /** Logger próprio (ex.: capturando a saída para provar o que vai ao log). */
     logger?: Logger;
   } = {},
@@ -129,6 +133,7 @@ export async function criarAppDeTeste(
     relogio,
     mail: opcoes.mail ?? new MailFalso(),
     logger,
+    contador: opcoes.contador ?? new ContadorDeTaxaEmMemoria(),
     ...(opcoes.faturaFechada ? { faturaFechada: opcoes.faturaFechada } : {}),
     ...(opcoes.dadosDoUsuario ? { dadosDoUsuario: opcoes.dadosDoUsuario } : {}),
   });

@@ -16,7 +16,8 @@ export interface DepsIdentity<Cx> {
   hasher: HasherDeSenha;
   tokens: GeradorDeTokens;
   jwt: EmissorDeAccessToken;
-  falhasDeLogin: FalhasDeLogin;
+  /** Na conexão da transação do login (E2). */
+  falhasDeLogin: (cx: Cx) => FalhasDeLogin;
   mail: MailSender;
   /** ADR-18: cota de tokens de API. */
   guarda: GuardaDeCota<Cx>;

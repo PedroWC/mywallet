@@ -14,9 +14,9 @@ export interface GeradorDeTokens {
 /** M-06 / RN-USR-14: atraso progressivo por par (e-mail, IP). */
 export interface FalhasDeLogin {
   /** Segundos que o par ainda precisa esperar (0 = pode tentar). */
-  segundosRestantes(chave: string, agora: Date): number;
-  registrarFalha(chave: string, agora: Date): void;
-  zerar(chave: string): void;
+  segundosRestantes(chave: string, agora: Date): Promise<number>;
+  registrarFalha(chave: string, agora: Date): Promise<void>;
+  zerar(chave: string): Promise<void>;
 }
 
 export interface EmissorDeAccessToken {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { guardaDeTeste } from '../../../test/support/guarda';
 import { carregarAmbiente } from '../../config/ambiente';
+import { ContadorDeTaxaEmMemoria } from '../../infra/contador-de-taxa-memoria';
 import { criarApp } from '../../infra/http/app';
 import { criarLogger } from '../../infra/logger';
 import { MailSenderNulo } from '../../infra/mail/mail-nulo';
@@ -32,6 +33,7 @@ function montar() {
     relogio,
     mail: new MailSenderNulo(),
     guarda: guardaDeTeste,
+    contador: new ContadorDeTaxaEmMemoria(),
     onboarding: { garantir: async () => ({ criado: false }) },
     dadosDoUsuario: [],
     logger,

@@ -128,6 +128,12 @@ async function povoarTudo(
     `INSERT INTO envio_email (usuario_id, tipo, status, tentativas) VALUES ($1, 'REDEFINICAO', 'ENVIADO', 1)`,
     [a.usuario.id],
   );
+  // T2-O6: aceite dos termos (some com a conta) e autoria da configuração do cadastro (fica nula).
+  await pool.query(
+    `INSERT INTO aceite_termos (usuario_id, tipo, versao) VALUES ($1, 'TERMOS', '1'), ($1, 'PRIVACIDADE', '1')`,
+    [a.usuario.id],
+  );
+  if (admin) await pool.query('UPDATE configuracao_cadastro SET atualizado_por = $1', [a.usuario.id]);
   // CA-17: o token de API do usuário também some com a conta.
   const comToken = await pedirComo(app, a.token, {
     metodo: 'POST',
@@ -183,6 +189,9 @@ async function adminComOnboarding(pool: Pool): Promise<UsuarioDeTeste & { token:
   return { ...u, token: await emitirAccessToken(u) };
 }
 
+/** Colunas que só um administrador preenche. */
+const SO_DE_ADMIN = ['CONVITE.CRIADO_POR', 'CONFIGURACAO_CADASTRO.ATUALIZADO_POR'];
+
 const naoZeradas = (linhas: Record<string, number>) => Object.entries(linhas).filter(([, n]) => n !== 0);
 
 describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
@@ -197,7 +206,7 @@ describe('exclusão da própria conta (HU-27 #2, RF-CFG-03)', () => {
       const antes = await linhasDoUsuario(m.pool, a.usuario.id);
       // Toda coluna que aponta para usuário precisa estar povoada: tabela nova sem povoamento falha aqui.
       const vazias = Object.entries(antes)
-        .filter(([chave, n]) => n === 0 && !(papel === 'USER' && chave === 'CONVITE.CRIADO_POR'))
+        .filter(([chave, n]) => n === 0 && !(papel === 'USER' && SO_DE_ADMIN.includes(chave)))
         .map(([chave]) => chave);
       expect(vazias, 'povoe estas colunas no teste').toEqual([]);
 

@@ -43,12 +43,13 @@ export class Entrar<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<SessaoEmitid
 
     // M-06: o atraso vale para o par (e-mail, IP) antes de olhar o banco, então não revela se a conta existe.
     const chave = chaveDeLogin(entrada.email, ctx.ip ?? null);
-    const espera = this.deps.falhasDeLogin.segundosRestantes(chave, agora);
+    const falhasDeLogin = this.deps.falhasDeLogin(cx);
+    const espera = await falhasDeLogin.segundosRestantes(chave, agora);
     if (espera > 0) {
       await falhou('ATRASO_PROGRESSIVO');
       return ok(recusado(loginBloqueado(espera)));
     }
-    const registrarFalha = () => this.deps.falhasDeLogin.registrarFalha(chave, agora);
+    const registrarFalha = () => falhasDeLogin.registrarFalha(chave, agora);
 
     const email = EmailAddress.criar(entrada.email);
     const encontrado = email.ok ? await repos.usuarios.buscarPorEmail(email.valor.valor) : null;
@@ -56,7 +57,7 @@ export class Entrar<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<SessaoEmitid
     const usuario = encontrado ? await repos.usuarios.buscarPorIdParaAtualizar(encontrado.id) : null;
     if (!usuario) {
       await this.deps.hasher.verificar(entrada.senha, HASH_FICTICIO);
-      registrarFalha();
+      await registrarFalha();
       await falhou('EMAIL_DESCONHECIDO');
       return ok(recusado(credenciaisInvalidas()));
     }
@@ -68,7 +69,7 @@ export class Entrar<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<SessaoEmitid
     }
 
     if (!(await this.deps.hasher.verificar(entrada.senha, usuario.senhaHash))) {
-      registrarFalha();
+      await registrarFalha();
       await falhou('SENHA_INCORRETA', usuario.id);
       return ok(recusado(credenciaisInvalidas()));
     }
@@ -78,7 +79,7 @@ export class Entrar<Cx> extends CasoDeUsoIdentity<Entrada, Desfecho<SessaoEmitid
       return ok(recusado(contaSuspensa()));
     }
 
-    this.deps.falhasDeLogin.zerar(chave);
+    await falhasDeLogin.zerar(chave);
     await repos.usuarios.registrarLoginOk(usuario.id, agora);
     const sessao = await emitirSessao(repos, this.deps, usuario, this.deps.tokens.novaFamilia(), {
       userAgent: entrada.userAgent,
