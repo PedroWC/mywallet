@@ -4,12 +4,16 @@ import { idDeTextoSchema } from '../ledger/esquemas';
 // Locale pt-BR global: erros de tipo/ausência nunca saem em inglês (vale para api e web).
 z.config(z.locales.ptBR());
 
+/** Um endereço só, sem os separadores e delimitadores de lista de destinatários (RFC 5322) nem caracteres invisíveis. */
+export const FORMATO_EMAIL =
+  /^[^\s@,;:<>()[\]\\"\p{C}]+@[^\s@,;:<>()[\]\\"\p{C}]+\.[^\s@,;:<>()[\]\\"\p{C}]+$/u;
+
 export const emailSchema = z
   .string()
   .trim()
   .toLowerCase()
   .max(254, 'O e-mail pode ter no máximo 254 caracteres.')
-  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'E-mail inválido.');
+  .regex(FORMATO_EMAIL, 'E-mail inválido.');
 
 export const senhaSchema = z
   .string()
@@ -240,8 +244,11 @@ const versaoAceitaSchema = z.string().max(20).optional();
 /** Ausente responde `CAPTCHA_INVALIDO` (CA-A01). */
 const tokenCaptchaSchema = z.string().max(8192).default('');
 
-/** T2-O6 (A4): `gmail.com.` chega à mesma caixa que `gmail.com`, mas escaparia dos limites e dos descartáveis. */
-const emailPublicoSchema = emailSchema.regex(/@[^\s@.]+(\.[^\s@.]+)+$/, 'E-mail inválido.');
+/**
+ * T2-O6 (A4): duas grafias da mesma caixa não podem escapar dos limites nem dos descartáveis: `gmail.com.`, ou
+ * letras que o envio converteria para ASCII.
+ */
+const emailPublicoSchema = emailSchema.regex(/^[\x21-\x7e]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/, 'E-mail inválido.');
 
 /** T2-O6 (A3): só o e-mail e o aceite da política de privacidade. */
 export const entrarNaListaDeEsperaSchema = z.object({

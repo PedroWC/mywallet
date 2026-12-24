@@ -82,7 +82,7 @@ async function lancamentos(l: Ledger): Promise<Lanc[]> {
   );
 }
 
-async function importar(l: Ledger, bytes: Uint8Array, mapa: ItemMapa[]) {
+async function importar(l: Pick<Ledger, 'pedir'>, bytes: Uint8Array, mapa: ItemMapa[]) {
   const res = await l.pedir('POST', '/importacoes/planilha', formularioDaPlanilha(bytes, mapa));
   expect(res.status).toBe(201);
   return corpo<ResultadoImportacaoDto>(res);
@@ -118,6 +118,28 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
     });
     expect(p.problemas.filter((x) => x.motivo === 'SEM_MAPEAMENTO')).toHaveLength(9);
     expect(await contarLanc(l)).toBe(0);
+  });
+
+  test('RNF-08: a 11ª leitura no minuto responde 429, somando prévia e importação, e não afeta outra pessoa', async () => {
+    const l = await montarLedger();
+    const nada = () => formularioDaPlanilha(new Uint8Array([1, 2, 3]));
+    for (let i = 0; i < 10; i++) {
+      const rota = i % 2 ? '/importacoes/planilha' : '/importacoes/planilha/previa';
+      expect((await l.pedir('POST', rota, nada())).status).toBe(i % 2 ? 400 : 422);
+    }
+    const res = await l.pedir('POST', '/importacoes/planilha', nada());
+    expect(res.status).toBe(429);
+    expect(res.headers.get('Retry-After')).not.toBeNull();
+    const outra = await montarLedger();
+    expect((await outra.pedir('POST', '/importacoes/planilha/previa', nada())).status).toBe(422);
+  });
+
+  test('RNF-08: a mesma pessoa lê uma planilha por vez; a segunda espera a vez', async () => {
+    const l = await montarLedger();
+    const b = await planilhaDaFixture();
+    const pedir = () => l.pedir('POST', '/importacoes/planilha/previa', formularioDaPlanilha(b));
+    const status = (await Promise.all([pedir(), pedir()])).map((r) => r.status).sort();
+    expect(status).toEqual([200, 200]);
   });
 
   test('revisão final #11: proprietário repetido no mapeamento (após trim) responde 400', async () => {
@@ -252,11 +274,12 @@ describe('importação da planilha (HU-25, UC-14, RN-IMP-01..09)', () => {
 
   test('RN-IMP-06: duas importações simultâneas do mesmo arquivo gravam cada linha uma vez', async () => {
     const l = await montarLedger();
+    const outra = { pedir: await l.pedirNaOutraInstancia() };
     const mae = await criarMae(l);
     const bytes = await planilhaDaFixture();
     const [r1, r2] = await Promise.all([
       importar(l, bytes, mapaCompleto(l, mae)),
-      importar(l, bytes, mapaCompleto(l, mae)),
+      importar(outra, bytes, mapaCompleto(l, mae)),
     ]);
     expect((r1 as ResultadoImportacaoDto).importados + (r2 as ResultadoImportacaoDto).importados).toBe(8);
     expect((r1 as ResultadoImportacaoDto).jaImportados + (r2 as ResultadoImportacaoDto).jaImportados).toBe(8);

@@ -308,8 +308,11 @@ describe('importação do PDF da fatura (HU-18, UC-10, RN-FAT-01..03/18)', () =>
   test('Review Focus 4: duas importações simultâneas do mesmo PDF → uma 201 e outra 409 com o id da primeira', async () => {
     const m = await montar();
     const bytes = pdfDeFatura();
-    const [r1, r2] = await Promise.all([m.importar(bytes), m.importar(bytes)]);
-    const respostas = [r1, r2] as Response[];
+    const naOutra = await m.u.pedirNaOutraInstancia();
+    const respostas = await Promise.all([
+      m.importar(bytes),
+      naOutra('POST', '/faturas/importar', formularioDaFatura(bytes, { meioPagamentoId: m.credito })),
+    ]);
     const criada = respostas.find((r) => r.status === 201);
     const recusada = respostas.find((r) => r.status === 409);
     expect(criada).toBeDefined();

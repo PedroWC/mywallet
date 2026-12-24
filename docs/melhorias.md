@@ -204,5 +204,5 @@ Atalhos do app instalado (`shortcuts` no manifest, P), regras de classificação
 ## Descartado ou sem defeito
 
 - `ANTHROPIC_API_KEY` e `ANTHROPIC_MODEL` no `docker-compose.yml` sem uso: reservados para o fallback com IA (`docs/06-arquitetura.md:243`).
-- Upload de PDF e planilha: limite de corpo, assinatura `%PDF-`, zip-bomb e processamento em memória estão corretos.
+- Upload de PDF e planilha: limite de corpo, assinatura `%PDF-` e processamento em memória estão corretos.
 - Isolamento: repositórios recebem `usuarioId` do contexto, sem exceção encontrada.

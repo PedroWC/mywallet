@@ -29,7 +29,7 @@ flowchart LR
 | PWA | `vite-plugin-pwa` (Workbox) | Instalação e cache de ativos |
 | Autenticação | `jose` (JWT HS256), `Bun.password` (argon2id) | Padrões abertos. TOTP (`otplib`) está **planejado**, fora do MVP |
 | PDF | `unpdf` (texto) | Extração sem dependência nativa |
-| Planilha | `exceljs` | Leitura do `.xlsx` |
+| Planilha | `exceljs` | Leitura do `.xlsx`. Este e o `unpdf` rodam num processo à parte (`infra/isolado`), sem os segredos da API: só um processo pode ser encerrado no meio de uma leitura e devolver a memória na hora |
 | Logs | `pino` | JSON estruturado |
 | Testes | `bun test`, Playwright, Testcontainers com `postgres:18.7-alpine` | Unidade, integração e ponta a ponta |
 | Contêineres | Docker Compose | Portabilidade (RNF-27) |

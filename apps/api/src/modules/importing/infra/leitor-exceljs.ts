@@ -14,6 +14,12 @@ import {
 } from '../domain';
 import { inspecionarZip } from './inspecao-zip';
 
+/**
+ * A importação só lê valores; o exceljs expandiria estes nós célula a célula. Sem `mergeCells`, a célula mesclada vale
+ * só na primeira posição, como está gravada no arquivo.
+ */
+const NOS_IGNORADOS = ['dataValidations', 'mergeCells'];
+
 const dois = (n: number) => String(n).padStart(2, '0');
 
 function dataUtc(d: Date): ValorCelula {
@@ -56,7 +62,7 @@ function lerAba(ws: ExcelJS.Worksheet): AbaBruta {
   return { nome: ws.name, linhas };
 }
 
-/** Lê o `.xlsx` só em memória; os bytes não são gravados nem logados (RNF-09). */
+/** Lê o `.xlsx` só em memória; os bytes não são gravados nem logados (RNF-09). A API o usa por `LeitorIsolado`. */
 export class LeitorExcelJs implements LeitorDePlanilha {
   async ler(bytes: Uint8Array): Promise<Result<PlanilhaLida>> {
     if (bytes.byteLength > TAMANHO_MAXIMO_PLANILHA) return falha(planilhaGrandeDemais());
@@ -64,7 +70,9 @@ export class LeitorExcelJs implements LeitorDePlanilha {
     if (!zip.ok) return zip;
     const wb = new ExcelJS.Workbook();
     try {
-      await wb.xlsx.load(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) as never);
+      await wb.xlsx.load(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) as never, {
+        ignoreNodes: NOS_IGNORADOS,
+      });
     } catch {
       return falha(planilhaInvalida());
     }

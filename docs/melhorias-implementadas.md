@@ -234,6 +234,7 @@ Fora de onda, a partir de uma auditoria de desempenho. Sem migração, sem depen
 
 Entregas fora de onda, no mesmo PR da T2-O8 (#46). Migrações 014 (desfazer), 015 (teto) e 016 (lembretes).
 
+- **Reforço de segurança** (RNF-08, RN-USR-15): PDF e planilha lidos num processo à parte (`infra/isolado`), com prazo de 10 s, teto de 512 MB e fila; 10 leituras de planilha por minuto e uma leitura por vez para cada usuário; validações e mesclagens da planilha ignoradas; formato de e-mail mais estrito e o destinatário entregue como endereço único; 3 links de redefinição por hora e e-mail. Provado em contêiner Linux com arquivos sintéticos: a API segue respondendo durante a leitura, e uma planilha de 20 mil linhas leva 0,7 s.
 - **Acessibilidade e telas estreitas:** anel de foco inteiro nas listas, prazo do "Desfazer" parado enquanto o botão está em uso, título próprio em cada página da administração e nada deslizando para o lado em 360 px. O que ficou está no backlog de `melhorias.md`.
 
 - **Consulta simultânea no mesmo cliente do `pg`** (triagem da T2-O3): o aviso não vinha da subida da API. Eram cinco `Promise.all` sobre a conexão única da unidade de trabalho (`referencias.ts`, `contexto-geracao.ts`, `listar-cadastros-agente.ts`, `consultar-extrato.ts` e `saldos.ts`), que deixariam de funcionar no `pg` 9. As consultas passaram a ser aguardadas em sequência, sem perda de tempo, porque o driver já as enfileirava. Uma guarda carregada nos testes de integração (`apps/api/test/support/guarda-consulta-simultanea.ts`) falha se o padrão voltar.

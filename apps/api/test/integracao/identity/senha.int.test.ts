@@ -62,6 +62,22 @@ async function montar(opcoes: { mail?: MailSender; log?: DepsIdentity<unknown>['
 const tokenDoLink = (link: string) => link.split('/').at(-1) ?? '';
 
 describe('Recuperação de senha (HU-02)', () => {
+  test('HU-02 #1: do 4º pedido na mesma hora em diante não há e-mail, e o último link continua valendo', async () => {
+    const { pool, mail, relogio, solicitar, consultarLink } = await montar();
+    const u = await criarUsuarioDeTeste(pool);
+    for (let i = 0; i < 5; i++) {
+      expect(
+        (await solicitar.rodar({ email: i % 2 ? u.email.toUpperCase() : u.email }, ctxAnonimo())).ok,
+      ).toBe(true);
+    }
+    expect(mail.enviados).toHaveLength(3);
+    const token = tokenDoLink(linkDoUltimoEmail(mail));
+    expect((await consultarLink.rodar({ token }, ctxAnonimo())).ok).toBe(true);
+    relogio.avancar(HORA + 1);
+    await solicitar.rodar({ email: u.email }, ctxAnonimo());
+    expect(mail.enviados).toHaveLength(4);
+  });
+
   test('HU-02 #1: e-mail cadastrado recebe link de 1 h; desconhecido não recebe nada', async () => {
     const { pool, mail, solicitar } = await montar();
     const u = await criarUsuarioDeTeste(pool);

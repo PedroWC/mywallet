@@ -146,6 +146,7 @@ export function criarModulos(d: DepsModulos): {
     gravadorDeImportados: ledger.gravadorDeImportados,
     relogio: d.relogio,
     guarda,
+    contador,
   });
   const statement = criarModuloStatement({
     pool: d.pool,

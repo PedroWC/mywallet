@@ -50,6 +50,8 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Segurança
 
+- **Leitura de PDF e de planilha num processo à parte** (RNF-08), com prazo, teto de memória e limite de leituras por usuário.
+- **Formato de e-mail** mais estrito no cadastro e no envio, e no máximo 3 links de redefinição de senha por hora para cada e-mail (RN-USR-15).
 - Só o administrador age sobre contas administrativas, e o último administrador não pode ser passado a nenhum outro papel (T2-O8).
 
 ## [2.2.0] - 2026-12-20

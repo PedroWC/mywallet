@@ -13,4 +13,13 @@ describe('EmailAddress', () => {
       expect(!r.ok && r.erro.code).toBe('EMAIL_INVALIDO');
     }
   });
+  test('aceita só um endereço simples', () => {
+    for (const c of [',', ';', '<', '>', '(', ')', '[', ']', ':', '"', '\\', '\u0000']) {
+      expect(EmailAddress.criar(`ana${c}b@exemplo.com`).ok).toBe(false);
+      expect(EmailAddress.criar(`ana@exemplo.com${c}b`).ok).toBe(false);
+    }
+    for (const t of ['ana.b+x_y-z@sub.exemplo.com.br', "o'neil@exemplo.com"]) {
+      expect(EmailAddress.criar(t).ok).toBe(true);
+    }
+  });
 });

@@ -12,7 +12,8 @@ export class MailSenderSmtp implements MailSender {
   async enviar(m: { para: string; assunto: string; texto: string }): Promise<void> {
     await this.transporte.sendMail({
       from: this.remetente,
-      to: m.para,
+      // Como objeto, o endereço não é interpretado como lista de destinatários.
+      to: { name: '', address: m.para },
       subject: m.assunto,
       text: m.texto,
     });

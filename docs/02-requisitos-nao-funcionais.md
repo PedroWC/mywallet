@@ -9,7 +9,7 @@
 | RNF-05 | Segurança | Isolamento por usuário: toda consulta filtra `usuario_id`. Recurso de outro usuário responde 404. | Teste automatizado de isolamento por endpoint |
 | RNF-06 | Segurança | HTTPS obrigatório, HSTS, CSP restritiva, `X-Content-Type-Options`, `Referrer-Policy`. | Verificação de cabeçalhos |
 | RNF-07 | Segurança | Validação de toda entrada com schema (zod). Consultas SQL só com parâmetros (bind variables). | Revisão de código e lint |
-| RNF-08 | Segurança | Upload de PDF limitado a 10 MB, tipo verificado por assinatura (`%PDF`), processado em memória e descartado. | Teste de integração |
+| RNF-08 | Segurança | Upload de PDF limitado a 10 MB, tipo verificado por assinatura (`%PDF`), processado em memória e descartado. PDF e planilha são lidos num processo à parte, com prazo de 10 s, teto de 512 MB e no máximo 2 leituras de cada tipo por vez. | Teste de integração |
 | RNF-09 | Segurança | Segredos (JWT, SMTP, API key) só em variáveis de ambiente. Nenhum segredo no repositório. | Varredura no CI |
 | RNF-10 | Privacidade | Conformidade com a LGPD: exportação (RF-CFG-02), exclusão (RF-CFG-03) e coleta mínima. | Revisão funcional |
 | RNF-11 | Privacidade | Logs sem senha, token, valor de fatura ou conteúdo de PDF. | Revisão de logs |

@@ -1,9 +1,11 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
+import { every } from 'hono/combine';
 import type { ContadorDeTaxa } from '../../application/contador-de-taxa';
 import type { GuardaDeCota } from '../../application/cota';
 import type { DadosDoUsuarioDoModulo } from '../../application/dados-do-usuario';
 import type { RotasV1 } from '../../infra/http/app';
 import { limitarTaxa } from '../../infra/http/limite-de-taxa';
+import { umaPorVez } from '../../infra/http/uma-por-vez';
 import type { Conexao } from '../../infra/postgres/conexao';
 import { GuardaDeCotaPostgres } from '../../infra/postgres/guarda-de-cota-postgres';
 import type { Pool } from '../../infra/postgres/pool';
@@ -28,7 +30,7 @@ import { type ExtratorTextoPdf, ParserGenerico, ParserRegistry } from './domain'
 import { rotasStatement } from './http/rotas';
 import { DadosStatementPostgres } from './infra/dados-do-usuario-postgres';
 import { ExtratorComFila } from './infra/extrator-com-fila';
-import { ExtratorUnpdf } from './infra/extrator-unpdf';
+import { ExtratorIsolado } from './infra/extrator-isolado';
 import { FaturaRepositorioPostgres } from './infra/fatura-repositorio-postgres';
 import { FaturaFechadaPostgres, VinculoFaturaPostgres } from './infra/gateways-fatura-postgres';
 
@@ -63,7 +65,7 @@ export function criarDepsStatement(d: DepsExternas): DepsStatement<Conexao> {
   return {
     guarda: d.guarda ?? new GuardaDeCotaPostgres(d.relogio),
     // RNF-08: no máximo 2 extrações simultâneas no processo; a próxima espera até 10 s (senão 429).
-    extrator: d.extrator ?? new ExtratorComFila(new ExtratorUnpdf()),
+    extrator: d.extrator ?? new ExtratorComFila(new ExtratorIsolado()),
     // Q-01: sem parsers específicos ainda; o genérico é o fallback de todos os emissores.
     parsers: new ParserRegistry([], new ParserGenerico()),
     faturas: (cx, usuarioId) => new FaturaRepositorioPostgres(cx, usuarioId, () => d.relogio.agora()),
@@ -80,15 +82,17 @@ export function criarModuloStatement(
   const deps = criarDepsStatement(d);
   const uow = new UnitOfWorkComCota(new UnitOfWorkPostgres(d.pool), deps.guarda);
   // RNF-08: 6 importações por minuto por usuário (o PDF custa CPU), além dos 100/min gerais.
-  const limiteImportacao = limitarTaxa({
+  const chaveDoUsuario = (c: Context) => {
+    const id = c.get('contexto')?.usuarioId;
+    return id === undefined ? null : `importar-fatura:${id}`;
+  };
+  const porMinuto = limitarTaxa({
     contador: d.contador,
     janelaMs: 60_000,
     maximo: LIMITE_IMPORTACOES_POR_MINUTO,
-    chave: (c) => {
-      const id = c.get('contexto')?.usuarioId;
-      return id === undefined ? null : `importar-fatura:${id}`;
-    },
+    chave: chaveDoUsuario,
   });
+  const limiteImportacao = every(porMinuto, umaPorVez(chaveDoUsuario));
   return {
     montarRotas(v1, autenticado) {
       rotasStatement(v1, {
