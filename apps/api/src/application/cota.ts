@@ -1,4 +1,4 @@
-import type { RecursoLimitado, Result } from '../shared-kernel';
+import type { Funcionalidade, RecursoLimitado, Result } from '../shared-kernel';
 
 /**
  * ADR-18: ponto único que aplica o limite do plano. Roda na mesma transação do caso de uso (`cx`),
@@ -17,6 +17,8 @@ export interface GuardaDeCota<Cx> {
   garantirHistorico(cx: Cx, usuarioId: number, competencia: string): Promise<Result<void>>;
   /** RN-PLA-04: assinatura `SOMENTE_LEITURA` não cria nem edita recurso financeiro. */
   garantirEscrita(cx: Cx, usuarioId: number): Promise<Result<void>>;
+  /** RN-FUN-01: `FUNCIONALIDADE_NAO_INCLUIDA` quando o plano que vale agora a desliga. */
+  garantirFuncionalidade(cx: Cx, usuarioId: number, funcionalidade: Funcionalidade): Promise<Result<void>>;
 }
 
 /**
@@ -28,10 +30,14 @@ export interface GuardaDeCota<Cx> {
  * - `escrita`: grava, mas não cria recurso limitado (editar, excluir, conferir); `SOMENTE_LEITURA` recusa.
  * - `consome`: cria recurso limitado e chama `GuardaDeCota.garantir` para cada recurso listado.
  */
-export type DeclaracaoDeCota =
+export type DeclaracaoDeCota = (
   | { tipo: 'leitura' }
   | { tipo: 'escrita'; motivo: string }
-  | { tipo: 'consome'; recursos: readonly RecursoLimitado[]; historico?: boolean };
+  | { tipo: 'consome'; recursos: readonly RecursoLimitado[]; historico?: boolean }
+) & {
+  /** RN-FUN-01: o caso de uso inteiro depende desta funcionalidade do plano. */
+  funcionalidade?: Funcionalidade;
+};
 
 export const leitura: DeclaracaoDeCota = { tipo: 'leitura' };
 export const escrita = (motivo: string): DeclaracaoDeCota => ({ tipo: 'escrita', motivo });

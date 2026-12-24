@@ -104,6 +104,12 @@ export const cotaExcedida = (recurso: RecursoLimitado, limite: number, uso: numb
     uso,
   });
 
+/** RN-FUN-01: o recurso existe, mas o plano da pessoa não o inclui. */
+export const funcionalidadeNaoIncluida = (funcionalidade: Funcionalidade): ErroDeNegocio =>
+  new ErroDeNegocio('REGRA', 'FUNCIONALIDADE_NAO_INCLUIDA', 'Seu plano não inclui este recurso.', {
+    funcionalidade,
+  });
+
 /** RN-PLA-04. */
 export const contaSomenteLeitura = (): ErroDeNegocio =>
   new ErroDeNegocio(

@@ -160,6 +160,8 @@ export interface PainelOperacional {
   importacoesFalhas7d: number;
   /** E1: envios de e-mail que falharam de vez nas últimas 24 horas. */
   emailFalhas24h: number;
+  /** T2-O7: pagamentos do serviço que precisam de atenção (só a contagem). */
+  pagamentosFalhando: number;
 }
 
 export interface ConsultaPainel {

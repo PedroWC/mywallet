@@ -13,7 +13,8 @@ export type PontoDeAtencao = {
     | 'CONVITES_EXPIRADOS'
     | 'EMAIL_FALHAS_24H'
     | 'EMAIL_NAO_CONFIGURADO'
-    | 'BACKUP_EXTERNO_ATRASADO';
+    | 'BACKUP_EXTERNO_ATRASADO'
+    | 'PAGAMENTO_FALHANDO';
   quantidade: number;
 };
 export type PainelAdmin = PainelOperacional & {
@@ -54,6 +55,7 @@ export class ConsultarPainelAdmin<Cx> extends CasoDeUsoIdentity<Entrada, PainelA
       { codigo: 'EMAIL_FALHAS_24H', quantidade: p.emailFalhas24h },
       { codigo: 'EMAIL_NAO_CONFIGURADO', quantidade: this.deps.mail.disponivel ? 0 : 1 },
       { codigo: 'BACKUP_EXTERNO_ATRASADO', quantidade: copiaAtrasada ? 1 : 0 },
+      { codigo: 'PAGAMENTO_FALHANDO', quantidade: p.pagamentosFalhando },
     ];
     return ok({
       ...p,

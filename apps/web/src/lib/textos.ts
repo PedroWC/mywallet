@@ -1102,6 +1102,8 @@ export const textos = {
           `${n} e-mail${n === 1 ? '' : 's'} não ${n === 1 ? 'foi entregue' : 'foram entregues'} nas últimas 24 horas`,
         EMAIL_NAO_CONFIGURADO: () =>
           'E-mail não configurado: convites e redefinições só funcionam pelo link copiado',
+        PAGAMENTO_FALHANDO: (n: number) =>
+          `${n} pagamento${n === 1 ? '' : 's'} do Mercado Pago sem conclusão: veja em Cobrança`,
         BACKUP_EXTERNO_ATRASADO: () =>
           'Backup sem cópia recente fora do servidor (mais de 36 horas ou desligada)',
       },

@@ -93,7 +93,8 @@ export interface PainelAdminDto {
       | 'CONVITES_EXPIRADOS'
       | 'EMAIL_FALHAS_24H'
       | 'EMAIL_NAO_CONFIGURADO'
-      | 'BACKUP_EXTERNO_ATRASADO';
+      | 'BACKUP_EXTERNO_ATRASADO'
+      | 'PAGAMENTO_FALHANDO';
     quantidade: number;
   }[];
   /** E1: SMTP configurado e envios que falharam de vez nas últimas 24 horas. */

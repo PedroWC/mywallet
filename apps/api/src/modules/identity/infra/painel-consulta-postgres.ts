@@ -13,6 +13,20 @@ const DIAS = `SELECT to_char(d, 'YYYY-MM-DD') AS dia
 const INICIO_30_DIAS = `((($1::timestamptz AT TIME ZONE '${FUSO}')::date - 29)::timestamp AT TIME ZONE '${FUSO}')`;
 
 /**
+ * T2-O7 CA-I03: pagamentos que precisam do admin. Aviso ou pedido ao gateway sem sucesso há mais de 1 h, e o que
+ * chegou nos últimos 7 dias e não pôde ser aplicado. `UNION` conta uma vez o mesmo pagamento.
+ */
+const PAGAMENTOS_FALHANDO = `
+  SELECT recurso_id FROM evento_gateway
+   WHERE (status = 'FALHOU' AND criado_em < $1::timestamptz - interval '1 hour')
+      OR (status = 'PROCESSADO' AND erro IS NOT NULL AND criado_em > $1::timestamptz - interval '7 days')
+  UNION SELECT alvo FROM tarefa_gateway
+   WHERE concluida_em IS NULL AND erro IS NOT NULL AND criado_em < $1::timestamptz - interval '1 hour'
+  UNION SELECT gateway_pagamento_id FROM cobranca
+   WHERE divergencia IS NOT NULL AND divergencia <> 'ASSINATURA_ENCERRADA' AND status <> 'PAGA'
+     AND criado_em > $1::timestamptz - interval '7 days'`;
+
+/**
  * Somente agregados. As tabelas de importação e de erro entram por contagem; nome de arquivo,
  * dono, valor e descrição nunca saem daqui (D-04).
  */
@@ -73,13 +87,19 @@ export class PainelConsultaPostgres implements ConsultaPainel {
         LIMIT ${LIMITE_GRUPOS}`,
       [agora, p.dia],
     );
-    const [recentes] = await consultar<{ erros24: number; falhas7: number; email24: number }>(
+    const [recentes] = await consultar<{
+      erros24: number;
+      falhas7: number;
+      email24: number;
+      pagamentos: number;
+    }>(
       this.cx,
       `SELECT (SELECT count(*) FROM erro_cliente WHERE criado_em > $1::timestamptz - interval '24 hours')::int AS erros24,
               (SELECT count(*) FROM importacao
                 WHERE status = 'FALHA' AND criado_em > $1::timestamptz - interval '7 days')::int AS falhas7,
               (SELECT count(*) FROM envio_email
-                WHERE status = 'FALHOU' AND criado_em > $1::timestamptz - interval '24 hours')::int AS email24`,
+                WHERE status = 'FALHOU' AND criado_em > $1::timestamptz - interval '24 hours')::int AS email24,
+              (SELECT count(*) FROM (${PAGAMENTOS_FALHANDO}) p)::int AS pagamentos`,
       [agora],
     );
     return {
@@ -97,6 +117,7 @@ export class PainelConsultaPostgres implements ConsultaPainel {
       errosUltimas24h: recentes?.erros24 ?? 0,
       importacoesFalhas7d: recentes?.falhas7 ?? 0,
       emailFalhas24h: recentes?.email24 ?? 0,
+      pagamentosFalhando: recentes?.pagamentos ?? 0,
     };
   }
 }

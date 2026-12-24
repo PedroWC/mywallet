@@ -23,9 +23,12 @@ export class AtualizarPreferencias<Cx> extends CasoDeUsoFinanceiro<
   ): Promise<Result<Preferencias>> {
     const repos = this.deps.repos(cx, usuarioId);
     const atual = await repos.parametros.obter();
+    // RN-FUN-02: sem a funcionalidade, a escolha gravada não muda e a resposta mostra o modo desligado.
+    const incluido = (await this.deps.guarda.garantirFuncionalidade(cx, usuarioId, 'modo503020')).ok;
     // Percentuais ausentes mantêm o gravado.
     const v = validarPreferencias({
       ...entrada.preferencias,
+      modoOrcamento: incluido ? entrada.preferencias.modoOrcamento : atual.modoOrcamento,
       convencaoCompetencia: entrada.preferencias.convencaoCompetencia ?? atual.convencaoCompetencia,
       pctNecessidades: entrada.preferencias.pctNecessidades ?? atual.pctNecessidades,
       pctDesejos: entrada.preferencias.pctDesejos ?? atual.pctDesejos,
@@ -33,6 +36,7 @@ export class AtualizarPreferencias<Cx> extends CasoDeUsoFinanceiro<
     });
     if (!v.ok) return v;
     await repos.parametros.salvar(v.valor);
-    return ok(await repos.parametros.obter());
+    const salvas = await repos.parametros.obter();
+    return ok({ ...salvas, modoOrcamento: salvas.modoOrcamento && incluido });
   }
 }

@@ -165,6 +165,28 @@ describe('T2-O7 webhook, fila e conferência (C2, RN-COB-04 a 06)', () => {
     expect((await m.eventos())[0]).toMatchObject({ STATUS: 'PROCESSADO', ERRO: null });
   });
 
+  test('T2-O7 CA-I03: aviso falhando há mais de 1 h, ou pagamento que não pôde ser aplicado, aparece no painel', async () => {
+    const m = await montar();
+    const quantos = async () => {
+      const { atencao } = (await m.como(m.admin, 'GET', '/admin/painel')).corpo as {
+        atencao: { codigo: string; quantidade: number }[];
+      };
+      return atencao.find((a) => a.codigo === 'PAGAMENTO_FALHANDO')?.quantidade ?? 0;
+    };
+    // Cobranças de outros testes ficam no banco: conta a diferença.
+    const antes = await quantos();
+    const { p } = await pixPago(m);
+    m.mp.situacao('fora');
+    await m.avisarEProcessar('payment', p.id);
+    expect(await quantos()).toBe(antes);
+    m.relogio.avancar(61 * MINUTO);
+    expect(await quantos()).toBe(antes + 1);
+    m.mp.situacao('ok');
+    m.mp.mudarPagamento(p.id, { transaction_amount: 1 });
+    await m.fila();
+    expect(await quantos()).toBe(antes + 1);
+  });
+
   test('T2-O7 CA-W07: a conferência acha o Pix e o mês do cartão que ninguém avisou', async () => {
     const m = await montar();
     const { u: noPix } = await pixPago(m);

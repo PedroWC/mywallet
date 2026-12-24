@@ -48,7 +48,9 @@ export class ConsultarResumoMes<Cx> extends CasoDeUsoFinanceiro<EntradaResumoMes
     const a = await consulta.agregar(c, { hoje, incluirTerceiros: prefs.incluirTerceirosNoSaldo });
     const aReceber = await this.deps.aReceber(cx, usuarioId).totalAReceber();
     const resumo = calcularResumo(a, { competencia: c, hoje, aReceber });
-    const orcamento = avaliarOrcamento(politicaPara(prefs), a.receitas, a.consumoPorGrupo, a.naoClassificado);
+    const incluido = (await this.deps.guarda.garantirFuncionalidade(cx, usuarioId, 'modo503020')).ok;
+    const politica = politicaPara({ ...prefs, modoOrcamento: prefs.modoOrcamento && incluido });
+    const orcamento = avaliarOrcamento(politica, a.receitas, a.consumoPorGrupo, a.naoClassificado);
     // RF-RES-02: meta vigente na competência; percentual sobre as receitas dela (realizado = `aportes`).
     const registros = await this.deps.reserva(cx, usuarioId).registrosDeMeta();
     const metaReserva = metaDoMes(metaVigenteEm(registros, c), a.receitas);

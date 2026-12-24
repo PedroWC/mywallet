@@ -33,11 +33,10 @@ export function criarModuloBudget(d: {
   consultaAReceber: (cx: Conexao, usuarioId: number) => ConsultaAReceber;
   guarda?: GuardaDeCota<Conexao>;
 }): ModuloBudget {
-  const uow = new UnitOfWorkComCota(
-    new UnitOfWorkPostgres(d.pool),
-    d.guarda ?? new GuardaDeCotaPostgres(d.relogio),
-  );
+  const guarda = d.guarda ?? new GuardaDeCotaPostgres(d.relogio);
+  const uow = new UnitOfWorkComCota(new UnitOfWorkPostgres(d.pool), guarda);
   const deps: DepsBudget<Conexao> = {
+    guarda,
     consulta: (cx, usuarioId) => new ConsultaResumoPostgres(cx, usuarioId),
     cadastros: d.consultaCadastros,
     aReceber: d.consultaAReceber,

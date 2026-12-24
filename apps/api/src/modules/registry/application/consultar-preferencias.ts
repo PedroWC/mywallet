@@ -18,6 +18,9 @@ export class ConsultarPreferencias<Cx> extends CasoDeUsoFinanceiro<Record<string
     cx: Cx,
   ): Promise<Result<Preferencias>> {
     const repos = this.deps.repos(cx, usuarioId);
-    return ok(await repos.parametros.obter());
+    const p = await repos.parametros.obter();
+    // RN-FUN-02: sem a funcionalidade o modo aparece desligado; a escolha gravada fica para quando ela voltar.
+    const incluido = (await this.deps.guarda.garantirFuncionalidade(cx, usuarioId, 'modo503020')).ok;
+    return ok({ ...p, modoOrcamento: p.modoOrcamento && incluido });
   }
 }

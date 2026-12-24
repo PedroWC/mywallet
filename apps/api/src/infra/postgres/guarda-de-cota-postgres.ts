@@ -3,8 +3,10 @@ import {
   contaSomenteLeitura,
   cotaExcedida,
   FUSO_PADRAO,
+  type Funcionalidade,
   type Funcionalidades,
   falha,
+  funcionalidadeNaoIncluida,
   type Limites,
   lerFuncionalidades,
   lerLimites,
@@ -194,5 +196,17 @@ export class GuardaDeCotaPostgres implements GuardaDeCota<Conexao> {
   async garantirEscrita(cx: Conexao, usuarioId: number): Promise<Result<void>> {
     const { status } = await lerSituacaoDeCota(cx, usuarioId, this.relogio.agora());
     return SEM_ESCRITA.includes(status) ? falha(contaSomenteLeitura()) : ok(undefined);
+  }
+
+  async garantirFuncionalidade(
+    cx: Conexao,
+    usuarioId: number,
+    funcionalidade: Funcionalidade,
+  ): Promise<Result<void>> {
+    const { funcionalidades } = await lerSituacaoDeCota(cx, usuarioId, this.relogio.agora());
+    // Ausente = liberada: plano antigo e plano novo sem a chave não tiram nada de ninguém.
+    return funcionalidades[funcionalidade] === false
+      ? falha(funcionalidadeNaoIncluida(funcionalidade))
+      : ok(undefined);
   }
 }
