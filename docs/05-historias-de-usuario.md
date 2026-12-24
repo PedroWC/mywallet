@@ -378,7 +378,21 @@ Todo teste tem o ID no nome (`LEM CA-xx`), em `apps/api/src/modules/lembretes`, 
 
 ### HU-35 — Teto por categoria
 **Como** usuário, **quero** definir quanto gastar por mês em uma categoria **para** perceber antes de passar do que planejei.
-RN-TET-01..06 · RF-TET-01..03 · critérios CA-01 a CA-11 de `docs/superpowers/specs/2026-12-24-teto-por-categoria-design.md` (testes `TETO CA-xx`, e2e em `teto-categoria.spec.ts`).
+RN-TET-01..06 · RF-TET-01..03
+
+Testes `TETO CA-xx` e e2e em `teto-categoria.spec.ts`.
+
+1. **CA-01** Dado o recurso desligado, quando o resumo é pedido, então `tetos` é `null` e nenhuma tela o menciona, mesmo com tetos gravados.
+2. **CA-02** Dado um teto definido em março, quando se consulta fevereiro, março e abril, então fevereiro não tem teto e os outros têm; mudado em maio, abril mantém o antigo; removido em junho, junho não tem e maio mantém.
+3. **CA-03** Dado consumo de 79,99%, 80%, 100% e 100% mais um centavo, quando avaliado, então a situação é neutra, atenção, atenção e excedido.
+4. **CA-04** Dado uma despesa dividida com outra pessoa, outra paga com a reserva e um estorno, quando o consumo é calculado, então segue a RN-TET-04, com "incluir terceiros" ligado e desligado.
+5. **CA-05** Dado a categoria de outra pessoa, quando se define teto nela, então 404 e nada é gravado; cada pessoa só vê os próprios tetos.
+6. **CA-06** Dado valor zero, negativo, quebrado ou acima do máximo, quando enviado, então 400 com a mensagem do campo.
+7. **CA-07** Dado uma categoria só com teto e nenhum uso, quando é excluída, então a exclusão funciona e os tetos somem.
+8. **CA-08** Dado o app antigo, que não conhece o campo, quando salva preferências, então o recurso continua como estava.
+9. **CA-09** Dado a tela do Mês com tetos, quando lida por leitor de tela, então cada um diz categoria, consumo, teto e situação; funciona a 360 px e com nome longo.
+10. **CA-10** Dado a exportação e a exclusão da conta, quando rodam, então os tetos são incluídos e apagados.
+11. **CA-11** Dado um banco com dados na versão anterior, quando a migração é aplicada e desfeita, então nada se perde.
 
 ### Rastreabilidade da fila offline (HU-28..30)
 

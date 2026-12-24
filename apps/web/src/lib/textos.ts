@@ -886,7 +886,7 @@ export const textos = {
     ocultar: 'Ocultar',
     campo: 'Teto por mês (opcional)',
     campoAjuda: (mes: string) => `Vale de ${mes} em diante. Deixe em branco para ficar sem teto.`,
-    valorInvalido: 'Informe um valor válido.',
+    valorInvalido: 'Informe um valor, como 800,00, ou deixe em branco.',
     erroAoCarregar: 'Não foi possível carregar o teto.',
     categoriaCriadaSemTeto: 'Categoria criada, mas o teto não foi salvo. Tente de novo.',
     categoriaSalvaSemTeto: 'Categoria salva, mas o teto não foi salvo. Tente de novo.',

@@ -28,7 +28,7 @@ interface Props {
   para?: string;
   /** Conteúdo decorativo logo abaixo do subtítulo (uma barra de progresso, por exemplo). */
   extra?: ReactNode;
-  /** Mostra o subtítulo inteiro, em mais de uma linha, em vez de cortar. */
+  /** Mostra o título e o subtítulo inteiros, em mais de uma linha, em vez de cortar. */
   subtituloInteiro?: boolean;
   /** Só para o leitor de tela, antes do título, quando o texto visível não basta ("Ações de"). */
   prefixoAcessivel?: string;
@@ -66,7 +66,7 @@ export function LinhaDeLista({
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-medium">
+        <span className={`${subtituloInteiro ? 'break-words' : 'truncate'} font-medium`}>
           {prefixoAcessivel && <span className="sr-only">{prefixoAcessivel} </span>}
           {titulo}
         </span>

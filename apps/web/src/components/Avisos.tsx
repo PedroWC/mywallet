@@ -23,17 +23,18 @@ const DURACAO_COM_ACAO_MS = 8000;
 /** Região `role="status"` sempre presente: avisos de sucesso anunciados por leitores de tela. */
 export function ProvedorAvisos({ children }: { children: ReactNode }) {
   const [aviso, setAviso] = useState<{ texto: string; n: number; opcoes?: OpcoesDeAviso } | null>(null);
-  const anunciar = useCallback(
-    (texto: string, opcoes?: OpcoesDeAviso) =>
-      setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, ...(opcoes ? { opcoes } : {}) })),
-    [],
-  );
+  // WCAG 2.2.1: com o foco ou o ponteiro no aviso o prazo para, e recomeça inteiro ao sair.
+  const [emUso, setEmUso] = useState(false);
+  const anunciar = useCallback((texto: string, opcoes?: OpcoesDeAviso) => {
+    setEmUso(false);
+    setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1, ...(opcoes ? { opcoes } : {}) }));
+  }, []);
   useEffect(() => {
-    if (!aviso) return;
+    if (!aviso || emUso) return;
     const duracao = aviso.opcoes?.duracaoMs ?? (aviso.opcoes?.acao ? DURACAO_COM_ACAO_MS : DURACAO_MS);
     const t = setTimeout(() => setAviso(null), duracao);
     return () => clearTimeout(t);
-  }, [aviso]);
+  }, [aviso, emUso]);
   const valor = useMemo(() => ({ anunciar }), [anunciar]);
   return (
     <Contexto.Provider value={valor}>
@@ -53,6 +54,10 @@ export function ProvedorAvisos({ children }: { children: ReactNode }) {
             {aviso.opcoes?.acao && (
               <button
                 type="button"
+                onFocus={() => setEmUso(true)}
+                onBlur={() => setEmUso(false)}
+                onPointerEnter={() => setEmUso(true)}
+                onPointerLeave={() => setEmUso(false)}
                 onClick={() => {
                   aviso.opcoes?.acao?.aoClicar();
                   setAviso(null);

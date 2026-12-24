@@ -105,8 +105,8 @@ describe('teto no formulário de categoria (RN-TET, S-19)', () => {
     await waitFor(() => expect(c.value).toBe('800,00'));
     for (const [texto, mensagem] of [
       ['0,00', 'Informe um valor maior que zero.'],
-      ['-5', 'Informe um valor válido.'],
-      ['abc', 'Informe um valor válido.'],
+      ['-5', 'Informe um valor, como 800,00, ou deixe em branco.'],
+      ['abc', 'Informe um valor, como 800,00, ou deixe em branco.'],
     ] as const) {
       fireEvent.change(c, { target: { value: texto } });
       salvar(d);

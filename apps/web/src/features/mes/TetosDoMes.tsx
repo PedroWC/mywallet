@@ -14,12 +14,13 @@ const T = textos.tetos;
 const CATEGORIAS = '/mais/cadastros?aba=categorias';
 /** Até aqui a lista aparece inteira; acima, os tetos dentro do limite ficam recolhidos. */
 const MAXIMO_ABERTO = 5;
-const LINHA = 'flex min-h-[3.25rem] w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-fundo';
+const LINHA =
+  'flex min-h-[3.25rem] w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-fundo focus-visible:-outline-offset-2';
 
 function Bola({ nome, alerta }: { nome: NomeIcone; alerta: boolean }) {
   return (
     <span
-      className={`flex size-9 shrink-0 items-center justify-center rounded-full bg-fundo ${alerta ? 'text-alerta-texto' : 'text-ok-texto'}`}
+      className={`hidden size-9 shrink-0 items-center justify-center rounded-full bg-fundo min-[360px]:flex ${alerta ? 'text-alerta-texto' : 'text-ok-texto'}`}
     >
       <Icone nome={nome} className="size-[18px]" />
     </span>

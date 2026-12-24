@@ -118,7 +118,10 @@ test('C-01 CA-09 (HU-11 #5): excluir e desfazer um lançamento dividido e um de 
   const resumoDoMes = async () => {
     await nav.getByRole('link', { name: 'Lançamentos' }).click();
     await page.reload();
-    const resposta = page.waitForResponse((r) => r.url().includes('/mes/resumo') && r.ok());
+    // A tela pede também o mês anterior, para comparar; as duas respostas chegam em qualquer ordem.
+    const resposta = page.waitForResponse(
+      async (r) => r.url().includes('/mes/resumo') && r.ok() && (await r.json()).periodo === 'ATUAL',
+    );
     await nav.getByRole('link', { name: 'Mês' }).click();
     return (await resposta).json();
   };

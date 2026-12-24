@@ -82,7 +82,7 @@ function LinhaUsuario({
   return (
     <li className="flex flex-col gap-2 rounded-2xl border border-linha p-3">
       <div className="flex items-start justify-between gap-2">
-        <div>
+        <div className="min-w-0 break-words">
           <p className="font-medium">{`${usuario.nome} · ${textos.admin.papeis[usuario.papel]} · ${textos.admin.status[usuario.status]}`}</p>
           <p className="text-sm">
             {usuario.email}

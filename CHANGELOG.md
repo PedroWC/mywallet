@@ -36,6 +36,7 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Corrigido
 
+- **Acessibilidade e telas estreitas:** o anel de foco aparece inteiro nas listas, o prazo do "Desfazer" para enquanto o botão está em uso, cada página da administração tem o próprio título e nada desliza para o lado em 360 px.
 - **Leitor de tela** (WCAG 2.5.3): as linhas de Fixos e de Faturas leem também o valor, o dia e a situação, e não só o nome.
 - **Cobrança** (T2-O7): trocar o Pix pelo cartão não deixa mais a tela em "aguardando"; assinatura pausada pelo Mercado Pago pode ser cancelada; conta bloqueada não recebe lembrete de prazo; e quem já paga por Pix renova mesmo se faltar uma condição da venda.
 - **Limites por IP em IPv6** contam o bloco /64, e trocar de endereço dentro dele não escapa mais do limite (RNF-04, RN-USR-14).

@@ -101,6 +101,7 @@ Entregue em `melhorias-implementadas.md`: #2, #3 e #5. Resta só o bloco abaixo,
 - **M-09**: login mantém conexão e `FOR UPDATE` durante o argon2 (`entrar.ts:41-54`, pool de 10). Medido com `bun run carga` em 2026-12-24 (máquina do autor): 50 logins simultâneos no mesmo e-mail, p95 de 1,2 s, e 200, p95 de 4,8 s, sem erro, e leitura com p95 de 97 ms durante os logins; não justifica mexer. Repetir no servidor; se ruim, verificar a senha fora da transação.
 - **M-11** (sugestão de estabelecimento, `lancamento-repositorio-postgres.ts`, `sugerir`): medido em 2026-12-24 com 50 mil lançamentos, 43 ms quando o prefixo casa com todos e 5 ms com um prefixo específico. Abaixo do limite de 50 ms: **não mexer**. Rever se uma conta passar de 50 mil; a saída é `DISTINCT ON` com índice `(usuario_id, estabelecimento_normalizado, criado_em DESC)`.
 - **M-12** (contagem e `OFFSET` da listagem, `listar`): na mesma medição, menos de 2 ms na contagem, na primeira e na última página do mês. **Não mexer.**
+- **`GET /faturas` com 50 mil lançamentos** (`bun run carga`, 2026-12-24, três rodadas): p95 de 389 a 549 ms, acima da meta de 300 ms, porque traz todos os vínculos da conta para somar no servidor. Com os 20 mil da RNF-12, p95 de 173 a 189 ms. Somar no banco se uma conta passar de 30 mil lançamentos vinculados.
 
 ## T2-O6: abertura controlada — encerrada (2026-12-24), com o cadastro ainda fechado
 
@@ -145,6 +146,13 @@ Itens que não têm onda definida. Entram numa onda quando o autor decidir ou qu
 - **C-01 (restante). Desfazer outras exclusões**: cancelamento de parcelamento, exclusão de fixo, acerto, cadastro e fatura, e a edição em lote. O lançamento já tem "Excluído. Desfazer" (`melhorias-implementadas.md`).
 - **C-02. Confirmação sem mostrar o impacto** (a verificar o que a API já devolve): em cancelar parcelamento, excluir acerto e encerrar ou excluir recorrência, mostrar a consequência concreta ("12 parcelas futuras, R$ 960,00, serão removidas"). Esforço P a M.
 - **Lembretes por Web Push** (resto da funcionalidade 4): VAPID, assinaturas por aparelho. O e-mail já existe.
+- **Acessibilidade que o axe não vê** (auditoria de 2026-12-24, por leitura e medição no Chromium), da mais para a menos importante:
+  - Decidir se o aviso "Excluído. Desfazer" deve ficar até a pessoa agir: com teclado ou leitor de tela, 8 s é pouco para chegar ao botão. Muda a RN-LAN-13.
+  - Foco que se perde quando o botão acionado some: confirmar ou cancelar exclusão, inativar cadastro, cancelar renovação, bloquear usuário, "Ver mais".
+  - `DialogoPagamento`, `DialogoPlano` e `DialogoAssinatura` se declaram modais, mas não prendem o foco nem fecham com Escape: usar `Folha`.
+  - Falha ao inativar ou reativar cadastro aparece atrás da folha (`ListaCadastro.tsx`).
+  - Avisos com a folha aberta não são anunciados (região inerte); "Preferências salvas" aparece longe do botão; "Conferir agora" sem novidade não dá retorno; a troca de mês e de rota não é anunciada.
+  - Varredura do axe com cada folha e diálogo aberto, e em 320 px.
 - **Funcionalidade 8, F4 além do consumo**: série e gráfico de preço do litro, km rodados e custo por km.
 - **D5, acesso de suporte com consentimento:** contradiz a D-04, que é promessa aos usuários e está na política de privacidade. Só entra com decisão explícita do autor. Alternativa: a própria pessoa gera um diagnóstico sem valores.
 - **C5, nota fiscal e conciliação:** depende de definir com contador o enquadramento e o emissor. Até lá, a emissão é manual.
