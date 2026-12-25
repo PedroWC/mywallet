@@ -44,14 +44,18 @@ export const paraCategoriaDto = (c: Categoria): CategoriaDto => ({
   ativo: c.ativo,
 });
 
-export const paraPreferenciasDto = (p: Preferencias): PreferenciasDto => ({
+export const paraPreferenciasDto = (p: Preferencias, lembretesDisponiveis: boolean): PreferenciasDto => ({
   toleranciaDias: p.toleranciaDias,
   fuso: p.fuso,
   modoOrcamento: p.modoOrcamento,
   incluirTerceirosNoSaldo: p.incluirTerceirosNoSaldo,
   usarLlm: p.usarLlm,
   convencaoCompetencia: p.convencaoCompetencia,
+  tetoPorCategoria: p.tetoPorCategoria,
   pctNecessidades: p.pctNecessidades,
   pctDesejos: p.pctDesejos,
   pctPoupanca: p.pctPoupanca,
+  lembrarFaturas: p.lembrarFaturas,
+  lembrarFixos: p.lembrarFixos,
+  lembretesDisponiveis,
 });

@@ -37,7 +37,8 @@ interface Props<T extends ItemBase> {
   Formulario(props: PropsForm<T>): ReactNode;
 }
 
-type Aberta = { modo: 'novo' } | { modo: 'item'; id: number };
+/** `criado`: recém-criado que ficou incompleto; vale enquanto a lista recarregada não o trouxer. */
+type Aberta<T> = { modo: 'novo' } | { modo: 'item'; id: number; criado?: T };
 
 export function ListaCadastro<T extends ItemBase>({
   recurso,
@@ -53,7 +54,7 @@ export function ListaCadastro<T extends ItemBase>({
 }: Props<T>) {
   const { anunciar } = useAvisos();
   const idForm = useId();
-  const [aberta, setAberta] = useState<Aberta | null>(null);
+  const [aberta, setAberta] = useState<Aberta<T> | null>(null);
   const [pendente, setPendente] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
   const [mostrarInativos, setMostrarInativos] = useState(false);
@@ -63,7 +64,8 @@ export function ListaCadastro<T extends ItemBase>({
   const itens = consulta.data?.itens ?? [];
   const ativos = itens.filter((i) => i.ativo);
   const inativos = itens.filter((i) => !i.ativo);
-  const selecionado = aberta?.modo === 'item' ? (itens.find((i) => i.id === aberta.id) ?? null) : null;
+  const selecionado =
+    aberta?.modo === 'item' ? (itens.find((i) => i.id === aberta.id) ?? aberta.criado ?? null) : null;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reinicia o estado da folha a cada item aberto
   useEffect(() => {
@@ -140,14 +142,31 @@ export function ListaCadastro<T extends ItemBase>({
 
   function conteudoDaFolha() {
     if (aberta?.modo === 'novo') {
-      return <Formulario item={null} aoConcluir={concluir} idForm={idForm} aoPendente={setPendente} />;
+      // Mesma estrutura da edição: ao passar para ela com a folha aberta, o formulário mantém o que foi digitado.
+      return (
+        <div className="flex flex-col gap-4">
+          <Formulario
+            item={null}
+            aoConcluir={concluir}
+            aoCriarIncompleto={editarCriado}
+            idForm={idForm}
+            aoPendente={setPendente}
+          />
+        </div>
+      );
     }
     const item = selecionado;
     if (!item) return null;
     return (
       <div className="flex flex-col gap-4">
         {item.ativo ? (
-          <Formulario item={item} aoConcluir={concluir} idForm={idForm} aoPendente={setPendente} />
+          <Formulario
+            item={item}
+            aoConcluir={concluir}
+            aoCriarIncompleto={editarCriado}
+            idForm={idForm}
+            aoPendente={setPendente}
+          />
         ) : (
           <Aviso tom="info">{textos.cadastros.inativoExplicacao}</Aviso>
         )}
@@ -214,6 +233,10 @@ export function ListaCadastro<T extends ItemBase>({
         )}
       </div>
     );
+  }
+
+  function editarCriado(criado: T) {
+    setAberta({ modo: 'item', id: criado.id, criado });
   }
 
   function concluir() {

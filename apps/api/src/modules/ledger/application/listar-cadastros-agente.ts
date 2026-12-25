@@ -35,12 +35,10 @@ export class ListarCadastrosAgente<Cx> extends CasoDeUsoFinanceiro<
     cx: Cx,
   ): Promise<Result<CadastrosParaAgente>> {
     const cadastros = this.deps.cadastros(cx, usuarioId);
-    const [meios, responsaveis, categorias, veiculos] = await Promise.all([
-      cadastros.meiosAtivos(),
-      cadastros.responsaveis(),
-      cadastros.categorias(),
-      cadastros.veiculosAtivos(),
-    ]);
+    const meios = await cadastros.meiosAtivos();
+    const responsaveis = await cadastros.responsaveis();
+    const categorias = await cadastros.categorias();
+    const veiculos = await cadastros.veiculosAtivos();
     return ok({
       meios,
       responsaveis: responsaveis

@@ -21,6 +21,18 @@ import {
 } from './esquemas';
 
 describe('emailSchema', () => {
+  it('aceita só um endereço simples', () => {
+    for (const c of [',', ';', '<', '>', '(', ')', '[', ']', ':', '"', '\\', '\u0000']) {
+      expect(emailSchema.safeParse(`ana@exemplo.com${c}b`).success).toBe(false);
+    }
+    expect(emailSchema.safeParse("o'neil+x@sub.exemplo.com").success).toBe(true);
+  });
+  it('T2-O6 (A4): o cadastro público só aceita endereço em ASCII', () => {
+    const pedido = (email: string) => entrarNaListaDeEsperaSchema.safeParse({ email }).success;
+    expect(pedido('ana@exemplo.com')).toBe(true);
+    expect(pedido('ana@ｅxemplo.com')).toBe(false);
+    expect(pedido('joão@exemplo.com')).toBe(false);
+  });
   it('normaliza espaços e maiúsculas', () => {
     expect(emailSchema.parse('  Ana@Exemplo.COM ')).toBe('ana@exemplo.com');
   });

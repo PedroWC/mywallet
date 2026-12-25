@@ -12,10 +12,12 @@
     "scripts",
     "e2e",
     "telas",
+    "a11y",
     "lighthouse",
     "vite.config.ts",
     "playwright.config.ts",
     "playwright.telas.config.ts",
+    "playwright.a11y.config.ts",
     "playwright.lighthouse.config.ts"
   ]
 }

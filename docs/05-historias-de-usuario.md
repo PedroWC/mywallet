@@ -64,6 +64,7 @@ Fase 1 · 5 pontos · RF-USR-04, 05, 06, 08, 09 · UC-04
 4. **Dado** a tela de um usuário, **quando** a abro, **então** vejo apenas nome, e-mail, papel, status e último acesso, sem nenhum dado financeiro.
 5. **Dado** uma ação administrativa, **quando** ela termina, **então** aparece na auditoria com ator, alvo, data e IP.
 6. **Dado** a ação "Excluir", **quando** confirmo digitando o e-mail do usuário, **então** todos os dados dele são removidos de forma definitiva.
+7. **Dado** que sou suporte ou financeiro, **quando** abro a Administração, **então** vejo só o que meu papel permite, e não ajo sobre contas administrativas (T2-O8, RN-PAP).
 
 ---
 
@@ -120,12 +121,13 @@ Fase 2 · 5 pontos · RF-LAN-05, 06, 07
 
 ### HU-11 — Editar e excluir lançamentos
 **Como** usuário, **quero** corrigir ou apagar um lançamento **para** manter os dados certos.
-Fase 2 · 3 pontos · RF-LAN-03 · RN-LAN-08, 09
+Fase 2 · 3 pontos · RF-LAN-03 · RN-LAN-08, 09, 13 a 18
 
 1. **Dado** um lançamento, **quando** altero valor, data ou categoria, **então** os totais do mês se atualizam.
 2. **Dado** um lançamento conferido, **quando** altero valor, data ou meio, **então** o app pede confirmação e informa que o vínculo com a fatura será desfeito.
 3. **Dado** um lançamento de fatura fechada, **quando** tento alterar valor, data ou meio, **então** o app informa que é preciso reabrir a fatura.
 4. **Dado** a exclusão, **quando** confirmo, **então** o lançamento some e o resumo do mês se atualiza.
+5. **Dado** um lançamento recém-excluído, **quando** toco em "Desfazer" no aviso "Excluído.", **então** ele volta como era (não conferido) e o mês se atualiza; se não der mais para voltar, o app explica.
 
 ### HU-12 — Consultar e filtrar lançamentos
 **Como** usuário, **quero** filtrar a lista **para** achar qualquer gasto.
@@ -350,6 +352,47 @@ RN-DIV-01..07 · critérios CA-D01 a CA-D23 de `docs/spec-divisao-de-lancamento.
 ### HU-33 — Etiquetar lançamentos de um evento (T2-O3, #8)
 **Como** usuário, **quero** marcar lançamentos de uma viagem ou reforma com uma etiqueta **para** ver quanto o evento custou, em qualquer categoria e mês.
 RN-ETQ-01..05 · critérios CA-E01 a CA-E14 da seção 3 da spec da onda (testes `T2-O3 #8 CA-Exx`, e2e em `nucleo-do-lancamento.spec.ts`).
+
+### HU-34 — Ser lembrado do que vence
+**Como** usuário, **quero** receber um e-mail 3 dias antes de uma fatura ou conta fixa vencer **para** não esquecer de pagar.
+RF-CFG-04 · RN-LEM-01..07
+
+Todo teste tem o ID no nome (`LEM CA-xx`), em `apps/api/src/modules/lembretes`, `apps/api/test/integracao/{lembretes,postgres,registry}`, `PaginaConfiguracoes.test.tsx` e `apps/web/e2e/lembretes.spec.ts`.
+
+1. **CA-01** · **Dado** conta nova ou existente, **quando** nada é ligado, **então** nenhum lembrete é enviado.
+2. **CA-02** · **Dado** cartão que vence dia 10, **quando** é dia 7 às 8h no fuso da pessoa, **então** sai um e-mail com o nome e a data; nas horas e dias seguintes não sai outro.
+3. **CA-03** · **Dado** vencimento dia 31, **quando** o mês é mais curto, **então** vale o último dia, inclusive na virada do ano.
+4. **CA-04** · **Dado** fatura importada com vencimento dia 12 e cartão com dia 10, **então** o lembrete mostra dia 12 e não há segundo aviso; com a data do PDF no dia 7, o aviso sai até o dia 7, nunca depois.
+5. **CA-05** · **Dado** cartão inativo, sem dia de vencimento ou sem uso há mais de 60 dias, **então** não há lembrete.
+6. **CA-06** · **Dado** fixo no débito, no crédito, pausado, encerrado e receita fixa, **então** só o do débito é lembrado.
+7. **CA-07** · **Dado** fatura e dois fixos na mesma janela, **então** sai um e-mail com os três.
+8. **CA-08** · **Dado** duas instâncias rodando juntas, **então** sai um e-mail por conta.
+9. **CA-09** · **Dado** a API parada por 2 dias, **quando** volta, **então** o lembrete sai se ainda não venceu.
+10. **CA-10** · **Dado** conta bloqueada ou cancelada, **então** nada sai.
+11. **CA-11** · **Dado** qualquer lembrete, **então** não há valor nem estabelecimento na mensagem, no log ou em `envio_email`, nem nome ou endereço nos dois últimos; nome com quebra de linha não altera a mensagem.
+12. **CA-12** · **Dado** duas pessoas com cartões, **então** cada uma recebe só o que é seu.
+13. **CA-13** · **Dado** servidor sem SMTP, **então** a opção aparece desativada com o motivo e nada é registrado como enviado.
+14. **CA-14** · **Dado** o app antigo salvando preferências, **então** os lembretes continuam como estavam.
+15. **CA-15** · **Dado** um erro numa conta, **então** as outras recebem normalmente.
+16. **CA-16** · **Dado** um banco com dados na versão anterior, **quando** a migração é aplicada e desfeita, **então** nada se perde.
+
+### HU-35 — Teto por categoria
+**Como** usuário, **quero** definir quanto gastar por mês em uma categoria **para** perceber antes de passar do que planejei.
+RN-TET-01..06 · RF-TET-01..03
+
+Testes `TETO CA-xx` e e2e em `teto-categoria.spec.ts`.
+
+1. **CA-01** Dado o recurso desligado, quando o resumo é pedido, então `tetos` é `null` e nenhuma tela o menciona, mesmo com tetos gravados.
+2. **CA-02** Dado um teto definido em março, quando se consulta fevereiro, março e abril, então fevereiro não tem teto e os outros têm; mudado em maio, abril mantém o antigo; removido em junho, junho não tem e maio mantém.
+3. **CA-03** Dado consumo de 79,99%, 80%, 100% e 100% mais um centavo, quando avaliado, então a situação é neutra, atenção, atenção e excedido.
+4. **CA-04** Dado uma despesa dividida com outra pessoa, outra paga com a reserva e um estorno, quando o consumo é calculado, então segue a RN-TET-04, com "incluir terceiros" ligado e desligado.
+5. **CA-05** Dado a categoria de outra pessoa, quando se define teto nela, então 404 e nada é gravado; cada pessoa só vê os próprios tetos.
+6. **CA-06** Dado valor zero, negativo, quebrado ou acima do máximo, quando enviado, então 400 com a mensagem do campo.
+7. **CA-07** Dado uma categoria só com teto e nenhum uso, quando é excluída, então a exclusão funciona e os tetos somem.
+8. **CA-08** Dado o app antigo, que não conhece o campo, quando salva preferências, então o recurso continua como estava.
+9. **CA-09** Dado a tela do Mês com tetos, quando lida por leitor de tela, então cada um diz categoria, consumo, teto e situação; funciona a 360 px e com nome longo.
+10. **CA-10** Dado a exportação e a exclusão da conta, quando rodam, então os tetos são incluídos e apagados.
+11. **CA-11** Dado um banco com dados na versão anterior, quando a migração é aplicada e desfeita, então nada se perde.
 
 ### Rastreabilidade da fila offline (HU-28..30)
 

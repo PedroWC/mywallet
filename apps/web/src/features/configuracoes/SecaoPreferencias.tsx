@@ -6,7 +6,7 @@ import {
 } from '@extrato/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { type UseFormRegister, useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { Aviso } from '../../components/Aviso';
 import { CampoTexto } from '../../components/CampoTexto';
@@ -20,6 +20,37 @@ import { usePreferencias, useSalvarPreferencias } from './api';
 const FUSOS = textos.preferencias.fusos;
 
 const CAIXA = 'flex min-h-11 items-center gap-3';
+
+/** RN-LEM-01: dois lembretes independentes. Sem envio de e-mail no servidor, ficam desativados com o motivo. */
+function Lembretes({
+  disponiveis,
+  register,
+}: {
+  disponiveis: boolean;
+  register: UseFormRegister<PreferenciasEntrada>;
+}) {
+  const ajuda = 'pref-lembretes-ajuda';
+  return (
+    <fieldset aria-describedby={disponiveis ? ajuda : undefined}>
+      <legend className="text-sm font-medium">{textos.preferencias.lembretes}</legend>
+      {(['lembrarFaturas', 'lembrarFixos'] as const).map((campo) => (
+        <label key={campo} className={CAIXA}>
+          <input
+            type="checkbox"
+            className="size-5"
+            {...register(campo)}
+            disabled={!disponiveis}
+            aria-describedby={disponiveis ? undefined : ajuda}
+          />
+          {textos.preferencias[campo]}
+        </label>
+      ))}
+      <p id={ajuda} className="text-sm">
+        {disponiveis ? textos.preferencias.lembretesAjuda : textos.preferencias.lembretesIndisponiveis}
+      </p>
+    </fieldset>
+  );
+}
 
 function Formulario({ atuais, comOrcamento }: { atuais: PreferenciasDto; comOrcamento: boolean }) {
   const salvar = useSalvarPreferencias();
@@ -165,10 +196,30 @@ function Formulario({ atuais, comOrcamento }: { atuais: PreferenciasDto; comOrca
           <input type="checkbox" className="size-5" {...register('incluirTerceirosNoSaldo')} />
           {textos.preferencias.terceirosNoSaldo}
         </label>
+        <div>
+          <label className={CAIXA}>
+            <input
+              type="checkbox"
+              className="size-5"
+              aria-describedby="pref-teto-ajuda"
+              {...register('tetoPorCategoria')}
+            />
+            {textos.preferencias.tetoPorCategoria}
+          </label>
+          <p id="pref-teto-ajuda" className="text-sm">
+            {textos.preferencias.tetoAjuda}
+          </p>
+          {watch('tetoPorCategoria') && (
+            <Link to="/mais/cadastros?aba=categorias" className={LINK}>
+              {textos.preferencias.definirTetos}
+            </Link>
+          )}
+        </div>
         <label className={CAIXA}>
           <input type="checkbox" className="size-5" {...register('usarLlm')} />
           {textos.preferencias.usarLlm}
         </label>
+        <Lembretes disponiveis={atuais.lembretesDisponiveis} register={register} />
         <button type="submit" className={BOTAO_PRIMARIO} disabled={salvar.isPending}>
           {textos.preferencias.salvar}
         </button>

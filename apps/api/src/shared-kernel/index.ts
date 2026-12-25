@@ -3,6 +3,7 @@ export * from './erros';
 export * from './idempotencia';
 export * from './money';
 export * from './plano';
+export * from './rede';
 export * from './relogio';
 export * from './result';
 export * from './texto';

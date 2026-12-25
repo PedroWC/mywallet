@@ -5,6 +5,7 @@ import { DivisaoRepositorioPostgres } from './divisao-repositorio-postgres';
 import { EtiquetaRepositorioPostgres } from './etiqueta-repositorio-postgres';
 import { IdempotenciaRepositorioPostgres } from './idempotencia-repositorio-postgres';
 import { LancamentoRepositorioPostgres } from './lancamento-repositorio-postgres';
+import { LixeiraPostgres } from './lixeira-postgres';
 import { ParcelamentoRepositorioPostgres } from './parcelamento-repositorio-postgres';
 import { RecorrenciaRepositorioPostgres } from './recorrencia-repositorio-postgres';
 
@@ -17,5 +18,6 @@ export function criarRepositoriosLedger(cx: Conexao, usuarioId: number): Reposit
     abastecimentos: new AbastecimentoRepositorioPostgres(cx, usuarioId),
     divisoes: new DivisaoRepositorioPostgres(cx, usuarioId),
     etiquetas: new EtiquetaRepositorioPostgres(cx, usuarioId),
+    lixeira: new LixeiraPostgres(cx, usuarioId),
   };
 }

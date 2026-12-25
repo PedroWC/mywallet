@@ -1,7 +1,8 @@
 import { ErroDeNegocio } from '../erros';
 import { falha, ok, type Result } from '../result';
 
-const FORMATO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** O mesmo formato de `emailSchema` (o domínio não importa do pacote compartilhado). */
+const FORMATO = /^[^\s@,;:<>()[\]\\"\p{C}]+@[^\s@,;:<>()[\]\\"\p{C}]+\.[^\s@,;:<>()[\]\\"\p{C}]+$/u;
 const TAMANHO_MAX = 254;
 
 export class EmailAddress {

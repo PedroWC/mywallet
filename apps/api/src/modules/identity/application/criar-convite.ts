@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { EmailAddress, falha, ok, type Result } from '../../../shared-kernel';
 import { expiracaoDoConvite } from '../domain/convite';
 import { convitePendenteExistente, emailJaCadastrado } from '../domain/erros';
@@ -12,7 +12,7 @@ type Entrada = { email: string; papel: Papel; validadeDias: number };
 /** HU-03 #1-#4 / RN-USR-02, RN-USR-05. */
 export class CriarConvite<Cx> extends EmissorDeConvite<Entrada, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx) {

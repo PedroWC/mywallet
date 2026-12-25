@@ -19,6 +19,8 @@ type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>>
 
 export type DepsRotasImporting = {
   autenticado: MiddlewareHandler;
+  /** Por usuário: ler a planilha custa CPU (RNF-08). */
+  limiteLeitura: MiddlewareHandler;
   previa: Caso<{ bytes: Uint8Array; mapeamento: MapeamentoPlanilha }, PreviaPlanilhaResultado>;
   importar: Caso<EntradaImportarPlanilha, ResultadoImportacao>;
 };
@@ -71,9 +73,9 @@ async function lerUpload(c: ContextoHttp, mapeamentoObrigatorio: boolean): Promi
 
 /** HU-25, UC-14: prévia e importação da planilha (multipart, até 5 MB). */
 export function rotasImporting(v1: RotasV1, d: DepsRotasImporting): void {
-  const { autenticado } = d;
+  const { autenticado, limiteLeitura } = d;
 
-  v1.post('/importacoes/planilha/previa', autenticado, limiteDoCorpo, async (c) => {
+  v1.post('/importacoes/planilha/previa', autenticado, limiteLeitura, limiteDoCorpo, async (c) => {
     const upload = await lerUpload(c, false);
     if (!upload.ok) return responderProblema(c, upload.erro);
     const r = await d.previa.rodar(
@@ -83,7 +85,7 @@ export function rotasImporting(v1: RotasV1, d: DepsRotasImporting): void {
     return responderResultado(c, r, (p) => c.json(paraPreviaPlanilhaDto(p)));
   });
 
-  v1.post('/importacoes/planilha', autenticado, limiteDoCorpo, async (c) => {
+  v1.post('/importacoes/planilha', autenticado, limiteLeitura, limiteDoCorpo, async (c) => {
     const upload = await lerUpload(c, true);
     if (!upload.ok) return responderProblema(c, upload.erro);
     const r = await d.importar.rodar(upload.valor, contextoDaRequisicao(c));

@@ -46,7 +46,14 @@ export interface PreferenciasDto {
   incluirTerceirosNoSaldo: boolean;
   usarLlm: boolean;
   convencaoCompetencia: ConvencaoCompetencia;
+  /** RN-TET-01: recurso opcional, nasce desligado. */
+  tetoPorCategoria: boolean;
   pctNecessidades: number;
   pctDesejos: number;
   pctPoupanca: number;
+  /** RN-LEM-01: lembretes de vencimento por e-mail, desligados até a pessoa ligar. */
+  lembrarFaturas: boolean;
+  lembrarFixos: boolean;
+  /** Só leitura: há envio de e-mail neste servidor. */
+  lembretesDisponiveis: boolean;
 }

@@ -164,8 +164,34 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect((await pedir('GET', '/categorias?incluirInativos=talvez')).status).toBe(400);
   });
 
+  test('LEM CA-01 e CA-14: lembretes nascem desligados; ligados, o app antigo salva sem os campos e nada muda', async () => {
+    const { pedir } = await montar();
+    const ler = async () => {
+      const p = await (await pedir('GET', '/preferencias')).json();
+      return [p.lembrarFaturas, p.lembrarFixos];
+    };
+    expect(await ler()).toEqual([false, false]);
+    const antigo = {
+      toleranciaDias: 2,
+      fuso: 'America/Campo_Grande',
+      modoOrcamento: false,
+      incluirTerceirosNoSaldo: false,
+      usarLlm: false,
+    };
+    const put = await pedir('PUT', '/preferencias', { ...antigo, lembrarFaturas: true, lembrarFixos: false });
+    expect(put.status).toBe(200);
+    expect(await put.json()).toMatchObject({ lembrarFaturas: true, lembrarFixos: false });
+    expect((await pedir('PUT', '/preferencias', antigo)).status).toBe(200);
+    expect(await ler()).toEqual([true, false]);
+    expect((await pedir('PUT', '/preferencias', { ...antigo, lembrarFixos: true })).status).toBe(200);
+    expect(await ler()).toEqual([true, true]);
+    expect((await pedir('PUT', '/preferencias', { ...antigo, lembrarFixos: 'sim' })).status).toBe(400);
+    expect(await ler()).toEqual([true, true]);
+  });
+
   test('RF-CFG-01: preferências padrão, atualização, fuso e tolerância inválidos', async () => {
     const { pedir } = await montar();
+    const lembretes = { lembrarFaturas: false, lembrarFixos: false, lembretesDisponiveis: true };
     const padrao = await pedir('GET', '/preferencias');
     expect(padrao.status).toBe(200);
     expect(await padrao.json()).toEqual({
@@ -175,9 +201,11 @@ describe('HTTP de cadastros (Fase 2)', () => {
       incluirTerceirosNoSaldo: false,
       usarLlm: false,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
+      ...lembretes,
     });
     const novo = {
       toleranciaDias: 3,
@@ -191,23 +219,29 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       pctNecessidades: 50,
       pctDesejos: 30,
       pctPoupanca: 20,
+      ...lembretes,
     });
     const pcts = { pctNecessidades: 60, pctDesejos: 30, pctPoupanca: 10 };
     expect((await pedir('PUT', '/preferencias', { ...novo, ...pcts })).status).toBe(200);
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       ...pcts,
+      ...lembretes,
     });
     // Ausentes depois de gravar 60/30/10: mantém 60/30/10.
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: 4 })).status).toBe(200);
     expect(await (await pedir('GET', '/preferencias')).json()).toEqual({
       ...novo,
       convencaoCompetencia: 'FIM_CICLO',
+      tetoPorCategoria: false,
       ...pcts,
+      ...lembretes,
       toleranciaDias: 4,
     });
     // RN-LAN-03: a convenção é editável; ausente mantém a gravada; valor desconhecido é recusado.
@@ -241,6 +275,25 @@ describe('HTTP de cadastros (Fase 2)', () => {
     expect((await fuso.json()).code).toBe('FUSO_INVALIDO');
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: 11 })).status).toBe(400);
     expect((await pedir('PUT', '/preferencias', { ...novo, toleranciaDias: -1 })).status).toBe(400);
+  });
+
+  test('TETO CA-08: conta nova nasce sem teto por categoria e o PUT de um app antigo, sem o campo, não muda a escolha', async () => {
+    const { pedir } = await montar();
+    const ler = async () => (await (await pedir('GET', '/preferencias')).json()) as Record<string, unknown>;
+    const { tetoPorCategoria, ...doAppAntigo } = await ler();
+    expect(tetoPorCategoria).toBe(false);
+    const ligar = await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: true });
+    expect(ligar.status).toBe(200);
+    expect(((await ligar.json()) as Record<string, unknown>).tetoPorCategoria).toBe(true);
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, toleranciaDias: 5 })).status).toBe(200);
+    expect(await ler()).toMatchObject({ tetoPorCategoria: true, toleranciaDias: 5 });
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: 'sim' })).status).toBe(
+      400,
+    );
+    expect((await pedir('PUT', '/preferencias', { ...doAppAntigo, tetoPorCategoria: false })).status).toBe(
+      200,
+    );
+    expect((await ler()).tetoPorCategoria).toBe(false);
   });
 
   test('sem Authorization toda rota responde 401 NAO_AUTENTICADO', async () => {

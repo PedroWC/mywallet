@@ -1,3 +1,5 @@
+import { redeDoIp } from '../../../shared-kernel';
+
 /** RN-USR-14 (D-10, M-06): atraso progressivo por par (e-mail, IP), sem travar a conta de ninguém. */
 
 /** Falhas seguidas do mesmo par que passam sem atraso. */
@@ -10,7 +12,7 @@ export function atrasoAposFalhas(falhas: number): number {
   return Math.min(2 ** (falhas - FALHAS_SEM_ATRASO - 1), ATRASO_MAXIMO_S);
 }
 
-/** Chave do par; o e-mail entra normalizado, exista ou não a conta (resposta igual nos dois casos). */
+/** Chave do par; o e-mail entra normalizado, exista ou não a conta (resposta igual nos dois casos). IPv6 conta pelo /64. */
 export function chaveDeLogin(email: string, ip: string | null): string {
-  return `${email.trim().toLowerCase()}|${ip ?? 'sem-ip'}`;
+  return `${email.trim().toLowerCase()}|${ip === null ? 'sem-ip' : redeDoIp(ip)}`;
 }

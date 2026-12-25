@@ -71,8 +71,11 @@ export class AssinaturaGatewayRepositorioPostgres implements RepositorioAssinatu
     return this.uma('preapproval_id = $1', preapprovalId);
   }
 
-  viva(usuarioId: number): Promise<AssinaturaGateway | null> {
-    return this.uma(`usuario_id = $1 AND ${VIVA}`, usuarioId);
+  viva(usuarioId: number): ReturnType<RepositorioAssinaturasGateway['viva']> {
+    // O filtro `VIVA` garante o status; o tipo da linha não sabe disso.
+    return this.uma(`usuario_id = $1 AND ${VIVA}`, usuarioId) as ReturnType<
+      RepositorioAssinaturasGateway['viva']
+    >;
   }
 
   aConferir(): Promise<AssinaturaGateway[]> {

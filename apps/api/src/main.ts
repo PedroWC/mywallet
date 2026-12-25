@@ -46,6 +46,9 @@ const expurgo = ambiente.NODE_ENV === 'test' ? { parar() {} } : agendarExpurgo({
 // T2-O7: fila do gateway, avisos e conferência; no e2e só rodam se alguém pedir.
 const cobranca = ambiente.NODE_ENV === 'test' ? { parar() {} } : modulos.cobranca.agendar();
 
+// RN-LEM: lembretes de vencimento, de hora em hora.
+const lembretes = ambiente.NODE_ENV === 'test' ? { parar() {} } : modulos.lembretes.agendar();
+
 let encerrando = false;
 
 async function encerrar(sinal: string, codigoDeSaida = 0): Promise<void> {
@@ -56,6 +59,7 @@ async function encerrar(sinal: string, codigoDeSaida = 0): Promise<void> {
   try {
     expurgo.parar();
     cobranca.parar();
+    lembretes.parar();
     await servidor.stop();
     await pool.end();
   } catch (erro) {

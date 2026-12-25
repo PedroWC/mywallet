@@ -39,25 +39,25 @@ export async function montarLedger(
     });
     if (!r.ok) throw r.erro;
     const token = await emitirAccessToken(u, relogio);
-    const pedir = (
-      metodo: string,
-      caminho: string,
-      corpo?: unknown,
-      cabecalhos: Record<string, string> = {},
-    ) => {
-      // FormData vai como multipart (o fetch monta o content-type com o boundary).
-      const formulario = corpo instanceof FormData;
-      return app.request(`/api/v1${caminho}`, {
-        method: metodo,
-        headers: {
-          'X-Real-IP': '198.51.100.88',
-          Authorization: `Bearer ${token}`,
-          ...(corpo === undefined || formulario ? {} : { 'content-type': 'application/json' }),
-          ...cabecalhos,
-        },
-        ...(corpo === undefined ? {} : { body: formulario ? corpo : JSON.stringify(corpo) }),
-      });
-    };
+    const pedirEm =
+      (alvo: Pick<typeof app, 'request'>) =>
+      (metodo: string, caminho: string, corpo?: unknown, cabecalhos: Record<string, string> = {}) => {
+        // FormData vai como multipart (o fetch monta o content-type com o boundary).
+        const formulario = corpo instanceof FormData;
+        return alvo.request(`/api/v1${caminho}`, {
+          method: metodo,
+          headers: {
+            'X-Real-IP': '198.51.100.88',
+            Authorization: `Bearer ${token}`,
+            ...(corpo === undefined || formulario ? {} : { 'content-type': 'application/json' }),
+            ...cabecalhos,
+          },
+          ...(corpo === undefined ? {} : { body: formulario ? corpo : JSON.stringify(corpo) }),
+        });
+      };
+    const pedir = pedirEm(app);
+    /** Outra instância da API sobre o mesmo banco: só ele resolve a corrida entre as duas. */
+    const pedirNaOutraInstancia = async () => pedirEm(await criarAppDeTeste({ relogio }));
     const itens = async (caminho: string) =>
       ((await (await pedir('GET', caminho)).json()) as { itens: Item[] }).itens;
     const meios = await itens('/meios-pagamento');
@@ -67,7 +67,7 @@ export async function montarLedger(
     const titular = (responsaveis[0] as Item).id;
     const mercado = (categorias.find((c) => c.nome === 'Mercado') as Item).id;
     const restaurantes = (categorias.find((c) => c.nome === 'Restaurantes') as Item).id;
-    return { u, token, pedir, contaPropria, titular, mercado, restaurantes };
+    return { u, token, pedir, pedirNaOutraInstancia, contaPropria, titular, mercado, restaurantes };
   }
 
   const a = await novoUsuario('Ana Ledger');

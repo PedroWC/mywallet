@@ -1,3 +1,4 @@
+import type { Permissao } from '@extrato/shared';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { RotaAdmin, RotaProtegida, RotaPublica } from '../features/auth/guardas';
@@ -72,6 +73,9 @@ const PaginaUsuarios = lazy(() =>
 );
 const PaginaConvites = lazy(() =>
   import('../features/admin/PaginaConvites').then((m) => ({ default: m.PaginaConvites })),
+);
+const PaginaMetricas = lazy(() =>
+  import('../features/admin/PaginaMetricas').then((m) => ({ default: m.PaginaMetricas })),
 );
 const PaginaCadastroAdmin = lazy(() =>
   import('../features/admin/PaginaCadastro').then((m) => ({ default: m.PaginaCadastro })),
@@ -186,9 +190,9 @@ function Publica({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>{children}</Suspense>;
 }
 
-function Admin({ children }: { children: React.ReactNode }) {
+function Admin({ permissao, children }: { permissao?: Permissao; children: React.ReactNode }) {
   return (
-    <RotaAdmin>
+    <RotaAdmin {...(permissao ? { permissao } : {})}>
       <Suspense fallback={<p role="status">{textos.estado.carregando}</p>}>{children}</Suspense>
     </RotaAdmin>
   );
@@ -464,15 +468,23 @@ export function Rotas() {
         <Route
           path="mais/admin/usuarios"
           element={
-            <Admin>
+            <Admin permissao="CONTAS_VER">
               <PaginaUsuarios />
+            </Admin>
+          }
+        />
+        <Route
+          path="mais/admin/metricas"
+          element={
+            <Admin permissao="METRICAS_VER">
+              <PaginaMetricas />
             </Admin>
           }
         />
         <Route
           path="mais/admin/convites"
           element={
-            <Admin>
+            <Admin permissao="SISTEMA">
               <PaginaConvites />
             </Admin>
           }
@@ -480,7 +492,7 @@ export function Rotas() {
         <Route
           path="mais/admin/cadastro"
           element={
-            <Admin>
+            <Admin permissao="SISTEMA">
               <PaginaCadastroAdmin />
             </Admin>
           }
@@ -488,7 +500,7 @@ export function Rotas() {
         <Route
           path="mais/admin/planos"
           element={
-            <Admin>
+            <Admin permissao="SISTEMA">
               <PaginaPlanos />
             </Admin>
           }
@@ -496,7 +508,7 @@ export function Rotas() {
         <Route
           path="mais/admin/cobranca"
           element={
-            <Admin>
+            <Admin permissao="COBRANCAS_VER">
               <PaginaCobranca />
             </Admin>
           }
@@ -504,7 +516,7 @@ export function Rotas() {
         <Route
           path="mais/admin/auditoria"
           element={
-            <Admin>
+            <Admin permissao="SISTEMA">
               <PaginaAuditoria />
             </Admin>
           }

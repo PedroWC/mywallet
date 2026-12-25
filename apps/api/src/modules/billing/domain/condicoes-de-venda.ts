@@ -34,3 +34,9 @@ export function faltasParaVender(s: SituacaoParaVenda): CondicaoDeVenda[] {
   if (planosAVenda(s.planos).length === 0) faltas.push('PRECO');
   return faltas;
 }
+
+const EXIGIDAS_NA_RENOVACAO: readonly CondicaoDeVenda[] = ['GATEWAY', 'PLANO_PADRAO'];
+
+/** RN-COB-01: a quem já paga só falta o que impede cobrar, ou o que daria uso ilimitado ao vencer (RN-COB-03). */
+export const faltasParaRenovar = (faltas: readonly CondicaoDeVenda[]): CondicaoDeVenda[] =>
+  faltas.filter((f) => EXIGIDAS_NA_RENOVACAO.includes(f));

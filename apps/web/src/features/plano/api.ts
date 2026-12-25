@@ -35,9 +35,10 @@ const CHAVE_COBRANCAS = ['eu', 'cobrancas'] as const;
 export const navegador = { ir: (url: string) => window.location.assign(url) };
 
 /** Planos à venda (pública). Com a venda desligada vem sem plano nem preço (CA-X03). */
-export function usePlanosPublicos() {
+export function usePlanosPublicos({ ativa = true }: { ativa?: boolean } = {}) {
   const api = useApi();
   return useQuery({
+    enabled: ativa,
     queryKey: ['planos'],
     queryFn: () => api.requisitar<PlanosPublicosDto>('/planos', { autenticado: false }),
   });

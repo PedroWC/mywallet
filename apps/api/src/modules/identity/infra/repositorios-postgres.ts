@@ -4,6 +4,7 @@ import { AuditoriaConsultaPostgres } from './auditoria-consulta-postgres';
 import { AuditoriaExpurgoPostgres } from './auditoria-expurgo-postgres';
 import { AceitesRepositorioPostgres, CadastroRepositorioPostgres } from './cadastro-repositorio-postgres';
 import { ConviteRepositorioPostgres } from './convite-repositorio-postgres';
+import { MetricasConsultaPostgres } from './metricas-consulta-postgres';
 import { PainelConsultaPostgres } from './painel-consulta-postgres';
 import { PlanoRepositorioPostgres } from './plano-repositorio-postgres';
 import { RefreshTokenRepositorioPostgres } from './refresh-token-repositorio-postgres';
@@ -27,6 +28,7 @@ export function criarRepositoriosPostgres(cx: Conexao): RepositoriosIdentity {
     aceites: new AceitesRepositorioPostgres(cx),
     auditoria: new AuditoriaConsultaPostgres(cx),
     painel: new PainelConsultaPostgres(cx),
+    metricas: new MetricasConsultaPostgres(cx),
     expurgoAuditoria: new AuditoriaExpurgoPostgres(cx),
   };
 }

@@ -45,12 +45,33 @@ export interface ResumoMesDto {
   orcamento: OrcamentoDto | null;
   /** Meta de aporte vigente na competência (realizado = `aportes`); null sem meta (HU-24). */
   metaReserva: Centavos | null;
+  /** Tetos do mês, maior uso primeiro (RN-TET). `null` = recurso desligado; `[]` = ligado e sem teto. */
+  tetos: TetoDoMesDto[] | null;
+}
+
+export interface TetoDoMesDto {
+  categoriaId: number;
+  nome: string;
+  teto: Centavos;
+  /** Pode ser negativo (mais estornos que despesas); nesse caso `uso` é 0. */
+  consumo: Centavos;
+  uso: number | null;
+  situacao: SituacaoOrcamento;
 }
 
 export type MetaReservaDto = (
   | { tipo: 'VALOR'; valor: Centavos }
   | { tipo: 'PERCENTUAL'; percentual: number }
 ) & { desde: string };
+
+/** Teto vigente hoje de uma categoria ativa (RN-TET-03); `valor` e `desde` nulos = sem teto. */
+export interface TetoCategoriaDto {
+  categoriaId: number;
+  nome: string;
+  valor: Centavos | null;
+  /** `AAAA-MM` em que o teto vigente foi definido. */
+  desde: string | null;
+}
 
 export interface MesReservaDto {
   competencia: string;

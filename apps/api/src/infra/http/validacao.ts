@@ -21,7 +21,7 @@ export const validar: typeof zValidator = ((...args: Parameters<typeof zValidato
   return middleware;
 }) as typeof zValidator;
 
-/** Marca o middleware que exige sessão (`usuario`), papel ADMIN (`admin`) ou token de API (`token`); lido pelo gerador OpenAPI. */
+/** Marca o middleware que exige sessão (`usuario`), permissão administrativa (`admin`) ou token de API (`token`); lido pelo gerador OpenAPI. */
 export function marcarAcesso<M extends MiddlewareHandler>(middleware: M, nivel: NivelAcesso): M {
   acessos.set(middleware, nivel);
   return middleware;

@@ -115,6 +115,8 @@ export function paraMeuPlanoDto(p: MeuPlano): MeuPlanoDto {
     limites: p.limites,
     funcionalidades: p.funcionalidades,
     renovaSozinho: p.renovaSozinho,
+    podeCancelarRenovacao: p.podeCancelarRenovacao,
+    renovacaoPausada: p.renovacaoPausada,
     renovacao: p.renovacao && {
       planoId: String(p.renovacao.planoId),
       precoMensalCentavos: p.renovacao.precoMensal,

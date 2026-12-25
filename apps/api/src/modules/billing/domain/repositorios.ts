@@ -1,3 +1,4 @@
+import type { StatusDaAssinaturaViva } from '../../../application/cobranca-da-conta';
 import type { Centavos } from '../../../shared-kernel';
 import type {
   AssinaturaGateway,
@@ -91,7 +92,7 @@ export interface RepositorioAssinaturasGateway {
   porReferencia(referencia: string): Promise<AssinaturaGateway | null>;
   porPreapproval(preapprovalId: string): Promise<AssinaturaGateway | null>;
   /** PENDENTE, AUTORIZADA ou PAUSADA: no máximo uma por conta (RN-COB-07). */
-  viva(usuarioId: number): Promise<AssinaturaGateway | null>;
+  viva(usuarioId: number): Promise<(AssinaturaGateway & { status: StatusDaAssinaturaViva }) | null>;
   /** Vivas e conhecidas pelo gateway, de todas as contas, para a conferência diária. */
   aConferir(): Promise<AssinaturaGateway[]>;
 }

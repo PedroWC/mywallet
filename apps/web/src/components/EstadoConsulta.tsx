@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { ErroApi } from '../lib/api';
 import { codigoDoErro } from '../lib/erros';
 import { textos } from '../lib/textos';
+import { AcessoNegado } from './AcessoNegado';
 import { Aviso } from './Aviso';
 import { BOTAO_SECUNDARIO, LINK } from './classes';
 import { Icone } from './Icone';
@@ -65,6 +66,9 @@ export function EstadoConsulta({ consulta, vazio, esqueleto, children }: EstadoC
       </div>
     );
   }
+  // RN-PAP-05: o papel mudou com a tela aberta; tentar de novo não muda nada.
+  if (consulta.error instanceof ErroApi && consulta.error.code === CODIGOS.ACESSO_NEGADO)
+    return <AcessoNegado />;
   if (consulta.isError) {
     return (
       <div className="flex flex-col items-start gap-3">

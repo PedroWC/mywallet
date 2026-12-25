@@ -1,7 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Icone, type NomeIcone } from '../../components/Icone';
-import { useSessao } from '../../features/auth/ProvedorSessao';
+import { usePermissoes } from '../../features/admin/permissoes';
 import { textos } from '../../lib/textos';
 
 const alvo =
@@ -57,8 +57,7 @@ export function TrilhoLateral({
   onNovo?: () => void;
   refNovo?: Ref<HTMLButtonElement>;
 }) {
-  const sessao = useSessao();
-  const admin = sessao.status === 'autenticado' && sessao.usuario.papel === 'ADMIN';
+  const { administra } = usePermissoes();
   return (
     <aside className="sticky top-0 flex h-dvh w-22 shrink-0 flex-col items-center gap-5 border-r border-linha px-0 pt-5 pb-4">
       <nav aria-label={textos.nav.principal} className="flex min-h-0 flex-1 flex-col items-center gap-5">
@@ -86,7 +85,7 @@ export function TrilhoLateral({
             {textos.nav.mais}
           </ItemTrilho>
         </ul>
-        {admin && (
+        {administra && (
           <ul className="mt-auto flex flex-col gap-1">
             <ItemTrilho para="/mais/admin" icone="admin">
               {textos.paginas.admin}

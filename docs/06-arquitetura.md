@@ -29,7 +29,7 @@ flowchart LR
 | PWA | `vite-plugin-pwa` (Workbox) | Instalação e cache de ativos |
 | Autenticação | `jose` (JWT HS256), `Bun.password` (argon2id) | Padrões abertos. TOTP (`otplib`) está **planejado**, fora do MVP |
 | PDF | `unpdf` (texto) | Extração sem dependência nativa |
-| Planilha | `exceljs` | Leitura do `.xlsx` |
+| Planilha | `exceljs` | Leitura do `.xlsx`. Este e o `unpdf` rodam num processo à parte (`infra/isolado`), sem os segredos da API: só um processo pode ser encerrado no meio de uma leitura e devolver a memória na hora |
 | Logs | `pino` | JSON estruturado |
 | Testes | `bun test`, Playwright, Testcontainers com `postgres:18.7-alpine` | Unidade, integração e ponta a ponta |
 | Contêineres | Docker Compose | Portabilidade (RNF-27) |
@@ -49,11 +49,12 @@ extrato/
 │  │     │  ├─ identity/            # usuários, convites, sessões
 │  │     │  ├─ registry/            # meios, responsáveis, categorias
 │  │     │  ├─ ledger/              # lançamentos, recorrências, parcelamentos
-│  │     │  ├─ budget/              # visão do mês, 50/30/20, reserva
+│  │     │  ├─ budget/              # visão do mês, 50/30/20, tetos, reserva
 │  │     │  ├─ statement/           # fatura, parsers, conferência
 │  │     │  ├─ settlement/          # a receber e acertos
 │  │     │  ├─ importing/           # planilha xlsx
-│  │     │  └─ billing/             # cobrança dos planos (ADR-20)
+│  │     │  ├─ billing/             # cobrança dos planos (ADR-20)
+│  │     │  └─ lembretes/           # avisos de vencimento por e-mail (RN-LEM)
 │  │     └─ infra/
 │  │        ├─ http/                # rotas, middlewares, erros, contrato OpenAPI
 │  │        ├─ postgres/             # pool, unit of work, migrações
@@ -90,14 +91,15 @@ Regra de dependência: `http → application → domain`; `infra → domain`. O 
 | identity | Contas, papéis, convites, sessões, auditoria (2FA planejado) | Usuario, Convite, Sessao |
 | registry | Meios de pagamento, responsáveis, categorias, parâmetros | MeioPagamento, Responsavel, Categoria, Parametros |
 | ledger | Lançamentos, recorrências, parcelamentos, competência | Lancamento, Recorrencia, Parcelamento |
-| budget | Resumo do mês, 50/30/20, reserva, metas, relatório anual | Consultas (leitura) |
+| budget | Resumo do mês, 50/30/20, tetos por categoria, reserva, metas, relatório anual | Consultas (leitura); escreve só a meta da reserva e os tetos |
 | statement | Importação de PDF, extração, casamento, fechamento | Fatura (com FaturaItem) |
 | settlement | Saldo a receber e acertos | Acerto |
 | importing | Importação da planilha | Importacao |
 | billing | Cobrança dos planos, teste, cupom e gateway de pagamento (ADR-20) | Cobranca, AssinaturaGateway, Cupom |
+| lembretes | Aviso por e-mail do que vence em 3 dias (RN-LEM); lê `registry`, `statement` e `ledger` pela porta `LeituraParaLembretes`, ligada na raiz de composição, e só escreve `lembrete_enviado`; sem rota própria | (sem agregado; rotina de hora em hora) |
 | telemetria | Relatos de falha do navegador (`erro_cliente`, M-14); rota pública, sem usuário nem IP | (sem agregado; só grava) |
 
-Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` só lê, por consultas SQL otimizadas.
+Comunicação entre módulos: por interfaces (portas) expostas pela camada de aplicação. `statement` depende de `ledger` pela porta `LancamentoGateway`. `budget` lê os lançamentos por consultas SQL otimizadas e só escreve as próprias metas (`meta_mensal`, `meta_categoria`). As rotinas periódicas de `billing` e `lembretes` usam o agendador comum (`apps/api/src/infra/agendador.ts`).
 
 ## 5. Padrões de projeto aplicados
 
@@ -209,7 +211,7 @@ Pontuação: `0,6·valor + 0,25·data + 0,15·descrição`, usada só para desem
 - Login emite o access token JWT (HS256, 15 min) com `sub`, `papel` e `jti`. O front guarda o token em memória.
 - O refresh token é um valor aleatório de 32 bytes, em cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth`. O banco guarda o hash e a família. Cada uso gera um novo token (rotação). Reuso revoga a família.
 - Middleware `autenticar` valida o token e carrega o contexto `{ usuarioId, papel }`.
-- Middleware `exigirPapel('ADMIN')` protege `/admin/*`. Rotas de dados financeiros nunca aceitam `usuarioId` no corpo ou na URL: o contexto vem do token.
+- Middleware `exigirPermissaoDaRota` protege `/admin/*`: cada rota exige uma permissão do papel, e rota não declarada exige `SISTEMA`, só do `ADMIN` (RN-PAP-01, ADR-21). O caso de uso confere de novo com `exigirPermissao`. Rotas de dados financeiros nunca aceitam `usuarioId` no corpo ou na URL: o contexto vem do token.
 - Todo repositório recebe `usuarioId` no construtor do caso de uso e o aplica em cada consulta.
 - Proteção contra CSRF: `SameSite=Strict` no cookie de refresh, e o access token vai no cabeçalho `Authorization`.
 - Access token tem corte por usuário (M-07): `usuario.tokens_validos_apos` é atualizado em logout, troca e redefinição de senha, encerrar sessões e bloqueio, e o `autenticar` recusa o token com `iat` anterior (resolução de segundos).
@@ -272,6 +274,7 @@ Cada decisão tem o próprio arquivo em [`docs/adr/`](adr/README.md), com contex
 | [ADR-15](adr/ADR-15-token-de-api-para-agente-externo.md) | Token de API de poder mínimo para um agente externo | Login com senha no agente, `INSERT` direto no banco, escopo por lista de rotas | Token vazado cria lançamentos até a revogação; limites em memória |
 | [ADR-16](adr/ADR-16-telemetria-operacional.md) | Telemetria operacional e imagens publicadas | Serviço externo de erros, nome do caso de uso por parâmetro, build no servidor | Endpoint público de relato; contexto implícito por `AsyncLocalStorage`; pacotes públicos no GHCR |
 | [ADR-17](adr/ADR-17-layout-de-computador.md) | Layout de computador com trilho lateral a partir de 1024 px | Barra lateral expandida e colunas (A), coluna de leitura (C), esconder a navegação por CSS | Painel de edição concorre com a edição em célula do 9b; navegação escolhida por `matchMedia` |
+| [ADR-21](adr/ADR-21-papeis-administrativos-por-permissao.md) | Papéis administrativos com permissões fixas no código | Permissões no banco, vários papéis por conta | Mudar permissão exige deploy; suporte depende de SMTP |
 
 ## 13. Estratégia de testes
 

@@ -11,12 +11,3 @@ export function exigirAutenticado(ctx: ContextoExecucao): Result<void> {
   }
   return ok(undefined);
 }
-
-export function exigirAdmin(ctx: ContextoExecucao): Result<void> {
-  const autenticado = exigirAutenticado(ctx);
-  if (!autenticado.ok) return autenticado;
-  if (ctx.papel !== 'ADMIN') {
-    return falha(new ErroDeNegocio('PROIBIDO', 'ACESSO_NEGADO', 'Acesso negado.'));
-  }
-  return ok(undefined);
-}

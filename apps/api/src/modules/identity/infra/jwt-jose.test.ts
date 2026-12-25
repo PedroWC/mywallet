@@ -41,7 +41,14 @@ describe('EmissorJwt', () => {
     expect(await emissor.verificar(token)).toBeNull();
   });
 
-  test('papel fora de ADMIN|USER devolve null mesmo assinado corretamente', async () => {
+  test('T2-O8 D1: SUPORTE e FINANCEIRO são papéis válidos no token', async () => {
+    for (const papel of ['SUPORTE', 'FINANCEIRO'] as const) {
+      const { token } = await emissor.emitir({ usuarioId: 7, papel });
+      expect((await emissor.verificar(token))?.papel).toBe(papel);
+    }
+  });
+
+  test('papel desconhecido devolve null mesmo assinado corretamente', async () => {
     const agora = Math.floor(relogio.agora().getTime() / 1000);
     const token = await new SignJWT({ papel: 'ROOT' })
       .setProtectedHeader({ alg: 'HS256' })

@@ -166,7 +166,7 @@ describe('admin exclui usuário (RF-USR-07, HU-05 #3 e #6, UC-04)', () => {
     expect(await linhasDoUsuario(m.pool, m.b.usuario.id)).toEqual(antes);
   });
 
-  test('auditoria: USUARIO_EXCLUIDO com ator admin, alvo B, sem detalhe nem e-mail; resposta sem dados financeiros', async () => {
+  test('auditoria: USUARIO_EXCLUIDO com ator admin, alvo B, só com o papel de quem agiu, sem e-mail; resposta sem dados financeiros', async () => {
     const m = await montar();
     const res = await excluirComo(m.app, m.adminC.token, m.b.usuario.id, m.b.usuario.email);
     expect(res.status).toBe(204);
@@ -180,8 +180,8 @@ describe('admin exclui usuário (RF-USR-07, HU-05 #3 e #6, UC-04)', () => {
     expect(linha).toMatchObject({
       ATOR_ID: m.adminC.usuario.id,
       ALVO_ID: m.b.usuario.id,
-      DETALHE: null,
     });
+    expect(JSON.parse(linha?.DETALHE ?? '{}')).toEqual({ papelDoAtor: 'ADMIN' });
 
     const lista = await pedirComo(m.app, m.adminC.token, {
       metodo: 'GET',
@@ -192,7 +192,7 @@ describe('admin exclui usuário (RF-USR-07, HU-05 #3 e #6, UC-04)', () => {
     expect(evento?.acao).toBe('USUARIO_EXCLUIDO');
     expect(evento?.ator?.id).toBe(String(m.adminC.usuario.id));
     expect(evento?.alvo).toEqual({ id: String(m.b.usuario.id), nome: '' });
-    expect(evento?.detalhe).toBeNull();
+    expect(evento?.detalhe).toEqual({ papelDoAtor: 'ADMIN' });
     expect(JSON.stringify(evento)).not.toContain(m.b.usuario.email);
   });
 

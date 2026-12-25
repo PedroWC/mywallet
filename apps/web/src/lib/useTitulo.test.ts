@@ -17,6 +17,12 @@ describe('tituloDaRota (WCAG 2.4.2)', () => {
     expect(tituloDaRota('/mais/configuracoes/agentes')).toBe('Acesso para agentes · Extrato');
     expect(tituloDaRota('/mais/configuracoes/importar')).toBe('Importar planilha · Extrato');
   });
+  test('cada página da administração e o Veículo têm o seu título de aba', () => {
+    expect(tituloDaRota('/mais/admin')).toBe('Administração · Extrato');
+    expect(tituloDaRota('/mais/admin/metricas')).toBe('Métricas · Extrato');
+    expect(tituloDaRota('/mais/admin/usuarios')).toBe('Usuários · Extrato');
+    expect(tituloDaRota('/mais/veiculo')).toBe('Veículo · Extrato');
+  });
   test('rota desconhecida cai no nome do app', () => {
     expect(tituloDaRota('/xyz')).toBe('Extrato');
   });

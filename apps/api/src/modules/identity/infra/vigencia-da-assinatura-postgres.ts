@@ -1,3 +1,4 @@
+import type { Papel } from '../../../application/contexto';
 import type { VigenciaDaAssinatura, VigenciaDaConta } from '../../../application/vigencia-da-assinatura';
 import type { Conexao } from '../../../infra/postgres/conexao';
 import { consultar, executar } from '../../../infra/postgres/linhas';
@@ -37,11 +38,13 @@ function paraVigencia(l: Linha): VigenciaDaConta {
 export class VigenciaDaAssinaturaPostgres implements VigenciaDaAssinatura {
   constructor(private readonly cx: Conexao) {}
 
-  async travar(usuarioId: number): Promise<{ vigencia: VigenciaDaConta; status: StatusAssinatura } | null> {
+  async travar(
+    usuarioId: number,
+  ): Promise<{ vigencia: VigenciaDaConta; status: StatusAssinatura; papel: Papel } | null> {
     // NO KEY UPDATE: serializa com outra cobrança e com a exclusão da conta, sem segurar os lançamentos dela.
-    const [conta] = await consultar<{ id: number }>(
+    const [conta] = await consultar<{ papel: Papel }>(
       this.cx,
-      'SELECT id FROM usuario WHERE id = $1 FOR NO KEY UPDATE',
+      'SELECT papel FROM usuario WHERE id = $1 FOR NO KEY UPDATE',
       [usuarioId],
     );
     if (!conta) return null;
@@ -57,14 +60,16 @@ export class VigenciaDaAssinaturaPostgres implements VigenciaDaAssinatura {
       `SELECT ${COLUNAS} FROM assinatura WHERE usuario_id = $1 FOR UPDATE`,
       [usuarioId],
     );
-    return l ? { status: l.status, vigencia: paraVigencia(l) } : null;
+    return l ? { status: l.status, vigencia: paraVigencia(l), papel: conta.papel } : null;
   }
 
   async comFimEntre(de: Date, ate: Date): Promise<{ usuarioId: number; vigencia: VigenciaDaConta }[]> {
     const linhas = await consultar<Linha>(
       this.cx,
       `SELECT ${COLUNAS} FROM assinatura
-        WHERE fim_em BETWEEN $1 AND $2 AND status IN ('ATIVA', 'TESTE') ORDER BY usuario_id`,
+        WHERE fim_em BETWEEN $1 AND $2 AND status IN ('ATIVA', 'TESTE')
+          AND usuario_id IN (SELECT id FROM usuario WHERE status = 'ATIVO')
+        ORDER BY usuario_id`,
       [de, ate],
     );
     return linhas.map((l) => ({ usuarioId: l.usuario_id, vigencia: paraVigencia(l) }));

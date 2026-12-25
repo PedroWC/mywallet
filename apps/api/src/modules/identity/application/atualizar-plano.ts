@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import {
   type Centavos,
   type Funcionalidades,
@@ -42,7 +42,7 @@ const resumo = (d: DadosDoPlano) => ({
 /** RN-PLA-05, CA-P08: o limite novo vale na próxima requisição (a guarda lê o plano a cada uso). */
 export class AtualizarPlano<Cx> extends CasoDeUsoIdentity<EntradaAtualizarPlano, Plano, Cx> {
   protected override autorizar(_entrada: EntradaAtualizarPlano, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(

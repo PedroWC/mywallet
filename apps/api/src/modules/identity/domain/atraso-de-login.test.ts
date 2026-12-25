@@ -17,4 +17,9 @@ describe('chaveDeLogin', () => {
     expect(chaveDeLogin('  Ana@Teste.DEV ', '10.0.0.1')).toBe('ana@teste.dev|10.0.0.1');
     expect(chaveDeLogin('ana@teste.dev', null)).toBe('ana@teste.dev|sem-ip');
   });
+  test('IPv6 CA-04: endereços do mesmo /64 são o mesmo par', () => {
+    const par = chaveDeLogin('ana@teste.dev', '2001:db8:1:2::9');
+    expect(chaveDeLogin('ana@teste.dev', '2001:db8:1:2::a')).toBe(par);
+    expect(chaveDeLogin('ana@teste.dev', '2001:db8:1:3::9')).not.toBe(par);
+  });
 });

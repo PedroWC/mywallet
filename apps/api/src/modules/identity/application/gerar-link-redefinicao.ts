@@ -1,24 +1,25 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirAlvoPermitido, exigirPermissao } from '../../../application/permissoes';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { VALIDADE_REDEFINICAO_MS } from '../domain/convite';
-import { contaSuspensa } from '../domain/erros';
+import { contaSuspensa, emailNaoConfigurado } from '../domain/erros';
 import { CasoDeUsoIdentity, desfechoComTeto, TETO_ENVIO_EMAIL_MS } from './deps';
 import { emailRedefinicao } from './mensagens-email';
 
 type Entrada = { usuarioId: number };
-type Saida = { link: string; expiraEm: Date; emailEnviado: boolean };
+/** `link` nulo: quem pediu não pode vê-lo (RN-PAP-03). */
+type Saida = { link: string | null; expiraEm: Date; emailEnviado: boolean };
 
 /**
- * RF-USR-05 / P-06: o link volta sempre na resposta (o admin o repassa se o SMTP faltar);
- * o e-mail, se houver, sai depois do commit. Quem envia informa `emailEnviado` ao admin.
+ * RF-USR-05 / P-06: o link volta na resposta do ADMIN (que o repassa se o SMTP faltar). Quem tem o link entra na
+ * conta, então os outros papéis dependem do e-mail e nunca o recebem (RN-PAP-03). O e-mail, se houver, sai depois do commit. Quem envia informa `emailEnviado` ao admin.
  */
 export class GerarLinkRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
   private readonly envios = new WeakMap<Saida, Promise<boolean>>();
 
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'CONTAS_ATENDER');
   }
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<Saida>> {
@@ -26,7 +27,11 @@ export class GerarLinkRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, 
     const agora = this.deps.relogio.agora();
     const alvo = await repos.usuarios.buscarPorIdParaAtualizar(entrada.usuarioId);
     if (!alvo) return falha(naoEncontrado());
+    const podeAgir = exigirAlvoPermitido(ctx, alvo.papel);
+    if (!podeAgir.ok) return podeAgir;
     if (alvo.status === 'BLOQUEADO') return falha(contaSuspensa());
+    const veOLink = ctx.papel === 'ADMIN';
+    if (!veOLink && !this.deps.mail.disponivel) return falha(emailNaoConfigurado());
 
     await repos.resetSenha.invalidarPendentes(alvo.id, agora);
     const token = this.deps.tokens.gerar();
@@ -41,7 +46,7 @@ export class GerarLinkRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, 
     });
 
     const link = `${this.deps.appUrl}/redefinir-senha/${token.claro}`;
-    const saida: Saida = { link, expiraEm, emailEnviado: false };
+    const saida: Saida = { link: veOLink ? link : null, expiraEm, emailEnviado: false };
     if (this.deps.mail.disponivel) {
       const mensagem = emailRedefinicao(link);
       const para = alvo.email;

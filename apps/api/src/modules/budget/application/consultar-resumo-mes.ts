@@ -3,12 +3,15 @@ import { CasoDeUsoFinanceiro } from '../../../application/caso-de-uso-financeiro
 import { type Centavos, Competencia, dataNoFuso, ok, type Result } from '../../../shared-kernel';
 import {
   avaliarOrcamento,
+  avaliarTetos,
+  type ConsultaResumoMes,
   calcularResumo,
   metaDoMes,
   metaVigenteEm,
   type OrcamentoAvaliado,
   politicaPara,
   type ResumoMes,
+  type TetoAvaliado,
 } from '../domain';
 import type { DepsBudget } from './deps';
 
@@ -16,6 +19,8 @@ export type EntradaResumoMes = { competencia?: string };
 export type SaidaResumoMes = ResumoMes & {
   orcamento: OrcamentoAvaliado | null;
   metaReserva: Centavos | null;
+  /** `null` com o recurso desligado (RN-TET-01). */
+  tetos: TetoAvaliado[] | null;
 };
 
 /**
@@ -54,6 +59,28 @@ export class ConsultarResumoMes<Cx> extends CasoDeUsoFinanceiro<EntradaResumoMes
     // RF-RES-02: meta vigente na competência; percentual sobre as receitas dela (realizado = `aportes`).
     const registros = await this.deps.reserva(cx, usuarioId).registrosDeMeta();
     const metaReserva = metaDoMes(metaVigenteEm(registros, c), a.receitas);
-    return ok({ ...resumo, orcamento, metaReserva });
+    const tetos = prefs.tetoPorCategoria
+      ? await this.tetosDoMes(cx, usuarioId, consulta, c, prefs.incluirTerceirosNoSaldo)
+      : null;
+    return ok({ ...resumo, orcamento, metaReserva, tetos });
+  }
+
+  /** RN-TET-03..06: tetos vigentes na competência consultada contra o consumo dela. */
+  private async tetosDoMes(
+    cx: Cx,
+    usuarioId: number,
+    consulta: ConsultaResumoMes,
+    c: Competencia,
+    incluirTerceiros: boolean,
+  ): Promise<TetoAvaliado[]> {
+    const vigentes = await this.deps.tetos(cx, usuarioId).vigentesEm(c);
+    const valores = new Map(vigentes.map((t) => [t.categoriaId, t.valor]));
+    const categorias = await this.deps.cadastros(cx, usuarioId).categorias();
+    const comTeto = categorias.flatMap((k) => {
+      const teto = valores.get(k.id) ?? null;
+      return teto === null ? [] : [{ categoriaId: k.id, nome: k.nome, ativa: k.ativo, teto }];
+    });
+    if (comTeto.length === 0) return [];
+    return avaliarTetos(comTeto, await consulta.consumoPorCategoria(c, incluirTerceiros));
   }
 }

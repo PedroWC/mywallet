@@ -137,6 +137,17 @@ export function useExcluirLancamento() {
   });
 }
 
+/** HU-11 #5: desfaz a exclusão (vale 10 minutos, RN-LAN-13). */
+export function useRestaurarLancamento() {
+  const api = useApi();
+  const invalidar = useInvalidar();
+  return useMutation({
+    mutationFn: (id: number) =>
+      api.requisitar<LancamentoDto>(`/lancamentos/${id}/restaurar`, { metodo: 'POST' }),
+    onSuccess: invalidar,
+  });
+}
+
 /** RF-LAN-14: classifica um lançamento sem categoria (sem confirmação de conferido). */
 export function useClassificarLancamento() {
   const api = useApi();

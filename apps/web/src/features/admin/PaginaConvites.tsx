@@ -1,4 +1,10 @@
-import { CODIGOS, type ConviteCriadoDto, type ConviteDto, criarConviteSchema } from '@extrato/shared';
+import {
+  CODIGOS,
+  type ConviteCriadoDto,
+  type ConviteDto,
+  criarConviteSchema,
+  type Papel,
+} from '@extrato/shared';
 import { type FormEvent, useId, useState } from 'react';
 import { Aviso } from '../../components/Aviso';
 import { CabecalhoSubpagina } from '../../components/CabecalhoSubpagina';
@@ -10,6 +16,7 @@ import { mensagemDoErro } from '../../lib/erros';
 import { formatarDataHora } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { useConvites, useCriarConvite, useReemitirConvite, useRevogarConvite } from './api';
+import { ORDEM_DOS_PAPEIS } from './FormularioPapel';
 import { LinkCopiavel } from './LinkCopiavel';
 
 const VALIDADE_PADRAO = 7;
@@ -32,7 +39,7 @@ function FormularioConvite({ aoCriar }: { aoCriar: (c: ConviteCriadoDto) => void
   const criar = useCriarConvite();
   const idPapel = useId();
   const [email, setEmail] = useState('');
-  const [papel, setPapel] = useState('USER');
+  const [papel, setPapel] = useState<Papel>('USER');
   const [validade, setValidade] = useState(String(VALIDADE_PADRAO));
   const [erros, setErros] = useState<Record<string, string>>({});
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -80,12 +87,19 @@ function FormularioConvite({ aoCriar }: { aoCriar: (c: ConviteCriadoDto) => void
         <select
           id={idPapel}
           value={papel}
-          onChange={(ev) => setPapel(ev.target.value)}
+          onChange={(ev) => setPapel(ev.target.value as Papel)}
+          aria-describedby={`${idPapel}-ajuda`}
           className="min-h-11 rounded-xl border border-campo bg-superficie px-3 text-base text-texto"
         >
-          <option value="USER">{textos.admin.papeis.USER}</option>
-          <option value="ADMIN">{textos.admin.papeis.ADMIN}</option>
+          {ORDEM_DOS_PAPEIS.map((p) => (
+            <option key={p} value={p}>
+              {textos.admin.papeis[p]}
+            </option>
+          ))}
         </select>
+        <p id={`${idPapel}-ajuda`} className="text-sm text-texto-2">
+          {textos.admin.papelExplicado[papel]}
+        </p>
       </div>
       <CampoTexto
         rotulo={textos.admin.validadeDias}

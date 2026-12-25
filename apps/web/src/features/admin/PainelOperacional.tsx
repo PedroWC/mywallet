@@ -6,18 +6,9 @@ import { Icone } from '../../components/Icone';
 import { formatarData } from '../../lib/formatadores';
 import { textos } from '../../lib/textos';
 import { usePainelAdmin } from './api';
+import { Indicador } from './Indicador';
 
 const T = textos.admin.painel;
-
-function Indicador({ rotulo, valor, detalhe }: { rotulo: string; valor: number | string; detalhe?: string }) {
-  return (
-    <div className={`${SUPERFICIE} flex flex-col gap-1 p-3`}>
-      <dt className="text-sm text-texto-2">{rotulo}</dt>
-      <dd className="font-mono text-2xl font-semibold tabular-nums">{valor}</dd>
-      {detalhe && <p className="text-xs text-texto-2">{detalhe}</p>}
-    </div>
-  );
-}
 
 /** Linha do tempo (opção C): cada dia é um botão; o dia escolhido filtra os grupos de erro. */
 function LinhaDoTempo({

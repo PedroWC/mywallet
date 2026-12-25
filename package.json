@@ -15,6 +15,7 @@
     "carga": "bun scripts/carga.ts",
     "lighthouse": "bun scripts/lighthouse.ts",
     "telas": "bun scripts/capturar-telas.ts",
+    "a11y": "bun scripts/a11y.ts",
     "openapi": "bun apps/api/src/infra/http/openapi/cli-gerar.ts",
     "openapi:verificar": "bun apps/api/src/infra/http/openapi/cli-gerar.ts --verificar",
     "db:migrate": "bun apps/api/src/infra/postgres/cli-migrar.ts",

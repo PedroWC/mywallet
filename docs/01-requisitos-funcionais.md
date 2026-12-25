@@ -29,6 +29,8 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-USR-07 | Excluir usuário e todos os dados dele, com confirmação. | S | 5 |
 | RF-USR-08 | Trilha de auditoria das ações administrativas. | S | 1 |
 | RF-USR-09 | Impedir bloqueio ou exclusão do último administrador. | M | 1 |
+| RF-USR-10 | Papéis administrativos `SUPORTE` e `FINANCEIRO`, com permissões próprias (RN-PAP). | S | T2-O8 |
+| RF-USR-11 | Métricas do negócio por mês, só com números do serviço (RN-MET). | S | T2-O8 |
 
 ## Cadastros (CAD)
 
@@ -103,6 +105,14 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-ORC-04 | Com o modo inativo, nenhuma tela exibe o 50/30/20. | M | 3 |
 | RF-ORC-05 | Categoria sem grupo conta em "Não classificado". | S | 3 |
 
+## Teto por categoria (TET)
+
+| ID | Requisito | Pri. | Fase |
+|---|---|---|---|
+| RF-TET-01 | Ligar e desligar o teto por categoria por usuário; desligado, nenhuma tela o menciona. | S | T2 |
+| RF-TET-02 | Definir, trocar e remover o teto mensal de uma categoria, valendo do mês atual em diante. | S | T2 |
+| RF-TET-03 | Mostrar no Mês o consumo de cada teto, com quanto resta ou passou e a situação em texto. | S | T2 |
+
 ## Fatura e conferência (FAT)
 
 | ID | Requisito | Pri. | Fase |
@@ -158,3 +168,4 @@ Prioridade: **M** deve, **S** deveria, **C** poderia, **W** fora do MVP. Fase re
 | RF-CFG-01 | Preferências: tolerância de dias, fuso, modo 50/30/20, terceiros no saldo, uso de LLM. | M | 2 |
 | RF-CFG-02 | Exportar todos os dados do usuário em JSON. | S | 5 |
 | RF-CFG-03 | Excluir a própria conta. | S | 5 |
+| RF-CFG-04 | Lembretes por e-mail, desligados por padrão, do vencimento de faturas do cartão e de contas fixas (RN-LEM). | S | T2 |

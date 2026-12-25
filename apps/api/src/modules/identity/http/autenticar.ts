@@ -57,14 +57,3 @@ export function autenticar(deps: DepsAutenticar): MiddlewareHandler<Ambiente> {
     await next();
   };
 }
-
-export function exigirPapel(papel: Papel): MiddlewareHandler<Ambiente> {
-  return async (c, next) => {
-    const contexto = c.get('contexto');
-    if (!contexto) return responderProblema(c, naoAutenticado());
-    if (contexto.papel !== papel) {
-      return responderProblema(c, new ErroDeNegocio('PROIBIDO', 'ACESSO_NEGADO', 'Acesso negado.'));
-    }
-    await next();
-  };
-}

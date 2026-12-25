@@ -7,7 +7,9 @@ import { faturaResumo } from './testes-faturas';
 describe('PaginaFaturas (S-10)', () => {
   test('HU-18: lista a fatura com meio, mês, status, diferença e pendências', async () => {
     abrirApp('/faturas', { 'GET /api/v1/faturas': () => respostaJson(200, { itens: [faturaResumo()] }) });
-    const link = await screen.findByRole('link', { name: /C6 crédito · 12\/2026, Em conferência/ });
+    const link = await screen.findByRole('link', {
+      name: /^Fatura de 12\/2026: C6 crédito.*Diferença.*Em conferência/,
+    });
     await ocioso();
     expect(link.getAttribute('href')).toBe('/faturas/9');
     expect(screen.getByText('Em conferência').textContent).toBe('Em conferência');

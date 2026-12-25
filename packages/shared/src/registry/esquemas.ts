@@ -75,10 +75,15 @@ export const preferenciasSchema = z
     usarLlm: z.boolean(),
     // Opcional: ausente mantém o gravado (clientes anteriores à convenção não a enviam).
     convencaoCompetencia: z.enum(CONVENCOES_COMPETENCIA).optional(),
+    // Opcional: ausente mantém o gravado (app antigo em cache, RN-TET-01).
+    tetoPorCategoria: z.boolean().optional(),
     // Opcionais: ausentes mantêm o gravado; presentes, os três juntos somando 100 (RF-ORC).
     pctNecessidades: pctSchema.optional(),
     pctDesejos: pctSchema.optional(),
     pctPoupanca: pctSchema.optional(),
+    // Opcionais: ausentes mantêm o gravado (clientes anteriores aos lembretes não os enviam, RN-LEM-01).
+    lembrarFaturas: z.boolean().optional(),
+    lembrarFixos: z.boolean().optional(),
   })
   .superRefine((v, ctx) => {
     const pcts = [v.pctNecessidades, v.pctDesejos, v.pctPoupanca];

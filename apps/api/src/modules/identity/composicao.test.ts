@@ -38,7 +38,7 @@ function montar() {
     dadosDoUsuario: [],
     cobranca: {
       iniciarTeste: async () => {},
-      renovaSozinho: async () => false,
+      assinaturaViva: async () => null,
       encerrarRenovacao: async () => false,
     },
     logger,

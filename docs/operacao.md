@@ -14,7 +14,7 @@ Guia de implantação, manutenção e recuperação. O passo a passo para rodar 
    - `NGINX_PROXY_CONFIAVEL` (padrão `127.0.0.1`) é o IP/CIDR do proxy TLS cujo `X-Forwarded-For` o nginx aceita para descobrir o IP real do cliente (limite de taxa e auditoria). Ele precisa ser o IP/sub-rede **de onde o proxy TLS chega ao container**, visto de dentro dele: com port-mapping (`WEB_BIND:8080`), a conexão costuma chegar pelo gateway da bridge do Docker, não por `127.0.0.1` — nesse caso use a sub-rede da bridge (ex.: `172.16.0.0/12`). Se o valor não casar, o nginx ignora o `X-Forwarded-For`, todo mundo aparece com o IP do proxy e **todos os usuários dividem os mesmos limites por IP** (login 10/15 min, refresh 300/15 min, rotas públicas 30/15 min). Confira o IP que chega com `docker compose logs web` depois de um acesso. Um valor largo demais deixa clientes forjarem o IP.
    - O proxy TLS na frente deve emitir `Strict-Transport-Security` (RNF-06); o nginx do `web` não faz TLS.
    - Importação de fatura em PDF: o parser genérico lê linhas `dd/mm descrição valor` e o total da fatura; aceita até 10 MB e 50 páginas, com teto de 2 milhões de caracteres extraídos. O PDF é processado em memória e descartado; a senha, se houver, só é usada na leitura e nunca é gravada. Não há envio a terceiros (LLM desligado).
-   - Tempos da importação de fatura (RNF-08): a extração do PDF tem teto de 20 s e no máximo 2 extrações simultâneas (a terceira espera até 10 s, senão 429); cada usuário importa até 6 PDFs por minuto. A conexão HTTP da API fica ociosa no máximo 120 s (`idleTimeout` do Bun) e o nginx espera a resposta por 125 s (`proxy_read_timeout`/`proxy_send_timeout`), um pouco acima da API, para o erro vir dela e não do proxy. Se o proxy TLS na frente tiver timeout próprio, deixe-o ≥ 125 s.
+   - Tempos da importação de fatura (RNF-08): a extração do PDF roda num processo à parte, com teto de 10 s e 512 MB, e no máximo 2 extrações simultâneas (a terceira espera até 10 s, senão 429); cada usuário importa até 6 PDFs por minuto, um por vez. A conexão HTTP da API fica ociosa no máximo 120 s (`idleTimeout` do Bun) e o nginx espera a resposta por 125 s (`proxy_read_timeout`/`proxy_send_timeout`), um pouco acima da API, para o erro vir dela e não do proxy. Se o proxy TLS na frente tiver timeout próprio, deixe-o ≥ 125 s.
    - `backup` roda `pg_dump` todo dia às 03:00 (`TZ`).
 4. Confira: `curl -fsS http://localhost:8080/health` devolve `{"status":"ok"}`.
 
@@ -163,6 +163,8 @@ O expurgo também roda sozinho uma vez por dia dentro do processo da API. O coma
 | `lista_de_espera` | liberada há mais de 30 dias, ou sem liberação e com mais de 180 dias | quem ainda espera dentro do prazo |
 | `evento_gateway`, `tarefa_gateway` | concluídos há mais de 90 dias | o que ainda não foi concluído |
 | `aviso_cobranca` | há mais de 1 ano | |
+| `lancamento_excluido` | `excluido_em` há mais de 1 dia (cópia para "Desfazer", com valores do usuário; dura no máximo cerca de 2 dias) | |
+| `lembrete_enviado` | `criado_em` há mais de 90 dias | |
 | `cobranca`, `assinatura_gateway` | nunca | registro contábil |
 | `limite_de_taxa` | janela vencida há mais de 7 dias | janela em curso |
 
@@ -194,7 +196,8 @@ Cada caso de uso executado grava uma linha `info` `caso_de_uso` com `caso_de_uso
 
 ## E-mail e planos (T2-O4)
 
-- **SMTP:** convite e redefinição de senha dependem dele. Sem as variáveis `SMTP_*` a API sobe com um aviso no log e o painel do admin mostra o alerta "e-mail não configurado"; o link continua disponível para o admin copiar. Cada envio tenta 3 vezes e deixa um registro em `envio_email` (sem endereço nem conteúdo). Falhas das últimas 24 h aparecem no painel; o registro é apagado após 90 dias.
+- **SMTP:** convite, redefinição de senha e lembretes de vencimento dependem dele. Sem as variáveis `SMTP_*` a API sobe com um aviso no log e o painel do admin mostra o alerta "e-mail não configurado"; o link continua disponível para o admin copiar. Cada envio tenta 3 vezes e deixa um registro em `envio_email` (sem endereço nem conteúdo). Falhas das últimas 24 h aparecem no painel; o registro é apagado após 90 dias.
+- **Lembretes de vencimento (RN-LEM):** uma rotina de hora em hora dentro da API (a primeira 3 minutos depois de subir) avisa o que vence em até 3 dias, das 8h às 20h no fuso de cada pessoa. Só para quem ligou em Preferências; não há variável nova. Sem SMTP nada é enviado nem marcado como avisado, e a opção aparece desativada. Cada aviso grava `lembrete_enviado` **antes** do envio: se o servidor de e-mail recusar as 3 tentativas, o log mostra `falha no lembrete da conta` (só id e tipo do erro), a falha aparece no painel e o aviso não se repete. Falha da rotina inteira aparece como `falha na rotina agendada` com `rotina: lembretes`; a mesma mensagem vale para as rotinas da cobrança (antes, `falha na rotina de cobrança`). Para desligar para todos em emergência, sem perder a escolha de ninguém, remova o SMTP (também para convites e redefinições) ou volte a versão.
 - **Planos:** contas existentes entram no plano `FUNDADOR` (sem limite). O admin ajusta planos em `PUT /admin/planos/:id` e a assinatura de um usuário em `PUT /admin/usuarios/:id/assinatura`, sempre com motivo; as ações ficam na auditoria. Para folgar um usuário sem mudar de plano, use `limitesExtra`.
 
 ## Cadastro público (T2-O6, D-12)
@@ -218,10 +221,9 @@ O cadastro nasce **fechado** e só muda em Admin → Cadastro. A API recusa abri
 1. Revisão jurídica de `docs/legal` e as variáveis acima no `.env`; SMTP funcionando (Admin sem alerta de e-mail).
 2. Cópia externa do backup ligada (acima) e painel sem o alerta.
 3. Plano padrão com limites (Admin → Planos). Convites novos também passam a receber esse plano.
-4. `bun run carga` sem falha, numa máquina parecida com o servidor: sobe banco e API descartáveis e mede leitura do mês, dos lançamentos e das faturas (p95 até 300 ms com 20 mil lançamentos e as faturas de 3 meios de pagamento, RNF-12) e 50 logins simultâneos.
+4. `bun run carga` sem falha, numa máquina parecida com o servidor: sobe banco e API descartáveis e mede cada leitura pesada (p95 até 300 ms com 20 mil lançamentos e as faturas de 3 meios de pagamento, RNF-12; `CARGA_LANCAMENTOS=50000` mostra a folga) e 50 logins simultâneos.
 5. Triagem de `bun run erros:resumo` e do log de consulta lenta em produção.
-6. Limite por IP agrupado por /64 no IPv6 (pendência em `melhorias.md`).
-7. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
+6. Beta fechado: modo **Lista de espera** com teto baixo, liberando poucos convites por vez. Só depois, **Aberto** com teto.
 
 **Risco aceito:** com 3 pedidos e CAPTCHA resolvido alguém bloqueia por uma hora os cadastros de um domínio comum (60 num provedor público). Se acontecer, suba `LIMITE_CADASTRO_DOMINIO_HORA`.
 
@@ -242,7 +244,7 @@ Endereço dos avisos, a cadastrar na aplicação do Mercado Pago: `https://<dom�
 
 **Antes de ligar a venda**, nesta ordem:
 
-1. **Prova com contas de teste** (uma vendedora e uma compradora), que ainda **não foi feita**: assinar no cartão, pagar um Pix, receber o aviso de cada um, cancelar e devolver. Confirma dois pontos que a documentação não prova: se o aviso de assinatura chega (V1) e se a conferência da assinatura do webhook bate com um aviso real (V8). Aviso recusado aparece no log do nginx como 401.
+1. **Prova com contas de teste** (uma vendedora e uma compradora), que ainda **não foi feita**: assinar no cartão, pagar um Pix, receber o aviso de cada um, cancelar e devolver. Confirma dois pontos que a documentação não prova: se o aviso de assinatura chega (V1) e se a conferência da assinatura do webhook bate com um aviso real (V8). Aviso recusado aparece no log do nginx como 401. Confira também quanto tempo o Mercado Pago leva para a primeira cobrança de uma assinatura nova: quem autoriza o cartão no fim da carência tem 2 dias (`DIAS_PARA_A_PRIMEIRA_COBRANCA`).
 2. Revisão jurídica de `docs/legal` e conversa com o contador (nota fiscal e guarda das cobranças de contas excluídas).
 3. Plano padrão com limites, preço do plano pago e, se quiser, o plano do teste (Admin → Planos e Admin → Cobrança).
 4. Todas as instâncias na mesma versão: a versão anterior apagaria o prazo de uma conta paga ao editá-la.
@@ -260,11 +262,24 @@ Endereço dos avisos, a cadastrar na aplicação do Mercado Pago: `https://<dom�
 
 **Para voltar a versão**, desligue a venda e não edite assinaturas enquanto a versão antiga estiver no ar. Depois da primeira cobrança real, exporte a tabela `cobranca` antes de desfazer a migração 013.
 
+## Papéis administrativos (T2-O8, D-14, ADR-21)
+
+- Dê o papel em Admin → Usuários → Alterar papel, ou já no convite. Vale no pedido seguinte da pessoa, sem novo login. Só o `ADMIN` muda papéis, e o último `ADMIN` ativo não pode mudar.
+- `SUPORTE` só redefine senha com SMTP configurado: o link vai direto ao e-mail da pessoa.
+- A auditoria mostra, em cada ação administrativa, o papel de quem agiu.
+
+**Para voltar a versão**, rebaixe antes os papéis novos: a versão anterior não os conhece. Enquanto a API antiga estiver no ar, a migração 017 pode ficar. Para desfazê-la também, use o roteiro do cabeçalho de `db/migrations/017_papeis.sql`, que começa por:
+
+```sql
+UPDATE usuario SET papel = 'USER' WHERE papel IN ('SUPORTE', 'FINANCEIRO');
+UPDATE convite SET papel = 'USER' WHERE papel IN ('SUPORTE', 'FINANCEIRO');
+```
+
 ## Importar a planilha antiga
 
 Em **Mais > Configurações > Importar planilha** (`/mais/configuracoes/importar`) o usuário envia o `extrato_cartao.xlsx`, confere a prévia (linhas novas, repetidas, ambíguas e problemas) e confirma. As abas mensais são reconhecidas pelo nome (ex.: `Novembro26`) e as colunas pelo cabeçalho. Reimportar o mesmo arquivo não duplica lançamentos. A API não guarda o arquivo: o web o reenvia na prévia e na confirmação, e só um resumo (contagens e o relatório de problemas, sem valores) fica no histórico.
 
-Limites: 5 MB, 5.000 linhas por aba e 20.000 linhas no total; arquivos com conteúdo descompactado grande demais também são recusados (`413 PLANILHA_MUITO_GRANDE`). As migrações rodam sozinhas em `bun run db:migrate` e ao subir a API.
+Limites: 5 MB, 5.000 linhas por aba e 20.000 linhas no total; arquivos com conteúdo descompactado grande demais também são recusados (`413 PLANILHA_MUITO_GRANDE`). A leitura roda num processo à parte, com teto de 10 s e 512 MB, no máximo 2 por vez, e cada usuário pede até 10 por minuto, uma por vez, somando prévia e importação. Reserve cerca de 2 GB além do uso normal para o pior caso (2 PDFs e 2 planilhas ao mesmo tempo). As migrações rodam sozinhas em `bun run db:migrate` e ao subir a API.
 
 ## Variáveis só de teste
 

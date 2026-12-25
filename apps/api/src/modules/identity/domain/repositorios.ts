@@ -8,6 +8,7 @@ import type {
   TipoDeTermo,
 } from './cadastro';
 import type { Convite } from './convite';
+import type { ConsultaMetricas } from './metricas';
 import type { Assinatura, AssinaturaComPlano, DadosDoPlano, Plano, UsoDeCota } from './plano';
 import type { EscopoTokenApi, TokenApi } from './token-api';
 import type { Papel, StatusUsuario, Usuario } from './usuario';
@@ -273,5 +274,6 @@ export interface RepositoriosIdentity {
   aceites: RepositorioAceites;
   auditoria: ConsultaAuditoria;
   painel: ConsultaPainel;
+  metricas: ConsultaMetricas;
   expurgoAuditoria: ExpurgoAuditoria;
 }

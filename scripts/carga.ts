@@ -1,22 +1,45 @@
 /**
  * `bun run carga`: teste de carga leve (T2-O6, RNF-12, M-09). Sobe um PostgreSQL descartável e a API real em outro
- * processo, semeia 20 mil lançamentos (todos vinculados às faturas de 3 meios de pagamento) e mede p50, p95 e p99 de leituras, de logins simultâneos e de leituras
- * enquanto há logins. Sai com 1 se houver resposta inesperada ou se o p95 de leitura passar de 300 ms.
+ * processo, semeia 20 mil lançamentos (`CARGA_LANCAMENTOS` muda, de 1.000 a 200.000), todos vinculados às faturas de 3
+ * meios de pagamento, e mede p50, p95 e p99 de cada leitura, de logins simultâneos e de leituras enquanto há logins.
+ * Sai com 1 se houver resposta inesperada ou se o p95 de alguma leitura passar de 300 ms.
  * Fora da CI de propósito: o número depende da máquina.
  */
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { executar, obterBancoDeTeste, pararBancoDeTeste } from '../apps/api/test/support/postgres';
+import { consultar, executar, obterBancoDeTeste, pararBancoDeTeste } from '../apps/api/test/support/postgres';
 import { criarUsuarioDeTeste } from '../apps/api/test/support/usuarios';
 
 const PORTA = 3101;
 const API = `http://localhost:${PORTA}/api/v1`;
 const META_P95_MS = 300;
 const COMPETENCIA = '2026-06';
-const LEITURAS = [
+const POR_PAGINA = 50;
+
+/** Entrada de fora: inválida, o comando nem começa. */
+function lancamentosPedidos(): number {
+  const texto = process.env.CARGA_LANCAMENTOS ?? '20000';
+  const n = /^\d+$/.test(texto) ? Number(texto) : Number.NaN;
+  if (!(n >= 1_000 && n <= 200_000)) {
+    console.error('CARGA_LANCAMENTOS deve ser um inteiro de 1000 a 200000.');
+    process.exit(1);
+  }
+  return n;
+}
+const LANCAMENTOS = lancamentosPedidos();
+
+/** Cada leitura é medida sozinha: a média de todas esconderia uma lenta. */
+const leituras = (ultimaPagina: number, responsavelId: number) => [
   `/lancamentos?competencia=${COMPETENCIA}`,
+  `/lancamentos?competencia=${COMPETENCIA}&pagina=${ultimaPagina}`,
+  '/lancamentos/sugestoes?prefixo=lo',
   `/mes/resumo?competencia=${COMPETENCIA}`,
   '/faturas',
+  '/relatorios/anual?ano=2026',
+  '/relatorios/anual/categorias?ano=2026',
+  '/projecao',
+  '/a-receber',
+  `/a-receber/${responsavelId}`,
 ];
 
 type Medida = { tempos: number[]; erros: number };
@@ -58,7 +81,9 @@ function relatar(nome: string, m: Medida): number {
   return p95;
 }
 
-async function semear(): Promise<{ url: string; credenciais: { email: string; senha: string } }> {
+type Semeado = { url: string; credenciais: { email: string; senha: string }; leituras: string[] };
+
+async function semear(): Promise<Semeado> {
   const { url, pool } = await obterBancoDeTeste();
   const u = await criarUsuarioDeTeste(pool);
   await executar(
@@ -69,7 +94,7 @@ async function semear(): Promise<{ url: string; credenciais: { email: string; se
   );
   await executar(
     pool,
-    `INSERT INTO responsavel (usuario_id, nome) VALUES (:u::integer, 'Titular da carga')`,
+    `INSERT INTO responsavel (usuario_id, nome) VALUES (:u::integer, 'Titular da carga'), (:u::integer, 'Outra pessoa')`,
     { u: u.id },
   );
   await executar(
@@ -80,9 +105,10 @@ async function semear(): Promise<{ url: string; credenciais: { email: string; se
        date_trunc('month', DATE '2025-01-01' + MOD(g, 700))::date,
        'Loja ' || MOD(g, 300), 'loja ' || MOD(g, 300), 12.34,
        (SELECT id FROM meio_pagamento WHERE usuario_id = :u::integer ORDER BY id LIMIT 1 OFFSET MOD(g, 3)),
-       (SELECT min(id) FROM responsavel WHERE usuario_id = :u::integer)
-     FROM generate_series(1, 20000) AS g`,
-    { u: u.id },
+       (SELECT id FROM responsavel WHERE usuario_id = :u::integer ORDER BY id
+         LIMIT 1 OFFSET CASE WHEN MOD(g, 10) = 0 THEN 1 ELSE 0 END)
+     FROM generate_series(1, :n::integer) AS g`,
+    { u: u.id, n: LANCAMENTOS },
   );
   await executar(
     pool,
@@ -106,13 +132,26 @@ async function semear(): Promise<{ url: string; credenciais: { email: string; se
     { u: u.id },
   );
   await executar(pool, 'ANALYZE', {});
-  return { url, credenciais: { email: u.email, senha: u.senha } };
+  const [l] = await consultar<{ NO_MES: number; OUTRA_PESSOA: number }>(
+    pool,
+    `SELECT count(*)::int AS no_mes,
+       (SELECT max(id) FROM responsavel WHERE usuario_id = :u::integer) AS outra_pessoa
+     FROM lancamento WHERE usuario_id = :u::integer AND competencia = :c::date`,
+    { u: u.id, c: `${COMPETENCIA}-01` },
+  );
+  if (!l) throw new Error('A semeadura não gravou lançamentos.');
+  return {
+    url,
+    credenciais: { email: u.email, senha: u.senha },
+    leituras: leituras(Math.ceil(l.NO_MES / POR_PAGINA), l.OUTRA_PESSOA),
+  };
 }
 
 async function main(): Promise<number> {
   let api: ReturnType<typeof Bun.spawn> | undefined;
   try {
-    const { url, credenciais } = await semear();
+    const { url, credenciais, leituras: caminhos } = await semear();
+    console.log(`${LANCAMENTOS} lançamentos em uma conta.`);
     api = Bun.spawn([process.execPath, '--no-env-file', 'apps/api/src/main.ts'], {
       cwd: join(import.meta.dir, '..'),
       env: {
@@ -145,13 +184,14 @@ async function main(): Promise<number> {
         body: JSON.stringify(credenciais),
       });
     const { accessToken } = (await (await entrar()).json()) as { accessToken: string };
-    const ler = async (i: number) => {
-      const r = await fetch(`${API}${LEITURAS[i % LEITURAS.length]}`, {
+    const lerDe = async (caminho: string) => {
+      const r = await fetch(`${API}${caminho}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       await r.arrayBuffer();
       return r.status === 200;
     };
+    const ler = (i: number) => lerDe(caminhos[i % caminhos.length] as string);
     const login = async () => {
       const r = await entrar();
       await r.arrayBuffer();
@@ -159,8 +199,13 @@ async function main(): Promise<number> {
     };
 
     await medir(40, 4, ler); // aquecimento: conexões e cache do banco
-    const leitura = await medir(600, 10, ler);
-    const p95 = relatar('Leitura, 10 simultâneas', leitura);
+    let p95 = 0;
+    let errosDeLeitura = 0;
+    for (const caminho of caminhos) {
+      const m = await medir(100, 10, () => lerDe(caminho));
+      p95 = Math.max(p95, relatar(caminho, m));
+      errosDeLeitura += m.erros;
+    }
     const logins = await medir(50, 50, login);
     relatar('Login, 50 simultâneos no mesmo e-mail (M-09)', logins);
     const pico = await medir(200, 200, login);
@@ -169,10 +214,10 @@ async function main(): Promise<number> {
     const p95Misto = relatar('Leitura durante 10 logins simultâneos', misto);
     relatar('Login durante as leituras', loginsNoMisto);
 
-    const erros = leitura.erros + logins.erros + pico.erros + misto.erros + loginsNoMisto.erros;
+    const erros = errosDeLeitura + logins.erros + pico.erros + misto.erros + loginsNoMisto.erros;
     if (erros > 0) console.error(`FALHOU: ${erros} resposta(s) inesperada(s).`);
     if (p95 > META_P95_MS)
-      console.error(`FALHOU: p95 de leitura de ${p95} ms (meta ${META_P95_MS} ms, RNF-12).`);
+      console.error(`FALHOU: p95 de ${p95} ms na leitura mais lenta (meta ${META_P95_MS} ms, RNF-12).`);
     if (p95Misto > META_P95_MS)
       console.warn(`AVISO: durante os logins o p95 de leitura foi ${p95Misto} ms (M-09).`);
     return erros > 0 || p95 > META_P95_MS ? 1 : 0;

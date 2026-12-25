@@ -312,7 +312,7 @@ export function PaginaFixos() {
                   {T.mes}
                 </span>
               }
-              rotuloAcessivel={T.acoesDe(f.descricao)}
+              prefixoAcessivel={T.acoesDe}
               onClick={() => setAberta({ modo: 'item', id: f.id, painel: 'acoes' })}
             />
           ))}

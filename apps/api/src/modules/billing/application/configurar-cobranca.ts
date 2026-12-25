@@ -1,7 +1,8 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin, permitirAnonimo } from '../../../application/autorizacao';
+import { permitirAnonimo } from '../../../application/autorizacao';
 import type { PlanoDoCatalogo } from '../../../application/catalogo-de-planos';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { falha, ok, type Result } from '../../../shared-kernel';
 import type { ConfiguracaoDeCobranca } from '../domain/cobranca';
 import {
@@ -20,7 +21,7 @@ export type SituacaoDaCobranca = ConfiguracaoDeCobranca & {
 
 abstract class CasoDeConfiguracao<E, Cx> extends CasoDeUsoBilling<E, SituacaoDaCobranca, Cx> {
   protected override autorizar(_entrada: E, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected situacao(config: ConfiguracaoDeCobranca, planos: readonly PlanoDoCatalogo[]): SituacaoDaCobranca {

@@ -27,12 +27,10 @@ export class ConsultarExtrato<Cx> extends CasoDeUsoFinanceiro<{ responsavelId: n
     if (!r || r.titular) return falha(naoEncontrado());
     const porResponsavel = this.deps.porResponsavel(cx, usuarioId);
     const acertos = this.deps.repos(cx, usuarioId).acertos;
-    const [totais, quitacoes, lancamentos, doResponsavel] = await Promise.all([
-      porResponsavel.totais(),
-      acertos.totaisPorResponsavel(),
-      porResponsavel.movimentos(responsavelId, LIMITE_EXTRATO + 1),
-      acertos.doResponsavel(responsavelId, LIMITE_EXTRATO + 1),
-    ]);
+    const totais = await porResponsavel.totais();
+    const quitacoes = await acertos.totaisPorResponsavel();
+    const lancamentos = await porResponsavel.movimentos(responsavelId, LIMITE_EXTRATO + 1);
+    const doResponsavel = await acertos.doResponsavel(responsavelId, LIMITE_EXTRATO + 1);
     const c = totais.find((t) => t.responsavelId === responsavelId);
     const q = quitacoes.find((t) => t.responsavelId === responsavelId);
     const saldo = saldoAReceber({

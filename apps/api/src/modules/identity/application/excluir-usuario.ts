@@ -1,6 +1,6 @@
 import { ACOES_AUDITORIA } from '../../../application/auditoria';
-import { exigirAdmin } from '../../../application/autorizacao';
 import type { ContextoExecucao } from '../../../application/contexto';
+import { exigirPermissao } from '../../../application/permissoes';
 import { falha, naoEncontrado, ok, type Result } from '../../../shared-kernel';
 import { confirmacaoInvalida } from '../domain/erros';
 import { verificarUltimoAdmin } from '../domain/ultimo-admin';
@@ -19,7 +19,7 @@ type Entrada = { usuarioId: number; email: string };
  */
 export class ExcluirUsuario<Cx> extends CasoDeUsoIdentity<Entrada, void, Cx> {
   protected override autorizar(_entrada: Entrada, ctx: ContextoExecucao): Result<void> {
-    return exigirAdmin(ctx);
+    return exigirPermissao(ctx, 'SISTEMA');
   }
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<void>> {

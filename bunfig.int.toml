@@ -1,1 +1,2 @@
 [test]
+preload = ["./apps/api/test/support/guarda-consulta-simultanea.ts"]

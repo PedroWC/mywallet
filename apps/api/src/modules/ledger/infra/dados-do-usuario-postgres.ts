@@ -57,6 +57,42 @@ type LinhaParcelamento = {
   criado_em: Date;
 };
 
+/** Cópia temporária do excluído (RN-LAN-18): os filhos vêm em JSON, com `valor` em texto decimal. */
+type LinhaExcluido = LinhaLancamento & {
+  excluido_em: Date;
+  divisoes: string;
+  abastecimento: string | null;
+  etiquetas: string;
+};
+
+const COLUNAS_LANCAMENTO = `id, tipo, to_char(data_lancamento, 'YYYY-MM-DD') AS data_lancamento,
+              to_char(competencia, 'YYYY-MM') AS competencia, competencia_manual, estabelecimento,
+              observacao, valor, meio_pagamento_id, responsavel_id, categoria_id, pago_com_reserva,
+              a_confirmar, conferido, recorrencia_id, parcelamento_id, parcela_numero, importacao_id,
+              criado_em`;
+
+const paraLancamentoExportado = (l: LinhaLancamento) => ({
+  id: l.id,
+  tipo: l.tipo,
+  data: l.data_lancamento,
+  competencia: l.competencia,
+  competenciaManual: l.competencia_manual,
+  estabelecimento: l.estabelecimento,
+  observacao: l.observacao,
+  valor: deDecimal(l.valor),
+  meioPagamentoId: l.meio_pagamento_id,
+  responsavelId: l.responsavel_id,
+  categoriaId: l.categoria_id,
+  pagoComReserva: l.pago_com_reserva,
+  aConfirmar: l.a_confirmar,
+  conferido: l.conferido,
+  recorrenciaId: l.recorrencia_id,
+  parcelamentoId: l.parcelamento_id,
+  parcelaNumero: l.parcela_numero,
+  importacaoId: l.importacao_id,
+  criadoEm: l.criado_em.toISOString(),
+});
+
 /**
  * Exporta e remove as tabelas do `ledger` (só do usuário; RN-ISO-01). Sem
  * `estabelecimento_normalizado` nem `chave_importacao` (dados internos de busca e deduplicação).
@@ -66,12 +102,25 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
     const b = [usuarioId];
     const lancamentos = await consultar<LinhaLancamento>(
       cx,
-      `SELECT id, tipo, to_char(data_lancamento, 'YYYY-MM-DD') AS data_lancamento,
-              to_char(competencia, 'YYYY-MM') AS competencia, competencia_manual, estabelecimento,
-              observacao, valor, meio_pagamento_id, responsavel_id, categoria_id, pago_com_reserva,
-              a_confirmar, conferido, recorrencia_id, parcelamento_id, parcela_numero, importacao_id,
-              criado_em
+      `SELECT ${COLUNAS_LANCAMENTO}
        FROM lancamento WHERE usuario_id = $1 ORDER BY id`,
+      b,
+    );
+    const excluidos = await consultar<LinhaExcluido>(
+      cx,
+      `SELECT ${COLUNAS_LANCAMENTO}, x.excluido_em,
+              (SELECT COALESCE(jsonb_agg(jsonb_build_object('responsavel_id', d.responsavel_id,
+                                                            'valor', d.valor::text) ORDER BY d.id), '[]')
+                 FROM jsonb_populate_recordset(NULL::lancamento_divisao, x.dados->'divisoes') d) AS divisoes,
+              (SELECT jsonb_build_object('veiculoId', a.veiculo_id, 'odometroKm', a.odometro_km,
+                        'precoLitroMilesimos', (a.preco_litro * 1000)::int, 'litrosMl', (a.litros * 1000)::int,
+                        'combustivel', a.combustivel, 'tanqueCheio', a.tanque_cheio)
+                 FROM jsonb_populate_record(NULL::abastecimento,
+                        NULLIF(x.dados->'abastecimento', 'null'::jsonb)) a
+                WHERE a.lancamento_id IS NOT NULL) AS abastecimento,
+              x.dados->'etiquetas' AS etiquetas
+       FROM lancamento_excluido x, jsonb_populate_record(NULL::lancamento, x.dados->'lancamento') l
+       WHERE x.usuario_id = $1 ORDER BY l.id`,
       b,
     );
     const divisoes = await consultar<{ lancamento_id: number; responsavel_id: number; valor: string }>(
@@ -108,26 +157,16 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
       b,
     );
     return {
-      lancamentos: lancamentos.map((l) => ({
-        id: l.id,
-        tipo: l.tipo,
-        data: l.data_lancamento,
-        competencia: l.competencia,
-        competenciaManual: l.competencia_manual,
-        estabelecimento: l.estabelecimento,
-        observacao: l.observacao,
-        valor: deDecimal(l.valor),
-        meioPagamentoId: l.meio_pagamento_id,
-        responsavelId: l.responsavel_id,
-        categoriaId: l.categoria_id,
-        pagoComReserva: l.pago_com_reserva,
-        aConfirmar: l.a_confirmar,
-        conferido: l.conferido,
-        recorrenciaId: l.recorrencia_id,
-        parcelamentoId: l.parcelamento_id,
-        parcelaNumero: l.parcela_numero,
-        importacaoId: l.importacao_id,
-        criadoEm: l.criado_em.toISOString(),
+      lancamentos: lancamentos.map(paraLancamentoExportado),
+      lancamentosExcluidos: excluidos.map((l) => ({
+        ...paraLancamentoExportado(l),
+        excluidoEm: l.excluido_em.toISOString(),
+        divisoes: (JSON.parse(l.divisoes) as { responsavel_id: number; valor: string }[]).map((d) => ({
+          responsavelId: d.responsavel_id,
+          valor: deDecimal(d.valor),
+        })),
+        abastecimento: l.abastecimento === null ? null : (JSON.parse(l.abastecimento) as object),
+        etiquetaIds: JSON.parse(l.etiquetas) as number[],
       })),
       divisoes: divisoes.map((d) => ({
         lancamentoId: d.lancamento_id,
@@ -177,6 +216,7 @@ export class DadosLedgerPostgres implements DadosDoUsuarioDoModulo<Conexao> {
     for (const sql of [
       'DELETE FROM idempotencia WHERE usuario_id = $1',
       'DELETE FROM lancamento WHERE usuario_id = $1',
+      'DELETE FROM lancamento_excluido WHERE usuario_id = $1',
       'DELETE FROM recorrencia WHERE usuario_id = $1',
       'DELETE FROM parcelamento WHERE usuario_id = $1',
     ]) {

@@ -96,7 +96,9 @@ describe('PaginaUsuarios (S-23)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Desbloquear' }));
     await waitFor(() => expect(f.chamadas.some((c) => c.url.endsWith('/usuarios/2/desbloquear'))).toBe(true));
     fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tornar administrador' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar papel' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Administrador/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar papel' }));
     await waitFor(() => expect(f.chamadas.some((c) => c.method === 'PUT')).toBe(true));
     const put = f.chamadas.find((c) => c.method === 'PUT');
     expect(JSON.parse((await put?.text()) ?? '{}')).toEqual({ papel: 'ADMIN' });
@@ -196,7 +198,9 @@ describe('PaginaUsuarios (S-23)', () => {
     const m = comListaMutavel('PUT /api/v1/admin/usuarios/2/papel', (u) => ({ ...u, papel: 'ADMIN' }));
     await screen.findByText('Ana · Usuário · Bloqueado');
     fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Tornar administrador' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Alterar papel' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^Administrador/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar papel' }));
     expect(await screen.findByText('Ana · Administrador · Bloqueado')).toBeTruthy();
     expect(m.gets()).toBe(2);
   });
@@ -213,13 +217,13 @@ describe('PaginaUsuarios (S-23)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Ações de Ana' }));
     fireEvent.click(screen.getByRole('button', { name: 'Desbloquear' }));
     await waitFor(() =>
-      expect(
-        (screen.getByRole('button', { name: 'Tornar administrador' }) as HTMLButtonElement).disabled,
-      ).toBe(true),
+      expect((screen.getByRole('button', { name: 'Alterar papel' }) as HTMLButtonElement).disabled).toBe(
+        true,
+      ),
     );
     expect((screen.getByRole('button', { name: 'Desbloquear' }) as HTMLButtonElement).disabled).toBe(true);
     liberar();
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Tornar administrador' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alterar papel' })).toBeNull());
   });
 
   describe('excluir usuário (RF-USR-07, HU-05 #6)', () => {

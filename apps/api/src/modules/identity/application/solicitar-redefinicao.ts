@@ -6,13 +6,29 @@ import { VALIDADE_REDEFINICAO_MS } from '../domain/convite';
 import { CasoDeUsoIdentity } from './deps';
 import { emailRedefinicao } from './mensagens-email';
 
+const UMA_HORA_MS = 3_600_000;
+/** Pedidos por e-mail e hora que geram link (RN-USR-15). */
+export const LIMITE_REDEFINICOES_POR_HORA = 3;
+
 type Entrada = { email: string };
 type Saida = { usuarioId: number | null };
 
-/** HU-02 #1: a resposta HTTP é a mesma exista ou não o e-mail. */
+/**
+ * HU-02 #1: a resposta HTTP é a mesma exista ou não o e-mail. RN-USR-15: acima do limite também, sem e-mail novo
+ * e sem invalidar o último link enviado.
+ */
 export class SolicitarRedefinicao<Cx> extends CasoDeUsoIdentity<Entrada, Saida, Cx> {
   protected override autorizar(): Result<void> {
     return permitirAnonimo();
+  }
+
+  /** A contagem fica fora da transação, para não segurar uma segunda conexão. */
+  override async rodar(entrada: Entrada, ctx: ContextoExecucao): Promise<Result<Saida>> {
+    const email = EmailAddress.criar(entrada.email);
+    if (!email.ok) return ok({ usuarioId: null });
+    const agora = this.deps.relogio.agora().getTime();
+    const janela = await this.deps.cadastro.contador.somar(`redef:${email.valor.valor}`, UMA_HORA_MS, agora);
+    return janela.total > LIMITE_REDEFINICOES_POR_HORA ? ok({ usuarioId: null }) : super.rodar(entrada, ctx);
   }
 
   protected override async executar(entrada: Entrada, ctx: ContextoExecucao, cx: Cx): Promise<Result<Saida>> {

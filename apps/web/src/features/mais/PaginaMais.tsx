@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { SUPERFICIE } from '../../components/classes';
 import { Icone, type NomeIcone } from '../../components/Icone';
 import { textos } from '../../lib/textos';
-import { useSessao } from '../auth/ProvedorSessao';
+import { usePermissoes } from '../admin/permissoes';
 
 interface Item {
   para: string;
@@ -32,8 +32,7 @@ function Grupo({ titulo, itens }: { titulo: string; itens: Item[] }) {
 }
 
 export function PaginaMais() {
-  const sessao = useSessao();
-  const admin = sessao.status === 'autenticado' && sessao.usuario.papel === 'ADMIN';
+  const { administra } = usePermissoes();
   const conta: Item[] = [
     { para: '/mais/cadastros', icone: 'cadastros', rotulo: textos.cadastros.titulo },
     { para: '/mais/plano', icone: 'carteira', rotulo: textos.plano.titulo },
@@ -61,7 +60,7 @@ export function PaginaMais() {
         ]}
       />
       <Grupo titulo="Conta" itens={conta} />
-      {admin && (
+      {administra && (
         <Grupo
           titulo="Administração"
           itens={[{ para: '/mais/admin', icone: 'admin', rotulo: textos.paginas.admin }]}

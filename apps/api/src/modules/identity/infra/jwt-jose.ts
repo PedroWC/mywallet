@@ -5,7 +5,7 @@ import type { Papel } from '../domain/usuario';
 
 export const ACCESS_TOKEN_TTL_S = 900;
 
-const PAPEIS: readonly string[] = ['ADMIN', 'USER'];
+const PAPEIS: Record<Papel, true> = { ADMIN: true, SUPORTE: true, FINANCEIRO: true, USER: true };
 const SUB_CANONICO = /^[1-9]\d*$/;
 
 export class EmissorJwt implements EmissorDeAccessToken {
@@ -47,7 +47,7 @@ export class EmissorJwt implements EmissorDeAccessToken {
         !SUB_CANONICO.test(sub) ||
         !Number.isSafeInteger(usuarioId) ||
         typeof papel !== 'string' ||
-        !PAPEIS.includes(papel) ||
+        !Object.hasOwn(PAPEIS, papel) ||
         typeof payload.jti !== 'string' ||
         typeof payload.iat !== 'number'
       ) {

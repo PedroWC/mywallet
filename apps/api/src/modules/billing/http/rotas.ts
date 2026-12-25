@@ -35,7 +35,7 @@ type Caso<E, S> = { rodar(entrada: E, ctx: ContextoExecucao): Promise<Result<S>>
 export type DepsRotasBilling = {
   relogio: Relogio;
   autenticado: MiddlewareHandler;
-  /** Sessão de ADMIN com o limite por usuário, a mesma guarda das rotas de `identity`. */
+  /** Sessão com a permissão da rota e o limite por usuário, a mesma guarda das rotas de `identity`. */
   admin: MiddlewareHandler;
   limitePublico: MiddlewareHandler;
   /** Tentativas de cupom por usuário: o código é curto e adivinhável. */

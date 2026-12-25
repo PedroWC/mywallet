@@ -53,6 +53,7 @@ import { PreviaGeracaoFixos } from './application/previa-geracao-fixos';
 import { PreviaParcelamento } from './application/previa-parcelamento';
 import { ProjetarProximosMeses } from './application/projetar-proximos-meses';
 import { RenomearEtiqueta } from './application/renomear-etiqueta';
+import { RestaurarLancamento } from './application/restaurar-lancamento';
 import { SugerirEstabelecimentos } from './application/sugerir-estabelecimentos';
 import { SugerirFixos } from './application/sugerir-fixos';
 import { rotasLedger } from './http/rotas';
@@ -122,6 +123,7 @@ export function criarModuloLedger(d: {
         criar: new CriarLancamento(uow, deps),
         atualizar: new AtualizarLancamento(uow, deps),
         excluir: new ExcluirLancamento(uow, deps),
+        restaurar: new RestaurarLancamento(uow, deps),
         consultar: new ConsultarLancamento(uow, deps),
         listar: new ListarLancamentos(uow, deps),
         sugerir: new SugerirEstabelecimentos(uow, deps),
@@ -170,3 +172,6 @@ export function criarModuloLedger(d: {
 export function dadosDoUsuario(): DadosDoUsuarioDoModulo<Conexao> {
   return new DadosLedgerPostgres();
 }
+
+/** O que os lembretes de vencimento leem deste módulo (RN-LEM-02, RN-LEM-03). */
+export { leituraParaLembretes } from './infra/lembretes-gateway-postgres';

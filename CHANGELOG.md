@@ -8,6 +8,11 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Adicionado
 
+- **Teto por categoria** (RN-TET-01 a RN-TET-06, RF-TET-01 a RF-TET-03, HU-35): em Configurações → Preferências, ligue o recurso e defina quanto gastar por mês em cada categoria. O Mês mostra quanto resta ou passou, com a situação em texto. Conta só o que é seu, vale do mês atual em diante e nasce desligado, em todos os planos. Rotas `GET /tetos` e `PUT /tetos/:categoriaId`; `tetos` no resumo do mês e `tetosCategoria` na exportação. Migração 015.
+- **Lembretes de vencimento por e-mail** (RF-CFG-04, HU-34, RN-LEM-01 a RN-LEM-07): quem ligar em Configurações → Preferências recebe, 3 dias antes, um aviso com as faturas do cartão e as contas fixas que vão vencer. Desligados por padrão; o e-mail mostra só nome e data, nunca valores. A política de privacidade mudou de versão (2026-12-24.3) e pede novo aceite. Migração 016.
+- **Métricas do negócio** em Admin → Métricas (T2-O8, D3, RN-MET-01 a RN-MET-04): cadastros, ativação, conversão do teste, cancelamentos, pagantes, receita recorrente e recebido por mês, sem dado de pessoa.
+- **Papéis administrativos Suporte e Financeiro** (T2-O8, D1, RN-PAP-01 a RN-PAP-06, ADR-21, D-14), com permissões próprias, no convite e em Usuários. Migração 017.
+- **Desfazer a exclusão de lançamento** (C-01, HU-11, RN-LAN-13 a RN-LAN-18): depois de excluir, o aviso "Excluído. Desfazer" fica 8 s na tela e traz o lançamento de volta com o mesmo id, divisão, abastecimento e etiquetas. Volta não conferido. Se algo de que ele dependia mudou, o app explica e nada é gravado. A cópia temporária é apagada pelo expurgo diário depois de 1 dia e entra na exportação dos dados. Migração 014.
 - **Cobrança dos planos** (T2-O7, B3 a B6, C1 a C4, ADR-20, D-13): assinatura no cartão, que renova sozinha, ou Pix por mês, sempre na página do Mercado Pago; nenhum dado de cartão passa pelo servidor. Mais → Meu plano ganha contratação, cupom, histórico de cobranças, cancelamento da renovação e desistência com devolução em 7 dias. Página pública `/planos` com a comparação e os dados de quem vende. Teste grátis e cupom de dias, avisos por e-mail, carência de 7 dias e volta ao Gratuito sem apagar nada. O admin define preço, recursos de cada plano, teste, carência e cupons, vê as cobranças do serviço e registra pagamento recebido por fora. **A venda nasce desligada** e a API recusa ligá-la enquanto faltar uma condição; antes de ligar, falta provar o fluxo com contas de teste do Mercado Pago. Migração 013.
 - **Recursos por plano** (T2-O7, B3): importar fatura em PDF, relatórios do ano, acesso para agentes e modo 50/30/20 podem ser desligados por plano; nascem todos liberados. Exportar os dados nunca depende do plano.
 - **Alerta de pagamento falhando** no painel do admin (T2-O7, E4).
@@ -15,10 +20,12 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 - **Termos de uso e política de privacidade** (T2-O6, A5): páginas públicas `/termos` e `/privacidade`, aceite registrado por versão e novo aceite quando o texto muda. Quando `TERMOS_CONTROLADOR` e `TERMOS_CONTATO` forem preenchidas, as contas existentes também verão a tela de aceite no próximo acesso. Os textos ainda dependem de revisão jurídica.
 - **Cópia do backup para outro servidor** (T2-O6, E4): `docker/backup/copia-rsync.sh` por SSH, e alerta no painel do admin quando a cópia externa está atrasada ou desligada.
 - **`bun run carga`** (T2-O6): teste de carga leve de leitura e login (RNF-12, M-09). Inclui a lista de faturas.
+- **`bun run a11y`**: varredura de acessibilidade em todas as rotas, nos dois temas, em 360 e 1440 px. **`bun run carga`** mede cada leitura em separado e aceita `CARGA_LANCAMENTOS`.
 - **`bun run lighthouse`**: Lighthouse móvel da tela do mês com sessão e dados (RNF-14), também na CI.
 
 ### Alterado
 
+- A auditoria registra o papel de quem fez cada ação administrativa. `link` em `POST /admin/usuarios/:id/link-redefinicao` passa a ser opcional: só o administrador o recebe (T2-O8).
 - **Termos de uso e política de privacidade** com as condições de cobrança e o Mercado Pago como destinatário (T2-O7): versão nova, então quem já tinha aceitado verá a tela de aceite de novo.
 - **Conta bloqueada pelo admin** deixa de ser cobrada no cartão (T2-O7).
 - **Limites de taxa e atraso de login no banco** (T2-O6, E2, M-13): sobrevivem ao deploy e valem com mais de uma instância.
@@ -29,12 +36,23 @@ Os identificadores `HU-`, `RF-` e `RN-` vêm da especificação em [`docs/`](doc
 
 ### Corrigido
 
+- **Acessibilidade e telas estreitas:** o anel de foco aparece inteiro nas listas, o prazo do "Desfazer" para enquanto o botão está em uso, cada página da administração tem o próprio título e nada desliza para o lado em 360 px.
+- **Leitor de tela** (WCAG 2.5.3): as linhas de Fixos e de Faturas leem também o valor, o dia e a situação, e não só o nome.
+- **Cobrança** (T2-O7): trocar o Pix pelo cartão não deixa mais a tela em "aguardando"; assinatura pausada pelo Mercado Pago pode ser cancelada; conta bloqueada não recebe lembrete de prazo; e quem já paga por Pix renova mesmo se faltar uma condição da venda.
+- **Limites por IP em IPv6** contam o bloco /64, e trocar de endereço dentro dele não escapa mais do limite (RNF-04, RN-USR-14).
+- Consultas em paralelo na mesma conexão do banco, que deixariam de funcionar na próxima versão do driver.
 - **Página pública presa em "Carregando…"** (T2-O7): sem sessão, a abertura limpava o cache com a consulta da página em curso. Atingia confirmação de cadastro, convite, redefinição de senha, termos e privacidade.
 - **Cortesia vencida virava permanente** (T2-O7): a lista do admin mostrava o plano gravado, e salvar outra mudança da conta apagava o fim do prazo. Agora mostra o plano que vale.
 - **Token dos links no log** (T2-O6): o token de convite, redefinição de senha e confirmação de cadastro não aparece mais no relato de erros do navegador nem no log de acesso do nginx.
 - **Tema claro/escuro no PWA** (hotfix): o app só seguia o sistema, sem opção na interface. Agora um botão (acima do conteúdo e no cabeçalho das subpáginas) alterna Automático → Claro → Escuro; a escolha fica no aparelho e é aplicada antes da primeira pintura (`/tema-inicial.js`, sem script inline por causa da CSP). Sem migração e sem endpoint novo.
 - Rolagem lateral da página em 390 px (Anual, Reserva, Parcelas, Conferência, Lançamentos).
 - Povoamento de `apps/web/telas/capturar.spec.ts` respeita as regras de lançamento por tipo.
+
+### Segurança
+
+- **Leitura de PDF e de planilha num processo à parte** (RNF-08), com prazo, teto de memória e limite de leituras por usuário.
+- **Formato de e-mail** mais estrito no cadastro e no envio, e no máximo 3 links de redefinição de senha por hora para cada e-mail (RN-USR-15).
+- Só o administrador age sobre contas administrativas, e o último administrador não pode ser passado a nenhum outro papel (T2-O8).
 
 ## [2.2.0] - 2026-12-20
 

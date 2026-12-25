@@ -5,9 +5,11 @@ import type {
   RelatorioAnualDto,
   ReservaDto,
   ResumoMesDto,
+  TetoCategoriaDto,
 } from '@extrato/shared';
 import type { SaidaReserva } from '../application/consultar-reserva';
 import type { SaidaResumoMes } from '../application/consultar-resumo-mes';
+import type { TetoDaCategoria } from '../application/listar-tetos';
 import type { MesRelatorio, MetaVigente, OrcamentoAvaliado, RelatorioAnual } from '../domain';
 
 const paraOrcamentoDto = (o: OrcamentoAvaliado): OrcamentoDto => ({
@@ -48,6 +50,15 @@ export const paraResumoMesDto = (r: SaidaResumoMes): ResumoMesDto => ({
   pendentesClassificacao: r.pendentesClassificacao,
   orcamento: r.orcamento === null ? null : paraOrcamentoDto(r.orcamento),
   metaReserva: r.metaReserva,
+  tetos:
+    r.tetos?.map((t) => ({
+      categoriaId: t.categoriaId,
+      nome: t.nome,
+      teto: t.teto,
+      consumo: t.consumo,
+      uso: t.uso,
+      situacao: t.situacao,
+    })) ?? null,
 });
 
 const paraMetaDto = (m: MetaVigente): MetaReservaDto =>
@@ -66,6 +77,13 @@ export const paraReservaDto = (r: SaidaReserva): ReservaDto => ({
     saldoAcumulado: m.saldoAcumulado,
     meta: m.meta,
   })),
+});
+
+export const paraTetoCategoriaDto = (t: TetoDaCategoria): TetoCategoriaDto => ({
+  categoriaId: t.categoriaId,
+  nome: t.nome,
+  valor: t.valor,
+  desde: t.desde === null ? null : t.desde.toString(),
 });
 
 const paraMesRelatorioDto = (m: MesRelatorio): MesRelatorioDto => ({

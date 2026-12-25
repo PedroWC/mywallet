@@ -1,6 +1,6 @@
 import type { LancamentoDto } from '../ledger/dtos';
 
-export type Papel = 'ADMIN' | 'USER';
+export type Papel = 'ADMIN' | 'SUPORTE' | 'FINANCEIRO' | 'USER';
 export type StatusUsuario = 'ATIVO' | 'BLOQUEADO';
 export type StatusConvite = 'PENDENTE' | 'ACEITO' | 'EXPIRADO' | 'REVOGADO';
 
@@ -62,7 +62,8 @@ export interface LimitesTokenDto {
 }
 
 export interface LinkRedefinicaoDto {
-  link: string;
+  /** Só para ADMIN (RN-PAP-03). */
+  link?: string;
   expiraEm: string;
   emailEnviado: boolean;
 }
@@ -99,6 +100,32 @@ export interface PainelAdminDto {
   }[];
   /** E1: SMTP configurado e envios que falharam de vez nas últimas 24 horas. */
   email: { configurado: boolean; falhas24h: number };
+}
+
+export interface ProporcaoDto {
+  total: number;
+  /** Zero = não há percentual: a tela mostra "—", nunca 0% (RN-MET-02). */
+  de: number;
+  /** Quem ainda está no prazo de 7 dias, fora de `total` e de `de`. */
+  emObservacao: number;
+}
+
+/** T2-O8 (D3): números do serviço, sem nome, e-mail, id nem finanças de pessoa (RN-MET). */
+export interface MetricasDto {
+  geradoEm: string;
+  pagantesHoje: number;
+  receitaRecorrenteCentavos: number;
+  /** Do mais antigo ao atual. */
+  meses: {
+    /** `AAAA-MM`. */
+    mes: string;
+    parcial: boolean;
+    cadastros: number;
+    ativacao: ProporcaoDto;
+    conversaoDoTeste: ProporcaoDto;
+    cancelamentos: number;
+    recebidoCentavos: number;
+  }[];
 }
 
 export interface ListaDto<T> {
@@ -154,6 +181,7 @@ export type SecaoExportacao =
   | 'veiculos'
   | 'abastecimentos'
   | 'lancamentos'
+  | 'lancamentosExcluidos'
   | 'divisoes'
   | 'etiquetas'
   | 'vinculosEtiqueta'
@@ -162,6 +190,7 @@ export type SecaoExportacao =
   | 'faturas'
   | 'acertos'
   | 'metasReserva'
+  | 'tetosCategoria'
   | 'importacoes'
   | 'tokensApi'
   | 'assinatura'
@@ -240,6 +269,9 @@ export interface MeuPlanoDto extends PrazoDoPlanoDto {
   funcionalidades: FuncionalidadesDto;
   /** Há assinatura no cartão que renova sozinha. */
   renovaSozinho: boolean;
+  podeCancelarRenovacao: boolean;
+  /** O Mercado Pago parou de cobrar o cartão; cancelar libera contratar de novo. */
+  renovacaoPausada: boolean;
   /** Plano pago que a própria pessoa renova, mesmo com a venda desligada; `null` = nada a renovar. */
   renovacao: { planoId: string; precoMensalCentavos: number } | null;
   uso: UsoDto;

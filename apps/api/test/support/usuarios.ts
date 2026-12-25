@@ -2,6 +2,7 @@ import type { Logger } from 'pino';
 import type { ContadorDeTaxa } from '../../src/application/contador-de-taxa';
 import type { DadosDoUsuarioDoModulo } from '../../src/application/dados-do-usuario';
 import type { MailSender } from '../../src/application/mail';
+import type { Permissao } from '../../src/application/permissoes';
 import { criarModulos, type DepsModulos } from '../../src/composicao';
 import { carregarAmbiente } from '../../src/config/ambiente';
 import { ContadorDeTaxaEmMemoria } from '../../src/infra/contador-de-taxa-memoria';
@@ -167,58 +168,97 @@ export async function criarModulosDeTeste(opcoes: OpcoesDoApp = {}) {
  */
 export const ROTAS_ADMIN: ReadonlyArray<{
   metodo: string;
+  /** RN-PAP-01: escrita aqui à mão, a partir da tabela da spec, para conferir a do código. */
+  permissao: Permissao;
   caminho: (alvoId: number) => string;
   corpo?: unknown;
 }> = [
-  { metodo: 'GET', caminho: () => '/admin/usuarios' },
-  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/bloquear` },
-  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/desbloquear` },
-  { metodo: 'PUT', caminho: (id) => `/admin/usuarios/${id}/papel`, corpo: { papel: 'ADMIN' } },
+  { metodo: 'GET', permissao: 'CONTAS_VER', caminho: () => '/admin/usuarios' },
+  { metodo: 'POST', permissao: 'CONTAS_ATENDER', caminho: (id) => `/admin/usuarios/${id}/bloquear` },
+  { metodo: 'POST', permissao: 'CONTAS_ATENDER', caminho: (id) => `/admin/usuarios/${id}/desbloquear` },
   {
     metodo: 'PUT',
+    permissao: 'SISTEMA',
+    caminho: (id) => `/admin/usuarios/${id}/papel`,
+    corpo: { papel: 'ADMIN' },
+  },
+  {
+    metodo: 'PUT',
+    permissao: 'SISTEMA',
     caminho: (id) => `/admin/usuarios/${id}/limites-token`,
     corpo: { porMinuto: 5, porDia: null },
   },
-  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/link-redefinicao` },
-  { metodo: 'POST', caminho: (id) => `/admin/usuarios/${id}/excluir`, corpo: { email: 'x@x.dev' } },
-  { metodo: 'GET', caminho: () => '/admin/convites' },
+  { metodo: 'POST', permissao: 'CONTAS_ATENDER', caminho: (id) => `/admin/usuarios/${id}/link-redefinicao` },
   {
     metodo: 'POST',
+    permissao: 'SISTEMA',
+    caminho: (id) => `/admin/usuarios/${id}/excluir`,
+    corpo: { email: 'x@x.dev' },
+  },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/convites' },
+  {
+    metodo: 'POST',
+    permissao: 'SISTEMA',
     caminho: () => '/admin/convites',
     corpo: { email: `convite-isolamento-${crypto.randomUUID().slice(0, 8)}@teste.dev` },
   },
-  { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/revogar` },
-  { metodo: 'POST', caminho: (id) => `/admin/convites/${id}/reemitir`, corpo: { validadeDias: 7 } },
-  { metodo: 'GET', caminho: () => '/admin/auditoria' },
-  { metodo: 'GET', caminho: () => '/admin/painel' },
-  { metodo: 'GET', caminho: () => '/admin/planos' },
+  { metodo: 'POST', permissao: 'SISTEMA', caminho: (id) => `/admin/convites/${id}/revogar` },
+  {
+    metodo: 'POST',
+    permissao: 'SISTEMA',
+    caminho: (id) => `/admin/convites/${id}/reemitir`,
+    corpo: { validadeDias: 7 },
+  },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/auditoria' },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/painel' },
+  { metodo: 'GET', permissao: 'METRICAS_VER', caminho: () => '/admin/metricas' },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/planos' },
   {
     metodo: 'PUT',
+    permissao: 'SISTEMA',
     caminho: () => '/admin/planos/1',
     corpo: { nome: 'X', ativo: true, padrao: false, limites: {}, motivo: 'teste' },
   },
   {
     metodo: 'PUT',
+    permissao: 'SISTEMA',
     caminho: (id) => `/admin/usuarios/${id}/assinatura`,
     corpo: { planoId: 1, status: 'ATIVA', limitesExtra: {}, motivo: 'teste' },
   },
-  { metodo: 'GET', caminho: () => '/admin/cadastro' },
-  { metodo: 'PUT', caminho: () => '/admin/cadastro', corpo: { modo: 'FECHADO', limiteUsuarios: 1 } },
-  { metodo: 'GET', caminho: () => '/admin/cobranca' },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/cadastro' },
   {
     metodo: 'PUT',
+    permissao: 'SISTEMA',
+    caminho: () => '/admin/cadastro',
+    corpo: { modo: 'FECHADO', limiteUsuarios: 1 },
+  },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/cobranca' },
+  {
+    metodo: 'PUT',
+    permissao: 'SISTEMA',
     caminho: () => '/admin/cobranca',
     corpo: { vendaAtiva: false, diasTeste: 14, planoTesteId: null, diasCarencia: 7 },
   },
-  { metodo: 'GET', caminho: () => '/admin/cobrancas' },
+  { metodo: 'GET', permissao: 'COBRANCAS_VER', caminho: () => '/admin/cobrancas' },
   {
     metodo: 'POST',
+    permissao: 'PAGAMENTO_REGISTRAR',
     caminho: (id) => `/admin/usuarios/${id}/pagamentos`,
     corpo: { planoId: 1, valorCentavos: 100, recebidoEm: '2026-01-01T00:00:00Z' },
   },
-  { metodo: 'GET', caminho: () => '/admin/cupons' },
-  { metodo: 'POST', caminho: () => '/admin/cupons', corpo: { codigo: 'ISOLAMENTO', dias: 1 } },
-  { metodo: 'PATCH', caminho: () => '/admin/cupons/1', corpo: { ativo: false } },
-  { metodo: 'GET', caminho: () => '/admin/lista-de-espera' },
-  { metodo: 'POST', caminho: () => '/admin/lista-de-espera/liberar', corpo: { ids: ['1'] } },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/cupons' },
+  {
+    metodo: 'POST',
+    permissao: 'SISTEMA',
+    caminho: () => '/admin/cupons',
+    corpo: { codigo: 'ISOLAMENTO', dias: 1 },
+  },
+  { metodo: 'PATCH', permissao: 'SISTEMA', caminho: () => '/admin/cupons/1', corpo: { ativo: false } },
+  { metodo: 'GET', permissao: 'SISTEMA', caminho: () => '/admin/lista-de-espera' },
+  {
+    metodo: 'POST',
+    permissao: 'SISTEMA',
+    caminho: () => '/admin/lista-de-espera/liberar',
+    corpo: { ids: ['1'] },
+  },
 ];

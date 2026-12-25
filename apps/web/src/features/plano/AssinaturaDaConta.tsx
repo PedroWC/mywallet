@@ -88,9 +88,12 @@ export function AguardandoPagamento({ plano }: { plano: MeuPlanoDto }) {
 
 type Oferta = { id: string; nome: string; preco: number };
 
+/** Assinatura no cartão que ainda existe no gateway, cobrando ou pausada. Sem o campo novo, vale o antigo. */
+const temRenovacao = (p: MeuPlanoDto) => p.podeCancelarRenovacao || p.renovaSozinho;
+
 /** O que esta conta pode contratar agora; o servidor confere tudo de novo (RN-COB-07, decisões 20 e 22). */
 function ofertas(plano: MeuPlanoDto, venda: PlanosPublicosDto | undefined): Oferta[] {
-  if (plano.status === 'SOMENTE_LEITURA' || plano.status === 'CANCELADA' || plano.renovaSozinho) return [];
+  if (plano.status === 'SOMENTE_LEITURA' || plano.status === 'CANCELADA' || temRenovacao(plano)) return [];
   if (plano.origem === 'PAGA') {
     const abre = Date.parse(plano.pagoAte ?? '') - RENOVACAO_ABRE_DIAS * DIA_MS;
     // RN-COB-01: quem já paga renova o próprio plano mesmo com a venda desligada.
@@ -200,7 +203,7 @@ function Contratar({ plano, opcoes, meios }: { plano: MeuPlanoDto; opcoes: Ofert
         {(plano.origem === 'TESTE' || plano.origem === 'CORTESIA') && escolhido.nome !== plano.plano.nome && (
           <Aviso tom="info">{T.trocaPerdeDias}</Aviso>
         )}
-        {contratar.isError && <Aviso tom="erro">{mensagemDoErroOuDoGateway(contratar.error)}</Aviso>}
+        {contratar.isError && <Aviso tom="erro">{mensagemAoContratar(contratar.error, plano)}</Aviso>}
         <button type="submit" className={BOTAO_PRIMARIO} disabled={contratar.isPending}>
           {T.irPagar}
         </button>
@@ -213,9 +216,17 @@ function Contratar({ plano, opcoes, meios }: { plano: MeuPlanoDto; opcoes: Ofert
   );
 }
 
-/** O 503 do gateway diz que nada foi cobrado: é o que a pessoa precisa saber (CA-G03). */
-const mensagemDoErroOuDoGateway = (e: unknown): string =>
-  e instanceof ErroApi && e.code === CODIGOS.GATEWAY_INDISPONIVEL ? e.detail : mensagemDoErro(e);
+function mensagemAoContratar(e: unknown, plano: MeuPlanoDto): string {
+  const code = e instanceof ErroApi ? e.code : null;
+  // O 503 do gateway diz que nada foi cobrado: é o que a pessoa precisa saber (CA-G03).
+  if (e instanceof ErroApi && code === CODIGOS.GATEWAY_INDISPONIVEL) return e.detail;
+  if (code === CODIGOS.VENDA_INDISPONIVEL && plano.origem === 'PAGA' && plano.pagoAte) {
+    return plano.emCarencia
+      ? T.renovacaoIndisponivelNaCarencia
+      : T.renovacaoIndisponivel(formatarDiaDoInstante(plano.pagoAte));
+  }
+  return mensagemDoErro(e);
+}
 
 function Cupom() {
   const aplicar = useAplicarCupom();
@@ -268,7 +279,7 @@ function Encerrar({ plano, desistirAte }: { plano: MeuPlanoDto; desistirAte: Dat
   const { anunciar } = useAvisos();
   const [acao, setAcao] = useState<'cancelar' | 'desistir' | null>(null);
   const fim = plano.pagoAte ? formatarDiaDoInstante(plano.pagoAte) : null;
-  const podeCancelar = plano.renovaSozinho;
+  const podeCancelar = temRenovacao(plano);
   // Sem período em vigor (cartão recusado) não há até quando usar; na carência, cancelar encerra o plano.
   let ajudaDoCancelar: string = T.cancelarSemPeriodo;
   if (plano.emCarencia) ajudaDoCancelar = T.cancelarNaCarencia;

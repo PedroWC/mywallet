@@ -116,10 +116,12 @@ h1 {
   @apply text-2xl font-bold tracking-tight;
 }
 
-/* Foco: cor da marca em cada tema (WCAG 1.4.11). */
-:focus-visible {
-  outline: 2px solid var(--marca);
-  outline-offset: 2px;
+/* Foco: cor da marca em cada tema (WCAG 1.4.11). Em `base`, para as linhas de lista poderem trazer o anel para dentro. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--marca);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

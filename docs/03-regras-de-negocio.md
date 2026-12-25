@@ -3,19 +3,20 @@
 ## Acesso e contas (RN-USR)
 
 - **RN-USR-01** Enquanto o modo do cadastro for `FECHADO` (padrão), não existe cadastro público: a conta nasce de um convite. Os outros modos seguem as RN-ABE (D-12).
-- **RN-USR-02** O convite tem e-mail, papel (`ADMIN` ou `USER`) e validade (padrão 7 dias, entre 1 e 30). O token tem 32 bytes aleatórios, uso único, e o banco guarda só o hash.
+- **RN-USR-02** O convite tem e-mail, papel (`ADMIN`, `SUPORTE`, `FINANCEIRO` ou `USER`) e validade (padrão 7 dias, entre 1 e 30). O token tem 32 bytes aleatórios, uso único, e o banco guarda só o hash.
 - **RN-USR-03** A conta criada pelo convite usa o e-mail do convite. O convidado não altera o e-mail.
 - **RN-USR-04** Convite expirado, revogado ou usado não aceita novo uso. O administrador pode reemitir.
 - **RN-USR-05** Não há e-mail duplicado entre contas. Convite para e-mail já cadastrado é recusado.
 - **RN-USR-06** Usuário bloqueado perde acesso de imediato. As sessões dele são revogadas.
-- **RN-USR-07** O sistema mantém ao menos um administrador ativo. Bloquear, rebaixar ou excluir o último é recusado.
-- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso) e, desde a T2-O4 (D-11), plano, status da assinatura e contagens de uso, nunca valores. Vê também as cobranças do serviço (plano, valor, meio e situação), que são do negócio (D-13, T2-O7).
+- **RN-USR-07** O sistema mantém ao menos um administrador ativo. Bloquear, excluir ou passar o último a qualquer outro papel é recusado (RN-PAP-04).
+- **RN-USR-08** O administrador não consulta lançamentos, faturas, cadastros financeiros nem relatórios de outro usuário. Ele só vê dados de conta (nome, e-mail, papel, status, último acesso) e, desde a T2-O4 (D-11), plano, status da assinatura e contagens de uso, nunca valores. Vê também as cobranças do serviço (plano, valor, meio e situação), que são do negócio (D-13, T2-O7). Vale igual para `SUPORTE` e `FINANCEIRO`, cada um com as permissões da RN-PAP-01.
 - **RN-USR-09** Excluir um usuário remove todos os dados dele de forma definitiva, após confirmação por digitação do e-mail. As cobranças do serviço ficam sem ligação com a pessoa (RN-USR-12).
 - **RN-USR-10** *(login: substituída pela RN-USR-14, D-10)* Cinco falhas de senha seguidas na **troca de senha** e na **exclusão da própria conta** (usuário já autenticado) bloqueiam a troca e o login da conta por 15 minutos; o login correto zera o contador. Falhas no próprio login já não travam a conta.
 - **RN-USR-11** Reuso de um refresh token já consumido revoga toda a família de tokens daquela sessão, **salvo** se o mesmo token for reapresentado em até 20 s do consumo (`JANELA_REUSO_REFRESH_MS`): é retentativa legítima (resposta de renovação perdida, abas renovando juntas) e emite um token novo na mesma família, sem revogar e sem auditar reuso. Token revogado (logout) continua recusado.
 - **RN-USR-12** Excluir a conta (pelo próprio usuário, com senha, ou pelo administrador, com o e-mail) remove todos os dados financeiros, sessões, links e o convite aceito; convites criados pela conta ficam sem autor; a linha da lista de espera e os pedidos de cadastro do e-mail também saem. A auditoria guarda só ids: o e-mail no detalhe dos eventos de convite é anulado, o contador de taxa guarda só o SHA-256 do e-mail ou do IP e some em até 8 dias, e o IP é anulado onde a conta excluída é a autora ou o alvo de evento sem autor (o IP do administrador é preservado) (decisão da Fase 5). A assinatura no gateway de pagamento é cancelada e as cobranças do serviço ficam desvinculadas da pessoa (T2-O7).
-- **RN-USR-13** Token de API (RF-AUT-09, ADR-15): só o dono, com sessão de pessoa, cria, lista e revoga os seus; o token claro (`ext_...`) aparece uma única vez e o servidor guarda só o hash. Validade obrigatória de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`. Vale apenas nas rotas de `/agente`, nunca em rota de sessão, de conta ou de admin, e nunca gere tokens. Token desconhecido, expirado, revogado ou de usuário não ativo responde o mesmo 401; escopo insuficiente, 403. Plano sem `tokenApi` (RN-FUN-01): criar responde 422 e usar responde 403 `FUNCIONALIDADE_NAO_INCLUIDA`; o token não é revogado e volta a valer com o plano. Limites por token, conforme o dono: usuário 20 por minuto e 300 por dia; administrador 100 por minuto e 1000 por dia. O admin pode ajustar o limite de um usuário (`PUT /admin/usuarios/:id/limites-token`, auditado como `USUARIO_LIMITES_TOKEN_ALTERADOS`); o ajuste prevalece sobre o padrão do papel e `null` volta ao padrão. Lançamento criado por token leva `origem = AGENTE` e segue todas as regras do lançamento (competência, duplicidade, idempotência, isolamento). Excluir a conta apaga os tokens.
-- **RN-USR-14** Atraso progressivo no login (D-10, M-06): as falhas de senha contam por par (e-mail normalizado, IP), exista a conta ou não. Até a 3ª falha seguida não há atraso; a partir da 4ª o par espera 1, 2, 4, 8… segundos (teto de 15 min) e a tentativa durante a espera responde `423 LOGIN_BLOQUEADO_TEMPORARIAMENTE` com `segundosRestantes`, sem consultar a conta. Login correto zera o par; 1 h sem falhas também. A resposta e o tempo são iguais para e-mail inexistente e existente, e a conta de ninguém é travada por terceiros. Ressalva: conta com bloqueio de 15 min vindo da RN-USR-10 responde 423 `LOGIN_BLOQUEADO` (só se provoca com sessão da própria conta). Sem IP resolvido, a chave usa `sem-ip`: a premissa é que o proxy sempre repassa `X-Real-IP`. O contador é por par; quem rotaciona IPs é contido só pelo limite de 10 logins por IP em 15 min (risco residual aceito). Desde a T2-O6 (E2, ADR-19) o estado fica no PostgreSQL (`limite_de_taxa`): vale entre instâncias e sobrevive ao deploy.
+- **RN-USR-13** Token de API (RF-AUT-09, ADR-15): só o dono, com sessão de pessoa, cria, lista e revoga os seus; o token claro (`ext_...`) aparece uma única vez e o servidor guarda só o hash. Validade obrigatória de 1 a 365 dias; escopos `lancamentos:criar` e `cadastros:ler`. Vale apenas nas rotas de `/agente`, nunca em rota de sessão, de conta ou de admin, e nunca gere tokens. Token desconhecido, expirado, revogado ou de usuário não ativo responde o mesmo 401; escopo insuficiente, 403. Plano sem `tokenApi` (RN-FUN-01): criar responde 422 e usar responde 403 `FUNCIONALIDADE_NAO_INCLUIDA`; o token não é revogado e volta a valer com o plano. Limites por token, conforme o dono: administrador 100 por minuto e 1000 por dia; os outros papéis, 20 por minuto e 300 por dia (RN-PAP-06). O admin pode ajustar o limite de um usuário (`PUT /admin/usuarios/:id/limites-token`, auditado como `USUARIO_LIMITES_TOKEN_ALTERADOS`); o ajuste prevalece sobre o padrão do papel e `null` volta ao padrão. Lançamento criado por token leva `origem = AGENTE` e segue todas as regras do lançamento (competência, duplicidade, idempotência, isolamento). Excluir a conta apaga os tokens.
+- **RN-USR-14** Atraso progressivo no login (D-10, M-06): as falhas de senha contam por par (e-mail normalizado, IP; em IPv6, o bloco /64), exista a conta ou não. Até a 3ª falha seguida não há atraso; a partir da 4ª o par espera 1, 2, 4, 8… segundos (teto de 15 min) e a tentativa durante a espera responde `423 LOGIN_BLOQUEADO_TEMPORARIAMENTE` com `segundosRestantes`, sem consultar a conta. Login correto zera o par; 1 h sem falhas também. A resposta e o tempo são iguais para e-mail inexistente e existente, e a conta de ninguém é travada por terceiros. Ressalva: conta com bloqueio de 15 min vindo da RN-USR-10 responde 423 `LOGIN_BLOQUEADO` (só se provoca com sessão da própria conta). Sem IP resolvido, a chave usa `sem-ip`: a premissa é que o proxy sempre repassa `X-Real-IP`. O contador é por par; quem rotaciona IPs é contido só pelo limite de 10 logins por IP em 15 min (risco residual aceito). Desde a T2-O6 (E2, ADR-19) o estado fica no PostgreSQL (`limite_de_taxa`): vale entre instâncias e sobrevive ao deploy.
+- **RN-USR-15** Cada e-mail recebe no máximo 3 links de redefinição de senha por hora. Acima disso a resposta é a mesma (HU-02), nenhum e-mail sai e o último link continua valendo.
 
 ## Isolamento (RN-ISO)
 
@@ -66,6 +67,12 @@
 - **RN-LAN-10** A data não pode estar mais de 366 dias à frente de hoje. Parcelas futuras geradas pelo sistema ficam isentas.
 - **RN-LAN-12** Cada tipo aceita só os campos que fazem sentido; campo que não se aplica ao tipo é recusado com `422 LANCAMENTO_CAMPO_NAO_APLICAVEL`, nunca ignorado. Receita: sem categoria e sem cartão de crédito. Aporte à reserva: sem categoria e sem meio de pagamento; a descrição é "Reserva" e o responsável é o titular. Trocar o tipo de um lançamento existente exige limpar o que deixa de se aplicar (a interface limpa e avisa). O agente (token de API) registra só `DESPESA` e `ESTORNO` (`422 LANCAMENTO_TIPO_NAO_PERMITIDO`). Decisões Q-2 a Q-4 da T2-O3.
 - **RN-LAN-11** O estabelecimento é normalizado para busca e sugestão: minúsculas, sem acento, sem pontuação, sem espaços duplicados.
+- **RN-LAN-13** Excluir um lançamento permite desfazer por 10 minutos (`POST /lancamentos/:id/restaurar`, só com sessão); depois, `409 RESTAURACAO_EXPIRADA`. O aviso "Excluído. Desfazer" fica 8 s na tela, e o prazo para enquanto o botão tem o foco ou o ponteiro; a folga cobre rede lenta e nova tentativa. Repetir o pedido devolve o lançamento atual. Vale para a exclusão de um lançamento, não para cancelar parcelamento nem para excluir fixo, acerto, cadastro ou fatura (C-01).
+- **RN-LAN-14** Desfazer devolve o lançamento com o mesmo id, competência, origem, data de criação, divisão, abastecimento e as etiquetas que ainda existirem.
+- **RN-LAN-15** O lançamento volta não conferido e sem vínculo com item de fatura: a exclusão já desfez a conferência (RN-LAN-08) e o item pode ter sido casado com outro.
+- **RN-LAN-16** Não volta, com `409 RESTAURACAO_INDISPONIVEL` e sem gravar nada, se algo de que depende sumiu (cartão, responsável, categoria, veículo, fixo, importação, ou parcelamento cancelado ou editado depois da exclusão) ou se o lugar foi ocupado (fixo gerado de novo no mês, parcela ou importação repetida).
+- **RN-LAN-17** O lançamento restaurado conta na cota do mês pela data de criação original (RN-PLA-02). Se a cota encheu com lançamentos novos, `COTA_EXCEDIDA` e nada muda.
+- **RN-LAN-18** A cópia do excluído (`lancamento_excluido`) é apagada ao restaurar, pelo expurgo diário depois de 1 dia e junto com a conta. Enquanto existe, entra na exportação dos dados (seção `lancamentosExcluidos`, RF-CFG-02) e nunca vai a log nem a mensagem de erro.
 
 ## Divisão de lançamento (RN-DIV)
 
@@ -96,19 +103,50 @@
 
 ## Cobrança, teste e funcionalidades (RN-COB, RN-TES, RN-FUN, T2-O7, ADR-20)
 
-- **RN-COB-01** O plano só é vendido com `venda_ativa` e todas as condições da D-13. Faltando uma, `VENDA_INDISPONIVEL` diz qual; quem já paga não é afetado: pode renovar o próprio plano por Pix com a venda desligada.
+- **RN-COB-01** O plano só é vendido com `venda_ativa` e todas as condições da D-13. Faltando uma, `VENDA_INDISPONIVEL` diz qual; quem já paga não é afetado: pode renovar o próprio plano por Pix com a venda desligada ou sem uma das condições. Na renovação só são exigidos o gateway (sem ele não há como cobrar) e o plano padrão com limites (RN-COB-03).
 - **RN-COB-02** Cada pagamento aprovado vale um mês civil. Se foi aprovado até o fim do período anterior mais a carência, começa no **fim do período anterior**: a data não escorrega e os dias de carência usados são descontados. Se foi depois, começa na data da aprovação, que passa a ser o novo dia de referência. O primeiro começa no fim do teste ou da cortesia do mesmo plano, se ainda não passou. Vale a data de aprovação do gateway, não a do processamento. Quem começa em 31/01 vence em 28/02 (ou 29) e depois em 31/03.
 - **RN-COB-03** Os períodos são sempre recalculados em ordem, a partir das cobranças `PAGA`; `pago_ate` é o fim do último. `fim_em` é o maior entre `gratis_ate` e `pago_ate` mais a carência; com a renovação cancelada, a carência é zero. Um novo pagamento limpa o cancelamento. A carência vigente é gravada em cada cobrança, para que mudar a configuração não altere o passado. Passado `fim_em`, vale `plano_apos_fim_id`, que teste e pagamento gravam com o plano padrão; por isso nenhum dos dois, nem o Pix manual, é aceito enquanto o padrão for um plano sem limites.
 - **RN-COB-04** Só consulta autenticada ao gateway confirma um pagamento de cartão ou Pix. O id consultado é o que entrou na assinatura (o da URL), com o formato validado, nunca o do corpo. Webhook sem assinatura válida responde 401 e nada é gravado. Não há recusa por idade: o gateway reenvia a cada 15 minutos, e um aviso repetido só provoca outra consulta. O endereço de retorno do navegador nunca libera acesso.
 - **RN-COB-05** Uma mudança no gateway é aplicada uma vez, com travas na ordem `usuario` → `assinatura`. Resposta mais antiga que a última aplicada (`versao_gateway`) é ignorada. O evento é processado logo após ser gravado; uma varredura a cada minuto, com `FOR UPDATE SKIP LOCKED`, refaz os que falharam. Valor, moeda ou referência diferentes do esperado não liberam acesso e geram alerta.
 - **RN-COB-06** Estorno e contestação tiram a cobrança da sequência e recalculam a vigência; o teste ou a cortesia que ainda restar volta a valer. Devolvido o dinheiro do cartão (estorno ou contestação perdida), a assinatura que o cobrou é encerrada no gateway; contestação em análise não encerra. Pagamento aprovado sem conta (excluída no meio do caminho) é reembolsado e gera alerta.
-- **RN-COB-07** Cada conta tem no máximo uma assinatura viva no gateway e uma cobrança Pix pendente (válida por 24 h; repetir o pedido devolve o mesmo link). Com cartão ativo, pedir Pix responde `ASSINATURA_JA_ATIVA`. O Pix do mês seguinte abre 10 dias antes do vencimento.
+- **RN-COB-07** Cada conta tem no máximo uma assinatura viva no gateway e uma cobrança Pix pendente (válida por 24 h; repetir o pedido devolve o mesmo link). Pedir o cartão encerra o Pix aberto, e o contrário também; um Pix encerrado aqui e pago lá ainda vale um mês. Com cartão ativo ou pausado pelo gateway, contratar responde `ASSINATURA_JA_ATIVA`; cancelar libera. No fim da carência a assinatura do cartão é encerrada, mas a que foi feita nos últimos 2 dias espera a primeira cobrança, sem dar acesso extra. O Pix do mês seguinte abre 10 dias antes do vencimento.
 - **RN-COB-08** Contratar exige aceite da versão vigente dos termos e da privacidade (RN-TER-02).
 - **RN-COB-09** Nenhum dado de cartão, CPF ou conta bancária do pagador é recebido, gravado ou posto em log. O adaptador lê só os campos de que precisa da resposta do gateway, e o log e a coluna `erro` levam só ids e o tipo do erro.
-- **RN-COB-10** Avisos por e-mail: teste acabando (3 dias antes), Pix a vencer (5 dias e 1 dia antes), pagamento recusado ou vencido (na hora e no 5º dia da carência), volta ao Gratuito e confirmação de cada pagamento. Cada um sai uma vez, pela rotina, a partir de `aviso_cobranca`.
+- **RN-COB-10** Avisos por e-mail: teste acabando (3 dias antes), Pix a vencer (5 dias e 1 dia antes), pagamento recusado ou vencido (na hora e no 5º dia da carência), volta ao Gratuito e confirmação de cada pagamento. Cada um sai uma vez, pela rotina, a partir de `aviso_cobranca`. Conta bloqueada não recebe aviso de prazo; recibo e estorno continuam saindo.
 - **RN-TES-01** Conta nova, por convite ou cadastro público, começa no teste quando há plano de teste definido e o plano padrão tem limites. O teste é único por conta. Contas existentes não ganham teste automático.
 - **RN-TES-02** Cupom acrescenta dias do plano de teste, um por conta, só para quem nunca pagou. O uso é contado com trava, sem passar de `max_usos`.
 - **RN-FUN-01** Funcionalidade fora do plano responde `FUNCIONALIDADE_NAO_INCLUIDA`; dados já criados continuam visíveis. Sem `modo503020`, o modo se comporta como desligado (D-03) e a preferência fica guardada. Sem `tokenApi`, os tokens existentes param de funcionar e voltam com o plano.
+
+## Papéis administrativos (RN-PAP, T2-O8, ADR-21)
+
+- **RN-PAP-01** Cada rota `/admin` exige uma permissão, e a tabela é fixa no código. Rota sem permissão própria exige `SISTEMA`.
+
+| Permissão | ADMIN | SUPORTE | FINANCEIRO | O que abre |
+|---|---|---|---|---|
+| `CONTAS_VER` | sim | sim | sim | lista de usuários |
+| `CONTAS_ATENDER` | sim | sim | não | bloquear, desbloquear e redefinição de senha |
+| `COBRANCAS_VER` | sim | sim | sim | cobranças do serviço |
+| `PAGAMENTO_REGISTRAR` | sim | não | sim | pagamento manual |
+| `METRICAS_VER` | sim | não | sim | métricas do negócio |
+| `SISTEMA` | sim | não | não | todo o resto: papel, exclusão, convites, planos, assinatura, limites de token, cadastro, venda, cupons, painel e auditoria |
+
+- **RN-PAP-02** Só `ADMIN` age sobre conta que não seja `USER`, o que inclui a própria. Vale para bloquear, desbloquear, redefinir senha e registrar pagamento; a recusa é `403 ACESSO_NEGADO` e nada muda. Conta inexistente segue 404.
+- **RN-PAP-03** Quem não é `ADMIN` nunca recebe o link de redefinição: a resposta traz só `emailEnviado` e `expiraEm`. Sem SMTP, `409 EMAIL_NAO_CONFIGURADO`, sem criar link nem invalidar o pendente.
+- **RN-PAP-04** A garantia do último `ADMIN` (RN-USR-07) vale para qualquer papel de destino e para rebaixamentos simultâneos.
+- **RN-PAP-05** Mudança de papel vale no pedido seguinte, sem novo login.
+- **RN-PAP-06** `SUPORTE` e `FINANCEIRO` usam os limites de token de API do `USER`. Token de API nunca alcança rota administrativa.
+- A auditoria grava em `papelDoAtor` o papel de quem agiu, quando é administrativo.
+
+## Métricas do negócio (RN-MET, T2-O8)
+
+- **RN-MET-01** Só contagens e valores do serviço. Nada de valor, descrição, categoria, saldo ou fatura de pessoa (D-04, D-11, D-13).
+- **RN-MET-02** Nenhum nome, e-mail ou id na resposta. Toda proporção vem com numerador e denominador; sem denominador a tela mostra "—", nunca 0%.
+- **RN-MET-03** Ativação é ter 5 lançamentos criados nos 7 primeiros dias, contando os gerados por fixos que a pessoa cadastrou. Mês civil de Campo Grande. O mês atual aparece como parcial.
+- **RN-MET-04** Só contas com papel `USER` hoje entram. Excluir a conta a tira de cadastros e ativação, mas a cobrança dela continua no recebido.
+- **Ativação:** das contas criadas no mês, quantas criaram 5 lançamentos ou mais nos primeiros 7 dias. Cada parcela de uma compra parcelada é um lançamento. Conta com menos de 7 dias fica "em observação", fora da proporção.
+- **Conversão do teste:** dos testes que terminaram no mês, quantos têm pagamento até 7 dias depois do fim. Quem paga outro plano durante o teste termina o teste no pagamento. Teste terminado há menos de 7 dias fica "em observação". Conta em cortesia não entra.
+- **Cancelamentos:** uma vez por conta, no mês em que cancelou a renovação ou, sem isso, no mês em que o período pago venceu, inclusive na carência. É o estado de hoje: quem volta a pagar deixa de contar no mês antigo.
+- **Pagantes hoje:** contas com período pago ainda valendo. **Receita recorrente mensal:** soma da última cobrança paga de cada pagante sem renovação cancelada. **Recebido:** cobranças pagas no mês, sem as estornadas nem as contestadas.
 
 ## E-mail transacional (RN-EML)
 
@@ -135,6 +173,16 @@
 - **RN-PAR-03** Cancelar parcelamento remove as parcelas futuras não conferidas. Parcelas já conferidas permanecem.
 - **RN-PAR-04** Editar valor, categoria ou responsável de um parcelamento atualiza só as parcelas futuras não conferidas.
 - **RN-PAR-05** A descrição exibida da parcela segue o padrão `estabelecimento n/N`.
+
+## Lembretes de vencimento (RN-LEM)
+
+- **RN-LEM-01** Dois lembretes por e-mail independentes, faturas do cartão e contas fixas, **desligados** até a pessoa ligar em Preferências. Valem em todos os planos. Todo e-mail traz o link para desligar. Sem SMTP no servidor a opção aparece desativada, com o motivo.
+- **RN-LEM-02** **Fatura:** entra cartão de crédito ativo, com dia de vencimento e com lançamento datado dos últimos 60 dias em diante (parcela futura conta; cartão parado não gera aviso). Dia que o mês não tem vale o último dia. Se há fatura importada do mesmo cartão com vencimento a até 10 dias da data calculada, vale a data dela (a mais próxima). Não depende da convenção de competência (D-09).
+- **RN-LEM-03** **Conta fixa:** entra recorrência ativa, do tipo despesa, vigente no mês do vencimento, em meio que não é cartão de crédito (essas vencem com a fatura). O dia é `dia_mes`, como na RN-REC-02. O app não sabe se a conta foi paga, e o texto não afirma que falta pagar.
+- **RN-LEM-04** O aviso sai 3 dias antes, num e-mail só com tudo o que vence de hoje até daqui a 3 dias. Cada vencimento é avisado no máximo uma vez (`lembrete_enviado`, pela data do calendário), mesmo com duas instâncias da API ou reinício. Se o servidor de e-mail recusar as 3 tentativas, o aviso não se repete; três contas seguidas com falha interrompem a rodada, e as outras tentam na hora seguinte. O registro some depois de 90 dias.
+- **RN-LEM-05** Envio das 8h às 20h no fuso da pessoa. Se a API ficou parada, o aviso sai depois, até o próprio dia do vencimento, nunca com atraso.
+- **RN-LEM-06** Só conta `ATIVO`. Conta bloqueada ou com assinatura `CANCELADA` não recebe lembrete.
+- **RN-LEM-07** O e-mail leva só o nome do cartão ou da conta fixa e a data: nunca valor, saldo ou estabelecimento. Log e `envio_email` não levam nome nem endereço; o log leva só o id do usuário e a quantidade.
 
 ## A receber (RN-ARE)
 
@@ -164,6 +212,15 @@
 - **RN-ORC-05** Despesa sem categoria ou sem grupo conta em "Não classificado", fora dos três limites.
 - **RN-ORC-06** Cores de alerta: abaixo de 80% do limite, neutro; de 80% a 100%, atenção; acima de 100%, excedido.
 - **RN-ORC-07** Desligar o modo não apaga os grupos das categorias. Religar restaura a visão.
+
+## Teto por categoria (RN-TET)
+
+- **RN-TET-01** O recurso é opcional, nasce desligado e existe em todos os planos. Desligado, nenhuma tela nem o resumo do mês o menciona. Desligar não apaga os tetos; religar os traz de volta. A exportação dos dados (RF-CFG-02) leva os tetos gravados mesmo com o recurso desligado.
+- **RN-TET-02** O teto é um valor em reais por categoria, de R$ 0,01 até o máximo de um lançamento.
+- **RN-TET-03** Vale a partir da competência de hoje, no fuso do usuário, até a próxima definição. Meses passados mantêm o teto da época. Remover também é uma definição ("sem teto daqui em diante"), como na meta da reserva (RN-RES-06).
+- **RN-TET-04** Consumo = despesas − estornos da categoria na competência, sem o que foi pago com a reserva e sem a parte de outras pessoas, salvo com "incluir terceiros no saldo" ligado. Lançamento dividido conta pela parte de cada responsável (RN-DIV-03). Por isso o número pode diferir de "Para onde foi", que mostra o total.
+- **RN-TET-05** Situação pelas faixas da RN-ORC-06, sempre também em texto. Consumo negativo (mais estornos que despesas) conta como 0% de uso, e o valor aparece como é.
+- **RN-TET-06** Categoria inativa mantém o teto, mas só aparece no mês em que teve lançamento que conta no consumo. Excluir a categoria apaga os tetos dela; ter teto não impede a exclusão.
 
 ## Fatura e conferência (RN-FAT)
 

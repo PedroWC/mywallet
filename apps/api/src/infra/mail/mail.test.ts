@@ -10,17 +10,17 @@ const amb = carregarAmbiente({ DATABASE_URL: 'postgres://u:p@h/S', JWT_SECRET: '
 describe('e-mail', () => {
   test('SMTP envia com o remetente configurado', async () => {
     const transporte = nodemailer.createTransport({ jsonTransport: true });
-    const enviados: { from?: string; to?: string }[] = [];
+    const enviados: { from?: string; to?: unknown }[] = [];
     const original = transporte.sendMail.bind(transporte);
-    transporte.sendMail = ((m: { from?: string; to?: string }) => {
+    transporte.sendMail = ((m: { from?: string; to?: unknown }) => {
       enviados.push(m);
-      return original(m);
+      return original(m as Parameters<typeof original>[0]);
     }) as typeof transporte.sendMail;
     const s = new MailSenderSmtp(transporte, 'Extrato <no-reply@x>');
     expect(s.disponivel).toBe(true);
     await s.enviar({ para: 'a@x.com', assunto: 'Oi', texto: 'corpo' });
     expect(enviados[0]?.from).toBe('Extrato <no-reply@x>');
-    expect(enviados[0]?.to).toBe('a@x.com');
+    expect(enviados[0]?.to).toEqual({ name: '', address: 'a@x.com' });
   });
 
   test('sem SMTP_HOST o remetente é nulo e indisponível', async () => {

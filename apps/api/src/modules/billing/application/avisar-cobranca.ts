@@ -1,7 +1,7 @@
 import type { UnidadeDeTrabalho } from '../../../application/base-use-case';
 import type { MailSender } from '../../../application/mail';
 import { ok } from '../../../shared-kernel';
-import { avisosDevidos, DIAS_DE_AVISO_DO_FIM } from '../domain/avisos';
+import { avisosDevidos, DIAS_DE_AVISO_DO_FIM, deveEncerrarAssinatura } from '../domain/avisos';
 import { somarDias } from '../domain/periodo';
 import type { AvisoAEnviar } from '../domain/repositorios';
 import type { DepsBilling } from './deps';
@@ -28,10 +28,6 @@ export class AvisadorDeCobranca<Cx> {
     await this.enviarPendentes();
   }
 
-  /**
-   * Decisão 14: passada a carência, o cartão não pode mais ser cobrado (CA-I02). A assinatura feita depois do
-   * vencimento é de quem está voltando, e fica.
-   */
   private async encerrarVencidas(): Promise<void> {
     const vivas = await this.tx((cx) => this.deps.repos(cx).assinaturas.aConferir());
     for (const { usuarioId, criadoEm } of vivas) {
@@ -40,7 +36,7 @@ export class AvisadorDeCobranca<Cx> {
         const agora = this.deps.relogio.agora();
         const conta = await this.deps.vigencia(cx).travar(usuarioId);
         const v = conta?.vigencia;
-        if (v?.origem === 'PAGA' && v.fimEm && v.fimEm <= agora && criadoEm <= v.fimEm) {
+        if (v?.origem === 'PAGA' && v.fimEm && deveEncerrarAssinatura({ fimEm: v.fimEm, criadoEm, agora })) {
           await encerrarAssinaturaNoGateway(this.deps.repos(cx), usuarioId, agora);
         }
       });

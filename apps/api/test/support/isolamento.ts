@@ -145,6 +145,13 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
     (id) => [{ metodo: 'GET', caminho: `/veiculos/${id}/estatisticas` }],
   ),
   {
+    nome: 'teto da categoria',
+    criar: (app, token) =>
+      criarVia(app, token, { metodo: 'POST', caminho: '/categorias', corpo: { nome: `Teto ${sufixo()}` } }),
+    ler: () => ({ metodo: 'GET', caminho: '/tetos' }),
+    rotas: (id) => [{ metodo: 'PUT', caminho: `/tetos/${id}`, corpo: { valor: 100 } }],
+  },
+  {
     nome: 'lançamento',
     async criar(app, token) {
       const meio = await primeiroId(app, token, '/meios-pagamento');
@@ -183,6 +190,7 @@ export const RECURSOS_FINANCEIROS: ReadonlyArray<RecursoFinanceiro> = [
         corpo: { ids: [id], categoriaId: ctx.categoria },
       },
       { metodo: 'DELETE', caminho: `/lancamentos/${id}` },
+      { metodo: 'POST', caminho: `/lancamentos/${id}/restaurar` },
     ],
   },
   {
