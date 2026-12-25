@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, setSystemTime, test } from 'bun:test';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { respostaJson } from '../../../test/utilitarios';
 import { abrirApp, lancamento, ocioso } from '../lancamentos/testes-lancamentos';
@@ -6,7 +6,14 @@ import { resumoMes } from './testes-mes';
 
 const salvar = mock((_c: Blob, _n: string) => {});
 mock.module('../../lib/salvar-arquivo', () => ({ salvarArquivo: salvar }));
-beforeEach(() => salvar.mockClear());
+// O mês inicial sai do relógio do aparelho: o mesmo dia do `hoje` de `abrirApp`.
+beforeEach(() => {
+  salvar.mockClear();
+  setSystemTime(new Date('2026-12-07T15:00:00Z'));
+});
+afterEach(() => {
+  setSystemTime();
+});
 
 const porMes = (novembro: () => Response, dezembro = resumoMes()) => ({
   'GET /api/v1/mes/resumo': (req: Request) =>
@@ -31,6 +38,34 @@ describe('PaginaMes (S-04)', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     expect(await screen.findByRole('dialog', { name: 'Novo lançamento' })).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RNF-14: pede o resumo sem esperar os padrões', async () => {
+    let liberar = () => {};
+    const espera = new Promise<void>((r) => {
+      liberar = r;
+    });
+    const f = abrirApp('/mes', {
+      ...RESUMO(),
+      'GET /api/v1/lancamentos/padroes': async () => {
+        await espera;
+        return respostaJson(200, { meioPagamentoId: 2, responsavelId: 1, hoje: '2026-12-07' });
+      },
+    });
+    await waitFor(() => expect(resumos(f).length).toBeGreaterThan(0));
+    // Sem o `hoje` do servidor o herói não pode ser calculado: a tela segue no esqueleto.
+    expect(screen.queryByText(HEROI_ATUAL)).toBeNull();
+    liberar();
+    expect(await screen.findByText(HEROI_ATUAL)).toBeTruthy();
+    await ocioso();
+  });
+
+  test('RNF-14: aparelho com o mês errado: vale o `hoje` do servidor', async () => {
+    setSystemTime(new Date('2027-01-15T15:00:00Z'));
+    abrirApp('/mes', RESUMO());
+    expect(await screen.findByText(HEROI_ATUAL)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'dezembro de 2026' })).toBeTruthy();
     await ocioso();
   });
 

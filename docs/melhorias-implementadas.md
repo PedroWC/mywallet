@@ -206,3 +206,13 @@ Spec: `docs/superpowers/specs/2026-12-24-t2-o7-cobranca-design.md`. Plano: `docs
 - **Pendências:** em `melhorias.md` (T2-O7).
 
 **Retrospectiva.** Funcionou: gateway falso no formato da documentação, usado na integração e no e2e, e revisores de segurança e de regras antes das telas, que acharam os casos em que alguém pagaria sem usar. Atrasou: a prova com o gateway real, que o plano punha primeiro, dependia de credenciais que não foram pedidas na abertura. Para a próxima onda: listar na abertura o que depende de conta externa e obter antes do código.
+
+## Desempenho: faturas e abertura do app (2026-12-24)
+
+Fora de onda (a T2-O8 segue planejada), a partir de uma auditoria de desempenho. Sem migração, sem dependência nova e sem mudança de contrato.
+
+- **Lista de faturas** (RNF-12, S-13, RN-FAT-04): eram até 2 consultas por fatura. Agora são três no total: faturas, vínculos (`RepositorioFaturas.vinculos`) e somas pela porta do `ledger` (`LancamentoGateway.totaisDasFaturas`). Com 72 faturas e 20 mil lançamentos vinculados, p50 de 374 para 29 ms.
+- **Abertura do mês** (RNF-14): o resumo é pedido com o mês do aparelho, sem esperar `/lancamentos/padroes`; quando o servidor responde, vale o `hoje` dele.
+- **Pacote inicial** (RNF-14): 174 para 143 KB gzip. O mês continua no pacote inicial de propósito: sob demanda, a ida a mais ao servidor deixava a abertura mais lenta. Login, Lançamentos e Faturas são adiantados quando são a rota de entrada (`adiantarPagina`).
+- **Medição** (RNF-12, RNF-14): `bun run carga` passou a cobrir `/faturas`, e `bun run lighthouse` mede a tela do mês com sessão, também na CI.
+- **Limites conhecidos:** abrir `/lancamentos` direto, sem cache, ficou cerca de 70 ms mais lento na rede simulada (150 ms de latência, 1,6 Mbps, CPU 4x). Lançamentos, Faturas, Mais e Configurações passam a ter o risco que as outras telas sob demanda já tinham: se o arquivo não baixar (deploy com a aba aberta, ou rede perdida antes de o service worker guardar tudo), aparece a tela de falha com "Recarregar".

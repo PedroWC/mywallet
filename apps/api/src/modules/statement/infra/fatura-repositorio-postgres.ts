@@ -354,4 +354,14 @@ export class FaturaRepositorioPostgres implements RepositorioFaturas {
     );
     return r.map((l) => l.lancamento_id);
   }
+
+  async vinculos(): Promise<{ lancamentoId: number; faturaId: number }[]> {
+    const r = await consultar<{ lancamento_id: number; fatura_id: number }>(
+      this.cx,
+      `SELECT lancamento_id, fatura_id FROM fatura_item
+        WHERE usuario_id = $1 AND lancamento_id IS NOT NULL`,
+      [this.usuarioId],
+    );
+    return r.map((l) => ({ lancamentoId: l.lancamento_id, faturaId: l.fatura_id }));
+  }
 }

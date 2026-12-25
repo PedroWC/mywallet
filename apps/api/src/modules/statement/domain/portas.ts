@@ -59,4 +59,6 @@ export interface RepositorioFaturas {
   definirStatus(id: number, s: { status: StatusFatura; nota: string | null }): Promise<void>;
   /** RN-FAT-04: dentre `ids`, os lançamentos já vinculados a item de OUTRA fatura do usuário. */
   vinculadosEmOutrasFaturas(faturaId: number, ids: number[]): Promise<number[]>;
+  /** Todos os lançamentos vinculados a item de fatura do usuário, com a fatura de cada um. */
+  vinculos(): Promise<{ lancamentoId: number; faturaId: number }[]>;
 }

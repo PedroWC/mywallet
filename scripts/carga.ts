@@ -1,6 +1,6 @@
 /**
  * `bun run carga`: teste de carga leve (T2-O6, RNF-12, M-09). Sobe um PostgreSQL descartável e a API real em outro
- * processo, semeia 20 mil lançamentos e mede p50, p95 e p99 de leituras, de logins simultâneos e de leituras
+ * processo, semeia 20 mil lançamentos (todos vinculados às faturas de 3 meios de pagamento) e mede p50, p95 e p99 de leituras, de logins simultâneos e de leituras
  * enquanto há logins. Sai com 1 se houver resposta inesperada ou se o p95 de leitura passar de 300 ms.
  * Fora da CI de propósito: o número depende da máquina.
  */
@@ -13,7 +13,11 @@ const PORTA = 3101;
 const API = `http://localhost:${PORTA}/api/v1`;
 const META_P95_MS = 300;
 const COMPETENCIA = '2026-06';
-const LEITURAS = [`/lancamentos?competencia=${COMPETENCIA}`, `/mes/resumo?competencia=${COMPETENCIA}`];
+const LEITURAS = [
+  `/lancamentos?competencia=${COMPETENCIA}`,
+  `/mes/resumo?competencia=${COMPETENCIA}`,
+  '/faturas',
+];
 
 type Medida = { tempos: number[]; erros: number };
 
@@ -59,7 +63,8 @@ async function semear(): Promise<{ url: string; credenciais: { email: string; se
   const u = await criarUsuarioDeTeste(pool);
   await executar(
     pool,
-    `INSERT INTO meio_pagamento (usuario_id, nome, tipo) VALUES (:u::integer, 'Conta da carga', 'DEBITO')`,
+    `INSERT INTO meio_pagamento (usuario_id, nome, tipo)
+     SELECT :u::integer, 'Conta da carga ' || g, 'DEBITO' FROM generate_series(1, 3) AS g`,
     { u: u.id },
   );
   await executar(
@@ -74,12 +79,33 @@ async function semear(): Promise<{ url: string; credenciais: { email: string; se
      SELECT :u::integer, 'DESPESA', DATE '2025-01-01' + MOD(g, 700),
        date_trunc('month', DATE '2025-01-01' + MOD(g, 700))::date,
        'Loja ' || MOD(g, 300), 'loja ' || MOD(g, 300), 12.34,
-       (SELECT min(id) FROM meio_pagamento WHERE usuario_id = :u::integer),
+       (SELECT id FROM meio_pagamento WHERE usuario_id = :u::integer ORDER BY id LIMIT 1 OFFSET MOD(g, 3)),
        (SELECT min(id) FROM responsavel WHERE usuario_id = :u::integer)
      FROM generate_series(1, 20000) AS g`,
     { u: u.id },
   );
-  await executar(pool, 'ANALYZE lancamento', {});
+  await executar(
+    pool,
+    `INSERT INTO fatura (usuario_id, meio_pagamento_id, competencia, total_fatura, metodo_extracao, hash_arquivo)
+     SELECT usuario_id, meio_pagamento_id, competencia, SUM(valor), 'PARSER',
+       repeat(md5(meio_pagamento_id || '-' || competencia), 2)
+     FROM lancamento WHERE usuario_id = :u::integer
+     GROUP BY usuario_id, meio_pagamento_id, competencia`,
+    { u: u.id },
+  );
+  await executar(
+    pool,
+    `INSERT INTO fatura_item (usuario_id, fatura_id, ordem, data_item, descricao_original,
+       descricao_normalizada, valor, lancamento_id, status)
+     SELECT f.usuario_id, f.id, row_number() OVER (PARTITION BY f.id ORDER BY l.id), l.data_lancamento,
+       l.estabelecimento, l.estabelecimento_normalizado, l.valor, l.id, 'CONFERIDO'
+     FROM fatura f
+     JOIN lancamento l ON l.usuario_id = f.usuario_id AND l.meio_pagamento_id = f.meio_pagamento_id
+       AND l.competencia = f.competencia
+     WHERE f.usuario_id = :u::integer`,
+    { u: u.id },
+  );
+  await executar(pool, 'ANALYZE', {});
   return { url, credenciais: { email: u.email, senha: u.senha } };
 }
 

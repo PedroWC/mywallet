@@ -11,7 +11,7 @@ import { Icone } from '../../components/Icone';
 import { Secao } from '../../components/Secao';
 import { Segmentado } from '../../components/Segmentado';
 import { mensagemDoErro } from '../../lib/erros';
-import { formatarCompetenciaPorExtenso, nomeDoMes } from '../../lib/formatadores';
+import { formatarCompetenciaPorExtenso, hojeNoFuso, nomeDoMes } from '../../lib/formatadores';
 import { salvarArquivo } from '../../lib/salvar-arquivo';
 import { textos } from '../../lib/textos';
 import { useApi } from '../auth/ProvedorSessao';
@@ -57,9 +57,11 @@ export function PaginaMes() {
   const mesDeHoje = padroes.data?.hoje.slice(0, 7);
   // Competência inválida na URL (ex.: 2026-13) vale o mês de hoje.
   const competencia = daUrl && competenciaSchema.safeParse(daUrl).success ? daUrl : mesDeHoje;
-  const resumo = useResumoMes(competencia);
+  // Só para as consultas: o resumo não espera os padrões, e o mês do aparelho vale até o servidor responder.
+  const aConsultar = competencia ?? hojeNoFuso().slice(0, 7);
+  const resumo = useResumoMes(aConsultar);
   // RF-MES-07: se esta consulta falhar, a comparação some e a tela segue de pé.
-  const anterior = useResumoMes(competencia ? deslocar(competencia, -1) : undefined);
+  const anterior = useResumoMes(deslocar(aConsultar, -1));
   const api = useApi();
   const exportar = useMutation({
     mutationFn: async (c: string) => ({ c, ...(await api.baixar(`/lancamentos/exportar?competencia=${c}`)) }),

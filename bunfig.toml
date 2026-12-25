@@ -4,4 +4,4 @@
 # fica em `bun run test:int`; specs do Playwright em `bun run test:e2e`.
 timeout = 20000
 preload = ["./apps/web/test/setup-raiz.ts"]
-pathIgnorePatterns = ["**/*.int.test.ts", "apps/web/e2e/**", "apps/web/telas/**", "**/node_modules/**"]
+pathIgnorePatterns = ["**/*.int.test.ts", "apps/web/e2e/**", "apps/web/telas/**", "apps/web/lighthouse/**", "**/node_modules/**"]

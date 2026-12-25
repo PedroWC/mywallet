@@ -13,6 +13,7 @@
     "test:int": "bun apps/api/test/support/rodar-integracao.ts",
     "test:e2e": "bun scripts/e2e.ts",
     "carga": "bun scripts/carga.ts",
+    "lighthouse": "bun scripts/lighthouse.ts",
     "telas": "bun scripts/capturar-telas.ts",
     "openapi": "bun apps/api/src/infra/http/openapi/cli-gerar.ts",
     "openapi:verificar": "bun apps/api/src/infra/http/openapi/cli-gerar.ts --verificar",

@@ -124,6 +124,30 @@ describe('LancamentoGateway (PostgreSQL)', () => {
     }
   });
 
+  test('RN-FAT-04 / RN-ISO-01: totaisDasFaturas soma por fatura, respeita o vínculo e ignora outro usuário', async () => {
+    const { pool, u, c } = await cenario();
+    const outro = await cenario();
+    const base = { meioId: c.creditoId, responsavelId: c.titularId };
+    await inserirLancamentoDireto(pool, u.id, { ...base, data: '2026-12-05', valor: 12345 });
+    await inserirLancamentoDireto(pool, u.id, { ...base, tipo: 'ESTORNO', data: '2026-12-06', valor: 45 });
+    const daUm = await inserirLancamentoDireto(pool, u.id, { ...base, data: '2026-12-07', valor: 700 });
+    const daDois = await inserirLancamentoDireto(pool, u.id, { ...base, data: '2026-12-08', valor: 9000 });
+    const faturas = [
+      { id: 1, meioId: c.creditoId, competencia: '2026-12' },
+      { id: 2, meioId: c.creditoId, competencia: '2026-10' },
+    ];
+    const vinculos = [
+      { lancamentoId: daUm, faturaId: 1 },
+      { lancamentoId: daDois, faturaId: 2 },
+    ];
+    // O de 9000 está vinculado à fatura 2: não conta na 1; e a 2, sem lançamento na competência, fica fora.
+    expect([...(await comGateway(u.id, (g) => g.totaisDasFaturas(faturas, vinculos)))]).toEqual([
+      [1, 12345 - 45 + 700],
+    ]);
+    // Mesmos ids de fatura e de meio, pedidos por outro usuário: nada.
+    expect((await comGateway(outro.u.id, (g) => g.totaisDasFaturas(faturas, vinculos))).size).toBe(0);
+  });
+
   test('HU-20 / RN-FAT-04: candidatos traz DESPESA e ESTORNO do meio na competência, com parcelaTotal, e nada de fora', async () => {
     const { pool, u, c } = await cenario();
     const outro = await cenario();

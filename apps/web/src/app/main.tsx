@@ -6,9 +6,10 @@ import '@fontsource-variable/jetbrains-mono';
 import '../styles.css';
 import { ErrorBoundary } from './ErrorBoundary';
 import { Provedores } from './provedores';
-import { Rotas } from './rotas';
+import { adiantarPagina, Rotas } from './rotas';
 
 instalarRelatoDeErros();
+void adiantarPagina(window.location.pathname);
 
 const raiz = document.getElementById('raiz');
 if (!raiz) throw new Error('Elemento #raiz não encontrado');

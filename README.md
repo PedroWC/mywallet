@@ -47,7 +47,7 @@ O Extrato guarda os mesmos dados de forma estruturada, por usuário. As metas: r
 | **Hono** + zod                       | Rotas pequenas e tipadas; os mesmos schemas zod validam a entrada na API e os formulários no web (`packages/shared`).                |
 | **PostgreSQL 18** via `pg`           | Banco leve, que cabe num VPS de 4 GB. SQL explícito com parâmetros, sem ORM (ADR-02, ADR-13): controle total de transações e travas. |
 | **Centavos inteiros**                | Dinheiro nunca passa por ponto flutuante; `numeric(14,2)` só no banco (ADR-03).                                                      |
-| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~138 KB gzip.         |
+| **React 18 + Vite + TanStack Query** | Telas carregadas sob demanda, cache com invalidação explícita depois de cada mudança; o pacote inicial fica em ~143 KB gzip.         |
 | **PWA** (`vite-plugin-pwa`)          | Instala no celular como app, sem loja; o modo offline ficou para depois (ADR-08).                                                    |
 | **`jose` + argon2id**                | Access token curto em memória e refresh em cookie `HttpOnly` (ADR-09); senhas com `Bun.password`.                                    |
 | **`unpdf`**                          | Extrai o texto da fatura localmente; nada é enviado a terceiros (ADR-05, ADR-06).                                                    |
@@ -170,7 +170,7 @@ bun run lint && bun run typecheck && bun run test
 | Integração    | `bun run test:int` | ~440 testes contra um PostgreSQL real (Testcontainers), incluindo isolamento entre usuários em cada endpoint. |
 | Ponta a ponta | `bun run test:e2e` | Playwright num Chromium 390 × 844, com axe; sobe PostgreSQL, API e web sozinho.                               |
 
-Antes do primeiro e2e: `bunx playwright install chromium`. A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9).
+Antes do primeiro e2e: `bunx playwright install chromium`. A CI roda tudo, mais build, limite de tamanho do bundle, gitleaks e Lighthouse (performance e acessibilidade ≥ 0,9) no login e, com sessão e dados, na tela do mês. Este último roda localmente com `bun run lighthouse`, depois de `bun run --filter @extrato/web build`.
 
 ## Documentação da API
 

@@ -118,12 +118,15 @@ async function encerrar(processo: Processo | undefined): Promise<void> {
 export type OpcoesE2e = {
   /** Configuração do Playwright, relativa à raiz do repositório. */
   config?: string;
+  /** `dev`: servidor do Vite. `preview`: o build de `apps/web/dist`, que precisa existir. */
+  web?: 'dev' | 'preview';
   /** Nome do comando nas mensagens de erro. */
   rotulo?: string;
 };
 
 export async function main({
   config = 'apps/web/playwright.config.ts',
+  web: modoWeb = 'dev',
   rotulo = 'test:e2e',
 }: OpcoesE2e = {}): Promise<number> {
   const processos: Processo[] = [];
@@ -224,7 +227,13 @@ export async function main({
     if (interrompido) return 130;
 
     const web = Bun.spawn(
-      [join(RAIZ, 'apps/web/node_modules/.bin/vite'), '--port', String(PORTA_WEB), '--strictPort'],
+      [
+        join(RAIZ, 'apps/web/node_modules/.bin/vite'),
+        ...(modoWeb === 'preview' ? ['preview'] : []),
+        '--port',
+        String(PORTA_WEB),
+        '--strictPort',
+      ],
       {
         cwd: join(RAIZ, 'apps/web'),
         env: { ...process.env, VITE_API_ALVO: URL_API },
